@@ -136,6 +136,60 @@ void main() {
     expect(caption.height, lessThan(24));
   });
 
+  testWidgets('has digits of one width in its caption, with room around it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(const RefractionMediaFrame(label: Text('0:42'))),
+    );
+    final text = tester
+        .widget<DefaultTextStyle>(
+          find.descendant(
+            of: find.byType(RefractionMediaFrame),
+            matching: find.byType(DefaultTextStyle),
+          ),
+        )
+        .style;
+    expect(text.fontFeatures, const [FontFeature.tabularFigures()]);
+    expect(text.fontSize, 11);
+    expect(text.height, 1.25);
+    final caption = tester.getRect(
+      find
+          .ancestor(of: find.text('0:42'), matching: find.byType(DecoratedBox))
+          .first,
+    );
+    // The frame's hairline, and six in from it.
+    expect(caption.topLeft, const Offset(7, 7));
+    expect(
+      tester.getTopLeft(find.text('0:42')) - caption.topLeft,
+      const Offset(6, 2),
+    );
+  });
+
+  testWidgets('can look different in one tone', (tester) async {
+    Widget frame(RefractionMediaFrameTone tone) => app(
+      RefractionMediaFrame(
+        tone: tone,
+        style: const RefractionMediaFrameStyle(
+          radius: 0,
+          tones: {
+            RefractionMediaFrameTone.tertiary: RefractionMediaFrameStyle(
+              background: Color(0xFF123456),
+            ),
+          },
+        ),
+      ),
+    );
+    await tester.pumpWidget(frame(RefractionMediaFrameTone.neutral));
+    expect(surface(tester), colors.muted);
+    await tester.pumpWidget(frame(RefractionMediaFrameTone.tertiary));
+    expect(surface(tester), const Color(0xFF123456));
+    expect(
+      tester.widget<ClipRRect>(find.byType(ClipRRect)).borderRadius,
+      BorderRadius.zero,
+    );
+  });
+
   testWidgets('its own style wins over the theme, and that over the tokens', (
     tester,
   ) async {
@@ -165,7 +219,7 @@ void main() {
         );
     BorderRadiusGeometry corners() =>
         tester.widget<ClipRRect>(find.byType(ClipRRect)).borderRadius;
-    final radius = RefractionThemeData.minimalLight().radiusMd;
+    final radius = RefractionThemeData.minimalLight().radiusSm;
 
     await tester.pumpWidget(themed(withStyle: false));
     expect(surface(tester), colors.muted);

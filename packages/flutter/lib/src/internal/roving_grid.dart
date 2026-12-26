@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -71,38 +72,56 @@ class RovingGridFocus {
 
   /// Where [key] goes from [from] in a grid of [count] cells, or null if it is
   /// not a key of the grid.
+  ///
+  /// [groups] are how many cells stand below each heading, where the grid has
+  /// headings: each group begins a row of its own.
   static int? next(
     LogicalKeyboardKey key, {
     required int from,
     required int count,
     required int columns,
+    List<int>? groups,
     bool toEdge = false,
     TextDirection direction = TextDirection.ltr,
   }) {
     if (count <= 0) return null;
     final last = count - 1;
-    final rowStart = from - from % columns;
+    // The first and the last cell of every row.
+    final rows = <(int, int)>[];
+    var start = 0;
+    for (final size in groups ?? [count]) {
+      final end = start + size;
+      for (; start < end; start += columns) {
+        rows.add((start, math.min(start + columns, end) - 1));
+      }
+      start = end;
+    }
+    final row = rows.lastIndexWhere((row) => row.$1 <= from);
+    final column = from - rows[row].$1;
+    // From above or below a short row, to its end.
+    int beside(int row) => math.min(rows[row].$1 + column, rows[row].$2);
+
     final forward = direction == TextDirection.ltr ? 1 : -1;
     final to = switch (key) {
       LogicalKeyboardKey.arrowRight => from + forward,
       LogicalKeyboardKey.arrowLeft => from - forward,
-      LogicalKeyboardKey.arrowUp => from < columns ? from : from - columns,
+      LogicalKeyboardKey.arrowUp => row == 0 ? from : beside(row - 1),
       LogicalKeyboardKey.arrowDown =>
-        // From above a short last row, to its end.
-        from ~/ columns == last ~/ columns ? from : from + columns,
-      LogicalKeyboardKey.home => toEdge ? 0 : rowStart,
-      LogicalKeyboardKey.end => toEdge ? last : rowStart + columns - 1,
+        row == rows.length - 1 ? from : beside(row + 1),
+      LogicalKeyboardKey.home => toEdge ? 0 : rows[row].$1,
+      LogicalKeyboardKey.end => toEdge ? last : rows[row].$2,
       _ => null,
     };
     return to?.clamp(0, last);
   }
 
   /// Handles a key while the focus is on a cell. [reveal] is called before a
-  /// cell that may be out of view gets the focus.
+  /// cell that may be out of view gets the focus. [groups] are as in [next].
   KeyEventResult onKey(
     KeyEvent event, {
     required int columns,
     required TextDirection direction,
+    List<int>? groups,
     ValueChanged<int>? reveal,
   }) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
@@ -112,6 +131,7 @@ class RovingGridFocus {
       from: _current,
       count: _nodes.length,
       columns: columns,
+      groups: groups,
       toEdge: keyboard.isControlPressed || keyboard.isMetaPressed,
       direction: direction,
     );

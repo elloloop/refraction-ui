@@ -4,6 +4,9 @@ import type { TokenContract } from '@refraction-ui/shared'
 export type StepsOrientation = 'vertical' | 'horizontal'
 export type StepStatus = 'completed' | 'active' | 'upcoming'
 
+/** What a step's title is in the page: a heading of its level, or a plain box where the steps are no part of its outline. */
+export type StepTitleLevel = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'div'
+
 export interface StepsAPI {
   dataAttributes: Record<string, string>
 }
@@ -34,6 +37,11 @@ export function createStepTitle(): StepsAPI {
   return { dataAttributes: { 'data-slot': 'step-title' } }
 }
 
+/** The button inside a title that makes the whole step one to press. */
+export function createStepTrigger(): StepsAPI {
+  return { dataAttributes: { 'data-slot': 'step-trigger' } }
+}
+
 export function createStepDescription(): StepsAPI {
   return { dataAttributes: { 'data-slot': 'step-description' } }
 }
@@ -61,6 +69,9 @@ export const stepsTokens: TokenContract = {
     'indicator-bg-completed': { variable: '--rfr-steps-indicator-bg-completed', fallback: 'hsl(var(--primary))', description: 'Fill of the indicator, completed' },
     'indicator-fg-completed': { variable: '--rfr-steps-indicator-fg-completed', fallback: 'hsl(var(--primary-foreground))', description: 'Text and icon in the indicator, completed' },
     'indicator-border-completed': { variable: '--rfr-steps-indicator-border-completed', fallback: 'hsl(var(--primary))', description: 'Outline of the indicator, completed' },
+    'indicator-bg-hover': { variable: '--rfr-steps-indicator-bg-hover', fallback: 'hsl(var(--muted))', description: 'Fill of the indicator under the pointer, where a step can be pressed' },
+    'indicator-bg-completed-hover': { variable: '--rfr-steps-indicator-bg-completed-hover', fallback: 'hsl(var(--primary)/0.9)', description: 'The same for a completed step' },
+    ring: { variable: '--rfr-steps-ring', fallback: 'hsl(var(--ring))', description: 'Focus outline around the indicator of a step that can be pressed' },
     'connector-width': { variable: '--rfr-steps-connector-width', fallback: '2px', description: 'Thickness of the line between two steps. `0px` takes the line away' },
     'connector-gap': { variable: '--rfr-steps-connector-gap', fallback: '0.375rem', description: 'Room between the line and an indicator' },
     'connector-bg': { variable: '--rfr-steps-connector-bg', fallback: 'hsl(var(--border))', description: 'Line to the next step' },
@@ -106,12 +117,12 @@ export const stepVariants = cva({
 })
 
 export const stepIndicatorVariants = cva({
-  base: 'flex size-[var(--rfr-steps-indicator-size,2rem)] shrink-0 items-center justify-center rounded-[var(--rfr-steps-indicator-radius,var(--radius-pill,9999px))] border-[length:var(--rfr-steps-indicator-border-width,max(2px,var(--border-width,1px)))] border-solid text-[length:var(--rfr-steps-indicator-font-size,var(--font-size-sm,0.875rem))] leading-none [font-weight:var(--rfr-steps-indicator-font-weight,600)] tabular-nums transition-colors motion-reduce:transition-none',
+  base: 'flex size-[var(--rfr-steps-indicator-size,2rem)] shrink-0 items-center justify-center rounded-[var(--rfr-steps-indicator-radius,var(--radius-pill,9999px))] border-[length:var(--rfr-steps-indicator-border-width,max(2px,var(--border-width,1px)))] border-solid text-[length:var(--rfr-steps-indicator-font-size,var(--font-size-sm,0.875rem))] leading-none [font-weight:var(--rfr-steps-indicator-font-weight,600)] tabular-nums transition-colors motion-reduce:transition-none [[data-slot=step]:has([data-slot=step-trigger]:focus-visible)>&]:[outline:2px_solid_var(--rfr-steps-ring,hsl(var(--ring)))] [[data-slot=step]:has([data-slot=step-trigger]:focus-visible)>&]:outline-offset-2',
   variants: {
     status: {
-      completed: 'border-[color:var(--rfr-steps-indicator-border-completed,hsl(var(--primary)))] bg-[var(--rfr-steps-indicator-bg-completed,hsl(var(--primary)))] text-[color:var(--rfr-steps-indicator-fg-completed,hsl(var(--primary-foreground)))]',
-      active: 'border-[color:var(--rfr-steps-indicator-border-active,hsl(var(--primary)))] bg-[var(--rfr-steps-indicator-bg-active,transparent)] text-[color:var(--rfr-steps-indicator-fg-active,hsl(var(--primary-text,var(--primary))))]',
-      upcoming: 'border-[color:var(--rfr-steps-indicator-border,hsl(var(--input)))] bg-[var(--rfr-steps-indicator-bg,transparent)] text-[color:var(--rfr-steps-indicator-fg,hsl(var(--muted-foreground)))]',
+      completed: 'border-[color:var(--rfr-steps-indicator-border-completed,hsl(var(--primary)))] bg-[var(--rfr-steps-indicator-bg-completed,hsl(var(--primary)))] text-[color:var(--rfr-steps-indicator-fg-completed,hsl(var(--primary-foreground)))] [[data-slot=step]:has([data-slot=step-trigger]:hover:enabled)>&]:bg-[var(--rfr-steps-indicator-bg-completed-hover,hsl(var(--primary)/0.9))]',
+      active: 'border-[color:var(--rfr-steps-indicator-border-active,hsl(var(--primary)))] bg-[var(--rfr-steps-indicator-bg-active,transparent)] text-[color:var(--rfr-steps-indicator-fg-active,hsl(var(--primary-text,var(--primary))))] [[data-slot=step]:has([data-slot=step-trigger]:hover:enabled)>&]:bg-[var(--rfr-steps-indicator-bg-hover,hsl(var(--muted)))]',
+      upcoming: 'border-[color:var(--rfr-steps-indicator-border,hsl(var(--input)))] bg-[var(--rfr-steps-indicator-bg,transparent)] text-[color:var(--rfr-steps-indicator-fg,hsl(var(--muted-foreground)))] [[data-slot=step]:has([data-slot=step-trigger]:hover:enabled)>&]:bg-[var(--rfr-steps-indicator-bg-hover,hsl(var(--muted)))]',
     },
   },
   defaultVariants: {
@@ -127,6 +138,13 @@ export const stepContentVariants = cva({
 
 export const stepTitleVariants = cva({
   base: 'text-[length:var(--rfr-steps-title-font-size,var(--font-size-sm,0.875rem))] leading-5 [font-weight:var(--rfr-steps-title-font-weight,600)]',
+})
+
+// A button that looks like the title it stands in. Its `::after` lies over the
+// whole step, so that the indicator and the description can be pressed too, and
+// the focus outline goes around the indicator; without one it keeps its own.
+export const stepTriggerVariants = cva({
+  base: "cursor-pointer border-0 bg-transparent p-0 [font:inherit] text-inherit [text-align:inherit] after:absolute after:inset-0 after:content-[''] disabled:cursor-default focus-visible:[outline:2px_solid_var(--rfr-steps-ring,hsl(var(--ring)))] focus-visible:outline-offset-2 [[data-slot=step]:has(>[data-slot=step-indicator])_&]:focus-visible:outline-none",
 })
 
 export const stepDescriptionVariants = cva({

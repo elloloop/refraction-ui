@@ -1,8 +1,11 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/keyboard_scroll_region.dart';
+import '../theme/refraction_component_style.dart';
 
 /// Which end of a [RefractionVirtualList] it holds on to.
 enum RefractionVirtualListAnchor {
@@ -56,11 +59,32 @@ class RefractionVirtualListController {
     if (index != null) _state!._scrollToIndex(index, align, duration);
   }
 
-  /// Goes to the end. A list anchored there follows new items again.
-  void scrollToEnd() => _state?._scrollToEnd();
+  /// Goes to the end. A list anchored there follows new items again. [duration]
+  /// animates the way if the last item is already built.
+  void scrollToEnd({Duration duration = Duration.zero}) =>
+      _state?._scrollToEnd(duration);
 
   /// Whether the end of the list is in view.
   bool get isAtEnd => _state?._atEnd ?? false;
+}
+
+/// The look of a [RefractionVirtualList].
+///
+/// What a field leaves out comes from the theme's tokens. The items have their
+/// own look.
+class RefractionVirtualListStyle
+    extends RefractionComponentStyle<RefractionVirtualListStyle> {
+  /// The ring around the list while it has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// Creates a style. Everything is optional.
+  const RefractionVirtualListStyle({this.focusRingColor});
+
+  @override
+  RefractionVirtualListStyle merge(RefractionVirtualListStyle? other) =>
+      RefractionVirtualListStyle(
+        focusRingColor: focusRingColor ?? other?.focusRingColor,
+      );
 }
 
 /// A long list of items of any height that builds only those near the view.
@@ -125,6 +149,9 @@ class RefractionVirtualList<T> extends StatefulWidget {
   /// Names the list for a screen reader.
   final String? semanticLabel;
 
+  /// The look of this one list, before the theme's own style.
+  final RefractionVirtualListStyle? style;
+
   /// Creates a list.
   const RefractionVirtualList({
     super.key,
@@ -140,6 +167,7 @@ class RefractionVirtualList<T> extends StatefulWidget {
     this.onRangeChange,
     this.announceNewItems = false,
     this.semanticLabel,
+    this.style,
   }) : assert(estimatedItemSize > 0, 'estimatedItemSize must be more than 0'),
        assert(overscan >= 0, 'overscan must not be negative'),
        assert(atEndThreshold >= 0, 'atEndThreshold must not be negative');
@@ -474,8 +502,12 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
     }
   }
 
-  void _scrollToEnd() {
+  void _scrollToEnd([Duration duration = Duration.zero]) {
     if (_keys.isEmpty || !_scroll.hasClients) return;
+    final last = _keys.length - 1;
+    if (duration > Duration.zero && _laidOut().containsKey(last)) {
+      return _scrollToIndex(last, RefractionVirtualListAlign.end, duration);
+    }
     _atEnd = true;
     _jump((key: _keys.last, above: true), _scroll.position.viewportDimension);
   }
@@ -552,6 +584,10 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
           vertical: _scroll,
           focusNode: _focusNode,
           semanticLabel: widget.semanticLabel,
+          ringColor: RefractionComponentStyle.resolve(
+            context,
+            widget.style,
+          )?.focusRingColor,
           child: NotificationListener<ScrollMetricsNotification>(
             onNotification: (notification) {
               if (notification.depth == 0) _schedule();

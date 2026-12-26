@@ -139,7 +139,7 @@ export function NavItemExamples({ section }: NavItemExamplesProps) {
             label="Reviews"
             count={3}
             icon={<Glyph name="check" />}
-            formatCountLabel={(_, display) => `${display} open`}
+            countLabel={(_, display) => `${display} open`}
           />
         </div>
       </div>

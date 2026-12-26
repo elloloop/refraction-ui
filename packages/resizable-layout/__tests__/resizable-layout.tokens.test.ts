@@ -15,4 +15,10 @@ describe('resizableLayoutTokens', () => {
     expect(token.description).toBeTruthy()
     expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
+
+  it('makes the part that can be grabbed wider for a finger', () => {
+    for (const orientation of ['horizontal', 'vertical'] as const) {
+      expect(resizableDividerVariants({ orientation })).toMatch(/\[@media\(pointer:coarse\)\]:before:[wh]-\[var\(--rfr-resizable-divider-grab-size,max\(24px,/)
+    }
+  })
 })

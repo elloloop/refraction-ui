@@ -118,6 +118,8 @@ export interface KanbanLabels {
   addCard: string
   /** The name of that button. It starts with what the button shows. */
   addCardTo: string
+  /** The button for the cards a column leaves out. */
+  more: string
 }
 
 export const DEFAULT_KANBAN_LABELS: Readonly<KanbanLabels> = Object.freeze({
@@ -132,6 +134,7 @@ export const DEFAULT_KANBAN_LABELS: Readonly<KanbanLabels> = Object.freeze({
   overLimit: 'over the limit',
   addCard: 'Add card',
   addCardTo: 'Add card to {column}',
+  more: '+{count} more',
 })
 
 /** Puts values in the places a label has for them. */

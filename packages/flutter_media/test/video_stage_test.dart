@@ -436,7 +436,7 @@ void main() {
           labels: RefractionVideoStageLabels(
             tileOptions: (name) => 'More about $name',
           ),
-          actionsBuilder: (context, p, region, close) => [
+          renderTileActions: (context, p, region, close) => [
             RefractionIconButton(
               icon: const Icon(Icons.mic_off),
               label: 'Mute ${p.name}',
@@ -446,7 +446,7 @@ void main() {
               },
             ),
           ],
-          tileBuilder: (context, p, region, tile) =>
+          renderTile: (context, p, region, tile) =>
               tile.copyWith(reaction: const Text('wave')),
         ),
       ),
@@ -457,6 +457,60 @@ void main() {
     await press(tester, 'Mute Ada Lovelace');
     expect(muted, 1);
     expect(find.byTooltip('Mute Ada Lovelace'), findsNothing);
+  });
+
+  testWidgets('still takes the first names of its builders', (tester) async {
+    final old = RefractionVideoStage(
+      participants: people(1),
+      // ignore: deprecated_member_use_from_same_package
+      actionsBuilder: (context, p, region, close) => [const Text('act')],
+      // ignore: deprecated_member_use_from_same_package
+      tileBuilder: (context, p, region, tile) =>
+          tile.copyWith(reaction: const Text('wave')),
+    );
+    // ignore: deprecated_member_use_from_same_package
+    expect(old.actionsBuilder, same(old.renderTileActions));
+    // ignore: deprecated_member_use_from_same_package
+    expect(old.tileBuilder, same(old.renderTile));
+
+    await tester.pumpWidget(app(old));
+    expect(find.text('wave'), findsOneWidget);
+    await press(tester, 'Options for Ada Lovelace');
+    expect(find.text('act'), findsOneWidget);
+  });
+
+  testWidgets('fills the options button while its options are open', (
+    tester,
+  ) async {
+    final colors = RefractionThemeData.minimalLight().colors;
+    await tester.pumpWidget(app(stage(people(2))));
+    final dots = find.descendant(
+      of: find.byTooltip('Options for Ada Lovelace'),
+      matching: find.byIcon(Icons.more_horiz),
+    );
+    expect(fillAround(tester, dots), isNot(colors.accent));
+
+    await press(tester, 'Options for Ada Lovelace');
+    expect(fillAround(tester, dots), colors.accent);
+  });
+
+  testWidgets('a page ends at the start of a tile', (tester) async {
+    await tester.pumpWidget(app(stage(people(6))));
+    final start = tile(tester, names[0]).left;
+
+    await press(tester, 'More participants');
+    // The last tile is the third across, so the last page ends with it.
+    expect(tile(tester, names[5]).right, closeTo(start + 760, 1));
+
+    await tester.pumpWidget(app(const SizedBox()));
+    final controller = RefractionVideoStageController(pinnedId: '0');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      app(stage(people(6), controller: controller), size: const Size(760, 300)),
+    );
+    final top = tile(tester, names[1]).top;
+    await press(tester, 'More participants');
+    expect(tile(tester, names[3]).top, closeTo(top, 1));
   });
 
   testWidgets('mirrors right-to-left and fits large text when small', (

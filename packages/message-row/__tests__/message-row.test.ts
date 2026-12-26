@@ -103,6 +103,11 @@ describe('roving toolbar index', () => {
     expect(getNextMessageRowToolbarIndex(2, 'ArrowLeft', 3)).toBe(1)
   })
 
+  it('follows the direction of the text', () => {
+    expect(getNextMessageRowToolbarIndex(0, 'ArrowLeft', 3, 'rtl')).toBe(1)
+    expect(getNextMessageRowToolbarIndex(0, 'ArrowRight', 3, 'rtl')).toBe(2)
+  })
+
   it('jumps with Home / End', () => {
     expect(getNextMessageRowToolbarIndex(1, 'Home', 4)).toBe(0)
     expect(getNextMessageRowToolbarIndex(1, 'End', 4)).toBe(3)
@@ -267,6 +272,7 @@ describe('createMessageRow', () => {
     })
     expect(dataAttributes).not.toHaveProperty('data-continuation')
     expect(dataAttributes).not.toHaveProperty('data-tombstone')
+    expect(dataAttributes).not.toHaveProperty('data-outgoing')
     expect(dataAttributes['data-toolbar']).toBe('visible')
   })
 })
@@ -284,6 +290,12 @@ describe('selectors', () => {
 })
 
 describe('styles', () => {
+  it("turns a row of the reader's own around, and moves its toolbar", () => {
+    expect(messageRowVariants({ outgoing: 'true' })).toContain('flex-row-reverse')
+    expect(messageRowVariants()).not.toContain('flex-row-reverse')
+    expect(messageRowToolbarVariants()).toContain('group-data-[outgoing]:end-auto')
+  })
+
   it('row carries the focus-visible ring and an active background', () => {
     expect(messageRowVariants()).toContain('focus-visible:[outline:2px_solid_var(--rfr-message-row-ring,hsl(var(--ring)))]')
     expect(messageRowVariants({ active: 'true' })).toContain('bg-[var(--rfr-message-row-bg-active,hsl(var(--muted)/0.5))]')

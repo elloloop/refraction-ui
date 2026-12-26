@@ -12,6 +12,26 @@ Widget defaultTooltip(BuildContext context) {
   );
 }
 
+@widgetbook.UseCase(name: 'Sides', type: RefractionTooltip)
+Widget tooltipSides(BuildContext context) => Center(
+  child: Wrap(
+    spacing: 12,
+    runSpacing: 12,
+    children: [
+      for (final placement in RefractionPlacement.values)
+        RefractionTooltip(
+          placement: placement,
+          message: const Text('Archive conversation'),
+          child: RefractionButton(
+            variant: RefractionButtonVariant.outline,
+            onPressed: () {},
+            child: Text(placement.name),
+          ),
+        ),
+    ],
+  ),
+);
+
 @widgetbook.UseCase(name: 'Rich Content', type: RefractionTooltip)
 Widget richTooltip(BuildContext context) {
   return const Center(

@@ -230,6 +230,10 @@ describe('avatarImageVariants', () => {
 })
 
 describe('avatarFallbackVariants', () => {
+  it('an icon is half as large as the avatar, unless it has a width of its own', () => {
+    expect(avatarFallbackVariants()).toContain('[:where(&>svg:not([width]))]:size-1/2')
+  })
+
   it('returns fallback base classes', () => {
     const classes = avatarFallbackVariants()
     expect(classes).toContain('flex')

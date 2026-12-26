@@ -22,7 +22,8 @@ export const videoGridTokens: TokenContract = {
  * - `layout: 'grid'`    — uniform CSS grid; column count is set inline by the
  *   adapter using `computeGridColumns` (gridTemplateColumns). Rows pack to the
  *   top (`content-start`): stretched rows shorter than a 16:9 tile would make
- *   the tiles of one row overlap the next.
+ *   the tiles of one row overlap the next. Under a parent with a height the
+ *   tiles that do not fit scroll; without one the grid is as high as its tiles.
  * - `layout: 'speaker'` — two-row layout: large spotlight on top, filmstrip row
  *   below. The adapter renders the spotlight as the first child and a horizontal
  *   overflow row for remaining tiles.
@@ -33,9 +34,9 @@ export const videoGridVariants = cva({
   base: 'w-full h-full gap-[var(--rfr-video-grid-gap,0.5rem)]',
   variants: {
     layout: {
-      grid: 'grid content-start',
+      grid: 'grid content-start overflow-y-auto',
       speaker: 'flex flex-col',
-      auto: 'grid content-start',
+      auto: 'grid content-start overflow-y-auto',
     },
     rest: {
       '0': '',

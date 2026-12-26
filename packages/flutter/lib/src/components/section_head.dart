@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -7,7 +8,8 @@ enum RefractionSectionHeadAlign {
   /// Center aligned with auto margins and constrained max width.
   center,
 
-  /// Flush left, no margin constraint.
+  /// Flush with the start of the line: the left, or the right in a language
+  /// that is read from there.
   left,
 }
 
@@ -24,6 +26,9 @@ class RefractionSectionHeadStyle
   /// The title, on top of the theme's text.
   final TextStyle? titleStyle;
 
+  /// The title in a window at least 640 wide, on top of [titleStyle].
+  final TextStyle? wideTitleStyle;
+
   /// The paragraph below the title, on top of the theme's text.
   final TextStyle? ledeStyle;
 
@@ -38,6 +43,7 @@ class RefractionSectionHeadStyle
     this.maxWidth,
     this.kickerStyle,
     this.titleStyle,
+    this.wideTitleStyle,
     this.ledeStyle,
     this.kickerGap,
     this.ledeGap,
@@ -50,6 +56,8 @@ class RefractionSectionHeadStyle
       maxWidth: maxWidth ?? other.maxWidth,
       kickerStyle: other.kickerStyle?.merge(kickerStyle) ?? kickerStyle,
       titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      wideTitleStyle:
+          other.wideTitleStyle?.merge(wideTitleStyle) ?? wideTitleStyle,
       ledeStyle: other.ledeStyle?.merge(ledeStyle) ?? ledeStyle,
       kickerGap: kickerGap ?? other.kickerGap,
       ledeGap: ledeGap ?? other.ledeGap,
@@ -64,7 +72,7 @@ class RefractionSectionHeadStyle
 ///
 /// Mirrors the react-section-head / astro-section-head equivalents.
 class RefractionSectionHead extends StatelessWidget {
-  /// Optional eyebrow / kicker rendered above the title.
+  /// A few words above the title. Write them in capitals.
   final Widget? kicker;
 
   /// Primary heading content.
@@ -102,6 +110,9 @@ class RefractionSectionHead extends StatelessWidget {
     final type = theme.resolvedTypography;
     final colors = theme.colors;
     final style = RefractionComponentStyle.resolve(context, this.style);
+    final wide = MediaQuery.sizeOf(context).width >= 640;
+    // 36 pixels, and 30 in a narrow window.
+    final narrowing = wide ? 1.0 : 5 / 6;
     final isCenter = align == RefractionSectionHeadAlign.center;
 
     Widget text(Widget child, TextStyle textStyle) => DefaultTextStyle(
@@ -120,6 +131,7 @@ class RefractionSectionHead extends StatelessWidget {
           text(
             kicker!,
             type.kicker
+                .apply(letterSpacingFactor: 1.375)
                 .copyWith(color: colors.primaryText)
                 .merge(style?.kickerStyle),
           ),
@@ -132,8 +144,15 @@ class RefractionSectionHead extends StatelessWidget {
           child: text(
             title,
             type.display
+                .apply(
+                  fontSizeFactor: narrowing,
+                  letterSpacingFactor: type.display.letterSpacing == null
+                      ? 1
+                      : narrowing,
+                )
                 .copyWith(color: colors.foreground)
-                .merge(style?.titleStyle),
+                .merge(style?.titleStyle)
+                .merge(wide ? style?.wideTitleStyle : null),
           ),
         ),
         if (lede != null) ...[

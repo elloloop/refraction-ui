@@ -19,6 +19,7 @@ export {
   detectCommandDialogPlatform,
   expandCommandDialogShortcut,
   joinCommandDialogShortcut,
+  type CommandDialogKeyboard,
   type CommandDialogPlatform,
   type CommandDialogItem,
   type CommandDialogGroup,

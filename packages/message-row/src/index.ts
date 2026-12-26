@@ -63,4 +63,5 @@ export {
   messageRowDestructiveActionClass,
   messageRowMenuItemVariants,
   messageRowMenuIconClass,
+  messageRowHeldAnchorClass,
 } from './message-row.styles.js'

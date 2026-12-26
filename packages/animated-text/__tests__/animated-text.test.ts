@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { createAnimatedText, createTypewriter } from '../src/animated-text.js'
 import * as styles from '../src/animated-text.styles.js'
 import {
+  animatedTextEnterVariants,
+  animatedTextStyles,
   animatedTextTokens,
   animatedTextVariants,
   typewriterStyles,
@@ -124,6 +126,21 @@ describe('the blink', () => {
   it('stops for someone who asked for less motion, and with the cursor', () => {
     expect(typewriterVariants()).toContain('motion-reduce:after:animate-none')
     expect(typewriterVariants({ cursor: 'hidden' })).not.toContain('after:')
+  })
+})
+
+describe('a text that comes in', () => {
+  it('has a motion for each type, with its keyframes', () => {
+    for (const [type, name] of [['fade', 'rfr-animated-text-fade'], ['slide-up', 'rfr-animated-text-slide-up']] as const) {
+      expect(animatedTextEnterVariants({ type })).toContain(`[animation-name:${name}]`)
+      expect(animatedTextStyles).toContain(`@keyframes ${name}{`)
+    }
+    expect(animatedTextEnterVariants()).toBe(animatedTextEnterVariants({ type: 'fade' }))
+    expect(animatedTextStyles).toContain(typewriterStyles)
+  })
+
+  it('is there at once for someone who asked for less motion', () => {
+    expect(animatedTextEnterVariants()).toContain('motion-reduce:[animation-name:none]')
   })
 })
 

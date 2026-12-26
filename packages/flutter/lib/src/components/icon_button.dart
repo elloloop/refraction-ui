@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
+
 import '../internal/button_colors.dart';
 import '../internal/button_look.dart';
+import '../internal/button_parts.dart';
 import '../internal/label_tooltip.dart';
 import '../internal/pressable.dart';
+import '../internal/shortcut_keys.dart';
+import '../internal/theme_measures.dart';
+import '../internal/tooltip_look.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
+import 'keyboard_shortcut.dart';
 
 /// How large a [RefractionIconButton] is drawn, unless the theme's control
 /// heights or a [RefractionIconButtonStyle] say otherwise.
@@ -16,12 +22,13 @@ enum RefractionIconButtonSize {
   /// A 32 pixel square with a 16 pixel icon.
   sm(32, 16),
 
-  /// A 36 pixel square with a 16 pixel icon.
-  md(36, 16);
+  /// A 40 pixel square with a 16 pixel icon.
+  md(40, 16);
 
   const RefractionIconButtonSize(this.dimension, this.iconSize);
 
-  /// The width and height of the square.
+  /// The width and height of the square in a theme with the standard control
+  /// heights.
   final double dimension;
 
   /// The size of the icon unless the button is given another.
@@ -54,6 +61,10 @@ class RefractionIconButtonStyle
   /// The icon's size.
   final double? iconSize;
 
+  /// The keys of [RefractionIconButton.shortcutHint] in the tooltip. They have
+  /// the colour of the tooltip's text unless told otherwise.
+  final RefractionKeyboardShortcutStyle? shortcut;
+
   /// Corrections for single sizes.
   final Map<RefractionIconButtonSize, RefractionIconButtonStyle> sizes;
 
@@ -65,6 +76,7 @@ class RefractionIconButtonStyle
     this.pressedBorderColor,
     this.dimension,
     this.iconSize,
+    this.shortcut,
     this.sizes = const {},
   });
 
@@ -78,6 +90,7 @@ class RefractionIconButtonStyle
       pressedBorderColor: pressedBorderColor ?? other.pressedBorderColor,
       dimension: dimension ?? other.dimension,
       iconSize: iconSize ?? other.iconSize,
+      shortcut: shortcut?.merge(other.shortcut) ?? other.shortcut,
       sizes: sizes.isEmpty ? other.sizes : sizes,
     );
   }
@@ -140,6 +153,14 @@ class RefractionIconButton extends StatelessWidget {
   /// Whether [label] shows as a tooltip.
   final bool showTooltip;
 
+  /// Keys that do the same, such as `Mod+K`: `Mod` is Command on an Apple
+  /// keyboard and Ctrl on any other. The tooltip shows them after the [label],
+  /// and a screen reader says them after it.
+  ///
+  /// The button does not listen for them: that is up to a
+  /// [RefractionShortcutListener].
+  final String? shortcutHint;
+
   /// The look of this one button, before the theme's own icon button style.
   final RefractionIconButtonStyle? style;
 
@@ -155,6 +176,7 @@ class RefractionIconButton extends StatelessWidget {
     this.minTapTarget = 44,
     this.pressed,
     this.showTooltip = true,
+    this.shortcutHint,
     this.style,
   }) : assert(label != '', 'an icon needs a label to have a name'),
        assert(iconSize == null || iconSize > 0, 'iconSize must be more than 0'),
@@ -186,15 +208,18 @@ class RefractionIconButton extends StatelessWidget {
     final dimension =
         look?.dimension ??
         switch (size) {
-          RefractionIconButtonSize.xs => theme.controlHeightSm - 4,
-          RefractionIconButtonSize.sm => theme.controlHeightSm,
-          RefractionIconButtonSize.md => theme.controlHeightMd,
-        };
+          RefractionIconButtonSize.xs => RefractionButtonSize.iconXs,
+          RefractionIconButtonSize.sm => RefractionButtonSize.iconSm,
+          RefractionIconButtonSize.md => RefractionButtonSize.icon,
+        }.heightIn(theme);
     final enabled = onPressed != null;
+    final shortcutHint = this.shortcutHint;
+    final keys = shortcutHint == null ? null : keysOfShortcut(shortcutHint);
 
     return LabelTooltip(
       label: label,
       enabled: showTooltip && enabled,
+      trailing: keys == null ? null : _Keys(keys, style: look?.shortcut),
       child: Pressable(
         onPressed: onPressed,
         builder: (context, hovered, focused) {
@@ -207,6 +232,7 @@ class RefractionIconButton extends StatelessWidget {
           );
           return Semantics(
             label: label,
+            hint: ButtonShortcut.hintOf(shortcutHint),
             toggled: pressed,
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -228,13 +254,15 @@ class RefractionIconButton extends StatelessWidget {
                     color: colors.background,
                     borderRadius:
                         button?.borderRadius ??
-                        BorderRadius.circular(theme.radiusMd),
-                    boxShadow: button?.shadow,
+                        BorderRadius.circular(theme.buttonRadius),
+                    boxShadow:
+                        button?.shadow ??
+                        variant.shadowIn(theme, enabled: enabled),
                     border: colors.border == null
                         ? null
                         : Border.all(
                             color: colors.border!,
-                            width: button?.borderWidth ?? theme.borderWidth,
+                            width: button?.borderWidth ?? theme.lineWidth,
                           ),
                   ),
                   child: Center(
@@ -254,6 +282,30 @@ class RefractionIconButton extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// The keys of a shortcut in the colours of the tooltip, whatever they are.
+class _Keys extends StatelessWidget {
+  final List<String> keys;
+  final RefractionKeyboardShortcutStyle? style;
+
+  const _Keys(this.keys, {this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = style?.foreground ?? TooltipLook.of(context).foreground;
+    final plain = RefractionKeyboardShortcutStyle(
+      background: Colors.transparent,
+      foreground: ink,
+      separatorColor: ink,
+      borderColor: ink.withValues(alpha: ink.a * 0.35),
+      height: 18,
+    );
+    return RefractionShortcutBadge(
+      keys: keys,
+      style: style?.merge(plain) ?? plain,
     );
   }
 }

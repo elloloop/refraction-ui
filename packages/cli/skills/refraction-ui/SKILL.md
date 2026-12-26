@@ -17,6 +17,7 @@ is longer: use it in scripts, not to read.
 1. Find the component by what it is for: `refraction search "pick a date"`.
 2. Read it: `refraction show date-picker`. It prints the import line, every prop with its type
    and default, the types those props need, and an example. Use no prop that is not listed.
+   For the same screen in Flutter, the line `In Flutter:` names the widget.
 3. If you are choosing between two, look at them: `refraction preview date-picker --theme dark`
    writes a PNG and prints its path. Open the file. Add `--example <name>` for one example, or
    `--props '{"variant":"outline"}' --text Save` for exactly the one you plan to use. `preview`

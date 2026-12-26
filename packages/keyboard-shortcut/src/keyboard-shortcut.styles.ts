@@ -31,4 +31,4 @@ export const shortcutComboStyles =
   'inline-flex items-center gap-[var(--rfr-keyboard-shortcut-gap,0.25rem)] [font-family:var(--rfr-keyboard-shortcut-font-family,inherit)]'
 
 export const shortcutSeparatorStyles =
-  'text-[length:var(--rfr-keyboard-shortcut-font-size,var(--font-size-xs,0.75rem))] leading-none text-[color:var(--rfr-keyboard-shortcut-separator-fg,hsl(var(--muted-foreground)))]'
+  'text-[length:var(--rfr-keyboard-shortcut-font-size,var(--font-size-xs,0.75rem))] [font-weight:var(--rfr-keyboard-shortcut-font-weight,500)] leading-none text-[color:var(--rfr-keyboard-shortcut-separator-fg,hsl(var(--muted-foreground)))]'

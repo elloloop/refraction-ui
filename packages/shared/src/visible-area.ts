@@ -57,12 +57,19 @@ export function keepInVisibleArea(panel: HTMLElement): () => void {
     if (own && activeElement !== panel && panel.contains(activeElement)) activeElement!.scrollIntoView({ block: 'nearest' })
   }
 
+  // A panel that slides in is only now where it stays.
+  const arrived = (event: Event) => {
+    if (event.target === panel) fit()
+  }
+
   fit()
   area.addEventListener('resize', fitAndReveal)
   area.addEventListener('scroll', fit)
+  panel.addEventListener('transitionend', arrived)
   return () => {
     area.removeEventListener('resize', fitAndReveal)
     area.removeEventListener('scroll', fit)
+    panel.removeEventListener('transitionend', arrived)
     letGo()
   }
 }

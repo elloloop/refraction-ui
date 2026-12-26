@@ -3,7 +3,7 @@
 import { StatsGrid, ProgressBar, BadgeDisplay } from '@refraction-ui/react-progress-display'
 
 interface ProgressDisplayExamplesProps {
-  section: 'basic' | 'stats' | 'bars' | 'badges'
+  section: 'basic' | 'stats' | 'bars' | 'circles' | 'badges'
 }
 
 const BADGES = [
@@ -68,6 +68,16 @@ export function ProgressDisplayExamples({ section }: ProgressDisplayExamplesProp
         <Bar name="Uploading photos" figure="45%" value={45} size="sm" />
         <Bar name="Storage" figure="11.2 of 15 GB" value={75} />
         <Bar name="Fundraiser" figure="$9,000 of $10,000" value={90} size="lg" />
+      </div>
+    )
+  }
+
+  if (section === 'circles') {
+    return (
+      <div className={`${FRAME} flex flex-wrap items-end justify-center gap-10`}>
+        <ProgressBar type="circular" size="sm" value={25} label="Photos" />
+        <ProgressBar type="circular" value={45} label="Videos" />
+        <ProgressBar type="circular" size="lg" value={80} label="Documents" />
       </div>
     )
   }

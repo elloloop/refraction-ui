@@ -49,7 +49,7 @@ const fieldProps = [
     name: 'htmlFor',
     type: 'string',
     description:
-      'The id of the control the label names, when the control is not the direct child. The child is then left untouched. Required in Astro.',
+      'The id of the control the label names, when the control is not the direct child. The child is then left untouched. Required in Astro, where a group such as a radio group also takes `aria-labelledby="<id>-label"`.',
   },
   {
     name: 'layout',

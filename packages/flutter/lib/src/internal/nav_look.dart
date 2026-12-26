@@ -16,19 +16,44 @@ import 'pressable.dart';
 class NavLook {
   /// The look in [context]: [own] first, then the theme's [RefractionNavStyle],
   /// then [surface], for a place that has colours of its own, and the tokens.
+  ///
+  /// An [iconSize] of the place itself goes before that of every entry. The
+  /// small text under an icon has [smallTextStyle] on top, and never the size
+  /// that the theme gives to every entry: that is one for a row.
   factory NavLook.of(
-    BuildContext context, [
+    BuildContext context, {
     RefractionNavStyle? own,
     RefractionNavStyle? surface,
-  ]) {
+    double? iconSize,
+    TextStyle? smallTextStyle,
+  }) {
     final style = RefractionComponentStyle.resolve(context, own);
-    return NavLook._(context.refractionTheme, style?.merge(surface) ?? surface);
+    return NavLook._(
+      context.refractionTheme,
+      style?.merge(surface) ?? surface,
+      iconSize: iconSize ?? style?.iconSize ?? surface?.iconSize ?? 20,
+      smallTextStyle: TextStyle(
+        fontSize: own?.textStyle?.fontSize,
+        height: own?.textStyle?.height,
+      ).merge(smallTextStyle),
+    );
   }
 
-  const NavLook._(this.theme, this.style);
+  const NavLook._(
+    this.theme,
+    this.style, {
+    required this.iconSize,
+    required this.smallTextStyle,
+  });
 
   final RefractionThemeData theme;
   final RefractionNavStyle? style;
+
+  /// The size of an icon that has none of its own.
+  final double iconSize;
+
+  /// What the small text under an icon has on top of the caption's.
+  final TextStyle smallTextStyle;
 
   Color get foreground => style?.foreground ?? theme.colors.mutedForeground;
   Color get hoverForeground =>
@@ -44,17 +69,26 @@ class NavLook {
       style?.selectedBackground ?? theme.colors.accent;
 
   BorderRadius get borderRadius =>
-      style?.borderRadius ?? BorderRadius.circular(theme.radiusMd);
+      style?.borderRadius ?? BorderRadius.circular(theme.radiusSm);
   Color get ringColor => style?.focusRingColor ?? theme.colors.ring;
   double get ringWidth => style?.focusRingWidth ?? theme.focusRingWidth;
-  double get iconSize => style?.iconSize ?? 20;
+
+  /// How long a change of colour takes in [context].
+  Duration durationIn(BuildContext context) =>
+      motionOf(context, style?.duration);
 
   /// The text of an entry, without its colour. [small] is under an icon.
   TextStyle textStyle({required bool selected, bool small = false}) {
     final typography = theme.resolvedTypography;
-    final text = (small ? typography.caption : typography.label)
+    final base = small ? typography.caption : typography.body;
+    var text = base
         .copyWith(fontWeight: FontWeight.w500)
         .merge(style?.textStyle);
+    if (small) {
+      text = text
+          .copyWith(fontSize: base.fontSize, height: base.height)
+          .merge(smallTextStyle);
+    }
     return selected
         ? text
               .copyWith(fontWeight: FontWeight.w600)
@@ -63,8 +97,13 @@ class NavLook {
   }
 }
 
-/// Draws the content of a [NavEntry] with its text, which has its colour.
-typedef NavEntryBuilder = Widget Function(BuildContext context, TextStyle text);
+/// Draws the content of a [NavEntry] with its text, which has its colour. The
+/// [fill] is what the entry is filled with now, or null at rest.
+typedef NavEntryBuilder = Widget Function(
+  BuildContext context,
+  TextStyle text,
+  Color? fill,
+);
 
 /// One navigation entry: its fill, focus ring, icon colour, press and name.
 /// The owner gives the content and its room.
@@ -73,6 +112,10 @@ class NavEntry extends StatefulWidget {
 
   /// Whether this is where the person is now.
   final bool selected;
+
+  /// Whether the person is at an entry below this one, which has the fill. This
+  /// one has the heavier text only.
+  final bool within;
 
   /// Without it the entry answers nothing.
   final VoidCallback? onPressed;
@@ -90,6 +133,9 @@ class NavEntry extends StatefulWidget {
   /// Corners other than those of the look.
   final BorderRadius? borderRadius;
 
+  /// Holds the entry's focus, for an owner that moves it.
+  final FocusNode? focusNode;
+
   final NavEntryBuilder builder;
 
   const NavEntry({
@@ -99,9 +145,11 @@ class NavEntry extends StatefulWidget {
     required this.onPressed,
     required this.label,
     required this.builder,
+    this.within = false,
     this.link = false,
     this.small = false,
     this.borderRadius,
+    this.focusNode,
   });
 
   @override
@@ -123,13 +171,21 @@ class _NavEntryState extends State<NavEntry> {
     return Pressable(
       onPressed: widget.onPressed,
       link: widget.link,
+      focusNode: widget.focusNode,
       builder: (context, hovered, focused) {
         final pressed = _pressed && widget.onPressed != null;
         final foreground = selected
             ? look.selectedForeground
-            : hovered || pressed
+            : hovered || pressed || widget.within
             ? look.hoverForeground
             : look.foreground;
+        final fill = selected
+            ? look.selectedBackground
+            : pressed
+            ? look.pressedBackground
+            : hovered
+            ? look.hoverBackground
+            : null;
         return Listener(
           onPointerDown: (_) => _press(true),
           onPointerUp: (_) => _press(false),
@@ -147,16 +203,10 @@ class _NavEntryState extends State<NavEntry> {
                 gap: -look.ringWidth,
               ),
               child: AnimatedContainer(
-                duration: motionOf(context),
+                duration: look.durationIn(context),
                 curve: look.theme.motionCurve,
                 decoration: BoxDecoration(
-                  color: selected
-                      ? look.selectedBackground
-                      : pressed
-                      ? look.pressedBackground
-                      : hovered
-                      ? look.hoverBackground
-                      : look.hoverBackground.withValues(alpha: 0),
+                  color: fill ?? look.hoverBackground.withValues(alpha: 0),
                   borderRadius: radius,
                 ),
                 child: IconTheme.merge(
@@ -164,8 +214,12 @@ class _NavEntryState extends State<NavEntry> {
                   child: widget.builder(
                     context,
                     look
-                        .textStyle(selected: selected, small: widget.small)
+                        .textStyle(
+                          selected: selected || widget.within,
+                          small: widget.small,
+                        )
                         .copyWith(color: foreground),
+                    fill,
                   ),
                 ),
               ),
@@ -271,43 +325,56 @@ class NavCount extends StatelessWidget {
           .componentStyle<RefractionBadgeStyle>()
           ?.of(RefractionBadgeVariant.primary)
           .borderRadius ??
-      BorderRadius.circular(theme.radiusPill);
+      BorderRadius.circular(theme.badgeRadius);
 
   @override
   Widget build(BuildContext context) {
-    final unit = context.refractionTheme.spacingXs;
-    return RefractionBadge(
-      style: RefractionBadgeStyle(
-        padding: EdgeInsets.symmetric(
-          horizontal: unit * (onIcon ? 1 : 1.5),
-          vertical: onIcon ? 0 : unit / 4,
-        ),
-        textStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontFeatures: [FontFeature.tabularFigures()],
-        ),
-      ).merge(style),
-      child: Text(text),
+    final theme = context.refractionTheme;
+    final unit = theme.spacingXs;
+    final size = unit * (onIcon ? 4 : 5);
+    final fontSize = theme.resolvedTypography.caption.fontSize;
+    return ConstrainedBox(
+      // One figure is a round mark, as wide as it is high.
+      constraints: BoxConstraints(minWidth: size, minHeight: size),
+      child: RefractionBadge(
+        style: RefractionBadgeStyle(
+          padding: EdgeInsets.symmetric(
+            horizontal: unit * (onIcon ? .75 : 1.25),
+          ),
+          textStyle: TextStyle(
+            fontSize: onIcon && fontSize != null ? fontSize - 1 : null,
+            height: onIcon ? 1.2 : null,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ).merge(style),
+        child: Center(widthFactor: 1, heightFactor: 1, child: Text(text)),
+      ),
     );
   }
 }
 
 /// Sets what lies on the corner of an icon apart from the icon, by an edge in
-/// the [color] of what is behind the entry.
+/// the [color] of what is behind it: the fill of the entry, or what the entry
+/// lies on.
 class NavMarkEdge extends StatelessWidget {
+  final NavLook look;
   final Color color;
   final BorderRadius borderRadius;
   final Widget child;
 
   const NavMarkEdge({
     super.key,
+    required this.look,
     required this.color,
     required this.borderRadius,
     required this.child,
   });
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: look.durationIn(context),
+    curve: look.theme.motionCurve,
     decoration: BoxDecoration(
       borderRadius: borderRadius,
       boxShadow: [BoxShadow(color: color, spreadRadius: 2)],
@@ -330,13 +397,21 @@ class NavTabEntry extends StatelessWidget {
   /// What the bar is filled with, which sets the count apart from the icon.
   final Color? surface;
   final bool selected;
+
+  /// Without it the entry answers nothing.
   final VoidCallback? onPressed;
+
+  /// Whether a press opens a page, and a screen reader says "link".
+  final bool link;
 
   /// Whether the name is drawn; a screen reader hears it all the same.
   final bool showLabel;
 
   /// The least height, for a finger.
   final double minHeight;
+
+  /// The room above and below the content.
+  final double verticalPadding;
 
   const NavTabEntry({
     super.key,
@@ -350,7 +425,9 @@ class NavTabEntry extends StatelessWidget {
     this.countLabel = navUnread,
     this.badge,
     this.surface,
+    this.link = false,
     this.showLabel = true,
+    this.verticalPadding = 4,
   });
 
   @override
@@ -365,12 +442,16 @@ class NavTabEntry extends StatelessWidget {
       look: look,
       selected: selected,
       onPressed: onPressed,
+      link: link,
       label: navCountName(label, count, countLabel),
       small: true,
-      builder: (context, text) => ConstrainedBox(
+      builder: (context, text, fill) => ConstrainedBox(
         constraints: BoxConstraints(minHeight: minHeight),
         child: Padding(
-          padding: EdgeInsets.all(gap),
+          padding: EdgeInsets.symmetric(
+            horizontal: gap,
+            vertical: verticalPadding,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -385,9 +466,8 @@ class NavTabEntry extends StatelessWidget {
                       top: -theme.spacingSm,
                       start: look.iconSize / 2,
                       child: NavMarkEdge(
-                        color: selected
-                            ? look.selectedBackground
-                            : surface ?? theme.colors.background,
+                        look: look,
+                        color: fill ?? surface ?? theme.colors.background,
                         borderRadius: NavCount.cornersOf(theme, badge),
                         child: mark,
                       ),

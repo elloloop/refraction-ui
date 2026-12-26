@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../theme/refraction_theme.dart';
+
 /// The nine top-level Unicode emoji groups, in canonical order.
 ///
 /// These are the *content* categories. UI affordances such as "recently
@@ -73,28 +75,24 @@ class EmojiEntry {
   }
 }
 
-/// A host- or future-bundled sticker.
-///
-/// Stickers are deliberately empty by default: the maintainer decides
-/// separately whether (and which) sticker assets to ship. A host can inject
-/// its own via [RefractionEmojiPicker.stickers]; each sticker paints through
-/// the same [EmojiRenderer] seam as emoji, so no picker changes are needed
-/// when a set is added later.
+/// A picture that is sent in place of a message. The picker shows them in
+/// [EmojiStickerSet]s.
 class EmojiSticker {
-  /// Stable identifier reported back on selection.
+  /// Tells it from the others of its set.
   final String id;
 
-  /// Human-readable label (tooltip / accessible name).
+  /// Its name: the tooltip, and what a screen reader says.
   final String label;
 
   /// Search terms.
   final List<String> keywords;
 
-  /// A glyph fallback used by the default renderer when [builder] is null.
+  /// An emoji to draw in place of a picture, when there is no [builder].
   final String? glyph;
 
-  /// Optional custom painter for this sticker (image/Lottie/etc.). When
-  /// null, the picker paints [glyph] as text.
+  /// Draws it, at a size: an image, a Lottie animation or anything else. An
+  /// animation should hold still for a person who asked for less motion
+  /// ([MediaQueryData.disableAnimations]).
   final Widget Function(BuildContext context, double size)? builder;
 
   /// Creates a sticker descriptor.
@@ -107,6 +105,64 @@ class EmojiSticker {
   });
 }
 
+/// Stickers that belong together, below a heading of their own on the sticker
+/// tab of a [RefractionEmojiPicker].
+class EmojiStickerSet {
+  /// Tells it from the other sets.
+  final String id;
+
+  /// The heading above its stickers.
+  final String label;
+
+  /// The emoji on the sticker tab, taken from the first set. By default ⭐.
+  final String? icon;
+
+  /// The stickers, in order.
+  final List<EmojiSticker> stickers;
+
+  /// Creates a set.
+  const EmojiStickerSet({
+    required this.id,
+    required this.label,
+    this.icon,
+    required this.stickers,
+  });
+}
+
+/// Draws a sticker of a [RefractionEmojiPicker] at a size.
+typedef EmojiStickerRenderer = Widget Function(
+  BuildContext context,
+  EmojiSticker sticker,
+  double size,
+);
+
+/// The [EmojiStickerRenderer] of a picker without its own: what the sticker
+/// draws itself, or its glyph, or its name.
+Widget defaultEmojiStickerRenderer(
+  BuildContext context,
+  EmojiSticker sticker,
+  double size,
+) {
+  if (sticker.builder case final builder?) return builder(context, size);
+  if (sticker.glyph case final glyph?) {
+    return Text(
+      glyph,
+      style: TextStyle(fontSize: size * 5 / 6, height: 1),
+      textScaler: TextScaler.noScaling,
+    );
+  }
+  return SizedBox(
+    width: size,
+    child: Text(
+      sticker.label,
+      style: RefractionTheme.of(context).data.resolvedTypography.caption,
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
+}
+
 /// The single seam for making emoji glyphs uniform across platforms.
 ///
 /// Native emoji glyphs are NOT uniform across OSes/versions, and the library
@@ -115,8 +171,11 @@ class EmojiSticker {
 /// in a uniform set (Noto / Fluent / Twemoji / Lottie) later by passing a
 /// custom [EmojiRenderer] to [RefractionEmojiPicker] — with zero changes to
 /// the dataset or the picker itself.
-typedef EmojiRenderer =
-    Widget Function(BuildContext context, EmojiEntry entry, double size);
+typedef EmojiRenderer = Widget Function(
+  BuildContext context,
+  EmojiEntry entry,
+  double size,
+);
 
 /// The baseline [EmojiRenderer]: renders the native glyph as text.
 Widget defaultEmojiRenderer(

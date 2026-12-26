@@ -7,6 +7,7 @@ import {
   Form,
   FormControl,
   FormDescription,
+  FormError,
   FormField,
   FormItem,
   FormLabel,
@@ -501,5 +502,41 @@ describe('react-form: FormMessage children fallback', () => {
     const p = container.querySelector('p')
     expect(p).not.toBeNull()
     expect(p!.textContent).toBe('Inline note')
+  })
+})
+
+describe('FormError', () => {
+  it('comes with the answer of the server, and goes with the next attempt', async () => {
+    const answers = ['That address is taken.', undefined]
+    function SignUp() {
+      const form = useForm<{ email: string }>({ defaultValues: { email: 'ada@example.com' } })
+      return (
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit(() => {
+              const message = answers.shift()
+              if (message) form.setError('root.server', { type: '409', message })
+            })}
+          >
+            <FormError />
+            <button type="submit">Sign up</button>
+          </form>
+        </Form>
+      )
+    }
+    render(<SignUp />)
+    const submit = async () => {
+      await act(async () => {
+        container.querySelector('button')!.click()
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    await submit()
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('That address is taken.')
+    await submit()
+    expect(container.querySelector('[role="alert"]')).toBeNull()
   })
 })

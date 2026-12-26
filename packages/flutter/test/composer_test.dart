@@ -72,7 +72,7 @@ void main() {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(buildApp(RefractionComposer(onSubmit: (_) {})));
     final node = tester.getSemantics(find.byType(TextField));
-    expect(node, containsSemantics(isTextField: true));
+    expect(node, isSemantics(isTextField: true));
     expect(node.label, contains('Message input'));
     expect(node.label, isNot(equals('Message')));
     expect(find.text('Message'), findsOneWidget, reason: 'placeholder shown');
@@ -135,7 +135,7 @@ void main() {
     await focusField(tester);
     await tester.enterText(find.byType(TextField), 'tap send');
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pump();
     expect(submissions.single.plainText, 'tap send');
     final field = tester.widget<TextField>(find.byType(TextField));
@@ -231,10 +231,12 @@ void main() {
     final h1 = await heightAfter('one');
     final h2 = await heightAfter('one\ntwo');
     final h5 = await heightAfter('one\ntwo\nthree\nfour\nfive');
-    final h7 = await heightAfter('1\n2\n3\n4\n5\n6\n7');
+    final h6 = await heightAfter('1\n2\n3\n4\n5\n6');
+    final h8 = await heightAfter('1\n2\n3\n4\n5\n6\n7\n8');
     expect(h2, greaterThan(h1));
     expect(h5, greaterThan(h2));
-    expect(h7, h5, reason: 'frozen at the maxLines ceiling');
+    expect(h6, greaterThan(h5));
+    expect(h8, h6, reason: 'frozen at the maxLines ceiling');
 
     // Large paste snaps: a single pump already shows the final height.
     await tester.enterText(find.byType(TextField), '');
@@ -318,7 +320,8 @@ void main() {
       await tester.pumpAndSettle();
       final fieldBottom = tester.getBottomLeft(find.byType(TextField)).dy;
       return [
-        fieldBottom - tester.getCenter(find.byIcon(Icons.send_rounded)).dy,
+        fieldBottom -
+            tester.getCenter(find.byIcon(Icons.arrow_upward_rounded)).dy,
         fieldBottom - tester.getCenter(find.byIcon(Icons.attach_file)).dy,
       ];
     }
@@ -503,7 +506,7 @@ void main() {
     await tester.pump();
     final sendButton = tester.widget<IconButton>(
       find.ancestor(
-        of: find.byIcon(Icons.send_rounded),
+        of: find.byIcon(Icons.arrow_upward_rounded),
         matching: find.byType(IconButton),
       ),
     );
@@ -553,14 +556,14 @@ void main() {
 
     // Attachments-only send.
     expect(controller.state.canSend, isTrue);
-    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pump();
     expect(submissions.single.plainText, '');
     expect(submissions.single.attachments.single.name, 'notes.txt');
   });
 
-  testWidgets('J15 RTL: leading slot mirrors to the visual right; the send '
-      'glyph mirrors, the paperclip does not', (tester) async {
+  testWidgets('J15 RTL: leading slot mirrors to the visual right; an arrow up '
+      'and a paperclip are the same in every direction', (tester) async {
     await tester.pumpWidget(
       buildApp(
         RefractionComposer(onSubmit: (_) {}, onAttachRequested: () {}),
@@ -568,30 +571,22 @@ void main() {
       ),
     );
     final attachX = tester.getCenter(find.byIcon(Icons.attach_file)).dx;
-    final sendX = tester.getCenter(find.byIcon(Icons.send_rounded)).dx;
+    final sendX = tester.getCenter(find.byIcon(Icons.arrow_upward_rounded)).dx;
     expect(
       attachX,
       greaterThan(sendX),
       reason: 'leading slot relocates to the visual right under RTL',
     );
 
-    expect(Icons.send_rounded.matchTextDirection, isTrue);
-    expect(Icons.attach_file.matchTextDirection, isFalse);
-    expect(
-      find.descendant(
-        of: find.byIcon(Icons.send_rounded),
-        matching: find.byType(Transform),
-      ),
-      findsOneWidget,
-      reason: 'send glyph flipped via matchTextDirection',
-    );
-    expect(
-      find.descendant(
-        of: find.byIcon(Icons.attach_file),
-        matching: find.byType(Transform),
-      ),
-      findsNothing,
-    );
+    for (final icon in [Icons.arrow_upward_rounded, Icons.attach_file]) {
+      expect(
+        find.descendant(
+          of: find.byIcon(icon),
+          matching: find.byType(Transform),
+        ),
+        findsNothing,
+      );
+    }
   });
 
   testWidgets('J16 reduced motion: the grow animation is dropped entirely '
@@ -709,16 +704,16 @@ void main() {
     final active = tester.getSemantics(
       find.bySemanticsLabel('Jordan Lee, mention'),
     );
-    expect(active, containsSemantics(isSelected: true, isButton: true));
+    expect(active, isSemantics(isSelected: true, isButton: true));
     final other = tester.getSemantics(
       find.bySemanticsLabel('Alex Kim, mention'),
     );
-    expect(other, containsSemantics(isSelected: false));
+    expect(other, isSemantics(isSelected: false));
 
     final panel = tester.getSemantics(
       find.bySemanticsLabel('Suggestions, 3 suggestions'),
     );
-    expect(panel, containsSemantics(isLiveRegion: true));
+    expect(panel, isSemantics(isLiveRegion: true));
     handle.dispose();
   });
 
@@ -774,7 +769,7 @@ void main() {
     );
     expect(find.text('restored draft'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pump();
     expect(submissions.single.plainText, 'restored draft');
     expect(store.read('c1'), isNull, reason: 'draft cleared after send');
@@ -892,9 +887,15 @@ void main() {
       'abcdefgh👨‍👩‍👧‍👦x',
       reason: '10 graphemes, ZWJ family kept whole',
     );
-    expect(find.text('Pasted text was trimmed to fit'), findsOneWidget);
+    expect(
+      find.text('Pasted text was trimmed to fit the length limit'),
+      findsOneWidget,
+    );
     await tester.pump(const Duration(seconds: 5));
-    expect(find.text('Pasted text was trimmed to fit'), findsNothing);
+    expect(
+      find.text('Pasted text was trimmed to fit the length limit'),
+      findsNothing,
+    );
   });
 
   // -- #432 Gap 2: external FocusNode -------------------------------------

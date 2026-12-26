@@ -5,7 +5,7 @@ import { LanguageSelector, type LanguageOption } from '@refraction-ui/react-lang
 import { OpenList } from './open-list'
 
 interface LanguageSelectorExamplesProps {
-  section: 'basic' | 'multiple' | 'open'
+  section: 'basic' | 'multiple' | 'states' | 'open'
 }
 
 const frame = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8'
@@ -85,9 +85,29 @@ function Spoken() {
   )
 }
 
+/** Every size, disabled, and with a choice missing. */
+function States() {
+  const error = useId()
+  return (
+    <div className={`${frame} flex flex-wrap items-start gap-4`}>
+      {(['sm', 'default', 'lg'] as const).map((size) => (
+        <LanguageSelector key={size} size={size} defaultValue="en" options={languages} />
+      ))}
+      <LanguageSelector disabled defaultValue="en" options={languages} />
+      <div className="space-y-1.5">
+        <LanguageSelector aria-invalid aria-describedby={error} options={languages} />
+        <p id={error} className="text-xs text-destructive-text">
+          Choose a language to go on.
+        </p>
+      </div>
+    </div>
+  )
+}
+
 export function LanguageSelectorExamples({ section }: LanguageSelectorExamplesProps) {
   if (section === 'basic') return <Page />
   if (section === 'multiple') return <Spoken />
+  if (section === 'states') return <States />
   return (
     // The open list is drawn in place, to be seen without a press.
     <div className={`${frame} grid gap-6 sm:grid-cols-2`}>

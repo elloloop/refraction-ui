@@ -2,10 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
+
 import '../internal/focus_ring.dart';
 import '../internal/label_tooltip.dart';
 import '../internal/nav_look.dart';
+import '../internal/pressable.dart';
 import '../internal/rail_scope.dart';
+import '../internal/theme_measures.dart';
 import '../internal/within_path.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -31,15 +34,30 @@ class SidebarItem {
   /// the [label]. Without one a collapsed sidebar shows the first letter.
   final Widget? icon;
 
+  /// The items below this one. One level is drawn, behind a button that shows
+  /// and hides it. They show by themselves while the page is one of them. A
+  /// collapsed sidebar has no room for them, and the item stands for them.
+  final List<SidebarItem> children;
+
+  /// Who sees the item: a person with one of these roles, see
+  /// [RefractionSidebar.userRoles]. An item without roles is for everybody.
+  final List<String> roles;
+
   /// Creates an immutable description of a sidebar item.
-  const SidebarItem({required this.label, required this.href, this.icon});
+  const SidebarItem({
+    required this.label,
+    required this.href,
+    this.icon,
+    this.children = const [],
+    this.roles = const [],
+  });
 }
 
 /// A logical grouping of [SidebarItem]s with an optional heading.
 ///
-/// Sections render their [title] above the items in the theme's kicker text and
-/// [RefractionColors.mutedForeground]. When the parent [RefractionSidebar] is
-/// collapsed, the title is hidden but the items remain visible.
+/// Sections render their [title] above the items in capitals. When the parent
+/// [RefractionSidebar] is collapsed, the title is hidden but the items remain
+/// visible. A section without an item that the person may see is left out.
 class SidebarSection {
   /// Optional uppercase title rendered above the section's items.
   final String? title;
@@ -74,13 +92,13 @@ class RefractionSidebarStyle
   /// The room between two sections.
   final double? sectionSpacing;
 
-  /// The title of a section, on top of the theme's kicker.
+  /// The title of a section, on top of the theme's small text.
   final TextStyle? titleStyle;
 
   /// The room between two items.
   final double? itemSpacing;
 
-  /// The least height of an item.
+  /// The least height of an item. A finger gets 44 or more.
   final double? itemHeight;
 
   /// The room around the content of an item. The titles start on the same line.
@@ -88,6 +106,9 @@ class RefractionSidebarStyle
 
   /// The room between the icon and the label.
   final double? gap;
+
+  /// The size of an icon that has none of its own.
+  final double? iconSize;
 
   /// Creates a style. Everything is optional.
   const RefractionSidebarStyle({
@@ -102,6 +123,7 @@ class RefractionSidebarStyle
     this.itemHeight,
     this.itemPadding,
     this.gap,
+    this.iconSize,
   });
 
   @override
@@ -119,6 +141,7 @@ class RefractionSidebarStyle
       itemHeight: itemHeight ?? other.itemHeight,
       itemPadding: itemPadding ?? other.itemPadding,
       gap: gap ?? other.gap,
+      iconSize: iconSize ?? other.iconSize,
     );
   }
 }
@@ -177,10 +200,17 @@ class RefractionSidebar extends StatelessWidget {
   /// the entries are inert.
   final ValueChanged<String>? onNavigate;
 
-  /// Width in logical pixels when expanded. Defaults to `280`.
+  /// The roles of the person, for [SidebarItem.roles].
+  final List<String> userRoles;
+
+  /// What a screen reader calls the sidebar.
+  final String semanticLabel;
+
+  /// Width in logical pixels when expanded. Defaults to `256`.
   final double width;
 
-  /// Width in logical pixels when [collapsed] is `true`. Defaults to `72`.
+  /// Width in logical pixels when [collapsed] is `true`. Defaults to
+  /// `64`.
   final double collapsedWidth;
 
   /// The look of this one sidebar. What it leaves out comes from the
@@ -194,27 +224,74 @@ class RefractionSidebar extends StatelessWidget {
     this.currentPath,
     this.collapsed = false,
     this.onNavigate,
-    this.width = 280.0,
-    this.collapsedWidth = 72.0,
+    this.userRoles = const [],
+    this.semanticLabel = 'Sidebar',
+    this.width = 256.0,
+    this.collapsedWidth = 64.0,
     this.style,
   });
+
+  bool _isVisible(SidebarItem item) =>
+      item.roles.isEmpty || item.roles.any(userRoles.contains);
 
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
+    final colors = theme.colors;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    final look = NavLook.of(context, style?.entry);
-    final line = style?.borderWidth ?? math.max(1.0, theme.borderWidth);
+    final byFinger = switch (Theme.of(context).platform) {
+      TargetPlatform.android || TargetPlatform.iOS => true,
+      _ => false,
+    };
+    final itemHeight = style?.itemHeight ?? theme.rowHeight;
+    final look = _SidebarLook(
+      // A sidebar may have a fill of its own, so what lies on it at rest and
+      // under the pointer is made of the text colour, and not of the page's
+      // muted ones.
+      nav: NavLook.of(
+        context,
+        own: style?.entry,
+        iconSize: style?.iconSize,
+        surface: RefractionNavStyle(
+          foreground: colors.sidebarForeground.withValues(alpha: 0.7),
+          hoverForeground: colors.sidebarForeground,
+          hoverBackground: colors.sidebarForeground.withValues(alpha: 0.05),
+          pressedBackground: colors.sidebarForeground.withValues(alpha: 0.1),
+          selectedBackground: colors.sidebarAccent,
+          selectedForeground: colors.sidebarAccentForeground,
+          focusRingColor: colors.sidebarRing,
+        ),
+      ),
+      style: style,
+      inset:
+          (style?.itemPadding ??
+                  EdgeInsets.symmetric(
+                    horizontal: theme.spacingMd,
+                    vertical: theme.spacingXs * 1.5,
+                  ))
+              .resolve(Directionality.of(context)),
+      itemHeight: byFinger
+          ? math.max(theme.controlHeightLg, itemHeight)
+          : itemHeight,
+      lineWidth: style?.borderWidth ?? theme.lineWidth,
+      lineColor: style?.borderColor ?? colors.sidebarBorder,
+      collapsed: collapsed || RailScope.of(context),
+    );
+    final line = look.lineWidth;
     final ltr = Directionality.of(context) == TextDirection.ltr;
-    final collapsed = this.collapsed || RailScope.of(context);
+    final shown = [
+      for (final section in sections)
+        if (section.items.any(_isVisible)) section,
+    ];
 
     return Semantics(
       container: true,
       explicitChildNodes: true,
+      label: semanticLabel,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final full = constraints.constrainWidth(
-            collapsed ? collapsedWidth : width,
+            look.collapsed ? collapsedWidth : width,
           );
           final endless = !constraints.hasBoundedHeight;
           return AnimatedContainer(
@@ -222,14 +299,11 @@ class RefractionSidebar extends StatelessWidget {
             curve: theme.motionCurve,
             width: full,
             decoration: BoxDecoration(
-              color: style?.background ?? theme.colors.card,
+              color: style?.background ?? colors.sidebarBackground,
               border: line == 0
                   ? null
                   : BorderDirectional(
-                      end: BorderSide(
-                        color: style?.borderColor ?? theme.colors.border,
-                        width: line,
-                      ),
+                      end: BorderSide(color: look.lineColor, width: line),
                     ),
             ),
             // The items have the room of the final width from the start, so
@@ -250,20 +324,14 @@ class RefractionSidebar extends StatelessWidget {
                         ? const NeverScrollableScrollPhysics()
                         : null,
                     padding: style?.padding ?? EdgeInsets.all(theme.spacingMd),
-                    itemCount: sections.length,
+                    itemCount: shown.length,
                     itemBuilder: (context, index) => Padding(
                       padding: EdgeInsets.only(
                         top: index == 0
                             ? 0
                             : style?.sectionSpacing ?? theme.spacingXl,
                       ),
-                      child: _section(
-                        context,
-                        sections[index],
-                        look,
-                        style,
-                        collapsed: collapsed,
-                      ),
+                      child: _section(context, shown[index], look),
                     ),
                   ),
                 ),
@@ -278,80 +346,306 @@ class RefractionSidebar extends StatelessWidget {
   Widget _section(
     BuildContext context,
     SidebarSection section,
-    NavLook look,
-    RefractionSidebarStyle? style, {
-    required bool collapsed,
-  }) {
+    _SidebarLook look,
+  ) {
     final theme = context.refractionTheme;
-    final inset =
-        (style?.itemPadding ??
-                EdgeInsets.symmetric(
-                  horizontal: theme.spacingMd,
-                  vertical: theme.spacingSm,
-                ))
-            .resolve(Directionality.of(context));
+    final caption = theme.resolvedTypography.caption;
     final title = section.title;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: style?.itemSpacing ?? theme.spacingXs / 2,
       children: [
-        if (title != null && !collapsed)
+        if (title != null && !look.collapsed)
           Padding(
             padding: EdgeInsets.fromLTRB(
-              inset.left,
+              look.inset.left,
               theme.spacingXs,
-              inset.right,
-              theme.spacingXs,
+              look.inset.right,
+              theme.spacingSm,
             ),
             child: Semantics(
               header: true,
               child: Text(
                 title.toUpperCase(),
                 semanticsLabel: title,
-                style: theme.resolvedTypography.kicker
-                    .copyWith(color: theme.colors.mutedForeground)
-                    .merge(style?.titleStyle),
+                style: caption
+                    .copyWith(
+                      fontWeight: FontWeight.w600,
+                      height: 4 / 3,
+                      letterSpacing: (caption.fontSize ?? 12) * 0.05,
+                      color: theme.colors.sidebarForeground.withValues(
+                        alpha: 0.7,
+                      ),
+                    )
+                    .merge(look.style?.titleStyle),
               ),
             ),
           ),
-        for (final item in section.items)
-          _item(context, item, look, style, theme, inset, collapsed: collapsed),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: look.spacingIn(theme),
+          children: [
+            for (final item in section.items)
+              if (_isVisible(item))
+                _SidebarEntry(
+                  key: ValueKey(item.href),
+                  item: item,
+                  children: item.children.where(_isVisible).toList(),
+                  currentPath: currentPath,
+                  onNavigate: onNavigate,
+                  look: look,
+                ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// What the entries of one sidebar are drawn with.
+class _SidebarLook {
+  final NavLook nav;
+  final RefractionSidebarStyle? style;
+
+  /// The room around the content of an entry.
+  final EdgeInsets inset;
+
+  /// The least height of an entry, for the pointer in use.
+  final double itemHeight;
+
+  final double lineWidth;
+  final Color lineColor;
+  final bool collapsed;
+
+  const _SidebarLook({
+    required this.nav,
+    required this.style,
+    required this.inset,
+    required this.itemHeight,
+    required this.lineWidth,
+    required this.lineColor,
+    required this.collapsed,
+  });
+
+  double spacingIn(RefractionThemeData theme) =>
+      style?.itemSpacing ?? theme.spacingXs / 2;
+}
+
+/// One entry, and the entries below it behind a button.
+class _SidebarEntry extends StatefulWidget {
+  final SidebarItem item;
+
+  /// Those of its children that the person may see.
+  final List<SidebarItem> children;
+  final String? currentPath;
+  final ValueChanged<String>? onNavigate;
+  final _SidebarLook look;
+
+  const _SidebarEntry({
+    super.key,
+    required this.item,
+    required this.children,
+    required this.currentPath,
+    required this.onNavigate,
+    required this.look,
+  });
+
+  @override
+  State<_SidebarEntry> createState() => _SidebarEntryState();
+}
+
+class _SidebarEntryState extends State<_SidebarEntry>
+    with AutomaticKeepAliveClientMixin {
+  late bool _open = _isWithin(widget);
+
+  /// A list forgets what is far out of sight, and with it what is open.
+  @override
+  bool get wantKeepAlive => widget.children.isNotEmpty;
+
+  /// The child that the page is, or lies under: the closest, if there are more.
+  static SidebarItem? _currentChild(_SidebarEntry widget) {
+    SidebarItem? closest;
+    for (final child in widget.children) {
+      if (isWithinPath(widget.currentPath, child.href) &&
+          (closest == null || child.href.length > closest.href.length)) {
+        closest = child;
+      }
+    }
+    return closest;
+  }
+
+  static bool _isWithin(_SidebarEntry widget) =>
+      isWithinPath(widget.currentPath, widget.item.href) ||
+      _currentChild(widget) != null;
+
+  @override
+  void didUpdateWidget(_SidebarEntry oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The children show while the page is among them, until the reader hides
+    // them.
+    if (_isWithin(widget) && !_isWithin(oldWidget)) _open = true;
+    updateKeepAlive();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final theme = context.refractionTheme;
+    final look = widget.look;
+    final nav = look.nav;
+    final within = _isWithin(widget);
+
+    // Icons only: the entry stands for its children too.
+    if (look.collapsed || widget.children.isEmpty) {
+      return _link(context, widget.item, selected: within);
+    }
+
+    final currentChild = _currentChild(widget);
+    final selected = within && currentChild == null;
+    final spacing = look.spacingIn(theme);
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: spacing,
+      children: [
+        Stack(
+          fit: StackFit.passthrough,
+          children: [
+            _link(
+              context,
+              widget.item,
+              selected: selected,
+              within: currentChild != null,
+              // The words end before the button.
+              inset: look.inset.copyWith(
+                left: ltr ? null : look.itemHeight,
+                right: ltr ? look.itemHeight : null,
+              ),
+            ),
+            PositionedDirectional(
+              top: 0,
+              bottom: 0,
+              end: 0,
+              width: look.itemHeight,
+              child: _toggle(context, selected: selected),
+            ),
+          ],
+        ),
+        if (_open)
+          // Along a line from the middle of the icon. The words of the children
+          // start where those of the entry do.
+          Container(
+            margin: EdgeInsetsDirectional.only(
+              start:
+                  (ltr ? look.inset.left : look.inset.right) + nav.iconSize / 2,
+            ),
+            padding: EdgeInsetsDirectional.only(
+              start: math.max(0, nav.iconSize / 2 - look.lineWidth),
+            ),
+            decoration: BoxDecoration(
+              border: look.lineWidth == 0
+                  ? null
+                  : BorderDirectional(
+                      start: BorderSide(
+                        color: look.lineColor,
+                        width: look.lineWidth,
+                      ),
+                    ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: spacing,
+              children: [
+                for (final child in widget.children)
+                  _link(
+                    context,
+                    child,
+                    selected: identical(child, currentChild),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }
 
-  Widget _item(
+  /// The button that shows and hides the children, on the end of the entry's
+  /// fill. On the fill of the current entry it has the colour of the words
+  /// there.
+  Widget _toggle(BuildContext context, {required bool selected}) {
+    final nav = widget.look.nav;
+    return Pressable(
+      onPressed: () => setState(() => _open = !_open),
+      builder: (context, hovered, focused) => Semantics(
+        label: widget.item.label,
+        expanded: _open,
+        child: AnimatedContainer(
+          duration: nav.durationIn(context),
+          curve: nav.theme.motionCurve,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: hovered && !selected
+                ? nav.hoverBackground
+                : nav.hoverBackground.withValues(alpha: 0),
+            borderRadius: nav.borderRadius,
+          ),
+          foregroundDecoration: focusRing(
+            shown: focused,
+            color: nav.ringColor,
+            width: nav.ringWidth,
+            borderRadius: nav.borderRadius,
+            gap: -nav.ringWidth,
+          ),
+          child: AnimatedRotation(
+            turns: _open ? 0.5 : 0,
+            duration: nav.durationIn(context),
+            curve: nav.theme.motionCurve,
+            child: Icon(
+              Icons.keyboard_arrow_down,
+              size: 16,
+              color: selected
+                  ? nav.selectedForeground
+                  : hovered
+                  ? nav.hoverForeground
+                  : nav.foreground,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _link(
     BuildContext context,
-    SidebarItem item,
-    NavLook look,
-    RefractionSidebarStyle? style,
-    RefractionThemeData theme,
-    EdgeInsets inset, {
-    required bool collapsed,
+    SidebarItem item, {
+    required bool selected,
+    bool within = false,
+    EdgeInsets? inset,
   }) {
+    final theme = context.refractionTheme;
+    final look = widget.look;
     final icon = item.icon;
+    final onNavigate = widget.onNavigate;
     return LabelTooltip(
       label: item.label,
-      enabled: collapsed,
+      enabled: look.collapsed,
       beside: true,
       child: NavEntry(
-        look: look,
+        look: look.nav,
         link: true,
-        selected: isWithinPath(currentPath, item.href),
+        selected: selected,
+        within: within,
         label: item.label,
-        onPressed: onNavigate == null ? null : () => onNavigate!(item.href),
-        builder: (context, text) {
+        onPressed: onNavigate == null ? null : () => onNavigate(item.href),
+        builder: (context, text, _) {
           final iconBox = icon == null
               ? null
               : SizedBox.square(
-                  dimension: look.iconSize,
+                  dimension: look.nav.iconSize,
                   child: Center(child: icon),
                 );
           return ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: style?.itemHeight ?? theme.controlHeightLg,
-            ),
-            child: collapsed
+            constraints: BoxConstraints(minHeight: look.itemHeight),
+            child: look.collapsed
                 ? Center(
                     heightFactor: 1,
                     child:
@@ -367,9 +661,9 @@ class RefractionSidebar extends StatelessWidget {
                         ),
                   )
                 : Padding(
-                    padding: inset,
+                    padding: inset ?? look.inset,
                     child: Row(
-                      spacing: style?.gap ?? theme.spacingMd,
+                      spacing: look.style?.gap ?? theme.spacingMd,
                       children: [
                         ?iconBox,
                         Expanded(child: Text(item.label, style: text)),

@@ -10,9 +10,9 @@ describe('SkipToContent (React SSR)', () => {
     expect(html).toContain('href="#main-content"')
   })
 
-  it('renders the default "Skip to content" label', () => {
+  it('renders the default "Skip to main content" label', () => {
     const html = renderToString(React.createElement(SkipToContent, {}))
-    expect(html).toContain('Skip to content')
+    expect(html).toContain('>Skip to main content</a>')
   })
 
   it('honors a custom targetId', () => {
@@ -22,10 +22,10 @@ describe('SkipToContent (React SSR)', () => {
 
   it('renders custom children instead of the default label', () => {
     const html = renderToString(
-      React.createElement(SkipToContent, {}, 'Skip to main'),
+      React.createElement(SkipToContent, {}, 'Skip to the news'),
     )
-    expect(html).toContain('Skip to main')
-    expect(html).not.toContain('Skip to content')
+    expect(html).toContain('Skip to the news')
+    expect(html).not.toContain('Skip to main content')
   })
 
   it('carries the skip-to-content data-slot', () => {

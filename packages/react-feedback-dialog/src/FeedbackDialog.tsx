@@ -5,11 +5,13 @@ import {
   feedbackButtonStyles,
   feedbackDialogButtonVariants,
   feedbackDialogCommentStyles,
+  feedbackDialogDescriptionStyles,
   feedbackDialogEmailStyles,
   feedbackDialogErrorStyles,
   feedbackDialogFieldsStyles,
   feedbackDialogFooterStyles,
   feedbackDialogHeaderStyles,
+  feedbackDialogOverlayStyles,
   feedbackDialogSuccessMessageStyles,
   feedbackDialogSuccessStyles,
   feedbackDialogTitleStyles,
@@ -19,11 +21,14 @@ import {
   type FeedbackDialogLabels,
   type FeedbackType,
 } from '@refraction-ui/feedback-dialog'
-import { cn, createFocusTrap } from '@refraction-ui/shared'
+import { cn, createFocusTrap, keepInVisibleArea, lockScroll } from '@refraction-ui/shared'
 
 /** Escape leaves the dialog, unless it only ends the composition of a character. */
 const onEscape = (leave: () => void) => (e: React.KeyboardEvent) => {
-  if (e.key === 'Escape' && !e.nativeEvent.isComposing) leave()
+  if (e.key !== 'Escape' || e.nativeEvent.isComposing || e.defaultPrevented) return
+  // Only the dialog closes, not what it stands in.
+  e.preventDefault()
+  leave()
 }
 
 // ---------------------------------------------------------------------------
@@ -40,6 +45,8 @@ export interface FeedbackDialogProps {
   type?: FeedbackType
   /** The words of the dialog, each one left out in English. */
   labels?: Partial<FeedbackDialogLabels>
+  /** Whether it shades the page and holds it still (default: true). `false` suits a form that stands in the page. */
+  withOverlay?: boolean
   className?: string
   children?: React.ReactNode
 }
@@ -51,6 +58,7 @@ export function FeedbackDialog({
   onSubmit,
   type = 'general',
   labels,
+  withOverlay = true,
   className,
   children,
 }: FeedbackDialogProps) {
@@ -130,12 +138,16 @@ export function FeedbackDialog({
       initialFocus: () => closeRef.current ?? commentRef.current,
     })
     trap.activate()
+    const unlock = withOverlay ? lockScroll() : undefined
+    const release = keepInVisibleArea(panelRef.current!)
     return () => {
+      release()
+      unlock?.()
       trap.deactivate()
       // A dialog that was open from the start took the focus from nothing.
       if (document.activeElement === document.body) triggerRef.current?.focus()
     }
-  }, [isShown])
+  }, [isShown, withOverlay])
 
   // The pressed button is disabled while the feedback is sent, and gone afterwards.
   React.useEffect(() => {
@@ -173,9 +185,9 @@ export function FeedbackDialog({
       })()
     : children
 
-  // Nothing describes the dialog, so it names no description.
-  const { 'aria-describedby': _describedBy, ...ariaProps } = api.ariaProps
+  const { 'aria-describedby': describedBy, ...ariaProps } = api.ariaProps
   const titleId = String(ariaProps['aria-labelledby'])
+  const descriptionId = String(describedBy)
 
   const close = () => {
     handleReset()
@@ -192,6 +204,7 @@ export function FeedbackDialog({
     return (
       <>
         {trigger}
+        {withOverlay ? <div aria-hidden="true" className={feedbackDialogOverlayStyles} onClick={close} /> : null}
         <div
           ref={panelRef}
           tabIndex={-1}
@@ -233,12 +246,15 @@ export function FeedbackDialog({
   return (
     <>
       {trigger}
+      {/* As in the thanks: the shade, then the panel, which is one element in both and keeps the focus. */}
+      {isOpen && withOverlay ? <div aria-hidden="true" className={feedbackDialogOverlayStyles} onClick={leave} /> : null}
       {isOpen ? (
         <div
           ref={panelRef}
           tabIndex={-1}
           className={cn(feedbackDialogVariants({ type }), className)}
           {...ariaProps}
+          aria-describedby={words.description ? descriptionId : undefined}
           data-state="open"
           onKeyDown={onEscape(leave)}
         >
@@ -246,6 +262,11 @@ export function FeedbackDialog({
             <h2 id={titleId} className={feedbackDialogTitleStyles}>
               {words.title}
             </h2>
+            {words.description && (
+              <p id={descriptionId} className={feedbackDialogDescriptionStyles}>
+                {words.description}
+              </p>
+            )}
           </div>
           <div className={feedbackDialogFieldsStyles}>
             <textarea

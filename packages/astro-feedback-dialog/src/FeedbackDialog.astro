@@ -4,11 +4,13 @@ import {
   FEEDBACK_DIALOG_DEFAULT_LABELS,
   feedbackDialogButtonVariants,
   feedbackDialogCommentStyles,
+  feedbackDialogDescriptionStyles,
   feedbackDialogEmailStyles,
   feedbackDialogErrorStyles,
   feedbackDialogFieldsStyles,
   feedbackDialogFooterStyles,
   feedbackDialogHeaderStyles,
+  feedbackDialogOverlayStyles,
   feedbackDialogSuccessMessageStyles,
   feedbackDialogSuccessStyles,
   feedbackDialogTitleStyles,
@@ -24,12 +26,15 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   type?: FeedbackType
   /** The words of the dialog, each one left out in English. */
   labels?: Partial<FeedbackDialogLabels>
+  /** Whether it shades the page and holds it still (default: true). `false` suits a form that stands in the page. */
+  withOverlay?: boolean
 }
 
 const {
   open = false,
   type = 'general',
   labels,
+  withOverlay = true,
   class: className,
   ...props
 } = Astro.props
@@ -37,9 +42,11 @@ const {
 const words = { ...FEEDBACK_DIALOG_DEFAULT_LABELS, ...labels }
 const api = createFeedbackDialog({ open, type })
 const titleId = api.ariaProps['aria-labelledby'] as string
+const descriptionId = api.ariaProps['aria-describedby'] as string
 ---
 
 {Astro.slots.has('default') && <div data-rfr-feedback-trigger class="contents"><slot /></div>}
+{withOverlay && <div data-rfr-feedback-overlay aria-hidden="true" class={feedbackDialogOverlayStyles} hidden={!open}></div>}
 <div
   class={cn(feedbackDialogVariants({ type }), className)}
   data-state={open ? 'open' : 'closed'}
@@ -49,6 +56,7 @@ const titleId = api.ariaProps['aria-labelledby'] as string
     role: api.ariaProps.role,
     'aria-modal': api.ariaProps['aria-modal'] as any,
     'aria-labelledby': titleId,
+    'aria-describedby': words.description ? descriptionId : undefined,
     id: api.ariaProps.id as string,
     hidden: !open,
     tabindex: '-1',
@@ -59,6 +67,7 @@ const titleId = api.ariaProps['aria-labelledby'] as string
   <div data-rfr-feedback-form class="contents">
     <div class={feedbackDialogHeaderStyles}>
       <h2 id={titleId} class={feedbackDialogTitleStyles}>{words.title}</h2>
+      {words.description && <p id={descriptionId} class={feedbackDialogDescriptionStyles}>{words.description}</p>}
     </div>
 
     <div class={feedbackDialogFieldsStyles}>
@@ -136,7 +145,7 @@ const titleId = api.ariaProps['aria-labelledby'] as string
 </div>
 
 <script>
-  import { createFocusTrap } from '@refraction-ui/shared'
+  import { createFocusTrap, keepInVisibleArea, lockScroll } from '@refraction-ui/shared'
 
   function initFeedbackDialogs() {
     document.querySelectorAll<HTMLElement>('[data-rfr-feedback-dialog]').forEach((root) => {
@@ -153,13 +162,32 @@ const titleId = api.ariaProps['aria-labelledby'] as string
       const submit = find<HTMLButtonElement>('submit')
       const submitLabel = submit.textContent
       const close = find('close')
-      const before = root.previousElementSibling
+      // The dialog is written as three parts in a row: what opens it, the shade and the panel.
+      const sibling = root.previousElementSibling as HTMLElement | null
+      const overlay = sibling?.matches('[data-rfr-feedback-overlay]') ? sibling : null
+      const before = overlay ? overlay.previousElementSibling : sibling
       const trigger = before?.matches('[data-rfr-feedback-trigger]') ? before : null
       const focusTrigger = () => trigger?.querySelector<HTMLElement>('button, a[href], [tabindex]')?.focus()
       const trap = createFocusTrap({
         container: root,
         initialFocus: () => (root.dataset.state === 'submitted' ? close : comment),
       })
+
+      let releasePage: (() => void) | undefined
+      function hold() {
+        trap.activate()
+        const unlock = overlay ? lockScroll() : undefined
+        const release = keepInVisibleArea(root)
+        releasePage = () => {
+          release()
+          unlock?.()
+        }
+      }
+      function letGo() {
+        releasePage?.()
+        releasePage = undefined
+        trap.deactivate()
+      }
 
       function setBusy(isBusy: boolean) {
         submit.textContent = isBusy ? submit.dataset.rfrFeedbackSubmitting! : submitLabel
@@ -170,6 +198,7 @@ const titleId = api.ariaProps['aria-labelledby'] as string
       function setView(state: 'closed' | 'open' | 'submitted') {
         root.dataset.state = state
         root.hidden = state === 'closed'
+        if (overlay) overlay.hidden = root.hidden
         form.hidden = state === 'submitted'
         success.hidden = state !== 'submitted'
       }
@@ -179,9 +208,9 @@ const titleId = api.ariaProps['aria-labelledby'] as string
         if (open) {
           // The focus comes back to here, and Safari gives a clicked button none.
           focusTrigger()
-          trap.activate()
+          hold()
         } else {
-          trap.deactivate()
+          letGo()
           // A dialog that was open from the start took the focus from nothing.
           if (document.activeElement === document.body || root.contains(document.activeElement)) focusTrigger()
         }
@@ -203,6 +232,7 @@ const titleId = api.ariaProps['aria-labelledby'] as string
       comment.addEventListener('input', () => setBusy(false))
       find('cancel').addEventListener('click', leave)
       close.addEventListener('click', leave)
+      overlay?.addEventListener('click', leave)
 
       submit.addEventListener('click', async () => {
         // Only a robot fills in the field that nobody sees.
@@ -230,7 +260,7 @@ const titleId = api.ariaProps['aria-labelledby'] as string
         const wasLeft = root.dataset.state === 'closed'
         setView('submitted')
         // The pressed button is gone with its view, so the focus moves along.
-        if (wasLeft) trap.activate()
+        if (wasLeft) hold()
         else close.focus()
       })
 
@@ -241,9 +271,9 @@ const titleId = api.ariaProps['aria-labelledby'] as string
         leave()
       })
 
-      if (root.dataset.state === 'open') trap.activate()
+      if (root.dataset.state === 'open') hold()
       // The next page of a view transition is not held to a panel that is gone.
-      document.addEventListener('astro:before-swap', () => trap.deactivate(), { once: true })
+      document.addEventListener('astro:before-swap', letGo, { once: true })
     })
   }
 

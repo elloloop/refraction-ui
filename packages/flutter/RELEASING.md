@@ -16,6 +16,38 @@ git push origin refraction_ui-v0.1.1
 
 That's it. The workflow runs the analyzer + tests + dry-run before doing the actual publish, so a broken release fails fast.
 
+## `refraction_ui_clipboard`
+
+`packages/flutter_clipboard` is released in the same way, from its own version, changelog,
+tag and workflow (`.github/workflows/flutter-clipboard-publish.yml`):
+
+```sh
+git tag refraction_ui_clipboard-v0.1.1
+git push origin refraction_ui_clipboard-v0.1.1
+```
+
+When it needs something new in `refraction_ui`, raise its constraint and release
+`refraction_ui` first. In this repository a path override hides a version that is not on
+pub.dev yet; an app would find that it cannot be resolved.
+
+**The first version is published by hand**, as pub.dev lets a workflow publish only a package
+that exists:
+
+1. Release the `refraction_ui` it asks for (0.53.0).
+2. From a clean, up-to-date `main`, signed in as an uploader of `refraction_ui`:
+   ```sh
+   cd packages/flutter_clipboard
+   flutter pub get
+   dart pub publish --dry-run   # a hint about the overridden refraction_ui is expected
+   dart pub publish
+   ```
+3. On `pub.dev/packages/refraction_ui_clipboard/admin`, turn on "Publishing from GitHub
+   Actions" with repository `elloloop/refraction-ui`, tag pattern
+   `refraction_ui_clipboard-v{{version}}` and the required environment `pub.dev`. If
+   `refraction_ui` belongs to a publisher, transfer this package to it.
+4. In the GitHub Environment `pub.dev`, add `refraction_ui_clipboard-v*` to the tags that may
+   deploy.
+
 ## Prerequisites (one-time, already done)
 
 These are configured and don't need to be redone for routine releases. Listed here so a future maintainer rebuilding the trust chain knows what's connected to what.

@@ -300,6 +300,10 @@ describe('createLiveTranscript', () => {
     expect(ariaProps['aria-live']).toBe('polite')
   })
 
+  it('names the panel, which takes the focus', () => {
+    expect(createLiveTranscript().ariaProps['aria-label']).toBe('Live transcript')
+  })
+
   it('includes the component data attribute', () => {
     const { dataAttributes } = createLiveTranscript()
     expect(dataAttributes['data-component']).toBe('live-transcript')

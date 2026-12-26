@@ -47,4 +47,19 @@ export const pages = <DataTable columns={orderColumns} data={orders} selectable 
 /** One page is all there is, so it has no pages under it. */
 export const onePage = <DataTable columns={orderColumns} data={orders} pageSize={10} selectable loading />
 
+export const small = (
+  <DataTable
+    columns={orderColumns}
+    data={orders}
+    size="sm"
+    selectable
+    pageSize={3}
+    caption="Orders of this year"
+    filterLabel={({ id }) => `Search by ${id}`}
+    filterPlaceholder="Search…"
+  />
+)
+
+export const large = <DataTable columns={orderColumns} data={orders} size="lg" />
+
 export const loadingSelectable = <DataTable columns={orderColumns} data={[]} loading loadingRows={2} selectable pageSize={5} />

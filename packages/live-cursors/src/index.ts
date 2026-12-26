@@ -1,6 +1,7 @@
 export {
   createLiveCursors,
   assignCursorColor,
+  assignCursorColors,
   getCursorInk,
   getCursorLabelStyle,
   CURSOR_COLORS,

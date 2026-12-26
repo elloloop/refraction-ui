@@ -131,6 +131,42 @@ RefractionFileKind fileKind(String name, String? mimeType) {
   };
 }
 
+/// File types whose own name is not how people call them.
+const _typeNames = {
+  'image/*': 'Images',
+  'video/*': 'Videos',
+  'audio/*': 'Audio',
+  'text/*': 'Text',
+  'text/plain': 'TXT',
+  'image/svg+xml': 'SVG',
+  'audio/mpeg': 'MP3',
+  'video/quicktime': 'MOV',
+  'application/msword': 'DOC',
+  'application/vnd.ms-excel': 'XLS',
+  'application/vnd.ms-powerpoint': 'PPT',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+      'DOCX',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+      'PPTX',
+  'application/vnd.oasis.opendocument.text': 'ODT',
+  'application/vnd.oasis.opendocument.spreadsheet': 'ODS',
+  'application/vnd.oasis.opendocument.presentation': 'ODP',
+};
+
+/// The types a file input takes as people say them: `image/*,.pdf` is
+/// `Images, PDF`. A type it does not know stays as it is.
+String acceptText(String accept) {
+  final short = RegExp(r'^(?:\.|[a-z]+/)([a-z0-9]+)$', caseSensitive: false);
+  return {
+    for (final type in accept.split(',').map((type) => type.trim()))
+      if (type.isNotEmpty)
+        _typeNames[type.toLowerCase()] ??
+            short.firstMatch(type)?[1]!.toUpperCase() ??
+            type,
+  }.join(', ');
+}
+
 /// A size such as `2.4 MB`, in units of [base] bytes; nothing for a size that
 /// cannot be.
 String fileSizeText(int bytes, {int base = 1024}) {

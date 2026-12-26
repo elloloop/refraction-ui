@@ -34,7 +34,7 @@ describe('PaneHeader (SSR)', () => {
 
   it('honours the heading level', () => {
     expect(render({ headingLevel: 1 })).toMatch(/<h1[^>]*>Ana Ruiz<\/h1>/)
-    expect(render({ headingLevel: 3, onTitleTap: () => {} })).toMatch(/<h3[^>]*><button/)
+    expect(render({ headingLevel: 3, onTitleClick: () => {} })).toMatch(/<h3[^>]*><button/)
   })
 
   it('renders leading, avatar, subtitle and actions in reading order', () => {
@@ -57,7 +57,7 @@ describe('PaneHeader (SSR)', () => {
     expect(html).not.toContain('flex-none items-center gap-1')
   })
 
-  it('has no button when onTitleTap is absent', () => {
+  it('has no button when onTitleClick is absent', () => {
     const html = render({ subtitle: 'Online', avatar: <span>AR</span> })
     expect(html).not.toContain('<button')
     expect(html).toContain('data-interactive="false"')
@@ -68,8 +68,8 @@ describe('PaneHeader (SSR)', () => {
       id: 'chat',
       subtitle: 'Online',
       avatar: <span data-testid="avatar">AR</span>,
-      onTitleTap: () => {},
-      titleTapHint: 'Show contact details',
+      onTitleClick: () => {},
+      titleHint: 'Show contact details',
     })
     expect(html).toContain('data-interactive="true"')
     expect((html.match(/<button/g) ?? []).length).toBe(1)
@@ -90,7 +90,7 @@ describe('PaneHeader (SSR)', () => {
     const html = render({
       leading: <button type="button" aria-label="Back">‹</button>,
       actions: <button type="button" aria-label="More">⋯</button>,
-      onTitleTap: () => {},
+      onTitleClick: () => {},
     })
     const button = html.slice(html.indexOf('<h2'), html.indexOf('</h2>'))
     expect((button.match(/<button/g) ?? []).length).toBe(1)
@@ -105,7 +105,7 @@ describe('PaneHeader (SSR)', () => {
   })
 
   it('gives the tappable title block a focus-visible ring and 44px target', () => {
-    const html = render({ onTitleTap: () => {} })
+    const html = render({ onTitleClick: () => {} })
     expect(html).toContain('focus-visible:[outline:2px_solid_var(--rfr-pane-header-ring,hsl(var(--ring)))]')
     expect(html).toContain('min-h-11')
   })
@@ -113,7 +113,7 @@ describe('PaneHeader (SSR)', () => {
   it('truncates the title while the actions never shrink', () => {
     const html = render({ subtitle: 'Online', actions: <span>A</span> })
     expect(html).toMatch(/<h2[^>]*class="[^"]*truncate/)
-    expect(html).toContain('flex flex-none items-center gap-1')
+    expect(html).toContain('flex flex-none items-center gap-[var(--rfr-pane-header-actions-gap,0.25rem)]')
   })
 
   it('forwards className and arbitrary attributes', () => {

@@ -17,7 +17,7 @@ export const Everything = {
     <div className="space-y-4">
       {['bg-background', 'bg-card', 'bg-muted'].map((surface) => (
         <div key={surface} className={`flex flex-wrap items-center gap-6 border border-border p-5 ${surface}`}>
-          <Skeleton shape="circular" width={40} height={40} />
+          <Skeleton shape="circular" width={40} />
           <Skeleton shape="text" width={120} />
           <Skeleton shape="rounded" width={96} height={40} />
           <Skeleton shape="rectangular" width={96} height={40} />

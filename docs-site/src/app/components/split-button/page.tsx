@@ -75,7 +75,7 @@ const actionProps = [
     name: '...props',
     type: 'ButtonProps',
     description:
-      "Every Button prop (`onClick`, `loading`, `type`, `aria-*`, …) except `variant`, `size` and `asChild`, which come from the group. `ref` is forwarded to the `<button>`.",
+      "Every Button prop (`onClick`, `loading`, `loadingLabel`, `shortcut`, `type`, `aria-*`, …) except `variant`, `size` and `asChild`, which come from the group. `ref` is forwarded to the `<button>`.",
   },
 ]
 
@@ -84,7 +84,8 @@ const triggerProps = [
     name: 'label',
     type: 'string',
     default: "'More options'",
-    description: 'The caret\'s accessible name (`aria-label`). Say what the menu holds: "Microphone options".',
+    description:
+      'The caret\'s accessible name (`aria-label`), also shown as a tooltip while the menu is closed. Say what the menu holds: "Microphone options".',
   },
   {
     name: 'children',
@@ -272,7 +273,8 @@ export default function SplitButtonPage() {
             Two native <code className={code}>&lt;button type=&quot;button&quot;&gt;</code>{' '}
             elements in a <code className={code}>role=&quot;group&quot;</code>, each a Tab stop with
             its own name. The caret is named &quot;More options&quot; unless you pass{' '}
-            <code className={code}>label</code>; give the group an{' '}
+            <code className={code}>label</code>, and shows its name as a tooltip on hover and
+            focus; give the group an{' '}
             <code className={code}>aria-label</code> when the row has several.
           </li>
           <li>

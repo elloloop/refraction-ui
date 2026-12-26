@@ -64,7 +64,7 @@ const gifPickerProps = [
     name: 'tabs',
     type: "Array<'popular' | 'recent' | 'yours'>",
     default: "['popular', 'recent', 'yours']",
-    description: 'Which tabs to show, in order.',
+    description: 'Which tabs to show, in order. One alone is not shown as a tab.',
   },
   {
     name: 'defaultQuery',

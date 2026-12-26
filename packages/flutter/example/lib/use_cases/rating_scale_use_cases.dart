@@ -29,6 +29,19 @@ Widget customPointsRatingScale(BuildContext context) {
   );
 }
 
+@widgetbook.UseCase(name: 'Disabled', type: RefractionRatingScale)
+Widget disabledRatingScale(BuildContext context) {
+  return const Center(
+    child: RefractionRatingScale(
+      semanticLabel: 'How was your stay?',
+      initialValue: 4,
+      disabled: true,
+      minLabel: Text('Poor'),
+      maxLabel: Text('Excellent'),
+    ),
+  );
+}
+
 class _RatingScaleDemo extends StatefulWidget {
   final RefractionRatingScaleSize size;
   final Widget? minLabel;
@@ -58,7 +71,8 @@ class _RatingScaleDemoState extends State<_RatingScaleDemo> {
         minLabel: widget.minLabel,
         maxLabel: widget.maxLabel,
         points: widget.points,
-        onValueChange: (val) {
+        semanticLabel: 'How was your stay?',
+        onChanged: (val) {
           setState(() {
             _value = val;
           });

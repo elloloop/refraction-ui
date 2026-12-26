@@ -2,6 +2,7 @@ import * as React from 'react'
 import {
   createReactionTray,
   buildReactionTrayLayout,
+  countReactionTrayFit,
   getNextReactionTrayIndex,
   isReactionTrayNavigationKey,
   clampReactionTrayIndex,
@@ -63,6 +64,29 @@ function reducedMotionPreferred(): boolean {
     : false
 }
 
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect
+
+/**
+ * How many cells the place of `tray` has room for. The tray asks for the width
+ * of `columns` cells for a moment, and `max-width` says how much of it there is,
+ * also in a popover that is as wide as what it holds.
+ */
+function measureFit(tray: HTMLElement, columns: number): number {
+  const cell = tray.querySelector('button')?.offsetWidth ?? 0
+  const row = tray.firstElementChild
+  if (cell === 0 || row === null) return Number.POSITIVE_INFINITY
+  const px = (value: string) => Number.parseFloat(value) || 0
+  const gap = px(getComputedStyle(row).columnGap)
+  const look = getComputedStyle(tray)
+  const inside = px(look.paddingLeft) + px(look.paddingRight)
+  const edges = inside + px(look.borderLeftWidth) + px(look.borderRightWidth)
+  const { width } = tray.style
+  tray.style.width = `${edges + columns * (cell + gap) - gap}px`
+  const room = tray.clientWidth - inside
+  tray.style.width = width
+  return countReactionTrayFit(room, cell, gap)
+}
+
 function ToggleChevron({ expanded }: { expanded: boolean }) {
   return (
     <svg
@@ -88,7 +112,8 @@ function ToggleChevron({ expanded }: { expanded: boolean }) {
  * option's label) with roving tabindex and 2-D arrow / Home / End navigation.
  * The More/Fewer toggle (`aria-expanded`) sits at the end of the first row and
  * never moves, so focus stays on it while the overflow rows appear below.
- * Selecting pops the glyph briefly, except under `prefers-reduced-motion`.
+ * A narrow place has fewer reactions in a row. Selecting pops the glyph
+ * briefly, except under `prefers-reduced-motion`.
  */
 export const ReactionTray = React.forwardRef<HTMLDivElement, ReactionTrayProps>(
   function ReactionTray(
@@ -114,8 +139,12 @@ export const ReactionTray = React.forwardRef<HTMLDivElement, ReactionTrayProps>(
     const [poppingId, setPoppingId] = React.useState<string | null>(null)
     const cellRefs = React.useRef<(HTMLButtonElement | null)[]>([])
     const popTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+    const trayRef = React.useRef<HTMLDivElement | null>(null)
+    React.useImperativeHandle(ref, () => trayRef.current as HTMLDivElement, [])
+    const [fit, setFit] = React.useState(Number.POSITIVE_INFINITY)
 
-    const layout = buildReactionTrayLayout(options.length, inlineCount, expanded)
+    const { columns: wantedColumns } = buildReactionTrayLayout(options.length, inlineCount, expanded)
+    const layout = buildReactionTrayLayout(options.length, inlineCount, expanded, fit)
     const focusIndex = clampReactionTrayIndex(rovingIndex, layout.cells.length)
     const api = createReactionTray({ ariaLabel, expanded, hasOverflow: layout.hasOverflow })
 
@@ -128,6 +157,21 @@ export const ReactionTray = React.forwardRef<HTMLDivElement, ReactionTrayProps>(
       glyphSize === undefined ? undefined : { fontSize: glyphRem, width: glyphRem, height: glyphRem }
 
     React.useEffect(() => () => clearTimeout(popTimer.current), [])
+
+    useIsomorphicLayoutEffect(() => {
+      const tray = trayRef.current
+      if (!tray) return
+      const measure = () => setFit(measureFit(tray, wantedColumns))
+      measure()
+      if (typeof ResizeObserver === 'undefined' || !tray.parentElement) return
+      const observer = new ResizeObserver(measure)
+      observer.observe(tray.parentElement)
+      window.addEventListener('resize', measure)
+      return () => {
+        observer.disconnect()
+        window.removeEventListener('resize', measure)
+      }
+    }, [wantedColumns, cellSize])
 
     React.useEffect(() => {
       if (autofocus) cellRefs.current[focusIndex]?.focus()
@@ -155,6 +199,7 @@ export const ReactionTray = React.forwardRef<HTMLDivElement, ReactionTrayProps>(
         count: layout.cells.length,
         columns: layout.columns,
         ctrlKey: event.ctrlKey || event.metaKey,
+        direction: getComputedStyle(event.currentTarget).direction === 'rtl' ? 'rtl' : 'ltr',
       })
       if (next === index) return
       setRovingIndex(next)
@@ -179,6 +224,7 @@ export const ReactionTray = React.forwardRef<HTMLDivElement, ReactionTrayProps>(
             <button
               {...cellButtonProps(cell.index)}
               {...api.getToggleAriaProps({ moreLabel, fewerLabel })}
+              title={expanded ? fewerLabel : moreLabel}
               data-reaction-tray-toggle=""
               className={reactionTrayToggleClass}
               onClick={toggleExpanded}
@@ -217,7 +263,7 @@ export const ReactionTray = React.forwardRef<HTMLDivElement, ReactionTrayProps>(
 
     return (
       <div
-        ref={ref}
+        ref={trayRef}
         className={cn(reactionTrayClass, className)}
         {...props}
         {...api.ariaProps}

@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -131,6 +133,230 @@ void main() {
   testWidgets('a disabled list has no grip to drag', (tester) async {
     await tester.pumpWidget(buildTestApp(list(disabled: true)));
     expect(find.byType(ReorderableDragStartListener), findsNothing);
+  });
+
+  group('a grip', () {
+    /// A list that keeps the order it is told of.
+    Widget kept({
+      bool announces = true,
+      bool disabled = false,
+      String gripLabel = 'Reorder item',
+      String Function(int position, int count)? movedLabel,
+      RefractionSortableListStyle? style,
+      TextDirection direction = TextDirection.ltr,
+    }) {
+      var items = ['One', 'Two', 'Three'];
+      return buildTestApp(
+        Directionality(
+          textDirection: direction,
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(supportsAnnounce: announces),
+              child: StatefulBuilder(
+                builder: (context, setState) {
+                  Widget content(
+                    String item, {
+                    required int index,
+                    required Widget dragHandle,
+                  }) => Text(item);
+                  void keep(List<String> next) => setState(() => items = next);
+                  return movedLabel == null
+                      ? RefractionSortableList<String>(
+                          items: items,
+                          getKey: (item, _) => item,
+                          renderItem: content,
+                          onReorder: keep,
+                          disabled: disabled,
+                          gripLabel: gripLabel,
+                          style: style,
+                        )
+                      : RefractionSortableList<String>(
+                          items: items,
+                          getKey: (item, _) => item,
+                          renderItem: content,
+                          onReorder: keep,
+                          movedLabel: movedLabel,
+                        );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    List<String> order(WidgetTester tester) {
+      final items = ['One', 'Two', 'Three'];
+      double top(String item) => tester.getTopLeft(find.text(item)).dy;
+      return items..sort((a, b) => top(a).compareTo(top(b)));
+    }
+
+    /// The item whose row has the focus.
+    String? focused(WidgetTester tester) {
+      final focus = FocusManager.instance.primaryFocus!.rect;
+      return ['One', 'Two', 'Three']
+          .where(
+            (item) => tester
+                .getRect(find.text(item))
+                .overlaps(Rect.fromLTRB(0, focus.top, 800, focus.bottom)),
+          )
+          .firstOrNull;
+    }
+
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    List<String> said(WidgetTester tester) => [
+      for (final said in tester.takeAnnouncements()) said.message,
+    ];
+
+    testWidgets('moves its row with the keyboard, keeps the focus and says '
+        'the place', (tester) async {
+      await tester.pumpWidget(kept());
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focused(tester), 'One');
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(order(tester), ['Two', 'One', 'Three']);
+      expect(focused(tester), 'One');
+      expect(said(tester), ['Moved to 2 of 3']);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(order(tester), ['Two', 'Three', 'One']);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(order(tester), ['One', 'Two', 'Three']);
+      await press(tester, LogicalKeyboardKey.end);
+      expect(order(tester), ['Two', 'Three', 'One']);
+      await press(tester, LogicalKeyboardKey.home);
+      expect(order(tester), ['One', 'Two', 'Three']);
+      expect(focused(tester), 'One');
+    });
+
+    testWidgets('stays at either end, with its focus', (tester) async {
+      await tester.pumpWidget(kept());
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await press(tester, LogicalKeyboardKey.home);
+      expect(order(tester), ['One', 'Two', 'Three']);
+      expect(focused(tester), 'One');
+      expect(said(tester), isEmpty);
+    });
+
+    testWidgets('is not reached in a disabled list', (tester) async {
+      await tester.pumpWidget(kept(disabled: true));
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(order(tester), ['One', 'Two', 'Three']);
+    });
+
+    testWidgets('has a name, with the text of its row', (tester) async {
+      await tester.pumpWidget(kept(gripLabel: 'Zeile verschieben'));
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel(RegExp('Zeile.*One', dotAll: true)),
+        ),
+        isSemantics(isButton: true, isEnabled: true, isFocusable: true),
+      );
+    });
+
+    testWidgets('says the place in other words, and in a live region where a '
+        'platform cannot be told', (tester) async {
+      await tester.pumpWidget(
+        kept(
+          announces: false,
+          movedLabel: (position, count) => 'Platz $position von $count',
+        ),
+      );
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(said(tester), isEmpty);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Platz 2 von 3')),
+        isSemantics(isLiveRegion: true),
+      );
+    });
+
+    testWidgets('is lit under the pointer, in the colours of the style', (
+      tester,
+    ) async {
+      const fill = Color(0xFF112233);
+      await tester.pumpWidget(
+        kept(
+          style: const RefractionSortableListStyle(gripHoverBackground: fill),
+        ),
+      );
+      Color? background() =>
+          (tester
+                      .widget<AnimatedContainer>(
+                        find.byType(AnimatedContainer).first,
+                      )
+                      .decoration!
+                  as BoxDecoration)
+              .color;
+      expect(background()!.a, 0);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(
+        tester.getCenter(find.byType(ReorderableDragStartListener).first),
+      );
+      await tester.pumpAndSettle();
+      expect(background(), fill);
+    });
+
+    testWidgets('stands with its icon on the padding of the row', (
+      tester,
+    ) async {
+      for (final direction in TextDirection.values) {
+        await tester.pumpWidget(
+          kept(
+            direction: direction,
+            style: const RefractionSortableListStyle(
+              padding: EdgeInsets.all(20),
+              gripGap: 10,
+              borderWidth: 0,
+            ),
+          ),
+        );
+        final grip = tester.getRect(
+          find.byType(ReorderableDragStartListener).first,
+        );
+        final text = tester.getRect(find.text('One'));
+        expect(grip.size, const Size.square(28));
+        if (direction == TextDirection.ltr) {
+          expect(grip.left + 6, 20);
+          expect(text.left, 20 + 16 + 10);
+        } else {
+          expect(grip.right - 6, 800 - 20);
+        }
+      }
+    });
+  });
+
+  testWidgets('a list has a name for a screen reader', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionSortableList<String>(
+          items: const ['One'],
+          getKey: (item, _) => item,
+          renderItem: (item, {required index, required dragHandle}) =>
+              Text(item),
+          semanticLabel: 'Steps',
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Steps'), findsOneWidget);
+  });
+
+  test('the old name of the room beside the grip still works', () {
+    // ignore: deprecated_member_use_from_same_package
+    const style = RefractionSortableListStyle(gap: 3);
+    expect(style.gripGap, 3);
+    // ignore: deprecated_member_use_from_same_package
+    expect(style.gap, 3);
+    expect(style.merge(const RefractionSortableListStyle()).gripGap, 3);
   });
 
   testWidgets('its own style wins over the theme\'s, and that over the '

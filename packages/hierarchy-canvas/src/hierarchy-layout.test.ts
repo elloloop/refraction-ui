@@ -35,6 +35,10 @@ describe('hierarchy layout', () => {
       expect(orientation === 'vertical' ? child.y > root.y : child.x > root.x).toBe(true);
     });
   }
+  it('says how far down each card is', () => {
+    const { levels } = hierarchyLayout(items, 'vertical');
+    expect(items.map(({ id }) => levels.get(id))).toEqual([1, 2, 2, 3, 3, 1]);
+  });
   it('rejects ambiguous IDs, missing parents and disconnected cycles', () => {
     expect(() => hierarchyLayout([{ id: 'a' }, { id: 'a' }], 'vertical')).toThrow('unique');
     expect(() => hierarchyLayout([{ id: 'a', parentId: 'missing' }], 'vertical')).toThrow(

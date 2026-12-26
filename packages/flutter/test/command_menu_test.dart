@@ -101,6 +101,32 @@ void main() {
       expect(settings, 1);
     });
 
+    testWidgets('the arrows go round the ends', (WidgetTester tester) async {
+      var settings = 0;
+      var profile = 0;
+      await tester.pumpWidget(
+        buildApp(
+          RefractionCommandMenu(
+            groups: groups(
+              onSettings: () => settings++,
+              onProfile: () => profile++,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(profile, 1);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(settings, 1);
+    });
+
     testWidgets('tapping an item invokes onSelected', (
       WidgetTester tester,
     ) async {

@@ -9,6 +9,7 @@ const meta = {
     minSizes: { control: 'number' },
     maxSizes: { control: 'number' },
     persistKey: { control: 'text' },
+    dividerLabel: { control: 'text' },
     default: { control: 'text' },
   },
 }

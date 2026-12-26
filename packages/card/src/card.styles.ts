@@ -103,6 +103,7 @@ export const cardContentVariants = cva({
   base: '[:where(&)]:px-[var(--rfr-card-padding,var(--card-padding,1.5rem))] [:where(&)]:pb-[var(--rfr-card-padding,var(--card-padding,1.5rem))] [:where(&:first-child)]:pt-[var(--rfr-card-padding,var(--card-padding,1.5rem))]',
 })
 
+// Buttons that do not fit side by side in a narrow card go on to the next line.
 export const cardFooterVariants = cva({
-  base: 'flex items-center gap-[var(--rfr-card-footer-gap,0.5rem)] [:where(&)]:px-[var(--rfr-card-padding,var(--card-padding,1.5rem))] [:where(&)]:pb-[var(--rfr-card-padding,var(--card-padding,1.5rem))] [:where(&:first-child)]:pt-[var(--rfr-card-padding,var(--card-padding,1.5rem))]',
+  base: 'flex [:where(&)]:flex-wrap items-center gap-[var(--rfr-card-footer-gap,0.5rem)] [:where(&)]:px-[var(--rfr-card-padding,var(--card-padding,1.5rem))] [:where(&)]:pb-[var(--rfr-card-padding,var(--card-padding,1.5rem))] [:where(&:first-child)]:pt-[var(--rfr-card-padding,var(--card-padding,1.5rem))]',
 })

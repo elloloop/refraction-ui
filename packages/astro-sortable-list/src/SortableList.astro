@@ -1,5 +1,6 @@
 ---
 import {
+  DEFAULT_SORTABLE_GRIP_LABEL,
   createSortableList,
   sortableListVariants,
   sortableListRowVariants,
@@ -21,11 +22,17 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   items: Item[]
   /** Nothing can be moved. */
   disabled?: boolean
+  /** The name of each grip, before the label of its row. Defaults to "Reorder item". */
+  gripLabel?: string
+  /** What a screen reader says once a row stands in its new place, with `{position}` and `{count}`. 1 is the top. */
+  movedLabel?: string
 }
 
 const {
   items,
   disabled = false,
+  gripLabel = DEFAULT_SORTABLE_GRIP_LABEL,
+  movedLabel,
   class: className,
   ...rest
 } = Astro.props
@@ -37,6 +44,7 @@ const listId = generateId('rfr-sortable-list')
 <div
   class={cn(sortableListVariants({ disabled: disabled ? 'true' : 'false' }), className)}
   data-rfr-sortable-list
+  data-rfr-sortable-moved={movedLabel}
   {...{ ...ariaProps, ...dataAttributes, 'data-disabled': disabled ? 'true' : undefined, ...rest }}
 >
   {
@@ -46,7 +54,7 @@ const listId = generateId('rfr-sortable-list')
           type="button"
           role="button"
           id={`${listId}-grip-${index}`}
-          aria-label="Reorder item"
+          aria-label={gripLabel}
           aria-labelledby={`${listId}-grip-${index} ${listId}-content-${index}`}
           tabindex="0"
           class={sortableListGripClass}
@@ -64,7 +72,14 @@ const listId = generateId('rfr-sortable-list')
 </div>
 
 <script>
-  import { getNextOrderIndex, sortableListRowVariants } from '@refraction-ui/sortable-list'
+  import { createLiveRegion } from '@refraction-ui/shared'
+  import {
+    followSortableTouch,
+    getNextOrderIndex,
+    isSortableMoveKey,
+    sortableListRowVariants,
+    sortableMovedLabel,
+  } from '@refraction-ui/sortable-list'
 
   function initSortableLists() {
     document.querySelectorAll<HTMLElement>('[data-rfr-sortable-list]').forEach((list) => {
@@ -75,6 +90,9 @@ const listId = generateId('rfr-sortable-list')
       const rows = () => Array.from(list.children) as HTMLElement[]
       const rowOf = (event: Event) => rows().find((row) => row.contains(event.target as Node))
       let dragged: HTMLElement | undefined
+      /** Where the dragged row stood at first. */
+      let start = 0
+      const region = createLiveRegion()
 
       function move(row: HTMLElement, to: number) {
         const from = rows().indexOf(row)
@@ -84,15 +102,50 @@ const listId = generateId('rfr-sortable-list')
         list.dispatchEvent(new CustomEvent('rfr-reorder', { detail: { ids }, bubbles: true }))
       }
 
+      function sayPlace(row: HTMLElement) {
+        const position = rows().indexOf(row) + 1
+        const count = rows().length
+        region.announce(
+          list.dataset.rfrSortableMoved?.replace('{position}', String(position)).replace('{count}', String(count)) ??
+            sortableMovedLabel(position, count),
+        )
+      }
+
       const show = (row: HTMLElement, dragging: 'true' | 'false') => {
         row.className = sortableListRowVariants({ dragging })
       }
+
+      function endDrag() {
+        const row = dragged
+        dragged = undefined
+        if (!row) return
+        show(row, 'false')
+        if (rows().indexOf(row) !== start) sayPlace(row)
+      }
+
+      list.addEventListener('pointerdown', (event) => {
+        const row = rowOf(event)
+        if (event.pointerType !== 'touch' || dragged || !row) return
+        if (!(event.target as Element).closest('button[draggable=true]')) return
+        dragged = row
+        start = rows().indexOf(row)
+        show(row, 'true')
+        followSortableTouch(event, {
+          rows,
+          index: () => rows().indexOf(row),
+          onMove: (to) => move(row, to),
+          onEnd: endDrag,
+        })
+      })
 
       list.addEventListener('dragstart', (event) => {
         const grip = (event.target as Element).closest('button[draggable=true]')
         const row = rowOf(event)
         if (!grip || !row || !event.dataTransfer) return
+        // A finger that drags already may still make the browser start its own.
+        if (dragged) return event.preventDefault()
         dragged = row
+        start = rows().indexOf(row)
         // The browser takes its picture of the row now. A frame later the row may
         // change into the place that is left behind.
         requestAnimationFrame(() => dragged === row && show(row, 'true'))
@@ -110,22 +163,21 @@ const listId = generateId('rfr-sortable-list')
       })
       for (const type of ['dragover', 'drop'] as const)
         list.addEventListener(type, (event) => dragged && event.preventDefault())
-      list.addEventListener('dragend', () => {
-        if (dragged) show(dragged, 'false')
-        dragged = undefined
-      })
+      list.addEventListener('dragend', endDrag)
 
       list.addEventListener('keydown', (event) => {
         const grip = (event.target as Element).closest<HTMLElement>('button[draggable=true]')
         const row = rowOf(event)
-        if (!grip || !row) return
+        if (!grip || !row || !isSortableMoveKey(event)) return
+        // At either end too: the page does not scroll from under the row.
+        event.preventDefault()
         const from = rows().indexOf(row)
         const to = getNextOrderIndex(from, event.key, rows().length)
         if (to === from) return
-        event.preventDefault()
         move(row, to)
         // A row that is put elsewhere loses the focus.
         grip.focus()
+        sayPlace(row)
       })
     })
   }

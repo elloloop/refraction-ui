@@ -32,6 +32,72 @@ for (const [slug, first, second] of [
     await expect(await panel(first)).toBeVisible()
   })
 
+drive('carousel', 'turns its pages', async ({ page, one, two }) => {
+  const button = (copy: typeof one, name: string) => copy.getByRole('button', { name, exact: true })
+  const shows = async (copy: typeof one, number: number, text: string) => {
+    await expect(button(copy, `Page ${number}`)).toHaveAttribute('aria-current', 'true')
+    await expect(copy.locator('[aria-current=true]')).toHaveCount(1)
+    await expect(copy.getByText(text)).toBeInViewport({ ratio: 0.9 })
+  }
+  await expect(button(one, 'Previous')).toHaveAttribute('aria-disabled', 'true')
+  await button(one, 'Next').click()
+  await shows(one, 2, 'Second')
+  await one.getByRole('group', { name: 'Page 2' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await shows(one, 3, 'Third')
+  await expect(button(one, 'Next')).toHaveAttribute('aria-disabled', 'true')
+  await button(one, 'Page 1').click()
+  await shows(one, 1, 'First')
+  await shows(two, 1, 'First')
+}, { example: 'slides' })
+
+drive('code-block', 'copies its code, and is ready again', async ({ one, two, heard }) => {
+  const button = (copy: typeof one, name: string) => copy.getByRole('button', { name, exact: true })
+  await button(one, 'Copy').click()
+  await expect(button(one, 'Copied')).toBeVisible()
+  await expect(button(two, 'Copy')).toBeVisible()
+  expect(await heard()).toEqual([['copied', 'const tags = [\'<b>\', "a" + 1] // two\nprint(tags)']])
+  await expect(button(one, 'Copy')).toBeVisible()
+}, {
+  example: 'withItsCode',
+  events: ['copied'],
+  before: (page) =>
+    page.addInitScript(() => {
+      const writeText = async (detail: string) => void document.dispatchEvent(new CustomEvent('copied', { detail }))
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText } })
+    }),
+})
+
+drive('log-viewer', 'hides a level, and copies what is shown', async ({ one, two, heard }) => {
+  const button = (copy: typeof one, name: string) => copy.getByRole('button', { name, exact: true })
+  await button(one, 'Debug').click()
+  await expect(button(one, 'Debug')).toHaveAttribute('aria-pressed', 'false')
+  await expect(one.getByText('Reading the timetable')).toBeHidden()
+  await expect(two.getByText('Reading the timetable')).toBeVisible()
+  await button(one, 'Error').press('Enter')
+  await button(one, 'Copy logs').click()
+  await expect(one.getByRole('status')).toHaveText('Logs copied to clipboard')
+  const [[, copied]] = (await heard()) as [[string, string]]
+  expect(copied.replace(/\d\d:\d\d:\d\d/g, 'TIME')).toBe(
+    '[TIME] [INFO] Ready\n  Data: {stops: 12, lines: [A, B]}\n[TIME] [WARNING] The server was slow to answer\n',
+  )
+  await expect(one.getByRole('status')).toBeEmpty()
+  await button(one, 'Info').click()
+  await button(one, 'Warn').click()
+  await expect(one.getByText('No logs to display')).toBeVisible()
+  await expect(button(one, 'Copy logs')).toBeDisabled()
+  await button(one, 'Error').click()
+  await expect(one.getByText('No answer')).toBeVisible()
+}, {
+  example: 'filtered',
+  events: ['copied'],
+  before: (page) =>
+    page.addInitScript(() => {
+      const writeText = async (detail: string) => void document.dispatchEvent(new CustomEvent('copied', { detail }))
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText } })
+    }),
+})
+
 drive('collapsible', 'opens and closes', async ({ page, one, two }) => {
   const trigger = one.getByRole('button', { name: 'Instructions' })
   await expect(one.getByText('Leave it with a neighbour.')).toBeHidden()
@@ -154,6 +220,9 @@ drive('file-tree', 'opens folders and moves with the arrow keys', async ({ page,
   await expect(item(one, 'total.ts')).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('ArrowLeft')
   await expect(item(one, 'checkout')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(item(one, 'checkout')).toHaveAttribute('aria-expanded', 'false')
+  await expect(item(one, 'checkout')).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('End')
   await expect(item(one, 'README.md')).toBeFocused()
   expect(await heard()).toEqual([
@@ -161,6 +230,8 @@ drive('file-tree', 'opens folders and moves with the arrow keys', async ({ page,
     ['rfr-file-tree-toggle', { id: 'checkout', expanded: false }],
     ['rfr-file-tree-toggle', { id: 'checkout', expanded: true }],
     ['rfr-file-tree-select', { id: 'total' }],
+    ['rfr-file-tree-select', { id: 'checkout' }],
+    ['rfr-file-tree-toggle', { id: 'checkout', expanded: false }],
   ])
 }, { events: ['rfr-file-tree-select', 'rfr-file-tree-toggle'] })
 
@@ -170,11 +241,25 @@ drive('sortable-list', 'moves a row with the arrow keys and by dragging', async 
   await page.keyboard.press('ArrowDown')
   await expect(rows(one)).toHaveText([/Technical/, /First/, /Final/])
   await expect(rows(one).nth(1).getByRole('button')).toBeFocused()
+  await expect(page.getByText('Moved to 2 of 3')).toBeAttached()
   await rows(one).nth(2).getByRole('button').dragTo(rows(one).first())
   await expect(rows(one)).toHaveText([/Final/, /Technical/, /First/])
+  await expect(page.getByText('Moved to 1 of 3')).toBeAttached()
   await expect(rows(two)).toHaveText([/First/, /Technical/, /Final/])
   expect((await heard()).at(-1)![1]).toEqual({ ids: ['Final interview', 'Technical interview', 'First call'] })
 }, { events: ['rfr-reorder'] })
+
+drive('sortable-list', 'moves a row with a finger, and says so in words of yours', async ({ page, one, heard }) => {
+  const rows = one.getByRole('listitem')
+  const finger = { pointerId: 7, pointerType: 'touch', bubbles: true, cancelable: true }
+  await rows.first().getByRole('button').dispatchEvent('pointerdown', finger)
+  const last = (await rows.last().boundingBox())!
+  await page.locator('body').dispatchEvent('pointermove', { ...finger, clientY: last.y + last.height - 2 })
+  await expect(rows).toHaveText([/Technical/, /Final/, /First/])
+  await page.locator('body').dispatchEvent('pointerup', finger)
+  await expect(page.getByText('Platz 3 von 3')).toBeAttached()
+  expect((await heard()).at(-1)![1]).toEqual({ ids: ['Technical interview', 'Final interview', 'First call'] })
+}, { example: 'inOtherWords', events: ['rfr-reorder'] })
 
 // The pictures of these examples are not on the server.
 drive('audio-room', 'leaves the initials when a picture fails', async ({ one, two }) => {
@@ -278,7 +363,7 @@ drive('reaction-bar', 'counts a reaction and takes it back', async ({ one, two, 
 drive('thread-view', 'tells what is pressed and lets the page open a file itself', async ({ page, one, heard }) => {
   await page.evaluate(() => document.addEventListener('attachment', (event) => event.preventDefault()))
   await one.getByRole('button', { name: '👍 2' }).click()
-  await one.getByRole('button', { name: 'Reply to message' }).last().press('Enter')
+  await one.getByRole('button', { name: 'Reply to Theo' }).last().press('Enter')
   await one.getByRole('link', { name: 'notes.pdf' }).click()
   expect(await heard()).toEqual([
     ['react', { messageId: 'm1', emoji: '👍' }],
@@ -315,13 +400,13 @@ drive('graph-view', 'tells which node is pressed', async ({ page, one, heard }) 
 
 drive('flow-editor', 'selects a node', async ({ page, one, two, heard }) => {
   const node = (copy: typeof one, name: string) => copy.getByRole('button', { name })
-  await node(one, 'Delivery').click()
-  await expect(node(one, 'Delivery')).toHaveAttribute('aria-pressed', 'true')
+  await node(one, 'Order').click()
+  await expect(node(one, 'Order')).toHaveAttribute('aria-pressed', 'true')
   await expect(node(one, 'Payment')).toHaveAttribute('aria-pressed', 'false')
   await expect(node(two, 'Payment')).toHaveAttribute('aria-pressed', 'true')
-  await node(one, 'Order').focus()
+  await node(one, 'Payment').focus()
   await page.keyboard.press('Space')
-  expect((await heard()).map(([, detail]) => detail)).toEqual([{ id: 'ship' }, { id: 'order' }])
+  expect((await heard()).map(([, detail]) => detail)).toEqual([{ id: 'order' }, { id: 'pay' }])
 }, { events: ['rfr-flow-node-click'] })
 
 drive('flow-editor', 'has nodes that follow the pointer and the arrow keys, with their edges', async ({ page, one, two, heard }) => {
@@ -432,6 +517,32 @@ drive('resizable-layout', 'is resized with the keyboard', async ({ page, one, tw
   await expect(two.getByRole('separator')).toHaveAttribute('aria-valuenow', String(now))
 }, { example: 'twoPanes' })
 
+drive('resizable-layout', 'keeps a pane in px, and closes it to a strip', async ({ page, one, two, heard }) => {
+  const width = (copy: typeof one) => copy.locator('[data-rfr-pane-index="0"]').evaluate((pane) => Math.round(pane.getBoundingClientRect().width))
+  const divider = one.getByRole('separator', { name: 'Width of the list' })
+  expect(await width(one)).toBe(160)
+  await expect(divider).toHaveAttribute('aria-valuenow', '27')
+
+  const box = (await divider.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + 40)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + 40, { steps: 4 })
+  await page.mouse.up()
+  expect(await width(one)).toBe(200)
+  expect((await heard()).at(-1)).toEqual(['rfr-sizes-change', { sizes: [200, 100] }])
+
+  await divider.press('Enter')
+  expect(await width(one)).toBe(48)
+  await expect(one.locator('[data-rfr-pane-index="0"]')).toHaveAttribute('data-collapsed', 'true')
+  expect((await heard()).at(-1)).toEqual(['rfr-collapsed-change', { collapsed: [true, false] }])
+  const list = one.getByRole('button', { name: 'List' })
+  await expect(list).toHaveAttribute('aria-expanded', 'false')
+  await list.click()
+  await expect(list).toHaveAttribute('aria-expanded', 'true')
+  expect(await width(one)).toBe(200)
+  expect(await width(two)).toBe(160)
+}, { example: 'inPixels', events: ['rfr-sizes-change', 'rfr-collapsed-change'] })
+
 drive('file-upload', 'takes a file that fits and refuses another', async ({ page, one, two, heard }) => {
   const choose = async (name: string, mimeType: string) => {
     const chooser = page.waitForEvent('filechooser')
@@ -447,16 +558,23 @@ drive('file-upload', 'takes a file that fits and refuses another', async ({ page
   await expect(one.getByText('bread.png')).toHaveCount(0)
 }, { events: ['rfr-file-upload-error'] })
 
-drive('keyboard-shortcut', 'is heard once for each copy', async ({ page, heard }) => {
+// The first listener takes the keys, as a menu or an editor would.
+drive('keyboard-shortcut', 'is heard once, also where two listen', async ({ page, heard }) => {
   await page.keyboard.press('Control+k')
   await page.keyboard.press('k')
-  expect((await heard()).map(([, detail]) => detail)).toEqual([{ keys: ['Ctrl', 'K'] }, { keys: ['Ctrl', 'K'] }])
+  expect((await heard()).map(([, detail]) => detail)).toEqual([{ keys: ['Ctrl', 'K'] }])
 }, { example: 'listener', events: ['rfr-shortcut-trigger'] })
 
 drive('animated-text', 'writes its text', async ({ one, two }) => {
   await expect(one.getByText('Ship it on Friday').first()).toBeVisible()
   await expect(two.getByText('Ship it on Friday').first()).toBeVisible()
 }, { example: 'typewriter' })
+
+drive('animated-text', 'tells when a text has come in', async ({ one, heard }) => {
+  await expect(one.getByText('All done')).toBeVisible()
+  let finished = 0
+  await expect.poll(async () => (finished += (await heard()).length)).toBeGreaterThanOrEqual(2)
+}, { example: 'comesIn', events: ['rfr-animated-text-finish'] })
 
 drive('table-of-contents', 'lists the headings of the page', async ({ one, two }) => {
   for (const copy of [one, two]) await expect(copy.getByRole('link')).toHaveText(['Introduction', 'Getting started', 'Installation'])
@@ -468,6 +586,16 @@ drive('content-protection', 'keeps the text from being copied and hides no other
   expect([await stopped('copy'), await stopped('cut'), await stopped('contextmenu')]).toEqual([true, true, true])
   expect(await page.evaluate(() => document.body.dispatchEvent(new Event('copy', { bubbles: true, cancelable: true })))).toBe(true)
 })
+
+drive('content-protection', 'keeps the keyboard out of locked content and lets it reach the overlay', async ({ one }) => {
+  const offer = one.getByRole('button', { name: 'Subscribe to read on' })
+  await expect(one.getByRole('link', { name: 'Terms' })).toHaveCount(0)
+  await one.getByText('Terms').evaluate((link) => (link as HTMLElement).focus())
+  await expect(one.getByText('Terms')).not.toBeFocused()
+  await offer.focus()
+  await expect(offer).toBeFocused()
+  await offer.click({ trial: true })
+}, { example: 'locked' })
 
 drive('waveform', 'is drawn', async ({ one, two }) => {
   const painted = (copy: typeof one) =>
@@ -616,10 +744,60 @@ drive('rich-editor', 'is typed in and made bold', async ({ page, one, two }) => 
   await page.keyboard.type('Fresh rolls')
   await expect(field).toHaveText('Fresh rolls')
   await page.keyboard.press('ControlOrMeta+A')
-  await one.getByRole('button', { name: /bold/i }).click()
+  await one.getByRole('button', { name: 'Bold' }).click()
   await expect(field.locator('strong, b')).toHaveText('Fresh rolls')
   await expect(one.locator('input[name=note], textarea[name=note]')).toHaveValue(/<(strong|b)>Fresh rolls/)
+  await expect(one.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true')
   await expect(two.locator('[contenteditable=true]')).toContainText('Two loaves')
+})
+
+drive('rich-editor', 'links the selected words, changes the address and takes it away', async ({ page, one }) => {
+  const field = one.locator('[contenteditable=true]')
+  const link = one.getByRole('button', { name: 'Link' })
+  const address = one.getByRole('textbox', { name: 'Link address' })
+  await field.click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.type('Fresh rolls')
+  await page.keyboard.press('ControlOrMeta+A')
+  await link.click()
+  await expect(link).toHaveAttribute('aria-expanded', 'true')
+  await expect(address).toBeFocused()
+  await expect(one.getByRole('button', { name: 'Remove' })).toBeHidden()
+
+  await address.fill('javascript:alert(1)')
+  await address.press('Enter')
+  await expect(address).toHaveAttribute('aria-invalid', 'true')
+  await address.fill('example.com')
+  await address.press('Enter')
+  await expect(address).toBeHidden()
+  await expect(field).toBeFocused()
+  await expect(field.locator('a')).toHaveText('Fresh rolls')
+  await expect(field.locator('a')).toHaveAttribute('href', 'https://example.com')
+  await expect(link).toHaveAttribute('aria-pressed', 'true')
+
+  await link.press('Enter')
+  await expect(address).toHaveValue('https://example.com')
+  await address.press('Escape')
+  await expect(address).toBeHidden()
+  await expect(field.locator('a')).toHaveCount(1)
+  await link.click()
+  await one.getByRole('button', { name: 'Remove' }).click()
+  await expect(field.locator('a')).toHaveCount(0)
+  await expect(field).toHaveText('Fresh rolls')
+})
+
+drive('rich-editor', 'makes a numbered list and leaves it again', async ({ page, one }) => {
+  const field = one.locator('[contenteditable=true]')
+  const numbered = one.getByRole('button', { name: 'Numbered List' })
+  await field.click()
+  await numbered.click()
+  await expect(field.locator('ol > li')).toHaveCount(1)
+  await expect(numbered).toHaveAttribute('aria-pressed', 'true')
+  await expect(one.locator('input[name=note]')).toHaveValue(/<ol>/)
+  await page.keyboard.press('End')
+  await numbered.click()
+  await expect(field.locator('ol')).toHaveCount(0)
+  await expect(numbered).toHaveAttribute('aria-pressed', 'false')
 })
 
 drive('video-player', 'has controls that work', async ({ one, two }) => {
@@ -790,3 +968,20 @@ drive('markdown-renderer', 'puts the pictures of emoji in the text, and leaves c
   await expect(one.locator('code')).toHaveText('code 🔥')
   await expect(one.locator('code img')).toHaveCount(0)
 }, { example: 'emoji' })
+
+drive('mascot', 'blinks', async ({ page, one }) => {
+  const mascot = one.getByRole('img', { name: 'Mascot, thinking' })
+  await expect(mascot.locator('.mascot-face-think')).toBeVisible()
+  await expect(mascot.locator('.mascot-face-blinking')).toBeHidden()
+  // A blink is too short to be looked for, so the page notes which face it shows.
+  const blink = mascot.evaluate((svg) => new Promise<boolean[]>((done) => {
+    const isOpen: boolean[] = []
+    new MutationObserver(() => {
+      const [open, closed] = ['think', 'blinking'].map((face) => getComputedStyle(svg.querySelector(`.mascot-face-${face}`)!).display !== 'none')
+      if (open !== closed) isOpen.push(open)
+      if (isOpen.length === 2) done(isOpen)
+    }).observe(svg, { attributeFilter: ['data-blinking'] })
+  }))
+  await page.clock.runFor(5000)
+  expect(await blink).toEqual([false, true])
+}, { example: 'thinking', before: (page) => page.clock.install() })

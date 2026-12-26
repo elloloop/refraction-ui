@@ -4,10 +4,11 @@ import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
 const avatarGroupProps = [
-  { name: 'users', type: 'AvatarUser[]', description: 'The people, in order. Each has an `id` and a `name`, and may have a `src` for the photo and a `status`: `online`, `away`, `busy`, `dnd` or `offline`.' },
+  { name: 'users', type: 'AvatarGroupUser[]', description: 'The people, in order. Each has an `id` and a `name`, and may have a `src` for the photo, a `status` (`online`, `away`, `busy`, `dnd` or `offline`) with a `statusLabel` in your own words, a `shape` (`circle` or `square`) and, in React, an `icon` in place of the initials.' },
   { name: 'max', type: 'number', description: 'How many avatars to show before the “+N”. Everyone shows without it.' },
   { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl'", default: "'md'", description: 'From 24 to 64 pixels, as for Avatar.' },
   { name: 'onOverflowClick', type: '(trigger: HTMLButtonElement) => void', description: 'Makes the “+N” a button and runs when it is pressed, such as to open a list of everyone. In Astro, set `overflowButton` and listen for the click.' },
+  { name: 'overflowLabel', type: 'string', default: "'2 more users'", description: 'What a screen reader calls the “+N”, such as in another language.' },
   { name: 'aria-label', type: 'string', description: 'Names the group for screen readers, such as “Guests”; without it they hear “5 users”. With a heading beside it, give `aria-labelledby` the id of that instead.' },
   { name: 'className', type: 'string', description: 'Added to the classes of the group. It is `class` in Astro.' },
 ]
@@ -91,7 +92,7 @@ export default function AvatarGroupPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Presence, missing photos and everyone else</h2>
         <p className="text-sm text-muted-foreground">
           A status puts a dot on the avatar and joins its name: a screen reader says &ldquo;Ada Lovelace
-          (online)&rdquo;. The initials show until the photo is there and stay when it fails, as Grace
+          (Online)&rdquo;. The initials show until the photo is there and stay when it fails, as Grace
           Hopper&apos;s does here. Press &ldquo;+2&rdquo; to see everyone;{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">onOverflowClick</code> makes it a button.
         </p>

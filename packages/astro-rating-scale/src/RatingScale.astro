@@ -78,7 +78,7 @@ const { ariaProps, dataAttributes } = createRatingScale({ value, size })
 </div>
 
 <script>
-  import { getNextRatingIndex, ratingScaleItemVariants, type RatingScaleSize } from '@refraction-ui/rating-scale'
+  import { moveRating, ratingScaleItemVariants, type RatingScaleSize } from '@refraction-ui/rating-scale'
 
   function initRatingScales() {
     document.querySelectorAll<HTMLElement>('[data-rfr-rating-scale]').forEach((scale) => {
@@ -104,9 +104,13 @@ const { ariaProps, dataAttributes } = createRatingScale({ value, size })
       points.forEach((point, index) => {
         point.addEventListener('click', () => select(point))
         point.addEventListener('keydown', (event) => {
-          const next = getNextRatingIndex(index, event.key, points.length)
-          if (next === index) return
+          // A shortcut of the browser, such as Alt and an arrow to go back.
+          if (event.ctrlKey || event.metaKey || event.altKey) return
+          const rtl = getComputedStyle(point).direction === 'rtl'
+          const next = moveRating(event.key, index, points.length, { rtl })
+          if (next === undefined) return
           event.preventDefault()
+          if (next === index) return
           select(points[next])
           points[next].focus()
         })

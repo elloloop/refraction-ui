@@ -50,7 +50,7 @@ const wizardProps = [
     name: 'nextLabel',
     type: 'ReactNode',
     default: "'Next'",
-    description: 'Text of the button that goes on. In Astro the four labels are plain text.',
+    description: 'Text of the button that goes on. In Astro the labels are plain text.',
   },
   {
     name: 'backLabel',
@@ -69,6 +69,35 @@ const wizardProps = [
     type: 'ReactNode',
     default: "'Skip'",
     description: 'Text of the button that passes an optional step.',
+  },
+  {
+    name: 'optionalLabel',
+    type: 'ReactNode',
+    default: "'(Optional)'",
+    description: 'What an optional step says below its label. In Astro it is plain text.',
+  },
+  {
+    name: 'progressLabel',
+    type: 'string',
+    default: "'Progress'",
+    description: 'What a screen reader calls the list of steps.',
+  },
+  {
+    name: 'openFinishedSteps',
+    type: 'boolean',
+    default: 'false',
+    description: 'Lets a press on a finished step go back to it, with the same `onStepChange` as Back.',
+  },
+  {
+    name: 'loading',
+    type: 'boolean',
+    default: 'false',
+    description: 'Work is under way: the main button shows a spinner, and the wizard stays on its step.',
+  },
+  {
+    name: 'loadingLabel',
+    type: 'string',
+    description: 'The words beside that spinner, such as `Sending…`. Without them it takes the place of the button’s text.',
   },
   {
     name: 'className',
@@ -156,6 +185,25 @@ function goTo(next: number) {
   …
 </Wizard>`
 
+const sendCode = `const [sending, setSending] = useState(false)
+
+async function send() {
+  setSending(true)
+  await placeOrder(answers)
+  setSending(false)
+}
+
+<Wizard
+  steps={steps}
+  openFinishedSteps
+  loading={sending}
+  loadingLabel="Placing your order…"
+  completeLabel="Place order"
+  onComplete={send}
+>
+  …
+</Wizard>`
+
 const brandCode = `/* Once for the whole app, or on any element around some wizards. */
 :root {
   --rfr-wizard-indicator-size: 1.75rem;
@@ -235,6 +283,16 @@ export default function WizardPage() {
         </p>
         <WizardExamples section="controlled" />
         <CodeBlock code={controlledCode} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Go back to a step, and wait at the end</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code className={code}>openFinishedSteps</code> a press on a finished step opens it again. While{' '}
+          <code className={code}>loading</code> is set, the main button is busy and nobody can leave the step.
+        </p>
+        <WizardExamples section="sending" />
+        <CodeBlock code={sendCode} />
       </section>
 
       <section className="space-y-4">

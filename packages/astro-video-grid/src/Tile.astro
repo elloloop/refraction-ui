@@ -7,7 +7,7 @@ import {
   createVideoTile,
   getInitials,
   getVideoTileLabel,
-  videoTileDefaultLabels as labels,
+  videoTileDefaultLabels,
   videoTileVariants,
   videoTileEdgeVariants,
   videoTileNameChipClass,
@@ -24,18 +24,22 @@ import {
   videoTileBadgeVariants,
   videoTileIcons,
   type VideoTileData,
+  type VideoTileLabels,
 } from '@refraction-ui/video-tile'
 
 interface Props {
   participant: VideoTileData
   /** Fill the parent instead of keeping a 16:9 aspect ratio. */
   fill?: boolean
+  /** Override the announced and visible indicator text. */
+  labels?: Partial<VideoTileLabels>
 }
 
-const { participant, fill = false } = Astro.props
+const { participant, fill = false, labels: labelOverrides } = Astro.props
+const labels = { ...videoTileDefaultLabels, ...labelOverrides }
 const { name, avatarUrl, micState = 'on', speaking, pinned, handRaised, screenShare } = participant
 const { ariaProps, dataAttributes, emphasis } = createVideoTile({ speaking, pinned, handRaised, screenShare })
-const label = getVideoTileLabel(name, { screenShare })
+const label = getVideoTileLabel(name, { screenShare }, labels)
 // Behind a picture they wait, for if it fails to load.
 const Initials = avatarUrl ? 'template' : Fragment
 const icon = {

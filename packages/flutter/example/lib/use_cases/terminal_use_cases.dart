@@ -9,6 +9,30 @@ Widget defaultTerminalUseCase(BuildContext context) {
   return const _TerminalDemo();
 }
 
+@widgetbook.UseCase(name: 'Always dark', type: RefractionTerminal)
+Widget darkTerminalUseCase(BuildContext context) => RefractionTheme(
+  data: RefractionThemeData.dark(),
+  child: const _TerminalDemo(),
+);
+
+@widgetbook.UseCase(name: 'Its own look', type: RefractionTerminal)
+Widget styledTerminalUseCase(BuildContext context) => const Padding(
+  padding: EdgeInsets.all(16),
+  child: RefractionTerminal(
+    maxHeight: TerminalMaxHeight.none,
+    semanticLabel: 'Build',
+    style: RefractionTerminalStyle(
+      borderRadius: BorderRadius.zero,
+      padding: EdgeInsets.all(24),
+      textStyle: TextStyle(fontSize: 13),
+    ),
+    lines: [
+      TerminalLine(kind: TerminalLineKind.command, text: 'pnpm build'),
+      TerminalLine(kind: TerminalLineKind.success, text: 'Built 12 pages'),
+    ],
+  ),
+);
+
 class _TerminalDemo extends StatefulWidget {
   const _TerminalDemo();
 

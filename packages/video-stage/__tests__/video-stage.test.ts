@@ -7,6 +7,7 @@ import {
   getVideoStageOrientation,
   isVideoStageNarrow,
   getVideoStageDensity,
+  getVideoStageRailMaxHeight,
   getVideoStageRailPlacement,
   getVideoStageGridShape,
   getVideoStageGridScrollAxis,
@@ -17,6 +18,7 @@ import {
   nextActiveSpeakerId,
   selectVideoStageFocus,
   getVideoStageScrollMetrics,
+  getVideoStageScrollPage,
   videoStageDefaultLabels,
   createVideoStage,
   videoStageTokens,
@@ -70,6 +72,14 @@ describe('orientation and size', () => {
     expect(getVideoStageRailPlacement(PHONE_PORTRAIT)).toBe('bottom')
     expect(getVideoStageRailPlacement(NARROW_LANDSCAPE)).toBe('bottom')
     expect(getVideoStageRailPlacement()).toBe('side')
+  })
+
+  it('leaves a rail below the stage no more than a third of the height', () => {
+    expect(getVideoStageRailMaxHeight({ width: 500, height: 210 })).toBe(70)
+    expect(getVideoStageRailMaxHeight({ width: 700, height: 900 })).toBe(300)
+    // A rail beside the stage is as high as the stage.
+    expect(getVideoStageRailMaxHeight({ width: 900, height: 300 })).toBeUndefined()
+    expect(getVideoStageRailMaxHeight()).toBeUndefined()
   })
 
   it('scrolls a side rail vertically and a bottom rail horizontally', () => {
@@ -272,6 +282,24 @@ describe('getVideoStageScrollMetrics', () => {
   })
 })
 
+describe('getVideoStageScrollPage', () => {
+  it('goes on by the lines that are whole in view', () => {
+    // Two halves with the gap between them fill the view.
+    expect(getVideoStageScrollPage(760, 376, 8)).toBe(768)
+    expect(getVideoStageScrollPage(761, 376.5, 8)).toBe(769)
+    // Two and two thirds: the third comes to the start.
+    expect(getVideoStageScrollPage(400, 142, 8)).toBe(300)
+  })
+
+  it('goes on by one line where none is whole', () => {
+    expect(getVideoStageScrollPage(100, 142, 8)).toBe(150)
+  })
+
+  it('goes on by the visible part before a tile is measured', () => {
+    expect(getVideoStageScrollPage(600, 0, 0)).toBe(600)
+  })
+})
+
 describe('labels', () => {
   it('names each tile action after its participant', () => {
     expect(videoStageDefaultLabels.spotlight('Ada')).toBe('Spotlight Ada')
@@ -358,6 +386,14 @@ describe('styles', () => {
     expect(videoStageTileButtonClass).toContain(
       'aria-expanded:bg-[var(--rfr-video-stage-control-bg-hover,hsl(var(--accent)))]',
     )
+  })
+
+  it('is the mirror image in a right-to-left language', () => {
+    expect(videoStageZoomExitClass).toContain('end-3')
+    expect(videoStageZoomExitClass).toContain('ps-3 pe-4')
+    expect(videoStageZoomExitClass).not.toMatch(/(^|\s)(left|right|pl|pr)-/)
+    expect(videoStageScrollButtonClass).toContain('rtl:[&_svg]:-scale-x-100')
+    expect(videoStageScrollThumbVariants()).toContain('transition-[inset-inline-start,')
   })
 
   it('gives what lies on a picture a fill and an edge of its own', () => {

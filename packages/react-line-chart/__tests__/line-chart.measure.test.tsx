@@ -62,10 +62,13 @@ describe('LineChart measures its container', () => {
 
 describe('LineChart shows the values at one point', () => {
   const two = [...props.series, { id: 'c', name: 'Costs', data: [900, 1000] }]
-  const press = (key: string) =>
+  const press = (key: string, held: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...held })
     act(() => {
-      container.querySelector('svg')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      container.querySelector('svg')!.dispatchEvent(event)
     })
+    return event
+  }
   const tooltip = () => container.querySelector('[role="status"]')
 
   it('of every series in one tooltip, with a crosshair and a point on each line', () => {
@@ -90,6 +93,53 @@ describe('LineChart shows the values at one point', () => {
     act(() => root.render(<LineChart {...props} series={two} />))
     const id = container.querySelector('svg')!.getAttribute('aria-describedby')!
     expect(document.getElementById(id)!.textContent).toContain('Jan: Revenue 1200, Costs 900; ')
+  })
+
+  it('or that a value is missing, in its own words', () => {
+    act(() => root.render(<LineChart {...props} noValueLabel="not measured" series={[{ id: 'a', name: 'Rate', data: [null, 1, 2] }]} />))
+    press('Home')
+    expect(tooltip()!.textContent).toBe('JanRatenot measured')
+    expect(container.querySelectorAll('circle')).toHaveLength(0)
+    expect(container.querySelector('desc')!.textContent).toContain('Jan: not measured')
+  })
+
+  it('until Escape, which is for something else when there is nothing to put away', () => {
+    act(() => root.render(<LineChart {...props} />))
+    press('Home')
+    expect(press('Escape').defaultPrevented).toBe(true)
+    expect(tooltip()).toBeNull()
+    expect(press('Escape').defaultPrevented).toBe(false)
+  })
+
+  it('and leaves the shortcuts of the browser alone', () => {
+    act(() => root.render(<LineChart {...props} />))
+    expect(press('ArrowLeft', { altKey: true }).defaultPrevented).toBe(false)
+    expect(press('ArrowRight', { metaKey: true }).defaultPrevented).toBe(false)
+    expect(tooltip()).toBeNull()
+  })
+
+  it('and lets go of a label that is taken away', () => {
+    act(() => root.render(<LineChart {...props} />))
+    press('End')
+    act(() => root.render(<LineChart {...props} labels={['Jan']} />))
+    expect(tooltip()).toBeNull()
+    expect(container.innerHTML).not.toMatch(/NaN/)
+  })
+
+  it('under a finger that moves, until it touches something else', () => {
+    act(() => root.render(<LineChart {...props} width={760} />))
+    const touch = (type: string, target: Element, clientX = 0) =>
+      act(() => {
+        target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX }))
+      })
+    touch('pointermove', container.querySelector('svg')!, 740)
+    expect(tooltip()!.textContent).toBe('MarRevenue3100')
+    touch('pointermove', container.querySelector('svg')!, 390)
+    expect(tooltip()!.textContent).toBe('FebRevenue5555')
+    touch('pointerdown', container.querySelector('svg')!)
+    expect(tooltip()).not.toBeNull()
+    touch('pointerdown', document.body)
+    expect(tooltip()).toBeNull()
   })
 
   it('and puts them away when the focus leaves', () => {

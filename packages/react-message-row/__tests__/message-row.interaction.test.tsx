@@ -388,6 +388,33 @@ describe('long-press', () => {
     expect(onLongPress).toHaveBeenCalledTimes(1)
   })
 
+  it('opens a menu with every action where the app has nothing of its own', () => {
+    const reply = vi.fn()
+    const list = actions({ Reply: reply })
+    render({ actions: list, maxInlineActions: 1 })
+    pointer('pointerdown', body(), { pointerType: 'touch', clientX: 40, clientY: 30 })
+    act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS))
+    const menu = () => document.querySelector<HTMLElement>('[role="menu"]')
+    expect(menu()!.getAttribute('aria-label')).toBe('Message actions')
+    const items = [...menu()!.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    expect(items.map((item) => item.textContent)).toEqual(list.map((action) => action.label))
+    pointer('pointerup', body())
+    expect(menu(), 'letting go keeps it').not.toBeNull()
+    click(items[0])
+    expect(reply).toHaveBeenCalledTimes(1)
+    expect(menu()).toBeNull()
+  })
+
+  it('opens no menu on a tombstone or without actions', () => {
+    for (const props of [{}, { actions: actions(), tombstone: true }]) {
+      render(props)
+      pointer('pointerdown', body(), { pointerType: 'touch' })
+      act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS))
+      expect(document.querySelector('[role="menu"]')).toBeNull()
+      pointer('pointerup', body())
+    }
+  })
+
   it('swallows the click and the touch contextmenu that follow it', () => {
     const onLongPress = vi.fn()
     const onTap = vi.fn()

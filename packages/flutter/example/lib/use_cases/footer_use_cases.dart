@@ -4,9 +4,10 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 @widgetbook.UseCase(name: 'Default', type: RefractionFooter)
 Widget defaultFooter(BuildContext context) {
-  return const RefractionFooter(
+  return RefractionFooter(
     copyright: '© 2026 Acme Inc.',
-    columns: [
+    onNavigate: (href) => debugPrint('open $href'),
+    columns: const [
       FooterColumn(
         title: 'Product',
         links: [
@@ -30,7 +31,7 @@ Widget defaultFooter(BuildContext context) {
         ],
       ),
     ],
-    socialLinks: [
+    socialLinks: const [
       SocialLink(label: 'Twitter', href: 'https://x.com/acme'),
       SocialLink(label: 'GitHub', href: 'https://github.com/acme'),
     ],

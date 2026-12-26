@@ -4,6 +4,7 @@ export {
   type CodeEditorAPI,
   type CodeEditorState,
   type CodeEditorTheme,
+  type CodeEditorSize,
 } from './code-editor.js'
 
 export {

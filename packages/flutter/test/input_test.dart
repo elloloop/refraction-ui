@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 final _light = RefractionThemeData.light();
 
@@ -53,7 +54,10 @@ void main() {
           leadingIcon: Icon(Icons.mail_outline),
           prefix: Text('https://'),
           suffix: Text('.com'),
+          trailingIcon: Icon(Icons.info_outline),
         ),
+        RefractionInput(placeholder: 'Small', size: RefractionInputSize.sm),
+        RefractionInput(placeholder: 'Large', size: RefractionInputSize.lg),
         RefractionInput(
           placeholder: 'Valid',
           validationState: RefractionInputValidationState.valid,
@@ -262,5 +266,197 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(_box(tester).color, own);
+  });
+
+  testWidgets('is as high as a button of its size, with text to match', (
+    tester,
+  ) async {
+    final type = _light.resolvedTypography;
+    for (final (size, height, fontSize) in [
+      (RefractionInputSize.sm, _light.controlHeightSm, type.caption.fontSize!),
+      (
+        RefractionInputSize.defaultSize,
+        _light.controlHeightMd,
+        type.body.fontSize!,
+      ),
+      (RefractionInputSize.lg, _light.controlHeightLg, type.body.fontSize! + 2),
+    ]) {
+      await _pump(tester, RefractionInput(placeholder: 'Name', size: size));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(RefractionInput)).height, height);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.style!.fontSize, fontSize);
+      expect(field.decoration!.hintStyle!.fontSize, fontSize);
+    }
+  });
+
+  testWidgets('a style can correct one size', (tester) async {
+    final theme = _light.copyWith(
+      componentStyles: const [
+        RefractionInputStyle(
+          borderColor: Colors.teal,
+          sizes: {RefractionInputSize.lg: RefractionInputStyle(height: 52)},
+        ),
+      ],
+    );
+    double height() => tester.getSize(find.byType(RefractionInput)).height;
+    await _pump(tester, const RefractionInput(), theme);
+    await tester.pumpAndSettle();
+    expect(height(), _light.controlHeightMd);
+    const large = RefractionInputSize.lg;
+    await _pump(tester, const RefractionInput(size: large), theme);
+    await tester.pumpAndSettle();
+    expect(height(), 52);
+    expect(_box(tester).border!.top.color, Colors.teal);
+    // What one field says for itself still comes first.
+    await _pump(
+      tester,
+      const RefractionInput(
+        size: large,
+        style: RefractionInputStyle(height: 60),
+      ),
+      theme,
+    );
+    await tester.pumpAndSettle();
+    expect(height(), 60);
+  });
+
+  testWidgets('says that it must have a value', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, const RefractionInput(required: true));
+    expect(
+      tester.getSemantics(find.byType(EditableText)),
+      isSemantics(hasRequiredState: true, isRequired: true),
+    );
+    await _pump(tester, const RefractionInput());
+    expect(
+      tester.getSemantics(find.byType(EditableText)),
+      isSemantics(hasRequiredState: false),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('an icon at its end stands after the check of a valid one', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const RefractionInput(
+        trailingIcon: Icon(Icons.info_outline),
+        validationState: RefractionInputValidationState.valid,
+      ),
+    );
+    final icon = tester.getRect(find.byIcon(Icons.info_outline));
+    final check = tester.getRect(find.byIcon(Icons.check));
+    final input = tester.getRect(find.byType(RefractionInput));
+    expect(icon.size, const Size.square(16));
+    expect(icon.left - check.right, _light.spacingSm);
+    expect(input.right - icon.right, _light.spacingMd + _light.borderWidth);
+    expect(
+      IconTheme.of(tester.element(find.byIcon(Icons.info_outline))).color,
+      _light.colors.mutedForeground,
+    );
+  });
+
+  testWidgets('has a soft shadow, and none while it is only read', (
+    tester,
+  ) async {
+    await _pump(tester, const RefractionInput());
+    expect(_box(tester).boxShadow, _light.elevationSm);
+
+    await _pump(tester, const RefractionInput(readOnly: true));
+    await tester.pumpAndSettle();
+    expect(_box(tester).boxShadow, isNull);
+
+    const own = [BoxShadow(blurRadius: 9)];
+    await _pump(
+      tester,
+      const RefractionInput(style: RefractionInputStyle(shadow: own)),
+    );
+    await tester.pumpAndSettle();
+    expect(_box(tester).boxShadow, own);
+  });
+
+  testWidgets('its hint is as clear as other quiet text on the fill of one '
+      'that is only read', (tester) async {
+    Color? hint() => tester
+        .widget<TextField>(find.byType(TextField))
+        .decoration!
+        .hintStyle!
+        .color;
+    await _pump(tester, const RefractionInput(placeholder: 'Nothing yet'));
+    expect(hint(), _light.colors.placeholder);
+
+    await _pump(
+      tester,
+      const RefractionInput(placeholder: 'Nothing yet', readOnly: true),
+    );
+    expect(hint(), _light.colors.mutedForeground);
+
+    const own = Color(0xFF112233);
+    await _pump(
+      tester,
+      const RefractionInput(
+        placeholder: 'Nothing yet',
+        readOnly: true,
+        style: RefractionInputStyle(readOnlyPlaceholderColor: own),
+      ),
+    );
+    expect(hint(), own);
+  });
+
+  testWidgets('a disabled one keeps its fill and is as faint as its style '
+      'says', (tester) async {
+    await _pump(
+      tester,
+      const RefractionInput(
+        disabled: true,
+        style: RefractionInputStyle(disabledOpacity: 0.3),
+      ),
+    );
+    expect(_box(tester).color, _light.colors.background);
+    final opacity = tester.widget<Opacity>(
+      find
+          .descendant(
+            of: find.byType(RefractionInput),
+            matching: find.byType(Opacity),
+          )
+          .first,
+    );
+    expect(opacity.opacity, 0.3);
+  });
+
+  testWidgets('the error of its field wins over a valid value', (tester) async {
+    await _pump(
+      tester,
+      const RefractionField(
+        label: 'Email',
+        error: 'This address is taken.',
+        child: RefractionInput(
+          validationState: RefractionInputValidationState.valid,
+        ),
+      ),
+    );
+    expect(_outline(tester), _light.colors.destructiveText);
+    expect(find.byIcon(Icons.check), findsNothing);
+  });
+
+  testWidgets('starts at the right in a language read from the right', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionInput(
+          leadingIcon: Icon(Icons.mail_outline),
+          trailingIcon: Icon(Icons.info_outline),
+        ),
+        direction: TextDirection.rtl,
+        width: 320,
+      ),
+    );
+    expect(
+      tester.getCenter(find.byIcon(Icons.mail_outline)).dx,
+      greaterThan(tester.getCenter(find.byIcon(Icons.info_outline)).dx),
+    );
   });
 }

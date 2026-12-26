@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+
 import '../internal/announce.dart';
 import '../internal/field_status.dart';
 import '../internal/touch_area.dart';
@@ -65,6 +66,9 @@ class RefractionFieldStyle
   /// The room between a control and the label beside it.
   final double? inlineGap;
 
+  /// The room between a label beside its control and the hint.
+  final double? hintGap;
+
   /// The room between the words and a control at the end of the row.
   final double? horizontalGap;
 
@@ -83,6 +87,7 @@ class RefractionFieldStyle
     this.optionalStyle,
     this.gap,
     this.inlineGap,
+    this.hintGap,
     this.horizontalGap,
     this.wordsMinWidth,
   });
@@ -102,6 +107,7 @@ class RefractionFieldStyle
       optionalStyle: both(optionalStyle, other.optionalStyle),
       gap: gap ?? other.gap,
       inlineGap: inlineGap ?? other.inlineGap,
+      hintGap: hintGap ?? other.hintGap,
       horizontalGap: horizontalGap ?? other.horizontalGap,
       wordsMinWidth: wordsMinWidth ?? other.wordsMinWidth,
     );
@@ -132,6 +138,8 @@ class RefractionFieldStyle
 ///   child: RefractionCheckbox(value: remember, onChanged: setRemember),
 /// )
 /// ```
+///
+/// Side by side in a [Row], an [Expanded] around each shares the width out.
 ///
 /// In a [Form] a [RefractionFormField] or a [RefractionTextFormField] is such a
 /// field that validates and saves its value.
@@ -289,9 +297,8 @@ class _RefractionFieldState extends State<RefractionField> {
               if (widget.required)
                 TextSpan(
                   text: ' *',
-                  style: TextStyle(
-                    color: colors.destructiveText,
-                  ).merge(style?.requiredStyle),
+                  style: TextStyle(color: colors.destructiveText)
+                      .merge(style?.requiredStyle),
                 ),
               if (marksOptional)
                 TextSpan(
@@ -360,7 +367,7 @@ class _RefractionFieldState extends State<RefractionField> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
+                spacing: style?.hintGap ?? _hintGap,
                 children: [label, ?help],
               ),
             ),
@@ -376,7 +383,7 @@ class _RefractionFieldState extends State<RefractionField> {
         words: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 2,
+          spacing: style?.hintGap ?? _hintGap,
           children: [label, ?help],
         ),
         control: control,
@@ -392,6 +399,7 @@ class _RefractionFieldState extends State<RefractionField> {
 }
 
 const double _gap = 6;
+const double _hintGap = 2;
 const double _wordsMinWidth = 224;
 
 /// Gives the label and the hint of the [RefractionField] around it to the one
@@ -407,16 +415,39 @@ class RefractionFieldControl extends StatelessWidget {
   /// while the field around it has an error.
   final bool invalid;
 
+  /// Whether a screen reader says that a value is needed. It does so anyway
+  /// while the field around the control is required.
+  final bool required;
+
+  /// What the control is to a screen reader, when it is a group of several.
+  final SemanticsRole role;
+
   /// The control.
   final Widget child;
+
+  final bool _group;
 
   /// Creates a control that takes the label of the field around it.
   const RefractionFieldControl({
     super.key,
     this.label,
     this.invalid = false,
+    this.required = false,
     required this.child,
-  });
+  }) : role = SemanticsRole.none,
+       _group = false;
+
+  /// Creates a group of controls that takes the label of the field around it,
+  /// such as the options of a radio group. Each control in it keeps the name it
+  /// has.
+  const RefractionFieldControl.group({
+    super.key,
+    this.label,
+    this.invalid = false,
+    this.required = false,
+    this.role = SemanticsRole.none,
+    required this.child,
+  }) : _group = true;
 
   @override
   Widget build(BuildContext context) {
@@ -424,8 +455,29 @@ class RefractionFieldControl extends StatelessWidget {
     final result = invalid || FieldStatus.invalidOf(context)
         ? SemanticsValidationResult.invalid
         : SemanticsValidationResult.none;
+    final isRequired = required || FieldStatus.requiredOf(context)
+        ? true
+        : null;
+    if (_group) {
+      scope?.onNamed?.call();
+      return Semantics(
+        container: true,
+        explicitChildNodes: true,
+        role: role,
+        label: scope?.label ?? label,
+        hint: scope?.hint,
+        validationResult: result,
+        isRequired: isRequired,
+        child: _FieldScope(child: child),
+      );
+    }
     if (scope == null || scope.label == null) {
-      return Semantics(label: label, validationResult: result, child: child);
+      return Semantics(
+        label: label,
+        validationResult: result,
+        isRequired: isRequired,
+        child: child,
+      );
     }
     scope.onNamed!();
     return MergeSemantics(
@@ -433,7 +485,7 @@ class RefractionFieldControl extends StatelessWidget {
         label: scope.label,
         hint: scope.hint,
         validationResult: result,
-        isRequired: FieldStatus.requiredOf(context) ? true : null,
+        isRequired: isRequired,
         // A control inside this one must not say the label a second time.
         child: _FieldScope(child: child),
       ),

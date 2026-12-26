@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,18 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform
   /// Whether loading fails.
   bool broken = false;
 
+  /// How long each video is.
+  Duration length = const Duration(seconds: 100);
+
+  /// Says that the last video waits for more of itself, or goes on.
+  void wait(bool waits) => _streams[_textureIdCounter - 1]!.add(
+    VideoEvent(
+      eventType: waits
+          ? VideoEventType.bufferingStart
+          : VideoEventType.bufferingEnd,
+    ),
+  );
+
   /// The addresses that were asked for.
   final sources = <String?>[];
 
@@ -44,7 +57,7 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform
           _streams[id]?.add(
             VideoEvent(
               eventType: VideoEventType.initialized,
-              duration: const Duration(seconds: 100),
+              duration: length,
               size: const Size(800, 600),
             ),
           );
@@ -129,16 +142,43 @@ void main() {
   }
 
   group('RefractionVideoPlayer Tests', () {
-    testWidgets('throws assert if no src or controller', (tester) async {
-      expect(() => RefractionVideoPlayer(), throwsAssertionError);
+    testWidgets('holds the place of a video that is still to come', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(wrap(const RefractionVideoPlayer()));
+      expect(find.text('Coming soon'), findsOneWidget);
+      expect(find.bySemanticsLabel('Video player'), findsOneWidget);
+      expect(find.byType(RefractionIconButton), findsNothing);
+      expect(find.byType(RefractionSpinner), findsNothing);
+
+      await tester.pumpWidget(
+        wrap(
+          const RefractionVideoPlayer(
+            labels: RefractionVideoPlayerLabels(empty: 'Folgt bald'),
+          ),
+        ),
+      );
+      expect(find.text('Folgt bald'), findsOneWidget);
+
+      // It gives way to the video.
+      await tester.pumpWidget(
+        wrap(const RefractionVideoPlayer(src: 'https://test.com/video.mp4')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Coming soon'), findsNothing);
+      expect(find.byType(RefractionSlider), findsOneWidget);
+      handle.dispose();
     });
 
     testWidgets('renders loading state initially', (tester) async {
       await tester.pumpWidget(
         wrap(const RefractionVideoPlayer(src: 'https://test.com/video.mp4')),
       );
-      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      expect(find.byType(RefractionSpinner), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
       await tester.pumpAndSettle(); // flush microtask and UI timer
+      expect(find.byType(RefractionSpinner), findsNothing);
     });
 
     testWidgets('play and pause toggle', (tester) async {
@@ -174,7 +214,7 @@ void main() {
               src: 'https://test.com/video_$i.mp4',
               autoPlay: i % 2 == 0,
               muted: i % 3 == 0,
-              showControls: i % 4 != 0,
+              controls: i % 4 != 0,
             ),
           ),
         );
@@ -191,6 +231,9 @@ void main() {
       RefractionThemeData? theme,
       Size size = const Size(480, 270),
       bool still = true,
+      TextDirection direction = TextDirection.ltr,
+      RefractionVideoPlayerLabels labels = const RefractionVideoPlayerLabels(),
+      ValueChanged<RefractionVideoState>? onStateChanged,
     }) async {
       final controller = VideoPlayerController.networkUrl(
         Uri.parse('https://test.com/video.mp4'),
@@ -206,9 +249,14 @@ void main() {
                 body: Center(
                   child: SizedBox.fromSize(
                     size: size,
-                    child: RefractionVideoPlayer(
-                      controller: controller,
-                      style: style,
+                    child: Directionality(
+                      textDirection: direction,
+                      child: RefractionVideoPlayer(
+                        controller: controller,
+                        style: style,
+                        labels: labels,
+                        onStateChanged: onStateChanged,
+                      ),
                     ),
                   ),
                 ),
@@ -323,8 +371,259 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('This video cannot be played'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(RefractionSpinner), findsNothing);
       expect(find.byType(RefractionIconButton), findsNothing);
+    });
+
+    testWidgets('tells a screen reader and the app about it, too', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final states = <RefractionVideoState>[];
+      fakePlatform.broken = true;
+      await tester.pumpWidget(
+        wrap(
+          RefractionVideoPlayer(
+            src: 'https://test.com/none.mp4',
+            onStateChanged: states.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(states.last, RefractionVideoState.error);
+      expect(
+        tester.getSemantics(find.text('This video cannot be played')),
+        isSemantics(label: 'This video cannot be played', isLiveRegion: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('tells the app each new state, also one that builds again', (
+      tester,
+    ) async {
+      final states = <RefractionVideoState>[];
+      final controller = VideoPlayerController.networkUrl(
+        Uri.parse('https://test.com/video.mp4'),
+      );
+      await tester.pumpWidget(
+        wrap(
+          StatefulBuilder(
+            builder: (context, setState) => RefractionVideoPlayer(
+              controller: controller,
+              onStateChanged: (state) => setState(() => states.add(state)),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(states, [RefractionVideoState.loading]);
+      expect(tester.takeException(), isNull);
+
+      await controller.initialize();
+      await controller.play();
+      await tester.pump();
+      await controller.pause();
+      await tester.pump();
+      expect(states, [
+        RefractionVideoState.loading,
+        RefractionVideoState.idle,
+        RefractionVideoState.playing,
+        RefractionVideoState.paused,
+      ]);
+    });
+
+    testWidgets('turns a ring while it waits for more, and can be stopped', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final controller = await ready(tester);
+      await controller.play();
+      await tester.pump(const Duration(seconds: 4));
+      fakePlatform.wait(true);
+      await tester.pump();
+      expect(find.byType(RefractionSpinner), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+      expect(find.bySemanticsLabel('Pause'), findsOneWidget);
+      expect(shown(tester), isTrue);
+
+      fakePlatform.wait(false);
+      await tester.pump();
+      expect(find.byType(RefractionSpinner), findsNothing);
+      await controller.pause();
+      handle.dispose();
+    });
+
+    testWidgets('is as wide as its size, and gives way', (tester) async {
+      Future<Size> sizeOf(
+        RefractionVideoPlayerSize size, {
+        double width = 1000,
+      }) async {
+        tester.view
+          ..physicalSize = Size(width, 1000)
+          ..devicePixelRatio = 1;
+        await tester.pumpWidget(
+          // A list gives its children all of its width.
+          wrap(ListView(children: [RefractionVideoPlayer(size: size)])),
+        );
+        return tester.getSize(find.byType(AspectRatio));
+      }
+
+      addTearDown(tester.view.reset);
+      const sizes = RefractionVideoPlayerSize.values;
+      expect(await sizeOf(sizes[0]), const Size(384, 216));
+      expect(await sizeOf(sizes[1]), const Size(672, 378));
+      expect(await sizeOf(sizes[2]), const Size(896, 504));
+      expect(await sizeOf(sizes[3]), const Size(1000, 562.5));
+      expect(await sizeOf(sizes[1], width: 320), const Size(320, 180));
+    });
+
+    testWidgets('the arrow keys move by five seconds, the way they point', (
+      tester,
+    ) async {
+      Future<void> focusSlider() async {
+        // Play, sound, slider.
+        for (var i = 0; i < 3; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        }
+        await tester.pump();
+      }
+
+      var controller = await ready(tester);
+      await focusSlider();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      expect(controller.value.position, const Duration(seconds: 5));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      expect(controller.value.position, const Duration(seconds: 10));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(controller.value.position, Duration.zero);
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      expect(controller.value.position, const Duration(seconds: 100));
+
+      await tester.pumpWidget(const SizedBox());
+      fakePlatform.currentPosition = Duration.zero;
+      controller = await ready(tester, direction: TextDirection.rtl);
+      await focusSlider();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      expect(controller.value.position, const Duration(seconds: 5));
+    });
+
+    testWidgets('says the time in words', (tester) async {
+      final handle = tester.ensureSemantics();
+      final controller = await ready(tester);
+      await controller.seekTo(const Duration(seconds: 12));
+      await tester.pump();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Position')),
+        isSemantics(isSlider: true, value: '0:12 of 1:40'),
+      );
+
+      await ready(
+        tester,
+        labels: RefractionVideoPlayerLabels(
+          time: (position, duration) => '$position von $duration',
+        ),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Position')),
+        isSemantics(value: '0:00 von 1:40'),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('writes the time as m:ss, and with hours when it is long', (
+      tester,
+    ) async {
+      await ready(tester);
+      expect(find.text('0:00 / 1:40'), findsOneWidget);
+      fakePlatform.length = const Duration(hours: 1, minutes: 2, seconds: 5);
+      await ready(tester);
+      expect(find.text('0:00 / 1:02:05'), findsOneWidget);
+    });
+
+    testWidgets('has only the time so far of a video without an end', (
+      tester,
+    ) async {
+      fakePlatform.length = Duration.zero;
+      await ready(tester);
+      expect(find.text('0:00'), findsOneWidget);
+      expect(
+        tester
+            .widget<RefractionSlider>(find.byType(RefractionSlider))
+            .onChanged,
+        isNull,
+      );
+    });
+
+    testWidgets('turns the sound on as loud as it was', (tester) async {
+      final controller = await ready(tester);
+      await controller.setVolume(0.4);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.volume_up));
+      await tester.pump();
+      expect(controller.value.volume, 0);
+      await tester.tap(find.byIcon(Icons.volume_off));
+      await tester.pump();
+      expect(controller.value.volume, 0.4);
+    });
+
+    testWidgets('shows the poster until the video first plays', (tester) async {
+      final controller = VideoPlayerController.networkUrl(
+        Uri.parse('https://test.com/video.mp4'),
+      );
+      await controller.initialize();
+      await tester.pumpWidget(
+        wrap(
+          RefractionVideoPlayer(
+            controller: controller,
+            poster: 'https://test.com/poster.jpg',
+          ),
+        ),
+      );
+      expect(find.byType(Image), findsOneWidget);
+      await controller.play();
+      await tester.pump();
+      expect(find.byType(Image), findsNothing);
+      // Nor again while it waits.
+      fakePlatform.wait(true);
+      await tester.pump();
+      expect(find.byType(Image), findsNothing);
+      fakePlatform.wait(false);
+      await controller.pause();
+      await tester.pump();
+      expect(find.byType(Image), findsNothing);
+    });
+
+    testWidgets('hides the controls as soon as the mouse leaves', (
+      tester,
+    ) async {
+      final controller = await ready(tester);
+      await controller.play();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(RefractionVideoPlayer)));
+      await tester.pump();
+      expect(shown(tester), isTrue);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      expect(shown(tester), isFalse);
+      await controller.pause();
+    });
+
+    testWidgets('the old names still work', (tester) async {
+      const words = TextStyle(fontSize: 20);
+      const player = RefractionVideoPlayer(
+        // ignore: deprecated_member_use_from_same_package
+        showControls: false,
+        // ignore: deprecated_member_use_from_same_package
+        style: RefractionVideoPlayerStyle(errorStyle: words),
+      );
+      expect(player.controls, isFalse);
+      expect(player.style!.emptyStyle, words);
+      await tester.pumpWidget(wrap(player));
+      expect(tester.widget<Text>(find.text('Coming soon')).style!.fontSize, 20);
     });
 
     testWidgets('loads another video when it is given one', (tester) async {
@@ -403,7 +702,7 @@ void main() {
           reason: name,
         );
         expect(
-          tester.widget<Text>(find.text('00:00 / 01:40')).style!.color,
+          tester.widget<Text>(find.text('0:00 / 1:40')).style!.color,
           colors.foreground,
           reason: name,
         );
@@ -462,6 +761,53 @@ void main() {
       expect(corners(), BorderRadius.zero);
       expect(bar(), light.colors.muted);
       expect(play(), 60);
+    });
+
+    testWidgets('the bar has the height, the edge and the place of the style', (
+      tester,
+    ) async {
+      await ready(
+        tester,
+        style: const RefractionVideoPlayerStyle(
+          barHeight: 56,
+          barBorderWidth: 3,
+          barMargin: EdgeInsets.fromLTRB(20, 0, 20, 12),
+          duration: Duration(seconds: 1),
+        ),
+        still: false,
+      );
+      final bar = find
+          .ancestor(
+            of: find.byIcon(Icons.volume_up),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Container &&
+                  widget.decoration is BoxDecoration &&
+                  (widget.decoration! as BoxDecoration).border != null,
+            ),
+          )
+          .last;
+      final player = tester.getRect(find.byType(RefractionVideoPlayer));
+      expect(
+        tester.getRect(bar),
+        Rect.fromLTRB(
+          player.left + 20,
+          player.bottom - 68,
+          player.right - 20,
+          player.bottom - 12,
+        ),
+      );
+      final decoration =
+          tester.widget<Container>(bar).decoration! as BoxDecoration;
+      expect((decoration.border! as Border).top.width, 3);
+      expect(
+        tester
+            .widget<AnimatedOpacity>(
+              find.ancestor(of: bar, matching: find.byType(AnimatedOpacity)),
+            )
+            .duration,
+        const Duration(seconds: 1),
+      );
     });
   });
 }

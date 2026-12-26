@@ -71,6 +71,11 @@ describe('BrandNetworkCell (SSR)', () => {
     expect(html).not.toContain('Visit →')
   })
 
+  it('names the product in the link, for a list of links', () => {
+    const html = render({ href: 'https://example.com', domain: 'studio.example' })
+    expect(html).toMatch(/Visit →<span class="sr-only"> studio\.example<\/span><\/a>/)
+  })
+
   it('does NOT render a link when href is omitted', () => {
     const html = render({})
     expect(html).not.toContain('<a ')

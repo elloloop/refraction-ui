@@ -5,6 +5,7 @@ import {
   fieldErrorId,
   fieldErrorVariants,
   fieldHintId,
+  fieldLabelId,
   fieldOptionalClass,
   fieldRequiredClass,
   fieldWordsClass,
@@ -93,6 +94,12 @@ describe('an error', () => {
 describe('fieldHintId', () => {
   it('derives the hint id from the control id', () => {
     expect(fieldHintId('email')).toBe('email-hint')
+  })
+})
+
+describe('fieldLabelId', () => {
+  it('derives the label id from the control id', () => {
+    expect(fieldLabelId('plan')).toBe('plan-label')
   })
 })
 

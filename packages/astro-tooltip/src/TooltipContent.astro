@@ -5,15 +5,18 @@ import type { Side } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   side?: Side
+  /** Gap to the trigger, in px. */
+  sideOffset?: number
 }
 
-const { side = 'top', id, class: className, ...props } = Astro.props
+const { side = 'top', sideOffset = 6, id, class: className, ...props } = Astro.props
 // The first attribute is read by tooltip-parts.ts.
 ---
 
 <div
   data-rfr-tooltip-content={id ?? ''}
   data-side={side}
+  data-rfr-tooltip-offset={sideOffset}
   class={cn('absolute left-0 top-full', tooltipContentVariants({ side }), className)}
   {...{ role: 'tooltip', hidden: true, ...props }}
 >

@@ -36,6 +36,8 @@ export function arcPath(
   endAngle: number,
   /** Room to the next slice, in px, taken half from each side. */
   gap = 0,
+  /** Radius of the hole in the middle, for a slice of a ring. */
+  hole = 0,
 ): string {
   // Round to avoid floating point noise in path string
   const r = (n: number) => Math.round(n * 1e6) / 1e6
@@ -46,7 +48,12 @@ export function arcPath(
   // An arc that ends where it starts draws nothing, so a whole circle is two.
   if (angle > Math.PI * 2 - 1e-9) {
     const across = startAngle + Math.PI
-    return `M${at(startAngle)}A${radius},${radius} 0 1 1 ${at(across)}A${radius},${radius} 0 1 1 ${at(startAngle)}Z`
+    const circle = (distance: number, way: 0 | 1) => {
+      const half = `A${distance},${distance} 0 1 ${way} `
+      return `M${at(startAngle, distance)}${half}${at(across, distance)}${half}${at(startAngle, distance)}Z`
+    }
+    // The inner circle goes the other way round, so what is in it stays empty.
+    return circle(radius, 1) + (hole > 0 ? circle(hole, 0) : '')
   }
 
   // A slice too thin to give some away keeps its size.
@@ -56,9 +63,15 @@ export function arcPath(
   const end = endAngle - inset
   // Both sides move in by the same distance, so they meet away from the centre.
   const tip = half ? Math.min(half / Math.sin(angle / 2), angle > Math.PI ? gap : radius) : 0
-  const largeArcFlag = end - start > Math.PI ? 1 : 0
+  const largeArcFlag = (from: number, to: number) => (to - from > Math.PI ? 1 : 0)
+  const outside = `M${at(start)}A${radius},${radius} 0 ${largeArcFlag(start, end)} 1 ${at(end)}`
 
-  return `M${at(start)}A${radius},${radius} 0 ${largeArcFlag} 1 ${at(end)}L${
-    tip ? at((startAngle + endAngle) / 2, tip) : `${cx},${cy}`
-  }Z`
+  // Where the sides meet outside the hole, it takes nothing from the slice.
+  if (hole > tip) {
+    const nearer = half ? Math.asin(half / hole) : 0
+    const from = startAngle + nearer
+    const to = endAngle - nearer
+    return `${outside}L${at(to, hole)}A${hole},${hole} 0 ${largeArcFlag(from, to)} 0 ${at(from, hole)}Z`
+  }
+  return `${outside}L${tip ? at((startAngle + endAngle) / 2, tip) : `${cx},${cy}`}Z`
 }

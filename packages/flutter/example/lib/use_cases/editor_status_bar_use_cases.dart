@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-// Exporting types directly needed for cases
-
 @widgetbook.UseCase(name: 'Convenience Props', type: RefractionEditorStatusBar)
 Widget conveniencePropsStatusBarUseCase(BuildContext context) {
   return const Scaffold(
@@ -34,10 +32,11 @@ Widget customSegmentsStatusBarUseCase(BuildContext context) {
           tone: StatusSegmentTone.accent,
         ),
         StatusSegment(
-          id: 'sync',
-          label: 'Syncing...',
+          id: 'words',
+          label: '120 words',
           align: StatusSegmentAlign.left,
           tone: StatusSegmentTone.muted,
+          quiet: true,
         ),
         StatusSegment(
           id: 'errors',

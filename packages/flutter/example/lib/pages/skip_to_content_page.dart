@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
 import '../dev_tools/preview_canvas.dart';
 
 class SkipToContentPage extends StatefulWidget {
@@ -26,8 +27,7 @@ class _SkipToContentPageState extends State<SkipToContentPage> {
       children: [
         PreviewCanvas(
           title: "Skip To Content",
-          description:
-              "An accessibility-first widget that remains visually hidden until focused via keyboard navigation. Once focused, it appears at the top of the screen to allow users to skip repetitive navigation and jump straight to the main content.",
+          description: "An accessibility-first widget that remains visually hidden until focused via keyboard navigation. Once focused, it appears at the top of the screen to allow users to skip repetitive navigation and jump straight to the main content.",
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 600),
@@ -45,7 +45,7 @@ class _SkipToContentPageState extends State<SkipToContentPage> {
                   Text(
                     "1. Click the text field below to focus it.\n"
                     "2. Press 'Shift + Tab' to focus backwards.\n"
-                    "3. The 'Skip to main content' button will appear at the top left.\n"
+                    "3. The 'Skip to main content' link will appear at the top left.\n"
                     "4. Press 'Enter' to activate it, and focus will jump to the main content area below.",
                     style: theme.data.textStyle,
                   ),
@@ -76,7 +76,7 @@ class _SkipToContentPageState extends State<SkipToContentPage> {
                             ),
                           ),
                           child: Text(
-                            "Main Content Area\n\n(This container receives focus when the skip button is activated.)",
+                            "Main Content Area\n\n(This container receives focus when the link is followed.)",
                             style: theme.data.textStyle.copyWith(
                               color: isFocused
                                   ? theme.colors.primary

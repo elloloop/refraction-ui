@@ -1,9 +1,13 @@
 import * as React from 'react'
 import {
   createCalendar,
+  clearsChosenDay,
   getDayState,
   calendarVariants,
   dayVariants,
+  dayCellVariants,
+  calendarCustomDayStyles,
+  calendarMarkersStyles,
   calendarNavButtonStyles,
   calendarHeaderStyles,
   calendarTitleStyles,
@@ -14,6 +18,7 @@ import {
   type CalendarProps as CoreCalendarProps,
   type CalendarDay,
   type CalendarLabels,
+  type CalendarRange,
 } from '@refraction-ui/calendar'
 import { cn } from '@refraction-ui/shared'
 
@@ -21,53 +26,96 @@ import { cn } from '@refraction-ui/shared'
 // Calendar
 // ---------------------------------------------------------------------------
 
-export interface CalendarProps extends CoreCalendarProps {
+export interface CalendarProps extends Omit<CoreCalendarProps, 'rangeStart' | 'onRangeStartChange'> {
   className?: string
   children?: React.ReactNode
   /** Names of the two arrows. Default: "Previous month" and "Next month". */
   labels?: Partial<CalendarLabels>
+  /**
+   * Draws the place of a day, a square as wide as its column. It can still be
+   * chosen; where it has a button or a link of its own, set `selectionMode` to
+   * `none`.
+   */
+  renderDay?: (day: CalendarDay) => React.ReactNode
+  /** The markers under the number of a day, such as a dot for each event */
+  renderEventMarkers?: (date: Date) => React.ReactNode
 }
 
+/** What is chosen: as given, or as chosen here where nothing is given. */
+function useChosen<T>(given: T | undefined, initial: T | undefined) {
+  const [own, setOwn] = React.useState<T | undefined>(initial)
+  // What was given and is then taken away leaves nothing behind.
+  const isGiven = given !== undefined
+  React.useEffect(() => {
+    if (isGiven) setOwn(undefined)
+  }, [isGiven])
+  return [given ?? own, setOwn] as const
+}
+
+const isSameRange = (a: CalendarRange, b: CalendarRange) =>
+  a.start.toDateString() === b.start.toDateString() && a.end.toDateString() === b.end.toDateString()
+
 /**
- * Calendar -- one month of days to choose from.
+ * Calendar -- one month of days to look at or to choose from: one, several or a
+ * range.
  *
  * The days are one stop for the Tab key. The arrow keys, Home, End, Page Up and
  * Page Down move between them, on into other months, and skip disabled days.
  */
 export const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
   function Calendar(
-    { className, value, defaultValue, onSelect, month, onMonthChange, minDate, maxDate, disabledDates, today, locale, weekStartsOn, labels }: CalendarProps,
+    {
+      className,
+      selectionMode = 'single',
+      value,
+      defaultValue,
+      onSelect,
+      selectedDate = value,
+      defaultSelectedDate = defaultValue,
+      onDateSelected,
+      allowDeselect,
+      selectedDates,
+      defaultSelectedDates,
+      onDatesSelected,
+      selectedRange,
+      defaultSelectedRange,
+      onRangeSelected,
+      month,
+      defaultMonth,
+      onMonthChange,
+      showOutsideDays = true,
+      minDate,
+      maxDate,
+      disabledDates,
+      today,
+      locale,
+      weekStartsOn,
+      labels,
+      renderDay,
+      renderEventMarkers,
+    }: CalendarProps,
     ref,
   ) {
-  const [uncontrolledValue, setUncontrolledValue] = React.useState<Date | undefined>(defaultValue)
-  // A day that was given and is then taken away leaves none behind.
+  const [chosenDate, setChosenDate] = useChosen(selectedDate, defaultSelectedDate)
+  const [chosenDates, setChosenDates] = useChosen(selectedDates, defaultSelectedDates)
+  const [chosenRange, setChosenRange] = useChosen(selectedRange, defaultSelectedRange)
+
+  /** The first day of a range that has no last day yet. */
+  const [rangeStart, setRangeStart] = React.useState<Date>()
+  // Another range from outside ends the one that was begun.
   React.useEffect(() => {
-    if (value !== undefined) setUncontrolledValue(undefined)
-  }, [value])
+    setRangeStart((start) =>
+      start && selectedRange && isSameRange(selectedRange, { start, end: start }) ? start : undefined,
+    )
+  }, [selectedRange?.start.getTime(), selectedRange?.end.getTime()])
+
   const [uncontrolledMonth, setUncontrolledMonth] = React.useState<Date>(
-    () => month ?? value ?? defaultValue ?? today ?? new Date(),
+    () => month ?? defaultMonth ?? chosenDate ?? chosenDates?.[0] ?? chosenRange?.start ?? today ?? new Date(),
   )
-
-  const isValueControlled = value !== undefined
   const isMonthControlled = month !== undefined
-
-  const selectedValue = isValueControlled ? value : uncontrolledValue
-  const displayMonth = isMonthControlled ? month : uncontrolledMonth
 
   /** The day the focus is on, or was on last. */
   const [focusedDate, setFocusedDate] = React.useState<Date>()
-
-  const handleSelect = React.useCallback(
-    (date: Date) => {
-      // A press does not focus a button in every browser.
-      setFocusedDate(date)
-      if (!isValueControlled) {
-        setUncontrolledValue(date)
-      }
-      onSelect?.(date)
-    },
-    [isValueControlled, onSelect],
-  )
 
   const handleMonthChange = React.useCallback(
     (m: Date) => {
@@ -82,10 +130,29 @@ export const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
   const idPrefix = `rfr-calendar-${React.useId()}`
   const api = createCalendar({
     idPrefix,
-    value: selectedValue,
-    month: displayMonth,
-    onSelect: handleSelect,
+    selectionMode,
+    selectedDate: chosenDate,
+    allowDeselect: clearsChosenDay({ allowDeselect, onSelect, onDateSelected }),
+    onDateSelected: (date) => {
+      if (selectedDate === undefined) setChosenDate(date)
+      if (date) onSelect?.(date)
+      onDateSelected?.(date)
+    },
+    selectedDates: chosenDates,
+    onDatesSelected: (dates) => {
+      if (selectedDates === undefined) setChosenDates(dates)
+      onDatesSelected?.(dates)
+    },
+    selectedRange: chosenRange,
+    onRangeSelected: (range) => {
+      if (selectedRange === undefined) setChosenRange(range)
+      onRangeSelected?.(range)
+    },
+    rangeStart,
+    onRangeStartChange: setRangeStart,
+    month: month ?? uncontrolledMonth,
     onMonthChange: handleMonthChange,
+    showOutsideDays,
     minDate,
     maxDate,
     disabledDates,
@@ -95,20 +162,21 @@ export const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
   })
 
   const focusInDays = React.useRef(false)
-  const daysRef = React.useRef<HTMLDivElement>(null)
+  const dayRefs = React.useRef<(HTMLButtonElement | null)[]>([])
   const tabStop = api.getTabStop(focusedDate)
   const shownMonth = api.state.currentMonth.getTime()
   const focusedIndex = api.days.findIndex((day) => day.date.getTime() === focusedDate?.getTime())
 
   // The focus goes with its day, which another month shows in another place.
   React.useEffect(() => {
-    if (focusInDays.current) daysRef.current?.querySelectorAll('button')[focusedIndex]?.focus()
+    if (focusInDays.current) dayRefs.current[focusedIndex]?.focus()
   }, [focusedIndex, shownMonth])
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, { date }: CalendarDay) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.altKey) return
     const next = api.getDayForKey(date, event.key, {
       shiftKey: event.shiftKey,
+      ctrlKey: event.ctrlKey || event.metaKey,
       rtl: getComputedStyle(event.currentTarget).direction === 'rtl',
     })
     if (!next) return
@@ -120,24 +188,51 @@ export const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
     }
   }
 
-  const renderDay = (day: CalendarDay, index: number) => (
-    <button
-      key={index}
-      type="button"
-      className={dayVariants({ state: getDayState(day) })}
-      disabled={day.isDisabled}
-      tabIndex={day.date === tabStop ? 0 : -1}
-      onClick={() => api.select(day.date)}
-      onKeyDown={(event) => handleKeyDown(event, day)}
-      onFocus={() => {
-        focusInDays.current = true
-        setFocusedDate(day.date)
-      }}
-      {...api.getDayAriaProps(day)}
-    >
-      {day.date.getDate()}
-    </button>
-  )
+  const drawDay = (day: CalendarDay, index: number) => {
+    if (day.isOutsideMonth && !showOutsideDays) {
+      return <div key={index} role="gridcell" className={dayCellVariants()} />
+    }
+    const markers = renderDay ? undefined : renderEventMarkers?.(day.date)
+    const shown = {
+      className: renderDay ? calendarCustomDayStyles : dayVariants({ state: getDayState(day) }),
+      children: renderDay ? (
+        renderDay(day)
+      ) : (
+        <>
+          {day.date.getDate()}
+          {markers && <span className={calendarMarkersStyles}>{markers}</span>}
+        </>
+      ),
+      ...api.getDayAriaProps(day),
+    }
+    return (
+      <div key={index} role="none" className={dayCellVariants({ band: renderDay ? 'none' : api.getDayBand(day) })}>
+        {selectionMode === 'none' ? (
+          <div {...shown} />
+        ) : (
+          <button
+            type="button"
+            ref={(node) => {
+              dayRefs.current[index] = node
+            }}
+            disabled={day.isDisabled}
+            tabIndex={day.date === tabStop ? 0 : -1}
+            onClick={() => {
+              // A press does not focus a button in every browser.
+              setFocusedDate(day.date)
+              api.select(day.date)
+            }}
+            onKeyDown={(event) => handleKeyDown(event, day)}
+            onFocus={() => {
+              focusInDays.current = true
+              setFocusedDate(day.date)
+            }}
+            {...shown}
+          />
+        )}
+      </div>
+    )
+  }
 
   return React.createElement(
     'div',
@@ -178,7 +273,6 @@ export const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
     React.createElement(
       'div',
       {
-        ref: daysRef,
         className: calendarWeeksStyles,
         role: 'rowgroup',
         onBlur: () => {
@@ -187,7 +281,7 @@ export const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
       },
       Array.from({ length: api.days.length / 7 }, (_, week) => (
         <div key={week} role="row" className={calendarGridStyles}>
-          {api.days.slice(week * 7, week * 7 + 7).map(renderDay)}
+          {api.days.slice(week * 7, week * 7 + 7).map((day, i) => drawDay(day, week * 7 + i))}
         </div>
       )),
     ),

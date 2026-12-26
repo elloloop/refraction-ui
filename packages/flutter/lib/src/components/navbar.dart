@@ -1,13 +1,18 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/at_most_wide.dart';
 import '../internal/nav_look.dart';
 import '../internal/rise_in.dart';
+import '../internal/theme_measures.dart';
+import '../internal/window_media.dart';
 import '../internal/within_path.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'button.dart';
 import 'icon_button.dart';
 import 'nav_item.dart';
@@ -40,6 +45,25 @@ class NavLink {
   const NavLink({required this.label, required this.href, this.icon});
 }
 
+/// How much of what lies behind a [RefractionNavbar] shows through it.
+///
+/// Only what the bar lies on can show: in a [Scaffold.appBar] that is the page
+/// with [Scaffold.extendBodyBehindAppBar], and nothing without it.
+enum RefractionNavbarVariant {
+  /// Nothing: one colour, with a line below.
+  solid,
+
+  /// A fifth, out of focus.
+  blur,
+
+  /// Nothing at the top and a fifth at the bottom, out of focus.
+  gradient,
+
+  /// All of it: the bar has no fill and no line. Over a picture, give the links
+  /// a [RefractionNavStyle.foreground] that can be read on it.
+  transparent,
+}
+
 /// The look of a [RefractionNavbar]. What a field leaves out comes from the
 /// theme's tokens.
 class RefractionNavbarStyle
@@ -48,7 +72,8 @@ class RefractionNavbarStyle
   /// entry has.
   final RefractionNavStyle? entry;
 
-  /// The fill of the bar.
+  /// The fill of the bar, of which [RefractionNavbarVariant.blur] and
+  /// [RefractionNavbarVariant.gradient] leave out a fifth.
   final Color? background;
 
   /// The line between the bar and the page.
@@ -60,8 +85,11 @@ class RefractionNavbarStyle
   /// The shadow of the bar.
   final List<BoxShadow>? shadow;
 
-  /// The room around the links.
+  /// The room around the content of the bar.
   final EdgeInsetsGeometry? padding;
+
+  /// The least room between the logo, the links and the actions.
+  final double? gap;
 
   /// The room between the links.
   final double? spacing;
@@ -72,13 +100,18 @@ class RefractionNavbarStyle
   /// The room around the text of a link.
   final EdgeInsetsGeometry? linkPadding;
 
+  /// The size of a link's icon, before that of every navigation entry.
+  final double? iconSize;
+
+  /// The room between a link's icon and its text.
+  final double? iconGap;
+
   /// The height of the bar. In a [Scaffold.appBar] it has to be on the widget: the
   /// scaffold asks the bar for its height before there is a theme.
   final double? height;
 
-  /// The widest that the content of the bar gets, its [padding] included. It
-  /// stays in the middle, and the bar as wide as its place. Without it the
-  /// content is as wide as the bar.
+  /// The widest that the content of the bar gets, its [padding] included, or
+  /// 1280. It stays in the middle, and the bar as wide as its place.
   final double? maxWidth;
 
   /// The fill of the menu that holds the links in a narrow window. Defaults to
@@ -88,8 +121,12 @@ class RefractionNavbarStyle
   /// The room around the links of that menu.
   final EdgeInsetsGeometry? menuPadding;
 
-  /// The least height of a link in that menu.
+  /// The least height of a link in that menu, and the size of the button that
+  /// opens it.
   final double? menuLinkHeight;
+
+  /// The shadow of that menu.
+  final List<BoxShadow>? menuShadow;
 
   /// Creates a style. Everything is optional.
   const RefractionNavbarStyle({
@@ -99,14 +136,18 @@ class RefractionNavbarStyle
     this.borderWidth,
     this.shadow,
     this.padding,
+    this.gap,
     this.spacing,
     this.linkHeight,
     this.linkPadding,
+    this.iconSize,
+    this.iconGap,
     this.height,
     this.maxWidth,
     this.menuBackground,
     this.menuPadding,
     this.menuLinkHeight,
+    this.menuShadow,
   });
 
   @override
@@ -119,14 +160,18 @@ class RefractionNavbarStyle
       borderWidth: borderWidth ?? other.borderWidth,
       shadow: shadow ?? other.shadow,
       padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
       spacing: spacing ?? other.spacing,
       linkHeight: linkHeight ?? other.linkHeight,
       linkPadding: linkPadding ?? other.linkPadding,
+      iconSize: iconSize ?? other.iconSize,
+      iconGap: iconGap ?? other.iconGap,
       height: height ?? other.height,
       maxWidth: maxWidth ?? other.maxWidth,
       menuBackground: menuBackground ?? other.menuBackground,
       menuPadding: menuPadding ?? other.menuPadding,
       menuLinkHeight: menuLinkHeight ?? other.menuLinkHeight,
+      menuShadow: menuShadow ?? other.menuShadow,
     );
   }
 }
@@ -135,8 +180,9 @@ class RefractionNavbarStyle
 ///
 /// `RefractionNavbar` mirrors the `RefractionNavbar` component shipped with
 /// the React and Astro flavours of Refraction UI (a shadcn-inspired
-/// pattern). It hosts an optional [logo], a list of [links] in the centre and
-/// trailing [actions] such as a sign-in button or theme toggle.
+/// pattern). It hosts an optional [logo], a list of [links] and trailing
+/// [actions] such as a sign-in button or theme toggle. The links stand between
+/// the two; without a logo they start the bar, and without actions they end it.
 ///
 /// On viewports narrower than 768 logical pixels (or whenever
 /// [forceMobileLayout] is `true`) the links move into a menu below the bar,
@@ -172,7 +218,7 @@ class RefractionNavbarStyle
 ///  * [RefractionColors.background] and [RefractionColors.border], the theme
 ///    tokens used to paint the bar.
 class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
-  /// The links rendered in the centre of the navbar on wide viewports.
+  /// The links in the bar on wide viewports, and in its menu on others.
   ///
   /// Defaults to an empty list, in which case only the [logo] and [actions]
   /// slots are visible.
@@ -197,6 +243,9 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
   /// navbar is only for display.
   final ValueChanged<String>? onNavigate;
 
+  /// How much of what lies behind the bar shows through it.
+  final RefractionNavbarVariant variant;
+
   /// When `true`, always uses the compact mobile layout regardless of
   /// viewport width.
   ///
@@ -212,6 +261,9 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
   /// tooltip.
   final String menuLabel;
 
+  /// The name of the whole bar for a screen reader.
+  final String semanticLabel;
+
   /// The look of this one bar. What it leaves out comes from the
   /// [RefractionNavbarStyle] of the theme, and then from its tokens.
   final RefractionNavbarStyle? style;
@@ -224,13 +276,16 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
     this.logo,
     this.actions,
     this.onNavigate,
+    this.variant = RefractionNavbarVariant.solid,
     this.forceMobileLayout = false,
     this.hideMenu = false,
     this.menuLabel = 'Menu',
+    this.semanticLabel = 'Main navigation',
     this.style,
   });
 
   static const double _height = 56;
+  static const double _maxWidth = 1280;
 
   /// The height of the bar: 56 logical pixels, or that of [style].
   @override
@@ -240,8 +295,11 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    final look = NavLook.of(context, style?.entry);
-    final line = style?.borderWidth ?? math.max(1.0, theme.borderWidth);
+    final look = NavLook.of(
+      context,
+      own: style?.entry,
+      iconSize: style?.iconSize,
+    );
     final isMobile =
         forceMobileLayout || MediaQuery.sizeOf(context).width < 768;
 
@@ -252,90 +310,199 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
         (MediaQuery.textScalerOf(context).scale(fontSize) - fontSize) *
         (text.height ?? 1.4);
 
-    Widget bar(Widget? menuButton) {
-      Widget content = Padding(
-        padding:
-            style?.padding ??
-            EdgeInsetsDirectional.only(
-              start: theme.spacingLg,
-              // The button has room of its own around its icon.
-              end: menuButton == null ? theme.spacingLg : theme.spacingXs,
-            ),
-        child: Row(
-          children: [
-            // Next to a button and actions a large logo gets what is left.
-            if (isMobile && logo != null)
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: AtMostWide(child: logo!),
-                ),
-              )
-            else
-              ?logo,
-            if (!isMobile && links.isNotEmpty)
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: theme.spacingLg),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: style?.spacing ?? theme.spacingXs,
-                    children: [
-                      for (final link in links)
-                        Flexible(child: _link(context, link, look, style)),
-                    ],
-                  ),
-                ),
-              )
-            else if (!isMobile || logo == null)
-              const Spacer(),
-            ?actions,
-            ?menuButton,
-          ],
-        ),
-      );
-      if (style?.maxWidth case final maxWidth?) {
-        content = Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: content,
-          ),
-        );
-      }
-      return Container(
-        // Below a notch the bar keeps its height and grows by the notch.
-        height:
-            (style?.height ?? _height) +
-            math.max(0, grown) +
-            MediaQuery.paddingOf(context).top,
-        decoration: BoxDecoration(
-          color: style?.background ?? theme.colors.background,
-          border: line == 0
-              ? null
-              : Border(
-                  bottom: BorderSide(
-                    color: style?.borderColor ?? theme.colors.border,
-                    width: line,
-                  ),
-                ),
-          boxShadow: style?.shadow,
-        ),
-        child: SafeArea(bottom: false, child: content),
-      );
-    }
+    final inBar = !isMobile && links.isNotEmpty;
 
-    return _Menu(
-      enabled: isMobile && links.isNotEmpty && !hideMenu,
-      label: menuLabel,
-      look: look,
-      style: style,
-      bar: bar,
-      links: (close) => [
-        for (final link in links)
-          _link(context, link, look, style, closeMenu: close),
-      ],
+    Widget bar(Widget? menuButton) => _surface(
+      context,
+      style,
+      // Below a notch the bar keeps its height and grows by the notch.
+      height:
+          (style?.height ?? _height) +
+          math.max(0, grown) +
+          MediaQuery.paddingOf(context).top,
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: style?.maxWidth ?? _maxWidth),
+            child: Padding(
+              padding: _padding(
+                context,
+                style,
+                inBar: inBar,
+                menuButton: menuButton != null,
+              ),
+              child: Row(
+                mainAxisAlignment: isMobile || logo == null
+                    ? MainAxisAlignment.end
+                    : MainAxisAlignment.spaceBetween,
+                spacing: style?.gap ?? theme.spacingLg,
+                children: [
+                  // Next to a button and actions a large logo gets what is left.
+                  if (isMobile && logo != null)
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AtMostWide(child: logo!),
+                      ),
+                    )
+                  else
+                    ?logo,
+                  if (inBar)
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: logo == null
+                            ? MainAxisAlignment.start
+                            : actions == null
+                            ? MainAxisAlignment.end
+                            : MainAxisAlignment.center,
+                        spacing: style?.spacing ?? theme.spacingXs,
+                        children: [
+                          for (final link in links)
+                            Flexible(child: _link(context, link, look, style)),
+                        ],
+                      ),
+                    ),
+                  ?actions,
+                  ?menuButton,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: semanticLabel,
+      child: _Menu(
+        enabled: isMobile && links.isNotEmpty && !hideMenu,
+        label: menuLabel,
+        look: look,
+        style: style,
+        bar: bar,
+        links: (close) => [
+          for (final link in links)
+            _link(context, link, look, style, closeMenu: close),
+        ],
+      ),
     );
   }
+
+  /// The fill of the bar, its line and its shadow, around [child].
+  Widget _surface(
+    BuildContext context,
+    RefractionNavbarStyle? style, {
+    required double height,
+    required Widget child,
+  }) {
+    final theme = context.refractionTheme;
+    final line = style?.borderWidth ?? theme.lineWidth;
+    final fill = style?.background ?? theme.colors.background;
+    final faint = fill.withValues(alpha: fill.a * 0.8);
+    final solid = variant == RefractionNavbarVariant.solid;
+    final transparent = variant == RefractionNavbarVariant.transparent;
+    final surface = Container(
+      height: height,
+      decoration: BoxDecoration(
+        color: switch (variant) {
+          RefractionNavbarVariant.solid => fill,
+          RefractionNavbarVariant.blur => faint,
+          _ => null,
+        },
+        gradient: variant != RefractionNavbarVariant.gradient
+            ? null
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [fill, faint],
+              ),
+        border: line == 0
+            ? null
+            : Border(
+                bottom: BorderSide(
+                  color: transparent
+                      ? Colors.transparent
+                      : style?.borderColor ?? theme.colors.border,
+                  width: line,
+                ),
+              ),
+        boxShadow: solid ? style?.shadow : null,
+      ),
+      child: child,
+    );
+    if (solid) return surface;
+
+    final blur = switch (variant) {
+      RefractionNavbarVariant.blur => 12.0,
+      RefractionNavbarVariant.gradient => 8.0,
+      _ => 0.0,
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        // Around the bar only: below it, the shadow would show through.
+        boxShadow: [
+          for (final shadow in style?.shadow ?? const <BoxShadow>[])
+            shadow.copyWith(blurStyle: BlurStyle.outer),
+        ],
+      ),
+      child: blur == 0
+          ? surface
+          : ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                child: surface,
+              ),
+            ),
+    );
+  }
+
+  /// The room around the content of the bar. Links at an edge of it, and the
+  /// button of the menu, reach out by the room they have of their own, so that
+  /// words and icon line up with the edge and not their boxes.
+  EdgeInsets _padding(
+    BuildContext context,
+    RefractionNavbarStyle? style, {
+    required bool inBar,
+    required bool menuButton,
+  }) {
+    final theme = context.refractionTheme;
+    final direction = Directionality.of(context);
+    final around =
+        (style?.padding ?? EdgeInsets.symmetric(horizontal: theme.spacingLg))
+            .resolve(direction);
+    final inLink = (style?.linkPadding ?? _linkPadding(theme)).resolve(
+      direction,
+    );
+    final atStart = inBar && logo == null;
+    final atEnd = inBar && logo != null && actions == null;
+    final rtl = direction == TextDirection.rtl;
+    final buttonRoom = !menuButton
+        ? 0.0
+        : ((style?.menuLinkHeight ?? theme.controlHeightLg) - _menuIconSize) /
+              2;
+    return EdgeInsets.fromLTRB(
+      math.max(
+        0,
+        around.left -
+            ((rtl ? atEnd : atStart) ? inLink.left : 0) -
+            (rtl ? buttonRoom : 0),
+      ),
+      around.top,
+      math.max(
+        0,
+        around.right -
+            ((rtl ? atStart : atEnd) ? inLink.right : 0) -
+            (rtl ? 0 : buttonRoom),
+      ),
+      around.bottom,
+    );
+  }
+
+  static EdgeInsets _linkPadding(RefractionThemeData theme, {double y = 0}) =>
+      EdgeInsets.symmetric(horizontal: theme.spacingMd, vertical: y);
 
   /// A link in the bar, or in the menu that [closeMenu] closes.
   Widget _link(
@@ -358,22 +525,19 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
               closeMenu?.call();
               onNavigate!(link.href);
             },
-      builder: (context, text) => ConstrainedBox(
+      builder: (context, text, _) => ConstrainedBox(
         constraints: BoxConstraints(
           minHeight: inMenu
               ? style?.menuLinkHeight ?? theme.controlHeightLg
-              : style?.linkHeight ?? theme.controlHeightMd,
+              : style?.linkHeight ?? theme.rowHeight,
         ),
         child: Padding(
           padding:
               style?.linkPadding ??
-              EdgeInsets.symmetric(
-                horizontal: theme.spacingMd,
-                vertical: inMenu ? theme.spacingSm : 0,
-              ),
+              _linkPadding(theme, y: inMenu ? theme.spacingSm : 0),
           child: Row(
             mainAxisSize: inMenu ? MainAxisSize.max : MainAxisSize.min,
-            spacing: theme.spacingSm,
+            spacing: style?.iconGap ?? theme.spacingSm,
             children: [
               if (link.icon != null) Icon(link.icon),
               if (inMenu)
@@ -389,6 +553,9 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 }
+
+/// The size of the icon that opens and closes the menu.
+const double _menuIconSize = 24;
 
 /// The bar, and under it the links that have no room in it while they are open.
 ///
@@ -500,9 +667,12 @@ class _MenuState extends State<_Menu> {
                           child: RefractionIconButton(
                             icon: Icon(_open ? Icons.close : Icons.menu),
                             label: widget.label,
-                            iconSize: look.iconSize,
+                            iconSize: _menuIconSize,
                             onPressed: _open ? _close : _show,
                             style: RefractionIconButtonStyle(
+                              dimension:
+                                  widget.style?.menuLinkHeight ??
+                                  look.theme.controlHeightLg,
                               button: RefractionButtonStyle(
                                 foreground: look.foreground,
                                 hoverForeground: look.hoverForeground,
@@ -526,8 +696,8 @@ class _MenuState extends State<_Menu> {
     if (!_open) return const SizedBox.shrink();
     final theme = context.refractionTheme;
     final style = widget.style;
-    final line = style?.borderWidth ?? math.max(1.0, theme.borderWidth);
-    final media = MediaQuery.of(context);
+    final line = style?.borderWidth ?? theme.lineWidth;
+    final media = windowMediaOf(context);
     final bar = MatrixUtils.transformRect(
       info.childPaintTransform,
       Offset.zero & info.childSize,
@@ -564,7 +734,7 @@ class _MenuState extends State<_Menu> {
                               width: line,
                             ),
                           ),
-                    boxShadow: theme.elevationMd,
+                    boxShadow: style?.menuShadow ?? theme.elevationMd,
                   ),
                   child: SafeArea(
                     top: false,

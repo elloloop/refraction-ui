@@ -1,3 +1,5 @@
+import { formatClockTime } from '@refraction-ui/shared'
+
 /** Whether the incoming call is voice-only or has video. */
 export type IncomingCallKind = 'audio' | 'video'
 
@@ -28,9 +30,6 @@ export const INCOMING_CALL_KIND_LABELS: Record<IncomingCallKind, string> = {
   audio: 'Incoming audio call',
   video: 'Incoming video call',
 }
-
-const SECONDS_PER_MINUTE = 60
-const SECONDS_PAD_LENGTH = 2
 
 export interface IncomingCallCardProps {
   /** Id of the element holding the caller's name (`aria-labelledby`). */
@@ -159,12 +158,9 @@ export function tickIncomingCallCountdown(remaining: number): number {
   return Math.max(0, remaining - 1)
 }
 
-/** Format whole seconds as `m:ss` (e.g. `75` → `1:15`). */
+/** Format whole seconds as `m:ss` (e.g. `75` → `1:15`), or `h:mm:ss` from one hour. */
 export function formatIncomingCallCountdown(seconds: number): string {
-  const whole = Math.max(0, Math.ceil(Number.isFinite(seconds) ? seconds : 0))
-  const minutes = Math.floor(whole / SECONDS_PER_MINUTE)
-  const rest = String(whole % SECONDS_PER_MINUTE).padStart(SECONDS_PAD_LENGTH, '0')
-  return `${minutes}:${rest}`
+  return formatClockTime(Math.ceil(seconds))
 }
 
 /** Default visible countdown text, e.g. `Ends in 0:25`. */

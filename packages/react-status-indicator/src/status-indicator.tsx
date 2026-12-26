@@ -9,7 +9,7 @@ import {
 } from '@refraction-ui/status-indicator'
 import { cn } from '@refraction-ui/shared'
 
-export interface StatusIndicatorProps {
+export interface StatusIndicatorProps extends React.HTMLAttributes<HTMLSpanElement> {
   type: StatusType
   /** Explicit text label. Takes precedence over `children`. */
   label?: string
@@ -17,7 +17,6 @@ export interface StatusIndicatorProps {
   children?: React.ReactNode
   pulse?: boolean
   showLabel?: boolean
-  className?: string
 }
 
 /** Best ARIA-label: explicit prop wins, then string children, else headless default. */
@@ -34,7 +33,7 @@ function deriveAriaLabel(
 }
 
 export const StatusIndicator = React.forwardRef<HTMLSpanElement, StatusIndicatorProps>(
-  function StatusIndicator({ type, label, children, pulse, showLabel = true, className }, ref) {
+  function StatusIndicator({ type, label, children, pulse, showLabel = true, className, ...props }, ref) {
   const api = createStatusIndicator({ type, label, pulse })
   const ariaLabel = deriveAriaLabel(label, children, api.label)
   const visibleLabel: React.ReactNode = label ?? children ?? api.label
@@ -49,6 +48,7 @@ export const StatusIndicator = React.forwardRef<HTMLSpanElement, StatusIndicator
       {...api.ariaProps}
       aria-label={ariaLabel}
       className={cn(statusContainerStyles, className)}
+      {...props}
     >
       <span className={dotClassName} />
       {showLabel && <span className={statusLabelStyles}>{visibleLabel}</span>}

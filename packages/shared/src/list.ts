@@ -15,23 +15,32 @@ export interface ListPlacement {
 
 /**
  * Where a list goes: under its trigger, or above it when it does not fit below
- * and there is more room above; from the trigger's right edge when it would
- * leave the window on the right. Pure, so it is unit-testable.
+ * and there is more room above; from the edge where the trigger's text starts,
+ * or from its other edge when it would leave the window. Text starts on the
+ * right with `rtl`. Pure, so it is unit-testable.
  */
 export function computeListPlacement(
   trigger: { top: number; bottom: number; left: number; right: number },
   list: { width: number; height: number },
   viewport: { width: number; height: number },
+  rtl = false,
 ): ListPlacement {
   const below = Math.max(0, viewport.height - trigger.bottom - OFFSET - WINDOW_PADDING)
   const above = Math.max(0, trigger.top - OFFSET - WINDOW_PADDING)
   const side = list.height > below && above > below ? 'top' : 'bottom'
-  const leavesWindow = trigger.left + list.width > viewport.width - WINDOW_PADDING
+  const fitsFromLeft = trigger.left + list.width <= viewport.width - WINDOW_PADDING
+  const fitsFromRight = trigger.right - list.width >= WINDOW_PADDING
+  const [fits, fitsFromEnd] = rtl ? [fitsFromRight, fitsFromLeft] : [fitsFromLeft, fitsFromRight]
   return {
     side,
-    align: leavesWindow && trigger.right - list.width >= WINDOW_PADDING ? 'end' : 'start',
+    align: !fits && fitsFromEnd ? 'end' : 'start',
     room: side === 'top' ? above : below,
   }
+}
+
+export interface OpenListOptions {
+  /** Starts at the last option while none is chosen, as after the up arrow. */
+  fromEnd?: boolean
 }
 
 /**
@@ -41,16 +50,20 @@ export function computeListPlacement(
  * it returns undoes it. The list's styles read `data-side`, `data-align` and
  * `--list-available-height`.
  */
-export function openList(list: HTMLElement, trigger: HTMLElement | null, close: () => void): () => void {
+export function openList(
+  list: HTMLElement,
+  trigger: HTMLElement | null,
+  close: () => void,
+  { fromEnd = false }: OpenListOptions = {},
+): () => void {
   const size = { width: list.offsetWidth, height: list.offsetHeight }
+  const rtl = getComputedStyle(list).direction === 'rtl'
 
   const place = (event?: Event) => {
     // Scrolling the list itself moves nothing.
     if (!trigger || event?.target === list) return
-    const { side, align, room } = computeListPlacement(trigger.getBoundingClientRect(), size, {
-      width: window.innerWidth,
-      height: window.innerHeight,
-    })
+    const viewport = { width: window.innerWidth, height: window.innerHeight }
+    const { side, align, room } = computeListPlacement(trigger.getBoundingClientRect(), size, viewport, rtl)
     list.dataset.side = side
     list.dataset.align = align
     list.style.setProperty('--list-available-height', `${room}px`)
@@ -93,7 +106,7 @@ export function openList(list: HTMLElement, trigger: HTMLElement | null, close: 
 
   place()
   const all = options()
-  const start = all.find((option) => option.getAttribute('aria-selected') === 'true') ?? all[0]
+  const start = all.find((option) => option.getAttribute('aria-selected') === 'true') ?? all[fromEnd ? all.length - 1 : 0]
   if (start) {
     // Only the list scrolls: the page stays where it is.
     list.scrollTop = start.offsetTop - (list.clientHeight - start.offsetHeight) / 2

@@ -208,7 +208,7 @@ describe('linear block parsing of uncontrolled whitespace', () => {
     expect(html).toContain('<h1>Heading 🔥</h1>')
     expect(html).toContain('<ul>')
     expect(html).toContain('<li>List 🔥</li>')
-    expect(html).toContain('<ol>')
+    expect(html).toContain('<ol start="12">')
     expect(html).toContain('<li>Ordered 🔥</li>')
     expect(html).toContain('<hr />')
   })

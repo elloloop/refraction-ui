@@ -1,0 +1,17 @@
+---
+import { sheetDescriptionStyles } from '@refraction-ui/sheet'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { id, class: className, ...props } = Astro.props
+// The first attribute is read by dialog-parts.ts.
+---
+
+<p
+  data-rfr-sheet-description={id ?? ''}
+  class={cn(sheetDescriptionStyles, className)}
+  {...props}
+>
+  <slot />
+</p>

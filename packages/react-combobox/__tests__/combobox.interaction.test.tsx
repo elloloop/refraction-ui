@@ -63,8 +63,8 @@ const comboboxes = () => [...document.querySelectorAll<HTMLElement>('[role="comb
 const field = () => container.querySelector<HTMLInputElement>('input[role="combobox"]')!
 const fieldBox = () => field().parentElement!
 
-const press = (key: string, target: Element = document.activeElement!) => {
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+const press = (key: string, target: Element = document.activeElement!, init: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
   act(() => void target.dispatchEvent(event))
   settle()
   return event
@@ -197,6 +197,28 @@ describe('ComboboxField', () => {
     type('zzz')
     press('ArrowDown')
     expect(highlighted()).toBeUndefined()
+  })
+
+  it.each(['shiftKey', 'ctrlKey', 'metaKey', 'altKey'])('leaves the arrows, Home and End to the text with %s', (held) => {
+    draw(<TopicField />)
+    click(field())
+    for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) {
+      expect(press(key, field(), { [held]: true }).defaultPrevented).toBe(false)
+      expect(highlighted()).toBe('astronomy')
+    }
+    press('Escape')
+    // Alt and an arrow open a list everywhere.
+    press('ArrowDown', field(), { [held]: true })
+    expect(listbox() !== null).toBe(held === 'altKey')
+  })
+
+  it('finds an option whatever spaces are around what is typed', () => {
+    draw(<TopicField />)
+    click(field())
+    type(' marine ')
+    expect(labels()).toEqual(['marine biology'])
+    type('  ')
+    expect(labels()).toHaveLength(topics.length)
   })
 
   it('chooses with Enter, closes, keeps the focus and starts a new search on typing', () => {
@@ -450,6 +472,21 @@ describe('Combobox with a trigger', () => {
     press('Escape')
     expect(document.activeElement).toBe(trigger())
     expect(listbox()).toBeNull()
+  })
+
+  it('chooses once with a key that is held, and does not open again', () => {
+    const onValueChange = vi.fn()
+    const onOpenChange = vi.fn()
+    draw(<Composed onValueChange={onValueChange} onOpenChange={onOpenChange} />)
+    act(() => trigger().focus())
+    press('Enter')
+    expect(press('Enter', document.activeElement!, { repeat: true }).defaultPrevented).toBe(true)
+    expect(onValueChange).not.toHaveBeenCalled()
+    press('Enter')
+    expect(document.activeElement).toBe(trigger())
+    expect(press('Enter', trigger(), { repeat: true }).defaultPrevented).toBe(true)
+    expect(onValueChange.mock.calls).toEqual([['astronomy']])
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]])
   })
 
   it('keeps showing the chosen label once composed items are gone', () => {

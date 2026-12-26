@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+
 import '../internal/code_text.dart';
+import '../internal/theme_measures.dart';
+import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -62,8 +66,70 @@ class RefractionTestResultsStyle
   /// The room between the summary and the list.
   final double? spacing;
 
+  /// The width of the outlines and the lines.
+  final double? borderWidth;
+
+  /// Behind a test that passed. Nothing by default, as for the other two.
+  final Color? rowPassBackground;
+
+  /// Behind a test that failed.
+  final Color? rowFailBackground;
+
+  /// Behind a test that was skipped.
+  final Color? rowSkipBackground;
+
+  /// The fill of the badge of a test that passed. It is quieter than the others,
+  /// since most tests pass.
+  final Color? badgePassBackground;
+
+  /// The word on that badge.
+  final Color? badgePassForeground;
+
+  /// The fill of the summary when every test passed.
+  final Color? summaryPassBackground;
+
+  /// Its outline then.
+  final Color? summaryPassBorderColor;
+
+  /// Its words then.
+  final Color? summaryPassForeground;
+
+  /// The fill of the summary when a test failed.
+  final Color? summaryFailBackground;
+
+  /// Its outline then.
+  final Color? summaryFailBorderColor;
+
+  /// Its words then.
+  final Color? summaryFailForeground;
+
+  /// The fill of the summary when tests were only skipped.
+  final Color? summarySkipBackground;
+
+  /// Its outline then.
+  final Color? summarySkipBorderColor;
+
+  /// Its words then.
+  final Color? summarySkipForeground;
+
+  /// The corners of the box around the expected and the actual value.
+  final BorderRadius? diffBorderRadius;
+
+  /// Behind the expected value.
+  final Color? expectedBackground;
+
+  /// The expected value.
+  final Color? expectedForeground;
+
+  /// Behind the actual value.
+  final Color? actualBackground;
+
+  /// The actual value.
+  final Color? actualForeground;
+
   /// The words of the summary and its tint when every test passed, and the
-  /// expected value.
+  /// expected value. A field for one of them comes before it, as it does for
+  /// the next two.
   final Color? successColor;
 
   /// The words of the summary and its tint when a test failed, and the actual
@@ -79,7 +145,7 @@ class RefractionTestResultsStyle
   /// The name of a test.
   final TextStyle? nameStyle;
 
-  /// Durations and messages.
+  /// Durations, messages and the words before a value.
   final TextStyle? detailStyle;
 
   /// The expected and the actual value. Their colours come from the outcome.
@@ -92,6 +158,26 @@ class RefractionTestResultsStyle
     this.borderRadius,
     this.padding,
     this.spacing,
+    this.borderWidth,
+    this.rowPassBackground,
+    this.rowFailBackground,
+    this.rowSkipBackground,
+    this.badgePassBackground,
+    this.badgePassForeground,
+    this.summaryPassBackground,
+    this.summaryPassBorderColor,
+    this.summaryPassForeground,
+    this.summaryFailBackground,
+    this.summaryFailBorderColor,
+    this.summaryFailForeground,
+    this.summarySkipBackground,
+    this.summarySkipBorderColor,
+    this.summarySkipForeground,
+    this.diffBorderRadius,
+    this.expectedBackground,
+    this.expectedForeground,
+    this.actualBackground,
+    this.actualForeground,
     this.successColor,
     this.failureColor,
     this.skippedColor,
@@ -110,6 +196,35 @@ class RefractionTestResultsStyle
       borderRadius: borderRadius ?? other.borderRadius,
       padding: padding ?? other.padding,
       spacing: spacing ?? other.spacing,
+      borderWidth: borderWidth ?? other.borderWidth,
+      rowPassBackground: rowPassBackground ?? other.rowPassBackground,
+      rowFailBackground: rowFailBackground ?? other.rowFailBackground,
+      rowSkipBackground: rowSkipBackground ?? other.rowSkipBackground,
+      badgePassBackground: badgePassBackground ?? other.badgePassBackground,
+      badgePassForeground: badgePassForeground ?? other.badgePassForeground,
+      summaryPassBackground:
+          summaryPassBackground ?? other.summaryPassBackground,
+      summaryPassBorderColor:
+          summaryPassBorderColor ?? other.summaryPassBorderColor,
+      summaryPassForeground:
+          summaryPassForeground ?? other.summaryPassForeground,
+      summaryFailBackground:
+          summaryFailBackground ?? other.summaryFailBackground,
+      summaryFailBorderColor:
+          summaryFailBorderColor ?? other.summaryFailBorderColor,
+      summaryFailForeground:
+          summaryFailForeground ?? other.summaryFailForeground,
+      summarySkipBackground:
+          summarySkipBackground ?? other.summarySkipBackground,
+      summarySkipBorderColor:
+          summarySkipBorderColor ?? other.summarySkipBorderColor,
+      summarySkipForeground:
+          summarySkipForeground ?? other.summarySkipForeground,
+      diffBorderRadius: diffBorderRadius ?? other.diffBorderRadius,
+      expectedBackground: expectedBackground ?? other.expectedBackground,
+      expectedForeground: expectedForeground ?? other.expectedForeground,
+      actualBackground: actualBackground ?? other.actualBackground,
+      actualForeground: actualForeground ?? other.actualForeground,
       successColor: successColor ?? other.successColor,
       failureColor: failureColor ?? other.failureColor,
       skippedColor: skippedColor ?? other.skippedColor,
@@ -121,12 +236,28 @@ class RefractionTestResultsStyle
   }
 }
 
-/// Displays a list of test case results with pass/fail/skip status.
+/// Displays a list of test case results with pass/fail/skip status, how long
+/// each took, and what a failed one expected and got.
+///
+/// ```dart
+/// RefractionTestResults(
+///   results: [
+///     TestResultData(
+///       id: 'divides',
+///       name: 'divides by zero',
+///       status: TestStatus.fail,
+///       expected: 'Infinity',
+///       actual: '0',
+///     ),
+///   ],
+/// )
+/// ```
 class RefractionTestResults extends StatelessWidget {
   /// Array of test case results to display.
   final List<TestResultData> results;
 
-  /// When true, renders a summary bar showing "{passed}/{total} passed".
+  /// Whether a bar above the list says how many passed, failed and were
+  /// skipped. It is in the colour of the outcome.
   final bool showSummary;
 
   /// The look of these results. What it leaves out comes from the
@@ -153,7 +284,7 @@ class RefractionTestResults extends StatelessWidget {
     final colors = theme.colors;
     final border = BorderSide(
       color: look?.borderColor ?? colors.border,
-      width: theme.borderWidth,
+      width: look?.borderWidth ?? theme.lineWidth,
     );
 
     return Column(
@@ -174,17 +305,31 @@ class RefractionTestResults extends StatelessWidget {
             border: Border.fromBorderSide(border),
             borderRadius: _radius(theme, look),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (index, result) in results.indexed)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: index == 0 ? null : Border(top: border),
+          child: Semantics(
+            role: SemanticsRole.list,
+            container: true,
+            explicitChildNodes: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, result) in results.indexed)
+                  Semantics(
+                    role: SemanticsRole.listItem,
+                    container: true,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: switch (result.status) {
+                          TestStatus.pass => look?.rowPassBackground,
+                          TestStatus.fail => look?.rowFailBackground,
+                          TestStatus.skip => look?.rowSkipBackground,
+                        },
+                        border: index == 0 ? null : Border(top: border),
+                      ),
+                      child: _row(theme, look, result),
+                    ),
                   ),
-                  child: _row(theme, look, result),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
@@ -203,15 +348,28 @@ class RefractionTestResults extends StatelessWidget {
     final failed = count(TestStatus.fail);
     final skipped = count(TestStatus.skip);
 
-    final (background, border, text) = failed > 0
-        ? _tint(look?.failureColor, colors.destructive, colors.destructiveText)
-        : skipped > 0
-        ? (
-            colors.muted,
-            colors.border,
-            look?.skippedColor ?? colors.mutedForeground,
-          )
-        : _tint(look?.successColor, colors.success, colors.successText);
+    final Color background, border, text;
+    if (failed > 0) {
+      final color = look?.failureColor ?? colors.destructiveText;
+      background = look?.summaryFailBackground ?? color.withValues(alpha: 0.08);
+      border = look?.summaryFailBorderColor ?? color.withValues(alpha: 0.3);
+      text = look?.summaryFailForeground ?? color;
+    } else if (skipped > 0) {
+      background = look?.summarySkipBackground ?? colors.muted;
+      border = look?.summarySkipBorderColor ?? colors.border;
+      text =
+          look?.summarySkipForeground ??
+          look?.skippedColor ??
+          colors.mutedForeground;
+    } else {
+      final color = look?.successColor ?? colors.success;
+      background = look?.summaryPassBackground ?? color.withValues(alpha: 0.08);
+      border = look?.summaryPassBorderColor ?? color.withValues(alpha: 0.3);
+      text =
+          look?.summaryPassForeground ??
+          look?.successColor ??
+          colors.successText;
+    }
 
     return Semantics(
       container: true,
@@ -223,7 +381,10 @@ class RefractionTestResults extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: background,
-          border: Border.all(color: border, width: theme.borderWidth),
+          border: Border.all(
+            color: border,
+            width: look?.borderWidth ?? theme.lineWidth,
+          ),
           borderRadius: _radius(theme, look),
         ),
         child: Text(
@@ -233,20 +394,16 @@ class RefractionTestResults extends StatelessWidget {
             if (skipped > 0) '$skipped skipped',
           ].join(' · '),
           style: theme.resolvedTypography.body
-              .copyWith(fontWeight: FontWeight.w500)
+              .copyWith(
+                fontWeight: FontWeight.w500,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              )
               .merge(look?.summaryStyle)
               .copyWith(color: text),
         ),
       ),
     );
   }
-
-  /// Fill, outline and words of an outcome: [own] for all, or the tokens.
-  (Color, Color, Color) _tint(Color? own, Color fill, Color text) => (
-    (own ?? fill).withValues(alpha: 0.08),
-    (own ?? fill).withValues(alpha: 0.3),
-    own ?? text,
-  );
 
   Widget _row(
     RefractionThemeData theme,
@@ -273,7 +430,7 @@ class RefractionTestResults extends StatelessWidget {
         children: [
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: _badgeWidth),
-            child: _badge(theme, result.status),
+            child: _badge(theme, look, result.status),
           ),
           Expanded(
             child: Column(
@@ -307,7 +464,9 @@ class RefractionTestResults extends StatelessWidget {
                 if (expected != null || actual != null) ...[
                   SizedBox(height: theme.spacingSm),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(theme.radiusSm),
+                    borderRadius:
+                        look?.diffBorderRadius ??
+                        BorderRadius.circular(theme.radiusSm),
                     child: Table(
                       columnWidths: const {0: IntrinsicColumnWidth()},
                       children: [
@@ -317,8 +476,12 @@ class RefractionTestResults extends StatelessWidget {
                             look,
                             'expected',
                             expected,
-                            look?.successColor ?? colors.success,
-                            look?.successColor ?? colors.successText,
+                            look?.expectedBackground ??
+                                (look?.successColor ?? colors.success)
+                                    .withValues(alpha: 0.06),
+                            look?.expectedForeground ??
+                                look?.successColor ??
+                                colors.successText,
                           ),
                         if (actual != null)
                           _value(
@@ -326,8 +489,12 @@ class RefractionTestResults extends StatelessWidget {
                             look,
                             'actual',
                             actual,
-                            look?.failureColor ?? colors.destructive,
-                            look?.failureColor ?? colors.destructiveText,
+                            look?.actualBackground ??
+                                (look?.failureColor ?? colors.destructiveText)
+                                    .withValues(alpha: 0.06),
+                            look?.actualForeground ??
+                                look?.failureColor ??
+                                colors.destructiveText,
                           ),
                       ],
                     ),
@@ -336,7 +503,7 @@ class RefractionTestResults extends StatelessWidget {
                 if (result.message case final message?
                     when message.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  Text(message, style: detail),
+                  Text(message, style: _lines(detail)),
                 ],
               ],
             ),
@@ -346,15 +513,22 @@ class RefractionTestResults extends StatelessWidget {
     );
   }
 
-  Widget _badge(RefractionThemeData theme, TestStatus status) {
+  /// Text of several lines, with room between them.
+  static TextStyle _lines(TextStyle style) => style.copyWith(height: 1.625);
+
+  Widget _badge(
+    RefractionThemeData theme,
+    RefractionTestResultsStyle? look,
+    TestStatus status,
+  ) {
     final colors = theme.colors;
     final (label, variant, background, foreground) = switch (status) {
       // Most tests pass, so their badge is quieter than the others.
       TestStatus.pass => (
         'PASS',
         RefractionBadgeVariant.secondary,
-        colors.success.withValues(alpha: 0.08),
-        colors.successText,
+        look?.badgePassBackground ?? colors.success.withValues(alpha: 0.08),
+        look?.badgePassForeground ?? colors.successText,
       ),
       TestStatus.fail => (
         'FAIL',
@@ -385,33 +559,42 @@ class RefractionTestResults extends StatelessWidget {
     RefractionTestResultsStyle? look,
     String word,
     String value,
-    Color tint,
-    Color color,
+    Color background,
+    Color foreground,
   ) {
-    final code = codeText(
-      theme,
-      theme.resolvedTypography.caption,
-    ).merge(look?.codeStyle).copyWith(color: color);
-    return TableRow(
-      // Mixed with the page's colour, which a status colour as words is made
-      // to be read on.
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          tint.withValues(alpha: 0.06),
-          theme.colors.background,
-        ),
+    final caption = _lines(
+      codeText(theme, theme.resolvedTypography.caption).copyWith(
+        color: ColorMath.readableOn(theme.colors.mutedForeground, [
+          Color.alphaBlend(background, theme.colors.card),
+        ]),
       ),
+    );
+    return TableRow(
+      decoration: BoxDecoration(color: background),
       children: [
         Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(10, theme.spacingXs, 6, 0),
-          child: Text(word, style: code),
+          padding: EdgeInsetsDirectional.fromSTEB(10, theme.spacingXs, 12, 0),
+          // It is not part of the value that is copied.
+          child: SelectionContainer.disabled(
+            child: Text(
+              word,
+              style: caption
+                  .merge(look?.codeStyle)
+                  .copyWith(color: look?.detailStyle?.color ?? caption.color),
+            ),
+          ),
         ),
         Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: 6,
-            vertical: theme.spacingXs,
+          padding: EdgeInsetsDirectional.fromSTEB(
+            0,
+            theme.spacingXs,
+            10,
+            theme.spacingXs,
           ),
-          child: Text(value, style: code),
+          child: Text(
+            value,
+            style: caption.merge(look?.codeStyle).copyWith(color: foreground),
+          ),
         ),
       ],
     );

@@ -25,6 +25,11 @@ export interface DatePickerProps
    * The browser's own field cannot follow it: with `native` it is shown beside the field.
    */
   format?: string
+  /**
+   * Writes the date in place of `format`, such as "18 juin 2026" in the language
+   * of the reader. It is still typed in the form of `format`, or of the locale.
+   */
+  formatDate?: (date: Date) => string
   /** Shown while there is no date. Default: the form of the date, in the letters of the locale. */
   placeholder?: string
   /**

@@ -1,8 +1,10 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/field_frame.dart';
 import 'choice_helper.dart';
 import 'open_sweep.dart';
 import 'theme_sweep.dart';
@@ -41,7 +43,7 @@ void main() {
         buildTestApp(child: RefractionDatePicker(value: date)),
       );
 
-      expect(find.text('2023-10-05'), findsOneWidget);
+      expect(find.text('10/05/2023'), findsOneWidget);
     });
 
     testWidgets('renders formatted date with time when showTime is true', (
@@ -52,7 +54,7 @@ void main() {
         buildTestApp(child: RefractionDatePicker(value: date, showTime: true)),
       );
 
-      expect(find.text('2023-10-05 14:30'), findsOneWidget);
+      expect(find.text('10/05/2023 2:30 PM'), findsOneWidget);
     });
 
     testWidgets('opens dropdown when tapped', (WidgetTester tester) async {
@@ -162,10 +164,6 @@ void main() {
 
       // Picker should still be open (click was ignored)
       expect(find.text('Su'), findsOneWidget);
-
-      // Close the picker to clean up
-      await tester.tap(find.byType(RefractionDatePicker));
-      await tester.pumpAndSettle();
     });
   });
 
@@ -316,7 +314,13 @@ void main() {
     );
     await press(tester, LogicalKeyboardKey.tab);
     expect(ring(field(tester)), isNotNull);
+    // Nothing to take: these are for the form and for the text.
     await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(open, findsNothing);
+
+    await press(tester, LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     expect(open, findsOneWidget);
 
@@ -325,11 +329,11 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowRight);
     await press(tester, LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(chosen, DateTime(2026, 6, 26, 9, 30));
+    expect(chosen, DateTime(2026, 6, 26));
     expect(open, findsNothing);
 
     // And back on the field, to open it again.
-    await press(tester, LogicalKeyboardKey.space);
+    await press(tester, LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     expect(open, findsOneWidget);
     await press(tester, LogicalKeyboardKey.escape);
@@ -346,7 +350,7 @@ void main() {
       themed(picker(value: june18, onChanged: (date) => chosen = date)),
     );
     await press(tester, LogicalKeyboardKey.tab);
-    await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     await press(tester, LogicalKeyboardKey.pageDown);
     await tester.pumpAndSettle();
@@ -359,7 +363,7 @@ void main() {
     expect(open, findsOneWidget);
     await press(tester, LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(chosen, DateTime(2026, 8, 1, 9, 30));
+    expect(chosen, DateTime(2026, 8, 1));
     expect(open, findsNothing);
   });
 
@@ -372,15 +376,25 @@ void main() {
     expect(open, findsNothing);
   });
 
-  testWidgets('closes when the Tab key goes on', (tester) async {
+  testWidgets('the Tab key goes on from the field, and round in the calendar', (
+    tester,
+  ) async {
     await tester.pumpWidget(themed(picker(value: june18)));
+    await tester.tap(trigger, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(open, findsOneWidget);
+    await press(tester, LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(open, findsNothing);
+    expect(Focus.of(tester.element(find.text('Next'))).hasFocus, isTrue);
+
     await tester.tap(trigger);
     await tester.pumpAndSettle();
-    for (var i = 0; i < 6 && open.evaluate().isNotEmpty; i++) {
+    for (var i = 0; i < 6; i++) {
       await press(tester, LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
+      expect(open, findsOneWidget);
     }
-    expect(open, findsNothing);
   });
 
   testWidgets('takes the time that is typed, and stays open for it', (
@@ -398,41 +412,98 @@ void main() {
     );
     await tester.tap(trigger);
     await tester.pumpAndSettle();
-    final parts = find.byType(TextField);
-    expect(tester.widget<TextField>(parts.first).controller!.text, '09');
-    final typed = tester.widget<EditableText>(find.byType(EditableText).first);
+    final time = find.byType(TextField).last;
+    String shown() => tester.widget<TextField>(time).controller!.text;
+    expect(shown(), '9:30 AM');
+    final typed = tester.widget<EditableText>(find.byType(EditableText).last);
     expect(typed.style.letterSpacing, 0);
 
-    await tester.enterText(parts.first, '7');
+    // Not turned into "7:00 AM" while it is typed.
+    await tester.tap(time);
+    await tester.enterText(time, '7');
     await tester.pump();
-    expect(chosen, DateTime(2026, 6, 18, 7, 30));
-    // Not turned into "07" while it is typed.
-    expect(tester.widget<TextField>(parts.first).controller!.text, '7');
-
-    await tester.enterText(parts.last, '75');
-    await tester.pump();
-    expect(chosen, DateTime(2026, 6, 18, 7, 59));
+    expect(shown(), '7');
+    expect(chosen, isNull);
 
     await tester.tap(find.text('20'));
     await tester.pumpAndSettle();
-    expect(chosen, DateTime(2026, 6, 20, 7, 59));
+    expect(chosen, DateTime(2026, 6, 20, 7));
+    expect(find.text('06/20/2026 7:00 AM'), findsOneWidget);
     expect(open, findsOneWidget);
+
+    await tester.tap(time);
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(chosen, DateTime(2026, 6, 20, 7, 15));
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(chosen, DateTime(2026, 6, 20, 6, 45));
+
+    await tester.enterText(time, '1830');
+    await press(tester, LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(chosen, DateTime(2026, 6, 20, 18, 30));
+    expect(open, findsNothing);
   });
 
-  testWidgets('says that it opens something, and whether it is open', (
+  testWidgets('a time that is none is refused, or dropped with Escape', (
     tester,
   ) async {
+    final reasons = <RefractionDateInvalidReason?>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionDatePicker(
+          initialValue: june18,
+          showTime: true,
+          onInvalidChanged: reasons.add,
+        ),
+        width: 320,
+      ),
+    );
+    Future<void> type(String text) async {
+      if (open.evaluate().isEmpty) await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField).last);
+      await tester.enterText(find.byType(TextField).last, text);
+    }
+
+    await type('later');
+    await press(tester, LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('06/18/2026 9:30 AM'), findsOneWidget);
+    expect(reasons, isEmpty);
+
+    await type('later');
+    await press(tester, LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('06/18/2026 later'), findsOneWidget);
+    expect(find.text('Enter a date like 12/31/2026 9:30 AM.'), findsOneWidget);
+    expect(reasons, [RefractionDateInvalidReason.unparseable]);
+
+    await type('10');
+    await press(tester, LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('06/18/2026 10:00 AM'), findsOneWidget);
+    expect(reasons, [RefractionDateInvalidReason.unparseable, null]);
+  });
+
+  testWidgets('says what it is, and whether it is open', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(themed(picker(value: june18)));
-    SemanticsNode node() => tester.getSemantics(find.text('2026-06-18'));
+    SemanticsNode node() =>
+        tester.getSemantics(find.byType(EditableText).first);
     expect(
       node(),
       isSemantics(
-        isButton: true,
+        value: '06/18/2026',
+        isTextField: true,
         hasExpandedState: true,
         isExpanded: false,
-        hasTapAction: true,
       ),
+    );
+    expect(find.bySemanticsLabel(RegExp('^Date')), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Choose date')),
+      isSemantics(isButton: true, hasTapAction: true),
     );
     await tester.tap(trigger);
     await tester.pumpAndSettle();
@@ -456,7 +527,7 @@ void main() {
     await tester.pumpWidget(
       themed(RefractionDatePicker(formatDate: (date) => 'never')),
     );
-    expect(find.text('Select date...'), findsOneWidget);
+    expect(find.text('MM/DD/YYYY'), findsOneWidget);
   });
 
   testWidgets('opens on the day given as today, in weeks from Monday', (
@@ -529,8 +600,10 @@ void main() {
       ),
       width: 240,
     );
-    SemanticsValidationResult said() =>
-        tester.getSemantics(trigger).getSemanticsData().validationResult;
+    SemanticsValidationResult said() => tester
+        .getSemantics(find.byType(EditableText))
+        .getSemanticsData()
+        .validationResult;
 
     await tester.pumpWidget(due());
     expect(outline(field(tester)).color, colors.input);
@@ -562,7 +635,7 @@ void main() {
     );
     node.requestFocus();
     await tester.pump();
-    await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     expect(open, findsOneWidget);
     await press(tester, LogicalKeyboardKey.escape);
@@ -570,38 +643,270 @@ void main() {
     expect(node.hasFocus, isTrue);
   });
 
-  testWidgets('a part of the time that is left shows what was taken', (
-    tester,
-  ) async {
-    DateTime? chosen;
-    await tester.pumpWidget(
-      themed(
-        picker(
-          value: june18,
-          showTime: true,
-          onChanged: (date) => chosen = date,
+  group('typing', () {
+    final june = DateTime(2026, 6, 18);
+    final input = find.byType(TextField).first;
+
+    /// One that keeps the date itself.
+    Future<List<Object?>> show(
+      WidgetTester tester, {
+      DateTime? initialValue,
+      DateTime? minDate,
+      DateTime? maxDate,
+      bool enabled = true,
+      bool readOnly = false,
+      List<RefractionDatePreset> presets = const [],
+      TextDirection direction = TextDirection.ltr,
+      RefractionDatePickerStyle? style,
+    }) async {
+      final told = <Object?>[];
+      await tester.pumpWidget(
+        themed(
+          direction: direction,
+          width: 320,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RefractionDatePicker(
+                initialValue: initialValue,
+                today: june,
+                minDate: minDate,
+                maxDate: maxDate,
+                enabled: enabled,
+                readOnly: readOnly,
+                presets: presets,
+                style: style,
+                onChanged: told.add,
+                onClear: () => told.add('cleared'),
+                onInvalidChanged: told.add,
+              ),
+              TextButton(onPressed: () {}, child: const Text('Save')),
+            ],
+          ),
         ),
-      ),
+      );
+      return told;
+    }
+
+    String text(WidgetTester tester) =>
+        tester.widget<TextField>(input).controller!.text;
+
+    testWidgets('a date is taken with Enter, and written in full', (
+      tester,
+    ) async {
+      final told = await show(tester);
+      await tester.enterText(input, 'dec 24');
+      await tester.pump();
+      expect(told, isEmpty);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(told, [DateTime(2026, 12, 24)]);
+      expect(text(tester), '12/24/2026');
+      // Once is enough.
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(told, hasLength(1));
+    });
+
+    testWidgets('one written in full is taken at once', (tester) async {
+      final told = await show(tester);
+      await tester.enterText(input, '2026-12-24');
+      expect(told, [DateTime(2026, 12, 24)]);
+      expect(text(tester), '12/24/2026');
+    });
+
+    testWidgets('the open calendar follows', (tester) async {
+      await show(tester);
+      await tester.tap(trigger, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+      await tester.enterText(input, '9/7');
+      await tester.pumpAndSettle();
+      expect(find.text('September 2026'), findsOneWidget);
+      expect(
+        look(drawnBox(tester, find.text('7').first)).color,
+        RefractionThemeData.minimalLight().colors.primary,
+      );
+    });
+
+    testWidgets('what is no date stays, and is refused in words', (
+      tester,
+    ) async {
+      final told = await show(tester, initialValue: june);
+      await tester.enterText(input, 'soon');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(text(tester), 'soon');
+      expect(told, [RefractionDateInvalidReason.unparseable]);
+      expect(find.text('Enter a date like 12/31/2026.'), findsOneWidget);
+      expect(
+        outline(field(tester)).color,
+        RefractionThemeData.minimalLight().colors.destructiveText,
+      );
+
+      // Escape goes back to the date.
+      await tester.tap(input, kind: PointerDeviceKind.mouse);
+      await press(tester, LogicalKeyboardKey.escape);
+      await press(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(text(tester), '06/18/2026');
+      expect(told, [RefractionDateInvalidReason.unparseable, null]);
+    });
+
+    testWidgets('a day outside the range is refused with its ends', (
+      tester,
+    ) async {
+      final told = await show(
+        tester,
+        minDate: DateTime(2026, 6, 10, 12),
+        maxDate: DateTime(2026, 6, 20),
+      );
+      await tester.enterText(input, '6/9/2026');
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(told, [RefractionDateInvalidReason.outOfRange]);
+      expect(
+        find.text('Choose a date between 06/10/2026 and 06/20/2026.'),
+        findsOneWidget,
+      );
+      await tester.enterText(input, '6/10/2026');
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(told.last, DateTime(2026, 6, 10));
+      expect(find.textContaining('Choose a date'), findsNothing);
+    });
+
+    testWidgets('an empty field is no date', (tester) async {
+      final told = await show(tester, initialValue: june);
+      await tester.enterText(input, '');
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(told, ['cleared']);
+      expect(text(tester), '');
+      expect(find.text('MM/DD/YYYY'), findsOneWidget);
+    });
+
+    testWidgets('a date that the app does not take is gone again', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(RefractionDatePicker(value: june, onChanged: (_) {})),
+      );
+      await tester.enterText(input, '12/24/2026');
+      await tester.pumpAndSettle();
+      expect(text(tester), '06/18/2026');
+    });
+
+    testWidgets('a finger opens the days without a keyboard on the screen', (
+      tester,
+    ) async {
+      await show(tester);
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+      expect(open, findsOneWidget);
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isFalse);
+      expect(tester.widget<TextField>(input).keyboardType, TextInputType.none);
+
+      // Another press is for typing.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+      expect(open, findsOneWidget);
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+      expect(tester.widget<TextField>(input).keyboardType, TextInputType.text);
+    });
+
+    testWidgets('presets are one press, and off outside the range', (
+      tester,
+    ) async {
+      final told = await show(
+        tester,
+        maxDate: DateTime(2026, 6, 19),
+        presets: RefractionDatePreset.defaults(),
+      );
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<RefractionButton>(
+              find.widgetWithText(RefractionButton, 'Next week'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Tomorrow'));
+      await tester.pumpAndSettle();
+      expect(told, [DateTime(2026, 6, 19)]);
+      expect(open, findsNothing);
+    });
+
+    testWidgets('one that can only be read is filled and does not open', (
+      tester,
+    ) async {
+      const own = RefractionDatePickerStyle(
+        readOnlyBackground: Color(0xff112233),
+      );
+      await show(tester, initialValue: june, readOnly: true);
+      final theme = RefractionThemeData.minimalLight();
+      expect(look(field(tester)).color, theme.colors.muted);
+      expect(look(field(tester)).boxShadow, isNull);
+      await tester.tap(input);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await tester.tap(trigger, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(open, findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await show(tester, initialValue: june, readOnly: true, style: own);
+      expect(look(field(tester)).color, own.readOnlyBackground);
+    });
+
+    testWidgets('one that is off takes nothing', (tester) async {
+      await show(
+        tester,
+        initialValue: june,
+        enabled: false,
+        style: const RefractionDatePickerStyle(disabledOpacity: 0.3),
+      );
+      await tester.tap(trigger, warnIfMissed: false);
+      await tester.tap(input, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(open, findsNothing);
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isFalse);
+      expect(
+        tester
+            .widget<Opacity>(
+              find.ancestor(of: input, matching: find.byType(Opacity)).first,
+            )
+            .opacity,
+        0.3,
+      );
+    });
+
+    testWidgets('is as wide as it is told, and turned round in Arabic', (
+      tester,
+    ) async {
+      await show(tester, direction: TextDirection.rtl);
+      expect(tester.getSize(find.byType(FieldFrame)).width, 280);
+      expect(
+        tester.getCenter(trigger).dx,
+        lessThan(tester.getCenter(input).dx),
+      );
+      await show(tester, style: const RefractionDatePickerStyle(width: 200));
+      expect(tester.getSize(find.byType(FieldFrame)).width, 200);
+    });
+  });
+
+  test('a preset counts from today, and to the next weekday', () {
+    final thursday = DateTime(2026, 6, 18, 15);
+    DateTime at(RefractionDatePreset preset) => preset.resolve(thursday);
+    final [today, tomorrow, nextWeek] = RefractionDatePreset.defaults();
+    expect(at(today), DateTime(2026, 6, 18));
+    expect(at(tomorrow), DateTime(2026, 6, 19));
+    expect(at(nextWeek), DateTime(2026, 6, 22));
+    expect(
+      at(const RefractionDatePreset(label: '', weekday: DateTime.thursday)),
+      DateTime(2026, 6, 25),
     );
-    await tester.tap(trigger);
-    await tester.pumpAndSettle();
-    final parts = find.byType(TextField);
-    String shown(Finder part) =>
-        tester.widget<TextField>(part).controller!.text;
-
-    // Without hours the ones from before still count, so they are there again.
-    await tester.enterText(parts.first, '');
-    await tester.pump();
-    expect(shown(parts.first), '');
-    await tester.tap(parts.last);
-    await tester.pump();
-    expect(shown(parts.first), '09');
-
-    await tester.enterText(parts.last, '75');
-    await tester.pump();
-    expect(chosen, DateTime(2026, 6, 18, 9, 59));
-    await tester.tap(parts.first);
-    await tester.pump();
-    expect(shown(parts.last), '59');
+    expect(
+      at(const RefractionDatePreset(label: '', weekday: 5, days: 7)),
+      DateTime(2026, 6, 26),
+    );
   });
 }

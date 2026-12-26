@@ -10,10 +10,20 @@ import {
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The mood of the mascot. Default: 'happy' */
   mood?: MascotMood
+  /** How it moves: it stands still, jumps or floats. Default: 'none' */
   animation?: MascotAnimation
+  /** How wide it is. Default: 'md' */
   size?: MascotSize
+  /** Whether it moves, sways, waves and blinks, where the three below do not say otherwise. Default: true */
   animate?: boolean
+  /** Whether it jumps or floats, as `animation` says. Default: `animate` */
+  animateBobbing?: boolean
+  /** Whether it blinks. Default: `animate` */
+  animateBlinking?: boolean
+  /** Whether the sprout sways while it jumps or floats. Default: `animate` */
+  animateSprout?: boolean
 }
 
 const {
@@ -21,13 +31,16 @@ const {
   animation = 'none',
   size = 'md',
   animate = true,
+  animateBobbing = animate,
+  animateBlinking = animate,
+  animateSprout = animate,
   class: className,
   style,
   ...restProps
 } = Astro.props
 
 const api = createMascot({ mood, animation, size, animate })
-
+const mouth = mood === 'think' ? 'M280 174 Q290 169 298 175' : 'M286 172 C294 180 306 180 314 171'
 ---
 
 <svg
@@ -35,8 +48,10 @@ const api = createMascot({ mood, animation, size, animate })
   viewBox="0 0 340 300"
   xmlns="http://www.w3.org/2000/svg"
   style={typeof style === 'string' ? [api.style, style] : { ...api.style, ...style }}
-  data-bobbing={animate ? 'true' : 'false'}
-  data-sprout={animate ? 'true' : 'false'}
+  data-rfr-mascot-blinks={animateBlinking ? '' : undefined}
+  data-blinking="false"
+  data-bobbing={animateBobbing ? 'true' : 'false'}
+  data-sprout={animateSprout ? 'true' : 'false'}
   data-waving={animate ? 'true' : 'false'}
   data-brand-colour=""
   {...{ ...api.ariaProps, ...api.dataAttributes, ...restProps }}
@@ -86,7 +101,7 @@ const api = createMascot({ mood, animation, size, animate })
     {mood === 'wave' && (
       <g class="m-wave">
         <ellipse class="skin" cx="250" cy="120" rx="15" ry="22"/>
-        <path class="ln" d="M244 104 q6 -8 12 0" opacity="0.4"/>
+        <path class="ln" d="M244 104 Q250 96 256 104" opacity="0.4"/>
       </g>
     )}
 
@@ -104,7 +119,7 @@ const api = createMascot({ mood, animation, size, animate })
         <circle class="pupil" cx="315" cy="148" r="5"/>
         <circle class="glint" cx="290" cy="143" r="1.9"/>
         <circle class="glint" cx="317" cy="145" r="1.7"/>
-        <path class="ln" d="M280 174 q10 -5 18 1"/>
+        <path class="ln" d={mouth}/>
       </g>
     ) : (
       <g class="mascot-face-happy">
@@ -114,8 +129,42 @@ const api = createMascot({ mood, animation, size, animate })
         <circle class="pupil" cx="316" cy="154" r="5"/>
         <circle class="glint" cx="291" cy="149" r="1.9"/>
         <circle class="glint" cx="318" cy="151" r="1.7"/>
-        <path class="ln" d="M286 172 C294 180 306 180 314 171"/>
+        <path class="ln" d={mouth}/>
+      </g>
+    )}
+    {animateBlinking && (
+      <g class="mascot-face-blinking" style="display: none">
+        <path class="ln" d="M275 150 C280 155 292 155 297 150"/>
+        <path class="ln" d="M304 152 C309 157 319 157 324 152"/>
+        <path class="ln" d={mouth}/>
       </g>
     )}
   </g>
 </svg>
+
+<script>
+  import { startMascotBlinkInterval } from '@refraction-ui/mascot'
+
+  function initMascots() {
+    document.querySelectorAll<SVGSVGElement>('svg[data-rfr-mascot-blinks]').forEach((mascot) => {
+      if (mascot.hasAttribute('data-rfr-mascot-init')) return
+      mascot.setAttribute('data-rfr-mascot-init', '')
+
+      const closed = mascot.querySelector<SVGGElement>('.mascot-face-blinking')
+      const open = mascot.querySelector<SVGGElement>('.mascot-face-happy, .mascot-face-think')
+      if (!closed || !open) return
+
+      const stop = startMascotBlinkInterval((isBlinking) => {
+        mascot.setAttribute('data-blinking', String(isBlinking))
+        closed.style.display = isBlinking ? '' : 'none'
+        open.style.display = isBlinking ? 'none' : ''
+      })
+
+      // The page is about to be swapped for another one.
+      document.addEventListener('astro:before-swap', stop, { once: true })
+    })
+  }
+
+  initMascots()
+  document.addEventListener('astro:after-swap', initMascots)
+</script>

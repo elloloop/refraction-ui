@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildTestApp(Widget child) {
@@ -73,11 +74,11 @@ void main() {
       expect(st.sizeFactor.value, 1.0);
     });
 
-    testWidgets('SizeTransition initially 1 when isOpen=true', (tester) async {
+    testWidgets('SizeTransition initially 1 when open=true', (tester) async {
       await tester.pumpWidget(
         buildTestApp(
           const RefractionCollapsible(
-            isOpen: true,
+            open: true,
             child: Column(
               children: [
                 RefractionCollapsibleTrigger(child: Text('Trigger')),
@@ -88,6 +89,20 @@ void main() {
         ),
       );
 
+      final SizeTransition st = tester.widget(find.byType(SizeTransition));
+      expect(st.sizeFactor.value, 1.0);
+    });
+
+    testWidgets('isOpen, the old name of open, still opens it', (tester) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          const RefractionCollapsible(
+            // ignore: deprecated_member_use_from_same_package
+            isOpen: true,
+            child: RefractionCollapsibleContent(child: Text('Content')),
+          ),
+        ),
+      );
       final SizeTransition st = tester.widget(find.byType(SizeTransition));
       expect(st.sizeFactor.value, 1.0);
     });
@@ -188,7 +203,7 @@ void main() {
         Widget buildControlled(bool open) {
           return buildTestApp(
             RefractionCollapsible(
-              isOpen: open,
+              open: open,
               child: const Column(
                 children: [
                   RefractionCollapsibleTrigger(child: Text('Trigger')),
@@ -255,7 +270,7 @@ void main() {
         await tester.pumpWidget(
           buildTestApp(
             RefractionCollapsible(
-              isOpen: false,
+              open: false,
               onOpenChange: (val) => callbackValue = val,
               child: const Column(
                 children: [
@@ -271,7 +286,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        // Because we didn't update isOpen prop, it should stay 0
+        // Because we didn't update the open prop, it should stay 0
         expect(
           tester
               .widget<SizeTransition>(find.byType(SizeTransition))
@@ -646,6 +661,90 @@ void main() {
         ),
         0.7,
       );
+    });
+
+    testWidgets('a style sets how long it takes to open and the fill under the '
+        'pointer', (tester) async {
+      const slow = Duration(seconds: 2);
+      const fill = Color(0xFF112233);
+      Color? filled() =>
+          (tester
+                      .widget<AnimatedContainer>(
+                        find.descendant(
+                          of: find.byType(RefractionCollapsibleTrigger),
+                          matching: find.byType(AnimatedContainer),
+                        ),
+                      )
+                      .decoration
+                  as BoxDecoration?)
+              ?.color;
+      await tester.pumpWidget(buildTestApp(details()));
+      final mouse = await hover(tester, find.text('Details'));
+      expect(filled(), Colors.transparent);
+      await mouse.moveTo(Offset.zero);
+
+      await tester.pumpWidget(
+        buildTestApp(
+          details(
+            style: const RefractionCollapsibleStyle(
+              duration: slow,
+              hoverBackground: fill,
+            ),
+          ),
+        ),
+      );
+      await mouse.moveTo(tester.getCenter(find.text('Details')));
+      await tester.pump();
+      expect(filled(), fill);
+      await tester.tap(find.text('Details'));
+      await tester.pump();
+      await tester.pump(slow ~/ 2);
+      expect(
+        tester
+            .widget<SizeTransition>(find.byType(SizeTransition))
+            .sizeFactor
+            .value,
+        closeTo(0.5, 0.01),
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a trigger can be disabled on its own, and hears of a press '
+        'first', (tester) async {
+      final steps = <String>[];
+      Widget collapsible({bool? disabled}) => buildTestApp(
+        RefractionCollapsible(
+          onOpenChange: (open) => steps.add('open $open'),
+          child: RefractionCollapsibleTrigger(
+            disabled: disabled,
+            onTap: () => steps.add('tap'),
+            child: const Text('Details'),
+          ),
+        ),
+      );
+      await tester.pumpWidget(collapsible(disabled: true));
+      await tester.tap(find.text('Details'));
+      expect(steps, isEmpty);
+      await tester.pumpWidget(collapsible());
+      await tester.tap(find.text('Details'));
+      expect(steps, ['tap', 'open true']);
+    });
+
+    testWidgets('the content fades while it opens', (tester) async {
+      await tester.pumpWidget(buildTestApp(details()));
+      double opacity() => tester
+          .widget<FadeTransition>(
+            find.descendant(
+              of: find.byType(RefractionCollapsibleContent),
+              matching: find.byType(FadeTransition),
+            ),
+          )
+          .opacity
+          .value;
+      expect(opacity(), 0);
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(opacity(), 1);
     });
 
     expectReadableInEveryTheme(

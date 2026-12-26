@@ -11,7 +11,7 @@ class DropdownMenuPage extends StatelessWidget {
       body: Center(
         child: RefractionDropdownMenu(
           trigger: RefractionButton(
-            onPressed: null,
+            onPressed: () {},
             child: const Text('Options'),
           ),
           items: [

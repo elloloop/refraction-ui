@@ -53,8 +53,12 @@ class EmojiData {
   /// shortcode picker feels instant this way): an exact shortcode match beats
   /// an exact name, which beats an exact keyword tag; prefix beats substring
   /// within each. So `joy` surfaces 😂 (shortcode) ahead of 😃 (keyword tag).
+  /// The colons of a `:shortcode:` are left out.
   static List<EmojiEntry> search(String rawQuery) {
-    final query = rawQuery.toLowerCase().trim();
+    final query = rawQuery.toLowerCase().trim().replaceAll(
+      RegExp(r'^:|:$'),
+      '',
+    );
     if (query.isEmpty) return const [];
     // Lower score = better. 99 = no match.
     int rank(

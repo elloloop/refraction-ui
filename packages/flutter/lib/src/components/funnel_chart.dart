@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+
 import '../internal/funnel_math.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -14,7 +16,8 @@ class RefractionFunnelChartStyle
   /// The outline of a step. Defaults to [RefractionColors.border].
   final Color? borderColor;
 
-  /// The thickness of the outline.
+  /// The thickness of the outline, 0 for none. Defaults to the borders of the
+  /// theme, and to 1 where it has none.
   final double? borderWidth;
 
   /// The corners of a step.
@@ -28,6 +31,13 @@ class RefractionFunnelChartStyle
 
   /// The bar of a step. Defaults to a tint of [RefractionColors.primary].
   final Color? barColor;
+
+  /// The line at the end of a bar. Defaults to [RefractionColors.primary].
+  final Color? barBorderColor;
+
+  /// The thickness of that line. Defaults to 0, no line: on a short bar it
+  /// would run through the text.
+  final double? barBorderWidth;
 
   /// The number of a step.
   final Color? iconColor;
@@ -56,6 +66,8 @@ class RefractionFunnelChartStyle
     this.padding,
     this.gap,
     this.barColor,
+    this.barBorderColor,
+    this.barBorderWidth,
     this.iconColor,
     this.labelStyle,
     this.valueStyle,
@@ -75,6 +87,8 @@ class RefractionFunnelChartStyle
       padding: padding ?? other.padding,
       gap: gap ?? other.gap,
       barColor: barColor ?? other.barColor,
+      barBorderColor: barBorderColor ?? other.barBorderColor,
+      barBorderWidth: barBorderWidth ?? other.barBorderWidth,
       iconColor: iconColor ?? other.iconColor,
       labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
       valueStyle: other.valueStyle?.merge(valueStyle) ?? valueStyle,
@@ -234,18 +248,30 @@ class RefractionFunnelChart extends StatelessWidget {
   ) => MergeSemantics(
     child: Padding(
       padding: look.transitionPadding,
-      child: Wrap(
-        spacing: look.dotGap,
-        children: [
-          Text(conversion, style: look.conversion),
-          ExcludeSemantics(child: Text('·', style: look.note)),
-          Text(
-            dropped < 0
-                ? gainedLabel(value(-dropped))
-                : droppedLabel(value(dropped)),
-            style: dropped > 0 ? look.dropped : look.gained,
-          ),
-        ],
+      // Clips the dot in front of the loss where that wraps to a line of its
+      // own.
+      child: ClipRect(
+        child: Wrap(
+          spacing: look.dotGap * 2.5,
+          children: [
+            Text(conversion, style: look.conversion),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                PositionedDirectional(
+                  start: look.dotGap * -1.5,
+                  child: ExcludeSemantics(child: Text('·', style: look.note)),
+                ),
+                Text(
+                  dropped < 0
+                      ? gainedLabel(value(-dropped))
+                      : droppedLabel(value(dropped)),
+                  style: dropped > 0 ? look.dropped : look.gained,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -255,7 +281,7 @@ class RefractionFunnelChart extends StatelessWidget {
 class _Look {
   final Decoration background;
   final Decoration outline;
-  final Color bar;
+  final Decoration bar;
 
   /// The least width of a number, so that the names stand in one line.
   final double numberWidth;
@@ -267,6 +293,7 @@ class _Look {
   final TextStyle label;
   final TextStyle value;
   final TextStyle note;
+  final TextStyle share;
   final TextStyle conversion;
   final TextStyle dropped;
   final TextStyle gained;
@@ -284,6 +311,7 @@ class _Look {
     required this.label,
     required this.value,
     required this.note,
+    required this.share,
     required this.conversion,
     required this.dropped,
     required this.gained,
@@ -297,6 +325,8 @@ class _Look {
     final style = own?.merge(themed) ?? themed;
     final direction = Directionality.of(context);
     final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
+    final border = style?.borderWidth ?? theme.lineWidth;
+    final barBorder = style?.barBorderWidth ?? 0;
     final padding =
         style?.padding ??
         EdgeInsets.symmetric(
@@ -304,12 +334,14 @@ class _Look {
           vertical: theme.spacingMd,
         );
     final gap = style?.gap ?? theme.spacingMd;
-    final inside = padding.resolve(direction);
+    final inside = padding.add(EdgeInsets.all(border)).resolve(direction);
     final numberWidth = MediaQuery.textScalerOf(context).scale(16);
+    const figures = [FontFeature.tabularFigures()];
     final note = type.caption
-        .copyWith(color: colors.mutedForeground)
+        .copyWith(color: colors.mutedForeground, height: _lineHeight)
         .merge(style?.noteStyle);
-    final strong = note.copyWith(fontWeight: FontWeight.w500);
+    final share = note.copyWith(fontFeatures: figures);
+    final strong = share.copyWith(fontWeight: FontWeight.w500);
     return _Look(
       background: BoxDecoration(
         color: style?.backgroundColor ?? colors.card,
@@ -317,14 +349,27 @@ class _Look {
       ),
       outline: BoxDecoration(
         borderRadius: radius,
-        border: Border.all(
-          color: style?.borderColor ?? colors.border,
-          width: style?.borderWidth ?? theme.borderWidth,
-        ),
+        // A line of no width is still drawn, one device pixel thin.
+        border: border > 0
+            ? Border.all(
+                color: style?.borderColor ?? colors.border,
+                width: border,
+              )
+            : null,
       ),
-      bar: style?.barColor ?? colors.primary.withValues(alpha: 0.15),
+      bar: BoxDecoration(
+        color: style?.barColor ?? colors.primary.withValues(alpha: 0.15),
+        border: barBorder > 0
+            ? BorderDirectional(
+                end: BorderSide(
+                  color: style?.barBorderColor ?? colors.primary,
+                  width: barBorder,
+                ),
+              )
+            : null,
+      ),
       numberWidth: numberWidth,
-      padding: padding,
+      padding: inside,
       gap: gap,
       // Under the name of the step: past the padding, the number and the gap.
       transitionPadding: EdgeInsetsDirectional.fromSTEB(
@@ -332,27 +377,33 @@ class _Look {
             numberWidth +
             gap,
         theme.spacingSm,
-        0,
+        (direction == TextDirection.ltr ? inside.right : inside.left) - border,
         theme.spacingSm,
       ),
       dotGap: theme.spacingSm,
       number: note.copyWith(
         color: style?.iconColor ?? colors.primaryText,
         fontWeight: FontWeight.w600,
-        fontFeatures: const [FontFeature.tabularFigures()],
+        fontFeatures: figures,
       ),
       label: type.body
-          .copyWith(color: colors.foreground, fontWeight: FontWeight.w600)
+          .copyWith(
+            color: colors.foreground,
+            fontWeight: FontWeight.w600,
+            height: _lineHeight,
+          )
           .merge(style?.labelStyle),
       value: type.body
           .apply(fontSizeFactor: 8 / 7)
           .copyWith(
             color: colors.foreground,
             fontWeight: FontWeight.w600,
-            fontFeatures: const [FontFeature.tabularFigures()],
+            height: _lineHeight,
+            fontFeatures: figures,
           )
           .merge(style?.valueStyle),
       note: note,
+      share: share,
       conversion: strong
           .copyWith(color: colors.successText)
           .merge(style?.conversionStyle),
@@ -363,6 +414,12 @@ class _Look {
     );
   }
 }
+
+/// The height of a line of text for its size.
+const double _lineHeight = 1.375;
+
+/// The room between the two lines of a step.
+const double _lineGap = 2;
 
 class _Bar extends StatelessWidget {
   final _Look look;
@@ -394,7 +451,7 @@ class _Bar extends StatelessWidget {
             child: FractionallySizedBox(
               alignment: AlignmentDirectional.centerStart,
               widthFactor: barPercent / 100,
-              child: DecoratedBox(decoration: BoxDecoration(color: look.bar)),
+              child: DecoratedBox(decoration: look.bar),
             ),
           ),
         ),
@@ -425,6 +482,7 @@ class _Bar extends StatelessWidget {
                       flex: 3,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: _lineGap,
                         children: [
                           Text(step.label, style: look.label),
                           if (step.description case final description?)
@@ -436,6 +494,7 @@ class _Bar extends StatelessWidget {
                       flex: 2,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
+                        spacing: _lineGap,
                         children: [
                           Text(
                             value,
@@ -445,7 +504,7 @@ class _Bar extends StatelessWidget {
                           Text(
                             share,
                             textAlign: TextAlign.end,
-                            style: look.note,
+                            style: look.share,
                           ),
                         ],
                       ),

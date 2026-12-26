@@ -6,10 +6,11 @@ import {
   computeBars,
   formatChartValue,
   markAttributes,
-  DEFAULT_SERIES_COLOR,
 } from '@refraction-ui/charts'
 import type { BarRect, ChartMark } from '@refraction-ui/charts'
 import { usePlot } from './chart-context.js'
+import { markFill } from './mark-fill.js'
+import type { MarkFill } from './mark-fill.js'
 
 export interface BarsProps<T = unknown> {
   data: T[]
@@ -21,8 +22,16 @@ export interface BarsProps<T = unknown> {
    * of the data by default. Set it to end the axis on a round number.
    */
   yDomain?: [number, number]
-  /** Any CSS colour. The theme's first chart colour by default. */
-  fill?: string
+  /**
+   * What is between two bars, in px. The bars then fill the rest of the plot, up
+   * to 40px each; by default they fill a share of it.
+   */
+  barSpacing?: number
+  /**
+   * Any CSS colour, or a function that gives each bar its own. The theme's first
+   * chart colour by default, also where the function returns undefined.
+   */
+  fill?: MarkFill<T>
   /** What the bars are of, where a chart has more than one series. It is said with their values. */
   name?: string
   /** What a value says beside its bar and to a screen reader. */
@@ -35,8 +44,14 @@ export interface BarsProps<T = unknown> {
   className?: string
 }
 
+interface BarRectsProps {
+  bars: BarRect[]
+  marks: ChartMark[]
+  fillOf: (index: number) => string
+}
+
 /** The rectangles, square at the zero line and round at their free end. */
-export function BarRects({ bars, marks, fill }: { bars: BarRect[]; marks: ChartMark[]; fill: string }) {
+export function BarRects({ bars, marks, fillOf }: BarRectsProps) {
   return (
     <>
       {bars.map(({ below, ...rect }, i) => (
@@ -44,7 +59,7 @@ export function BarRects({ bars, marks, fill }: { bars: BarRect[]; marks: ChartM
           key={i}
           className={below ? chartsClasses.barBelow : chartsClasses.bar}
           {...rect}
-          fill={fill}
+          fill={fillOf(i)}
           {...markAttributes(marks[i])}
         />
       ))}
@@ -57,7 +72,8 @@ export function Bars<T>({
   x,
   y,
   yDomain,
-  fill = DEFAULT_SERIES_COLOR,
+  barSpacing,
+  fill,
   name,
   formatValue = formatChartValue,
   showLabels = true,
@@ -66,12 +82,12 @@ export function Bars<T>({
   const { width, height, transform } = usePlot()
   const labels = data.map((d) => String(x(d)))
   const values = data.map(y)
-  const { bars, baseline } = computeBars(values, width, height, undefined, yDomain)
+  const { bars, baseline } = computeBars(values, width, height, undefined, yDomain, barSpacing)
   const marks = bars.map((bar, i) => barMark(bar, height, { name, label: labels[i], value: formatValue(values[i]) }))
 
   return (
     <g className={className} transform={transform}>
-      <BarRects bars={bars} marks={marks} fill={fill} />
+      <BarRects bars={bars} marks={marks} fillOf={(i) => markFill(fill, data[i], i)} />
       <line className={chartsClasses.axisLine} x2={width} y1={baseline} y2={baseline} />
       {showLabels && (
         <g className={chartsClasses.barLabels}>

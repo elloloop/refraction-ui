@@ -1,11 +1,12 @@
 'use client'
 
+import { useState } from 'react'
 import { ResizableDivider, ResizableLayout, ResizablePane } from '@refraction-ui/react-resizable-layout'
 import { Glyph } from '../cast'
 import { Scenery } from '../scenery'
 
 interface ResizableLayoutExamplesProps {
-  section: 'horizontal' | 'vertical' | 'persisted'
+  section: 'horizontal' | 'vertical' | 'persisted' | 'collapsible'
 }
 
 const box = 'rounded-xl border border-border bg-card p-4 sm:p-8'
@@ -53,6 +54,52 @@ function Picture() {
   )
 }
 
+/** The list as a strip of icons when it is closed. */
+function CollapsingList() {
+  const [collapsed, setCollapsed] = useState([false, false])
+  const [closed] = collapsed
+  return (
+    <ResizableLayout
+      panes={[{ defaultSize: '220px', minSize: '160px', maxSize: '50%', collapsible: true, collapsedSize: '56px' }, {}]}
+      collapsed={collapsed}
+      onCollapsedChange={setCollapsed}
+      className={`h-56 ${frame}`}
+    >
+      <ResizablePane index={0}>
+        {closed ? (
+          <ul className="h-full space-y-0.5 bg-muted/40 p-2">
+            {notes.map((name, index) => (
+              <li
+                key={name}
+                className={`flex justify-center rounded-md py-2 ${index === 1 ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'}`}
+              >
+                <Glyph name="file" className="size-4" />
+                <span className="sr-only">{name}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Notes />
+        )}
+      </ResizablePane>
+      <ResizableDivider index={0} aria-label="Width of the list" />
+      <ResizablePane index={1}>
+        <div className="border-b border-border px-4 py-2">
+          <button
+            type="button"
+            aria-expanded={!closed}
+            onClick={() => setCollapsed([!closed, false])}
+            className="rounded-md text-sm font-medium text-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-11"
+          >
+            {closed ? 'Show the list' : 'Hide the list'}
+          </button>
+        </div>
+        <Note />
+      </ResizablePane>
+    </ResizableLayout>
+  )
+}
+
 const source = `export function isPassable(tide: number) {
   // The sand is dry below 0.8 metres.
   return tide < 0.8
@@ -93,6 +140,14 @@ export function ResizableLayoutExamples({ section }: ResizableLayoutExamplesProp
             </div>
           </ResizablePane>
         </ResizableLayout>
+      </div>
+    )
+  }
+
+  if (section === 'collapsible') {
+    return (
+      <div className={box}>
+        <CollapsingList />
       </div>
     )
   }

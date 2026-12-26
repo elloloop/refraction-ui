@@ -15,12 +15,24 @@ Widget smallSegmentedControl(BuildContext context) {
   );
 }
 
+@widgetbook.UseCase(name: 'Disabled segment', type: RefractionSegmentedControl)
+Widget disabledSegmentControl(BuildContext context) {
+  return const _SegmentedDemo(disabled: {'board'});
+}
+
+@widgetbook.UseCase(name: 'Narrow', type: RefractionSegmentedControl)
+Widget narrowSegmentedControl(BuildContext context) {
+  return const SizedBox(width: 160, child: _SegmentedDemo(withIcons: true));
+}
+
 class _SegmentedDemo extends StatefulWidget {
   final RefractionSegmentedControlSize size;
   final bool withIcons;
+  final Set<String> disabled;
   const _SegmentedDemo({
     this.size = RefractionSegmentedControlSize.md,
     this.withIcons = false,
+    this.disabled = const {},
   });
 
   @override
@@ -35,7 +47,8 @@ class _SegmentedDemoState extends State<_SegmentedDemo> {
     return RefractionSegmentedControl<String>(
       value: _value,
       size: widget.size,
-      onValueChange: (v) => setState(() => _value = v),
+      semanticLabel: 'View',
+      onChanged: (v) => setState(() => _value = v),
       items: [
         RefractionSegmentedControlItem(
           value: 'list',
@@ -51,6 +64,7 @@ class _SegmentedDemoState extends State<_SegmentedDemo> {
           value: 'board',
           label: 'Board',
           icon: widget.withIcons ? const Icon(Icons.view_kanban) : null,
+          disabled: widget.disabled.contains('board'),
         ),
       ],
     );

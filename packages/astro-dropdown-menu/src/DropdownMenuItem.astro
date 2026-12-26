@@ -6,15 +6,20 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   disabled?: boolean
   /** Tone. `destructive` is for an action that cannot be undone; say so in the label too. */
   variant?: DropdownMenuItemVariant
+  /** Indent the text to line up with rows that have an icon or a check. */
+  inset?: boolean
+  /** Text used for typeahead in place of what the row shows. */
+  textValue?: string
 }
 
-const { disabled = false, variant = 'default', class: className, ...props } = Astro.props
+const { disabled = false, variant = 'default', inset = false, textValue, class: className, ...props } = Astro.props
 ---
 
 <div
   data-variant={variant}
+  data-text-value={textValue}
   data-disabled={disabled ? '' : undefined}
-  class={cn(dropdownMenuItemVariants({ variant }), className)}
+  class={cn(dropdownMenuItemVariants({ variant, inset: inset ? 'true' : 'false' }), className)}
   {...{ role: 'menuitem', tabindex: disabled ? -1 : 0, 'aria-disabled': disabled || undefined, ...props }}
 >
   <slot />

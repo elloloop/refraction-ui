@@ -319,6 +319,51 @@ describe('Looks and edge cases', () => {
     expect(inChart(<Bars data={[50]} x={String} y={(d) => d} yDomain={[0, 100]} />)).toContain('height="110"')
   })
 
+  it('starts and ends a line across the plot where it is told to', () => {
+    const data = [{ x: 1, y: 0 }, { x: 3, y: 50 }]
+    // Chart width 500 less the margins leaves 395.
+    expect(inChart(<Line data={data} x={(d) => d.x} y={(d) => d.y} xDomain={[0, 4]} />)).toContain(' d="M98.75,220L296.25,0"')
+    const circles = inChart(<Circles data={data} cx={(d) => d.x} cy={(d) => d.y} xDomain={[0, 4]} />)
+    expect([...circles.matchAll(/ cx="([\d.]+)"/g)].map((match) => match[1])).toEqual(['98.75', '296.25'])
+  })
+
+  it('washes the area between a line and zero in the colour of the line', () => {
+    const data = [{ x: 0, y: -50 }, { x: 1, y: 150 }]
+    const drawn = (area?: boolean) =>
+      inChart(<Line data={data} x={(d) => d.x} y={(d) => d.y} stroke="teal" className="own" area={area} />)
+    expect(drawn()).not.toContain('linearGradient')
+    const html = drawn(true)
+    // Zero is three quarters down a plot of 220.
+    expect(html).toContain('d="M0,220L395,0L395,165L0,165Z"')
+    expect(html.match(/ offset="\d+%"/g)).toEqual([' offset="0%"', ' offset="75%"', ' offset="100%"'])
+    expect(html.match(/stop-color="teal"/g)).toHaveLength(3)
+    expect(html.match(/--rfr-charts-area-opacity/g)).toHaveLength(2)
+    expect(html.match(/stop-opacity="0"/g)).toHaveLength(1)
+    const [, id] = /<linearGradient id="([^":]+)"/.exec(html)!
+    expect(html).toContain(`fill="url(#${id})"`)
+    // The line is over its wash, and the class is on the line.
+    expect(html).toMatch(/fill="url\(#.*<path class="[^"]*\bown"[^>]* stroke="teal"/)
+    expect(html.match(/\bown"/g)).toHaveLength(1)
+  })
+
+  it('leaves the room between bars that it is given', () => {
+    const html = inChart(<Bars data={Array(12).fill(1)} x={String} y={(d) => d} barSpacing={6} />)
+    const [first, second] = [...html.matchAll(/ x="([\d.]+)"[^>]*? width="([\d.]+)"/g)].map(([, x, width]) => ({ x: Number(x), width: Number(width) }))
+    expect(first.width).toBeCloseTo((395 - 11 * 6) / 12)
+    expect(second.x - first.x - first.width).toBeCloseTo(6)
+  })
+
+  it('gives a mark its own colour, and that of the theme where it has none', () => {
+    const data = [{ x: 1, y: 2, color: 'teal' }, { x: 3, y: 4, color: undefined }]
+    const fills = (html: string) => [...html.matchAll(/ fill="([^"]*)"/g)].map((match) => match[1])
+    const expected = ['teal', 'hsl(var(--chart-1))']
+    expect(fills(inChart(<Bars data={data} x={(d) => String(d.x)} y={(d) => d.y} fill={(d) => d.color} />))).toEqual(expected)
+    expect(fills(inChart(<Circles data={data} cx={(d) => d.x} cy={(d) => d.y} fill={(d) => d.color} />))).toEqual(expected)
+    expect(fills(renderToString(<ScatterPlot data={data} x={(d) => d.x} y={(d) => d.y} fill={(d) => d.color} />))).toEqual(expected)
+    const byPlace = <Circles data={data} cx={(d) => d.x} cy={(d) => d.y} fill={(_, index) => ['teal', 'navy'][index]} />
+    expect(fills(inChart(byPlace))).toEqual(['teal', 'navy'])
+  })
+
   it('draws gridlines for a tick size below zero, with the text outside the plot', () => {
     const x = renderToString(<svg><XAxis ticks={['A']} scale={() => 0} height={100} tickSize={-100} /></svg>)
     expect(x).toContain('y2="-100"')
@@ -332,10 +377,13 @@ describe('Looks and edge cases', () => {
   it('draws charts without data', () => {
     for (const html of [
       inChart(<Bars data={[]} x={String} y={Number} />),
+      inChart(<Bars data={[]} x={String} y={Number} barSpacing={8} />),
       inChart(<Line data={[]} x={Number} y={Number} />),
+      inChart(<Line data={[]} x={Number} y={Number} area />),
       renderToString(<Histogram data={[]} />),
       renderToString(<ScatterPlot data={[]} x={Number} y={Number} />),
       renderToString(<PieChart data={[]} value={Number} />),
+      renderToString(<PieChart data={[]} value={Number} holeRadius={60} />),
     ]) {
       expect(html).toContain('<svg')
       expect(html).not.toMatch(/NaN|Infinity/)
@@ -345,5 +393,15 @@ describe('Looks and edge cases', () => {
   it('shows a muted disc instead of a pie with nothing in it', () => {
     expect(renderToString(<PieChart data={[0, 0]} value={(d) => d} />)).toContain('--rfr-charts-empty-bg')
     expect(renderToString(<PieChart data={[1]} value={(d) => d} />)).not.toContain('--rfr-charts-empty-bg')
+  })
+
+  it('makes a ring of a pie, also of one with nothing in it', () => {
+    const arcs = (data: number[], holeRadius?: number) =>
+      renderToString(<PieChart data={data} value={(d) => d} holeRadius={holeRadius} />).match(/A[\d.]+,/g)
+    // The pie has a radius of 140px.
+    expect(arcs([1])).toEqual(['A140,', 'A140,'])
+    expect(arcs([1], 60)).toEqual(['A140,', 'A140,', 'A60,', 'A60,'])
+    expect(arcs([], 60)).toEqual(['A140,', 'A140,', 'A60,', 'A60,'])
+    expect(arcs([1, 2], 140)).toBeNull()
   })
 })

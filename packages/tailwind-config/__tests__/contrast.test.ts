@@ -218,6 +218,15 @@ describe('validateThemeContrast on refraction theme', () => {
     expect(primaryBg!.ratio).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('lets a light primary be a fill only where words have a colour of their own', () => {
+    const primary = (vars: Record<string, string>) => {
+      const mode = { '--background': '0 0% 100%', '--primary': '105 100% 42%', ...vars }
+      return validateThemeContrast({ light: mode, dark: mode }).filter((r) => r.pair === 'light: primary / background')
+    }
+    expect(primary({})).toMatchObject([{ passes: false }])
+    expect(primary({ '--primary-text': '105 100% 24%' })).toMatchObject([{ passes: true }])
+  })
+
   it('light mode muted-foreground has adequate contrast', () => {
     const results = validateThemeContrast(themeForValidation)
     const mutedBg = results.find(r => r.pair === 'light: muted-foreground / background')

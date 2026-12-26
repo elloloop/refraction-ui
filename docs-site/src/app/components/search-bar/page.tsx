@@ -10,9 +10,12 @@ const searchBarProps = [
   { name: 'onSearch', type: '(value: string) => void', description: 'Called with the text once nobody has typed for a moment, and at once on Enter. In Astro, listen for the `rfr-search` event.' },
   { name: 'debounceMs', type: 'number', default: '300', description: 'How long that moment is, in milliseconds.' },
   { name: 'loading', type: 'boolean', default: 'false', description: 'Shows the spinner, for as long as your search takes. It also shows between a letter and `onSearch`, and never by itself without `onSearch`. Astro cannot tell who listens: there it shows by itself in a bar with results or recent searches.' },
+  { name: 'loadingLabel', type: 'string', default: "'Loading'", description: 'What a screen reader says of the spinner.' },
+  { name: 'clearLabel', type: 'string', default: "'Clear search'", description: 'The name of the button that clears the field.' },
+  { name: 'size', type: "'sm' | 'default' | 'lg'", default: "'default'", description: 'The height and the text size, as those of an `Input`. The results have its text size.' },
   { name: 'recentSearches', type: 'string[]', default: '[]', description: 'What was searched for before, the newest first. They open below the bar while the focus is in it and it is empty. Choosing one puts it in the field and searches for it at once. Your page keeps the list.' },
   { name: 'recentLabel', type: 'string', default: "'Recent searches'", description: 'The words above them.' },
-  { name: 'placeholder', type: 'string', description: 'Shown while the field is empty. Other attributes of an `input` go to the field too: `aria-label`, `name`, `disabled`.' },
+  { name: 'placeholder', type: 'string', description: 'Shown while the field is empty. Other attributes of an `input` go to the field too: `aria-label`, `name`, `disabled`, `readOnly`.' },
   { name: 'children', type: 'ReactNode', description: '`SearchResults`, which opens right below the bar. It shows once there is some text and at least one row.' },
   { name: 'SearchResults', type: 'HTMLAttributes<HTMLUListElement>', description: 'The list. Give it an `aria-label`. With one, or with recent searches, the field is a `combobox` for a screen reader; without, a plain `searchbox`.' },
   { name: 'SearchResultItem', type: 'LiHTMLAttributes<HTMLLIElement>', description: 'One result. Its `onClick` is also called on Enter; `aria-disabled` lets the arrow keys pass it by.' },
@@ -166,7 +169,8 @@ export default function SearchBarPage() {
           With <code className="text-xs bg-muted px-1 rounded">onSearch</code>, the spinner shows by itself while
           somebody types. Keep it there with <code className="text-xs bg-muted px-1 rounded">loading</code> until your
           results have come. A field that only filters, with{' '}
-          <code className="text-xs bg-muted px-1 rounded">onValueChange</code>, shows none.
+          <code className="text-xs bg-muted px-1 rounded">onValueChange</code>, shows none. A read-only one is filled:
+          its text can be copied, and not changed.
         </p>
         <SearchBarExamples section="states" />
       </section>

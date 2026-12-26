@@ -180,14 +180,14 @@ describe('formatFileCardDuration', () => {
 })
 
 describe('formatFileCardDimensions', () => {
-  it('formats width × height with grouping', () => {
-    expect(formatFileCardDimensions({ width: 1920, height: 1080 })).toBe('1,920 × 1,080')
+  it('formats width × height as people write it, without grouping', () => {
+    expect(formatFileCardDimensions({ width: 1920, height: 1080 })).toBe('1920 × 1080')
   })
 
   it('uses the injected formatter', () => {
     expect(
-      formatFileCardDimensions({ width: 4000, height: 3000 }, createFileCardNumberFormatter('de-DE')),
-    ).toBe('4.000 × 3.000')
+      formatFileCardDimensions({ width: 4000, height: 3000 }, createFileCardNumberFormatter('ar-EG')),
+    ).toBe('٤٠٠٠ × ٣٠٠٠')
   })
 
   it('returns an empty string unless both sides are positive', () => {
@@ -345,11 +345,26 @@ describe('createFileCard', () => {
       duration: 125,
       dimensions: { width: 1280, height: 720 },
     })
-    expect(api.metaText).toBe('Video · 1 KB · 2:05 · 1,280 × 720')
+    expect(api.metaText).toBe('Video · 1 KB · 2:05 · 1280 × 720')
   })
 
   it('drops invalid metadata instead of rendering blanks', () => {
     expect(createFileCard({ name: 'x.png', size: -1, duration: Number.NaN }).metaText).toBe('Image')
+  })
+
+  it('takes the kind and the writing of the size from the app', () => {
+    const api = createFileCard({
+      name: 'notes.txt',
+      kind: 'code',
+      sizeBytes: 12,
+      formatSize: (bytes) => `${bytes} octets`,
+    })
+    expect(api.dataAttributes['data-kind']).toBe('code')
+    expect(api.metaText).toBe('Code · 12 octets')
+  })
+
+  it('reads the size from `sizeBytes` before `size`', () => {
+    expect(createFileCard({ name: 'a.zip', sizeBytes: 2048, size: 1 }).metaText).toBe('Archive · 2 KB')
   })
 
   it('truncates the display name and flags it', () => {

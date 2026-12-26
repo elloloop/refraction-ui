@@ -54,13 +54,13 @@ export const Everything = {
           title="Design team"
           subtitle="8 members"
           avatar={<ContactAvatar initials="DT" />}
-          onTitleTap={() => {}}
-          titleTapHint="Show channel details"
+          onTitleClick={() => {}}
+          titleHint="Show channel details"
           actions={actions}
         />
       </div>
       <div className={frame}>
-        <PaneHeader title="Thread" onTitleTap={() => {}} actions={<IconAction label="Close thread" icon="close" />} />
+        <PaneHeader title="Thread" onTitleClick={() => {}} actions={<IconAction label="Close thread" icon="close" />} />
       </div>
       <div className={frame}>
         <PaneHeader height="4.5rem" title="Ana Ruiz" subtitle="Online" avatar={<ContactAvatar initials="AR" />} />
@@ -104,7 +104,7 @@ export const Branded = {
         title="Design team"
         subtitle="8 members"
         avatar={<ContactAvatar initials="DT" />}
-        onTitleTap={() => {}}
+        onTitleClick={() => {}}
         actions={actions}
       />
     </div>

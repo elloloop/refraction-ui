@@ -58,6 +58,20 @@ export function laneOffsetPercent(lane = 0, lanes = 5): number {
   return step * clamped + step / 2
 }
 
+/** Adds a reaction to those on their way up, once: one with an `id` that is there already changes nothing. */
+export function addFloatingReaction(reactions: FloatingReaction[], added: FloatingReaction): FloatingReaction[] {
+  return reactions.some(({ id }) => id === added.id) ? reactions : [...reactions, added]
+}
+
+/**
+ * The CSS `left` of a reaction in a lane: the middle of that lane, and never so
+ * near to an edge that a narrow overlay cuts the emoji.
+ */
+export function laneLeft(lane = 0, lanes = 5): string {
+  const half = 'calc(var(--rfr-floating-reactions-size,2rem)/2)'
+  return `clamp(${half},${laneOffsetPercent(lane, lanes)}%,calc(100% - ${half}))`
+}
+
 export interface FloatingReactionsAriaProps {
   role: string
   'aria-live': 'polite' | 'assertive' | 'off'

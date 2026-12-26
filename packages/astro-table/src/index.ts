@@ -6,4 +6,4 @@ export { default as TableHead } from './TableHead.astro'
 export { default as TableHeader } from './TableHeader.astro'
 export { default as TableRow } from './TableRow.astro'
 
-export { tableCellVariants, tableHeadVariants, tableRootVariants, tableTokens } from '@refraction-ui/table'
+export { tableCellVariants, tableHeadVariants, tableRootVariants, tableRowVariants, tableTokens } from '@refraction-ui/table'

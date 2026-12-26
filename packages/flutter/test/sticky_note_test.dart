@@ -191,4 +191,91 @@ void main() {
             as BoxDecoration;
     expect(box.color, themed);
   });
+
+  testWidgets('its shadow grows while it is dragged', (tester) async {
+    const lifted = [BoxShadow(color: Color(0xFF112233), blurRadius: 9)];
+    List<BoxShadow>? shadow() =>
+        (tester
+                    .widget<Container>(
+                      find
+                          .ancestor(
+                            of: find.text('Drag me'),
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .boxShadow;
+    Future<void> show([RefractionStickyNoteStyle? style]) => tester.pumpWidget(
+      buildTestApp(
+        Center(
+          child: RefractionStickyNote(
+            text: 'Drag me',
+            draggable: true,
+            onMove: (_) {},
+            style: style,
+          ),
+        ),
+      ),
+    );
+    final theme = RefractionThemeData.minimalLight();
+
+    await show();
+    expect(shadow(), theme.elevationMd);
+    final drag = await tester.startGesture(
+      tester.getCenter(find.text('Drag me')),
+    );
+    await drag.moveBy(const Offset(40, 0));
+    await tester.pump();
+    expect(shadow(), theme.elevationLg);
+    await show(const RefractionStickyNoteStyle(activeShadow: lifted));
+    expect(shadow(), lifted);
+    await drag.up();
+    await tester.pump();
+    expect(shadow(), theme.elevationMd);
+  });
+
+  testWidgets('names the note and its field for a screen reader', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(RefractionStickyNote(text: 'Mine', onTextChange: (_) {})),
+    );
+    expect(tester.getSemantics(find.byType(TextField)).label, 'Note');
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionStickyNote(
+          text: 'Mine',
+          semanticLabel: 'Risks',
+          onTextChange: (_) {},
+        ),
+      ),
+    );
+    expect(tester.getSemantics(find.byType(TextField)).label, 'Risks');
+    semantics.dispose();
+  });
+
+  testWidgets("content of its own has the note's text", (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionStickyNote(
+          style: RefractionStickyNoteStyle(
+            foreground: Color(0xFF112233),
+            textStyle: TextStyle(fontSize: 20),
+          ),
+          child: Text('Own'),
+        ),
+      ),
+    );
+    final style = DefaultTextStyle.of(tester.element(find.text('Own'))).style;
+    expect(style.color, const Color(0xFF112233));
+    expect(style.fontSize, 20);
+  });
+
+  test('the colors follow each other in a circle', () {
+    expect(StickyNoteColor.yellow.next, StickyNoteColor.pink);
+    expect(StickyNoteColor.values.last.next, StickyNoteColor.values.first);
+  });
 }

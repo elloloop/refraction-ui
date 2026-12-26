@@ -1,5 +1,6 @@
 export { default as Waveform } from './Waveform.astro'
 export {
+  DEFAULT_WAVEFORM_CSS_HEIGHT,
   createIntensitySamples,
   createSilentSamples,
   createWaveform,

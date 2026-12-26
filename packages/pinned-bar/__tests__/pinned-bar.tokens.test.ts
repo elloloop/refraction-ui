@@ -13,6 +13,11 @@ describe('pinnedBarTokens', () => {
     expect(classes).toContain(`var(${token.variable},${token.fallback.replace(/ /g, '_')})`)
   })
 
+  it('keeps the pin and the toggle beside the message, and in the middle of a collapsed bar', () => {
+    expect(styles.pinnedBarBesideVariants({ collapsed: 'false' })).toContain('self-start')
+    expect(styles.pinnedBarBesideVariants({ collapsed: 'true' })).not.toContain('self-start')
+  })
+
   it('changes nothing under the pointer when the message cannot be pressed', () => {
     expect(styles.pinnedBarSnippetVariants({ interactive: 'false' })).not.toMatch(/hover:|cursor-pointer/)
   })

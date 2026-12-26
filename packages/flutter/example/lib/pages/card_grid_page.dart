@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
 import '../dev_tools/preview_canvas.dart';
 
 class CardGridPage extends StatelessWidget {
@@ -26,7 +27,7 @@ class CardGridPage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               RefractionCardGrid(
-                minCardWidth: 250,
+                columns: 3,
                 children: List.generate(
                   6,
                   (index) => RefractionCard(
@@ -34,10 +35,10 @@ class CardGridPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        RefractionCardTitle('Card \${index + 1}'),
+                        RefractionCardTitle('Card ${index + 1}'),
                         const SizedBox(height: 8),
                         RefractionCardDescription(
-                          'This is a description for card \${index + 1}. It explains the content inside.',
+                          'This is a description for card ${index + 1}. It explains the content inside.',
                         ),
                         const Spacer(),
                         RefractionButton(

@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { VideoStage, type VideoStageParticipant } from '@refraction-ui/react-video-stage'
 import { Button } from '@refraction-ui/react-button'
+import { IconButton } from '@refraction-ui/react-icon-button'
 import { DemoScreen, LiveDemoVideo } from '../../../components/demo-call-media'
 import { CameraPicture, type Person } from '../video-tile/pictures'
 
@@ -191,12 +192,10 @@ function PinAndZoomExample() {
             const off = silenced.has(p.id)
             const label = off ? `Unmute ${p.name} for me` : `Mute ${p.name} for me`
             return (
-              <Button
-                variant="outline"
-                size="icon-xs"
-                className="size-7 rounded-full bg-background/90"
-                aria-label={label}
-                title={label}
+              <IconButton
+                variant="ghost"
+                icon={<VolumeIcon off={off} />}
+                label={label}
                 onClick={() => {
                   setSilenced((prev) => {
                     const next = new Set(prev)
@@ -206,9 +205,7 @@ function PinAndZoomExample() {
                   })
                   closeOptions()
                 }}
-              >
-                <VolumeIcon off={off} />
-              </Button>
+              />
             )
           }}
         />

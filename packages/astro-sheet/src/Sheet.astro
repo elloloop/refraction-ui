@@ -1,0 +1,43 @@
+---
+import { cn } from '@refraction-ui/shared'
+import { connectParts } from '@refraction-ui/astro-dialog/dialog-parts'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Whether the sheet starts open */
+  defaultOpen?: boolean
+  /** Whether the sheet is modal (default: true) */
+  modal?: boolean
+  /** Whether a press on the shade closes it (default: true) */
+  closeOnPressOutside?: boolean
+  /** Whether Escape closes it (default: true) */
+  closeOnEscape?: boolean
+}
+
+const {
+  defaultOpen = false,
+  modal = true,
+  closeOnPressOutside = true,
+  closeOnEscape = true,
+  class: className,
+  ...props
+} = Astro.props
+const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultOpen, modal, 'sheet')
+---
+
+<div
+  data-rfr-sheet
+  data-state={defaultOpen ? 'open' : 'closed'}
+  data-close-on-press-outside={closeOnPressOutside ? undefined : 'false'}
+  data-close-on-escape={closeOnEscape ? undefined : 'false'}
+  class={cn('contents', className)}
+  {...props}
+>
+  <Fragment set:html={parts} />
+</div>
+
+<script>
+  import { initSheets } from './sheet-client.js'
+
+  initSheets()
+  document.addEventListener('astro:after-swap', initSheets)
+</script>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
+import { Field } from '@refraction-ui/react-field'
 import { RadioGroup, RadioItem } from '@refraction-ui/react-radio'
 
 interface RadioExamplesProps {
@@ -47,15 +48,15 @@ export function RadioExamples({ section }: RadioExamplesProps) {
       <Frame>
         <Question id="radio-access" text="Who can open this folder">
           <RadioGroup aria-labelledby="radio-access" defaultValue="team" name="access">
-            <Choice value="you" title="Only you">
-              Nobody else can see that it exists.
-            </Choice>
-            <Choice value="team" title="Your team">
-              The 12 people in Design can edit it.
-            </Choice>
-            <Choice value="link" title="Anyone with the link">
-              They can read it without signing in.
-            </Choice>
+            <RadioItem value="you" description="Nobody else can see that it exists.">
+              Only you
+            </RadioItem>
+            <RadioItem value="team" description="The 12 people in Design can edit it.">
+              Your team
+            </RadioItem>
+            <RadioItem value="link" description="They can read it without signing in.">
+              Anyone with the link
+            </RadioItem>
           </RadioGroup>
         </Question>
       </Frame>
@@ -110,38 +111,16 @@ export function RadioExamples({ section }: RadioExamplesProps) {
   return null
 }
 
-function Choice({ value, title, children }: { value: string; title: string; children: ReactNode }) {
-  return (
-    <RadioItem value={value}>
-      <span className="block font-medium">{title}</span>
-      <span className="block text-muted-foreground">{children}</span>
-    </RadioItem>
-  )
-}
-
 function InvalidExample() {
   const [value, setValue] = useState<string>()
   return (
     <Frame>
-      <Question id="radio-reach" text="Delivery">
-        <div>
-          <RadioGroup
-            aria-labelledby="radio-reach"
-            aria-describedby={value ? undefined : 'radio-reach-error'}
-            aria-invalid={!value}
-            onValueChange={setValue}
-            name="reach"
-          >
-            <RadioItem value="standard">Standard, 5 to 7 working days</RadioItem>
-            <RadioItem value="express">Express, 2 to 3 working days</RadioItem>
-          </RadioGroup>
-          {!value && (
-            <p id="radio-reach-error" className="mt-1.5 text-xs text-destructive-text">
-              Choose how it should reach you.
-            </p>
-          )}
-        </div>
-      </Question>
+      <Field label="Delivery" error={!value && 'Choose how it should reach you.'} required>
+        <RadioGroup onValueChange={setValue} name="reach">
+          <RadioItem value="standard">Standard, 5 to 7 working days</RadioItem>
+          <RadioItem value="express">Express, 2 to 3 working days</RadioItem>
+        </RadioGroup>
+      </Field>
     </Frame>
   )
 }

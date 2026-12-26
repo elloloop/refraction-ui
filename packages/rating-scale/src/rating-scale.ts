@@ -1,4 +1,4 @@
-import type { AccessibilityProps } from '@refraction-ui/shared'
+import { nextChoice, type AccessibilityProps, type ChoiceMoveOptions } from '@refraction-ui/shared'
 
 /** Visual size of a rating scale. */
 export type RatingScaleSize = 'sm' | 'md'
@@ -66,6 +66,15 @@ export function resolveRatingPoints(
 }
 
 /**
+ * Where a key goes from the point at `from`, or nothing for a key that does not
+ * move. A key that would go beyond an end stays there.
+ */
+export function moveRating(key: string, from: number, count: number, { rtl }: Pick<ChoiceMoveOptions, 'rtl'> = {}): number | undefined {
+  // A scale has a low and a high end, and up is towards the high one.
+  return nextChoice(key, from, count, { rtl, wrap: false, upIsMore: true })
+}
+
+/**
  * Pure keyboard-navigation rule shared by every adapter.
  *
  * Unlike a wrapping segmented control, an ordinal rating scale **clamps** at
@@ -76,26 +85,15 @@ export function resolveRatingPoints(
  * - ArrowLeft  / ArrowDown → previous (clamped to first)
  * - Home                   → first
  * - End                    → last
+ *
+ * With `rtl` the scale runs from right to left, and the arrows left and right
+ * still move the way they point.
  */
 export function getNextRatingIndex(
   current: number,
   key: string,
   count: number,
+  options: Pick<ChoiceMoveOptions, 'rtl'> = {},
 ): number {
-  if (count <= 0) return current
-
-  switch (key) {
-    case 'ArrowRight':
-    case 'ArrowUp':
-      return Math.min(current + 1, count - 1)
-    case 'ArrowLeft':
-    case 'ArrowDown':
-      return Math.max(current - 1, 0)
-    case 'Home':
-      return 0
-    case 'End':
-      return count - 1
-    default:
-      return current
-  }
+  return moveRating(key, current, count, options) ?? current
 }

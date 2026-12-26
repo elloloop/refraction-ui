@@ -51,17 +51,17 @@ const preCallLobbyProps = [
   {
     name: 'selectedCamera',
     type: 'string',
-    description: 'The id of the camera in use.',
+    description: 'The id of the camera in use. Without one the list asks to choose a camera.',
   },
   {
     name: 'selectedMicrophone',
     type: 'string',
-    description: 'The id of the microphone in use.',
+    description: 'The id of the microphone in use. Without one the list asks to choose a microphone.',
   },
   {
     name: 'selectedSpeaker',
     type: 'string',
-    description: 'The id of the speaker in use.',
+    description: 'The id of the speaker in use. Without one the list asks to choose a speaker.',
   },
   {
     name: 'onDeviceChange',

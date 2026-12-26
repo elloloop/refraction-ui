@@ -1,6 +1,9 @@
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
+
 import '../internal/press_look.dart';
+import '../internal/theme_measures.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -128,7 +131,7 @@ class _ActionListStyle extends InheritedWidget {
 /// A vertical list whose rows are each one action: open, select, go to.
 ///
 /// Hairlines separate the rows. Each row is one button, so Tab reaches it and
-/// Enter or Space presses it.
+/// Enter or Space presses it. On a phone it is at least 44 pixels high.
 ///
 /// ```dart
 /// RefractionActionList(
@@ -166,7 +169,7 @@ class RefractionActionList extends StatelessWidget {
     final style = RefractionComponentStyle.resolve(context, this.style);
     final line = BorderSide(
       color: style?.borderColor ?? theme.colors.borderSubtle,
-      width: style?.borderWidth ?? theme.borderWidth,
+      width: style?.borderWidth ?? theme.lineWidth,
     );
     final list = Semantics(
       container: true,
@@ -220,6 +223,10 @@ class RefractionActionListItem extends StatelessWidget {
   /// What the row does. Without it the row is faded and takes no input.
   final VoidCallback? onPressed;
 
+  /// Whether [onPressed] opens another place: a screen reader then says "link",
+  /// not "button".
+  final bool isLink;
+
   /// How much room the row takes.
   final RefractionActionListDensity density;
 
@@ -234,6 +241,7 @@ class RefractionActionListItem extends StatelessWidget {
     this.description,
     this.meta,
     this.trailing,
+    this.isLink = false,
     this.density = RefractionActionListDensity.regular,
     this.style,
   });
@@ -255,9 +263,13 @@ class RefractionActionListItem extends StatelessWidget {
 
     return PressLook(
       onPressed: onPressed,
+      link: isLink,
       builder: (context, hovered, focused, pressed) => Opacity(
         opacity: onPressed == null ? theme.disabledOpacity : 1,
         child: Container(
+          constraints: BoxConstraints(
+            minHeight: TouchArea.byFinger(context) ? 44 : 0,
+          ),
           color: pressed
               ? style?.pressedBackground ??
                     PressLook.fill(hoverFill, colors.foreground)

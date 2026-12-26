@@ -101,6 +101,17 @@ describe('arcPath', () => {
     expect(d).toContain('A100,100')
   })
 
+  it('goes back along the hole of a ring', () => {
+    expect(arcPath(0, 0, 100, 0, Math.PI / 2, 0, 50)).toBe('M100,0A100,100 0 0 1 0,100L0,50A50,50 0 0 0 50,0Z')
+    expect(arcPath(0, 0, 100, 0, Math.PI * 1.5, 0, 50)).toBe('M100,0A100,100 0 1 1 0,-100L0,-50A50,50 0 1 0 50,0Z')
+  })
+
+  it('draws the hole of a whole ring the other way round', () => {
+    expect(arcPath(0, 0, 100, 0, Math.PI * 2, 0, 50)).toBe(
+      'M100,0A100,100 0 1 1 -100,0A100,100 0 1 1 100,0ZM50,0A50,50 0 1 0 -50,0A50,50 0 1 0 50,0Z',
+    )
+  })
+
   it('handles zero-radius arc', () => {
     const d = arcPath(50, 50, 0, 0, Math.PI)
     expect(d).toContain('M50')

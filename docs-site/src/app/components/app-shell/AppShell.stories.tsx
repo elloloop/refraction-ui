@@ -2,7 +2,7 @@ import type * as React from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { AppShell, AuthShell, PageShell } from '@refraction-ui/react-app-shell'
 import { Button } from '@refraction-ui/react-button'
-import { AppShellDemo, phone } from './examples'
+import { AppShellDemo, AppShellDetailsDemo, phone } from './examples'
 
 const meta: Meta<typeof AppShell> = {
   title: 'Navigation/AppShell',
@@ -82,6 +82,7 @@ export const Everything: Story = {
         <AppShellDemo config={phone} mobileNav className="h-[30rem] w-80" />
         <AppShellDemo config={phone} mobileNav open className="h-[30rem] w-80" />
       </div>
+      <AppShellDetailsDemo />
       <MarketingPage />
       <SignInPage />
       <SignInPage position="left" />

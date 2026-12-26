@@ -16,17 +16,17 @@ export const Everything = {
     <div className="flex flex-wrap items-start gap-4">
       {(['default', 'tertiary'] as const).map((tone) => (
         <div key={tone} className="flex flex-wrap items-start gap-4">
-          <MediaFrame ratio="16:9" tone={tone} className="w-48" />
-          <MediaFrame ratio="16:9" tone={tone} label="Rendering…" className="w-48" />
+          <MediaFrame aspectRatio="16:9" tone={tone} className="w-48" />
+          <MediaFrame aspectRatio="16:9" tone={tone} label="Rendering…" className="w-48" />
           {(['top-start', 'top-end', 'bottom-start', 'bottom-end'] as const).map((corner) => (
-            <MediaFrame key={corner} ratio="4:3" tone={tone} label={corner} labelPosition={corner} className="w-40">
+            <MediaFrame key={corner} aspectRatio="4:3" tone={tone} label={corner} labelAlignment={corner} className="w-40">
               <Artwork fit={corner === 'top-start' ? 'contain' : 'cover'} />
             </MediaFrame>
           ))}
-          <MediaFrame ratio="1:1" tone={tone} label="A caption that is wider than its frame" className="w-32">
+          <MediaFrame aspectRatio="1:1" tone={tone} label="A caption that is wider than its frame" className="w-32">
             <Artwork />
           </MediaFrame>
-          <MediaFrame ratio="1:1" tone={tone} label="0:09" labelPosition="bottom-end" className="w-14" />
+          <MediaFrame aspectRatio="1:1" tone={tone} label="0:09" labelAlignment="bottom-end" className="w-14" />
         </div>
       ))}
     </div>
@@ -48,10 +48,10 @@ export const Branded = {
         '--rfr-media-frame-label-font-size': '0.75rem',
       } as React.CSSProperties}
     >
-      <MediaFrame ratio="16:9" label="1920×1080" className="w-64">
+      <MediaFrame aspectRatio="16:9" label="1920×1080" className="w-64">
         <Artwork />
       </MediaFrame>
-      <MediaFrame ratio="1:1" label="0:09" labelPosition="bottom-end" className="w-36">
+      <MediaFrame aspectRatio="1:1" label="0:09" labelAlignment="bottom-end" className="w-36">
         <Artwork />
       </MediaFrame>
     </div>

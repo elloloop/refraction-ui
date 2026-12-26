@@ -24,6 +24,13 @@ describe('AudioRoom (SSR)', () => {
     expect(html).toContain('role="group"')
   })
 
+  it('has a name, which the app can change', () => {
+    expect(render(<AudioRoom participants={[]} />)).toContain('aria-label="Audio room"')
+    const named = render(<AudioRoom participants={[]} aria-label="Friday talk" />)
+    expect(named).toContain('aria-label="Friday talk"')
+    expect(named).not.toContain('Audio room')
+  })
+
   it('sets data-speaking="true" for a speaking participant', () => {
     const html = render(<AudioRoom participants={PARTICIPANTS} />)
     expect(html).toContain('data-speaking="true"')

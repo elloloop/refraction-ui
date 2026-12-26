@@ -1,13 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { linkCardTokens, linkCardVariants } from '../src/index.js'
+import * as linkCard from '../src/index.js'
 
+const { linkCardTokens, linkCardVariants } = linkCard
 const classes = linkCardVariants()
+const everyClass = [
+  classes,
+  linkCardVariants({ disabled: 'true' }),
+  ...Object.entries(linkCard).flatMap(([name, value]) => (name.endsWith('Class') ? [value as string] : [])),
+].join(' ')
 
 describe('linkCardTokens', () => {
   it.each(Object.entries(linkCardTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
     expect(token.variable).toMatch(/^--rfr-link-card-/)
     expect(token.description).toBeTruthy()
-    expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
+    expect(everyClass).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
 })
 

@@ -13,6 +13,8 @@ export interface NavTab {
   /** How many things wait there, in a badge on the icon. None at zero; above 99 it reads "99+". */
   count?: number
   /** How a screen reader says the count after the label. Default: "3 unread". */
+  countLabel?: NavItemCountLabelFormatter
+  /** @deprecated Use `countLabel`. */
   formatCountLabel?: NavItemCountLabelFormatter
 }
 
@@ -31,7 +33,7 @@ export interface BottomNavAPI {
   /** What the badge of a tab reads, or null when it has none. */
   countText: (tab: Pick<NavTab, 'count'>) => string | null
   /** The attributes of a tab: its state, and its count as part of its name. */
-  tabAttributes: (tab: Pick<NavTab, 'label' | 'href' | 'count' | 'formatCountLabel'>) => Record<string, string>
+  tabAttributes: (tab: Pick<NavTab, 'label' | 'href' | 'count' | 'countLabel' | 'formatCountLabel'>) => Record<string, string>
 }
 
 export function createBottomNav(props: BottomNavProps = {}): BottomNavAPI {

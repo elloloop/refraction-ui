@@ -38,7 +38,7 @@ const classes = cn(
 )
 ---
 
-<aside data-rfr-sidebar class={classes} {...{ ...api.ariaProps, ...props }}>
+<aside data-rfr-sidebar data-slot="sidebar" class={classes} {...{ ...api.ariaProps, ...props }}>
   <div class={sidebarBodyClass}>
     {(api.visibleSections || []).map((section) => (
       <div>

@@ -27,19 +27,73 @@ const layoutProps = [
     description: 'Maximum percentage each pane may grow to while dragging.',
   },
   {
+    name: 'panes',
+    type: 'ResizablePaneOptions[]',
+    description: 'Sizes in px and panes that collapse: one entry for each pane. What an entry sets goes before the three lists above.',
+  },
+  {
+    name: 'collapsed',
+    type: 'boolean[]',
+    description: 'Which panes are closed, when the page keeps track of it itself. React only.',
+  },
+  {
+    name: 'defaultCollapsed',
+    type: 'boolean[]',
+    description: 'The panes that are closed at first.',
+  },
+  {
+    name: 'onCollapsedChange',
+    type: '(collapsed: boolean[]) => void',
+    description: 'Called when a pane was closed or opened. In Astro, listen for `rfr-collapsed-change`.',
+  },
+  {
     name: 'persistKey',
     type: 'string',
-    description: 'localStorage key to persist sizes across reloads.',
+    description: 'localStorage key to persist sizes, and which panes are closed, across reloads.',
   },
   {
     name: 'onSizesChange',
     type: '(sizes: number[]) => void',
-    description: 'Called with the new sizes whenever a divider moves. React only.',
+    description:
+      'Called with the new sizes whenever a divider moves: px for a pane whose size is in px, percentages for the others, 0 for a closed one. In Astro, listen for `rfr-sizes-change`.',
+  },
+  {
+    name: 'dividerLabel',
+    type: 'string',
+    default: "'Resize'",
+    description: 'What a divider is called for a screen reader. An `aria-label` on a divider goes before it.',
   },
   {
     name: 'className',
     type: 'string',
     description: 'Additional CSS classes for the container.',
+  },
+]
+
+const optionProps = [
+  {
+    name: 'defaultSize',
+    type: "number | '30%' | '280px'",
+    description:
+      'The size it starts with. A pane in px keeps its px when the layout gets wider; the others share what is left in the ratio of their percentages. Without one it takes its part of what the others leave.',
+  },
+  {
+    name: 'minSize / maxSize',
+    type: "number | '30%' | '280px'",
+    description: 'The smallest and the largest it can be. A limit in px also holds while the window gets narrower.',
+  },
+  {
+    name: 'collapsible',
+    type: 'boolean',
+    default: 'false',
+    description:
+      'Whether it closes when a divider is dragged below half of its smallest size, and with the Enter key on that divider. It opens with the size it had.',
+  },
+  {
+    name: 'collapsedSize',
+    type: "number | '5%' | '48px'",
+    default: '0',
+    description: 'What stays of it when it is closed, such as a strip of icons. The pane has `data-collapsed` then.',
   },
 ]
 
@@ -107,6 +161,26 @@ import { ResizableDivider, ResizableLayout, ResizablePane } from '@refraction-ui
   <ResizablePane index={1}>The note itself</ResizablePane>
 </ResizableLayout>`
 
+const collapseCode = `const [collapsed, setCollapsed] = useState([false, false])
+
+<ResizableLayout
+  panes={[{ defaultSize: '220px', minSize: '160px', maxSize: '50%', collapsible: true, collapsedSize: '56px' }, {}]}
+  collapsed={collapsed}
+  onCollapsedChange={setCollapsed}
+>
+  …
+</ResizableLayout>`
+
+const astroCollapseCode = `<ResizableLayout
+  panes={[{ defaultSize: '220px', minSize: '160px', maxSize: '50%', collapsible: true, collapsedSize: '56px' }, {}]}
+>
+  <ResizablePane index={0}>The list of notes</ResizablePane>
+  <ResizableDivider index={0} aria-label="Width of the list" />
+  <ResizablePane index={1}>
+    <button type="button" data-rfr-pane-toggle="0">List</button>
+  </ResizablePane>
+</ResizableLayout>`
+
 const brandCode = `:root {
   --rfr-resizable-divider-color: transparent;
   --rfr-resizable-divider-hover: hsl(var(--accent-foreground));
@@ -134,7 +208,8 @@ export default function ResizableLayoutPage() {
         <p className="text-sm text-muted-foreground">
           Drag the divider to resize. Each pane is addressed by its{' '}
           <code className="text-xs bg-muted px-1 rounded">index</code>, and the divider sits between two panes. With the
-          keyboard, the arrow keys, Home and End move a divider that has the focus.
+          keyboard, the arrow keys, Home and End move a divider that has the focus, and Enter closes or opens the pane
+          beside it when that pane can collapse.
         </p>
         <ResizableLayoutExamples section="horizontal" />
       </section>
@@ -159,6 +234,17 @@ export default function ResizableLayoutPage() {
           <code className="text-xs bg-muted px-1 rounded">ResizableDivider</code> as well.
         </p>
         <ResizableLayoutExamples section="vertical" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes in px, and a pane that collapses</h2>
+        <p className="text-sm text-muted-foreground">
+          A sidebar usually wants a width in px, and to get out of the way. Say so in{' '}
+          <code className="text-xs bg-muted px-1 rounded">panes</code>, one entry for each pane. Drag the divider to the
+          edge to close the list, or press Enter on it.
+        </p>
+        <ResizableLayoutExamples section="collapsible" />
+        <CodeBlock frameworks={{ react: collapseCode, astro: astroCollapseCode }} />
       </section>
 
       <section className="space-y-4">
@@ -187,6 +273,8 @@ export default function ResizableLayoutPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">ResizableLayout props</h2>
         <PropsTable props={layoutProps} />
+        <h3 className="text-base font-semibold tracking-tight text-foreground">An entry of panes</h3>
+        <PropsTable props={optionProps} />
       </section>
 
       <section className="space-y-4">

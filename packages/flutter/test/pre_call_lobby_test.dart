@@ -62,14 +62,14 @@ void main() {
       expect(find.text('Internal Mic'), findsOneWidget);
 
       // Tap toggle camera button
-      final cameraToggleFinder = find.bySemanticsLabel('Camera Toggle');
+      final cameraToggleFinder = find.bySemanticsLabel('Turn camera off');
       expect(cameraToggleFinder, findsOneWidget);
       await tester.ensureVisible(cameraToggleFinder);
       await tester.tap(cameraToggleFinder);
       expect(cameraToggled, isTrue);
 
       // Tap toggle mic button
-      final micToggleFinder = find.bySemanticsLabel('Mic Toggle');
+      final micToggleFinder = find.bySemanticsLabel('Mute microphone');
       expect(micToggleFinder, findsOneWidget);
       await tester.ensureVisible(micToggleFinder);
       await tester.tap(micToggleFinder);
@@ -156,11 +156,41 @@ void main() {
     expect(find.text('Camera is off'), findsOneWidget);
     expect(find.text('Choose a speaker'), findsOneWidget);
     expect(find.bySemanticsLabel('Mic level: 5 of 8'), findsOneWidget);
+    expect(find.bySemanticsLabel('Device setup'), findsOneWidget);
+    expect(find.bySemanticsLabel('Turn camera on'), findsOneWidget);
+    expect(find.bySemanticsLabel('Unmute microphone'), findsOneWidget);
 
     await tester.pumpWidget(buildTestApp(lobby(cameraOn: true)));
     expect(find.text('Camera is off'), findsNothing);
     expect(find.text('No preview'), findsOneWidget);
     handle.dispose();
+  });
+
+  testWidgets('a picture of the app has the text color of the panel', (
+    tester,
+  ) async {
+    Color? color;
+    Future<void> pump([RefractionPreCallLobbyStyle? style]) =>
+        tester.pumpWidget(
+          buildTestApp(
+            RefractionPreCallLobby(
+              cameraOn: true,
+              micOn: true,
+              style: style,
+              previewSlot: Builder(
+                builder: (context) {
+                  color = DefaultTextStyle.of(context).style.color;
+                  return const SizedBox();
+                },
+              ),
+            ),
+          ),
+        );
+    await pump();
+    expect(color, RefractionThemeData.minimalLight().colors.cardForeground);
+    const own = Color(0xFF112233);
+    await pump(const RefractionPreCallLobbyStyle(foreground: own));
+    expect(color, own);
   });
 
   testWidgets('reports the device that is picked', (tester) async {

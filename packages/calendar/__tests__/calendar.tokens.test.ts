@@ -7,6 +7,7 @@ import {
   calendarTokens,
   calendarVariants,
   calendarWeekdayStyles,
+  dayCellVariants,
   dayVariants,
 } from '../src/index.js'
 
@@ -17,7 +18,8 @@ const classes = [
   calendarTitleStyles,
   calendarGridStyles,
   calendarWeekdayStyles,
-  ...(['default', 'selected', 'today', 'disabled', 'outside'] as const).map((state) => dayVariants({ state })),
+  ...(['default', 'selected', 'range', 'today', 'disabled', 'outside'] as const).map((state) => dayVariants({ state })),
+  dayCellVariants({ band: 'middle' }),
 ].join(' ')
 
 describe('calendarTokens', () => {

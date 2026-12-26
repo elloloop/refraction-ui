@@ -17,7 +17,7 @@ const flowEditorProps = [
   {
     name: 'onNodeClick',
     type: '(id: string) => void',
-    description: 'Called with the id of the node that was clicked.',
+    description: 'Called with the id of the node that was clicked. Without this and `onNodeMove` the nodes are text to read and not buttons. In Astro they are buttons as they come; set `interactive={false}` there.',
   },
   {
     name: 'onNodeMove',
@@ -57,9 +57,26 @@ const flowEditorProps = [
     description: 'Shows the buttons to zoom out, zoom in and fit the diagram.',
   },
   {
+    name: 'size',
+    type: "'sm' | 'md' | 'lg'",
+    default: "'md'",
+    description: 'How high the editor is: 16, 24 or 32rem. A height in `className` or `style` goes first.',
+  },
+  {
+    name: 'labels',
+    type: 'Partial<InfiniteCanvasLabels>',
+    description: 'Names of the zoom buttons, for another language: `zoomControls`, `zoomOut`, `zoomIn` and `fit`.',
+  },
+  {
+    name: 'aria-label',
+    type: 'string',
+    default: "'Flow editor'",
+    description: 'What a screen reader calls the diagram. Say what it shows.',
+  },
+  {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes for the editor. Set a height here; without one it is 24rem.',
+    description: 'Additional CSS classes for the editor.',
   },
 ]
 

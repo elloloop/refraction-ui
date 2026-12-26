@@ -1,5 +1,6 @@
 'use client'
 
+import * as React from 'react'
 import {
   Steps,
   Step,
@@ -7,6 +8,7 @@ import {
   StepContent,
   StepTitle,
   StepDescription,
+  StepTrigger,
 } from '@refraction-ui/react-steps'
 
 function Check() {
@@ -38,8 +40,29 @@ const checkoutSteps = [
   },
 ]
 
+function PressableSteps() {
+  const [current, setCurrent] = React.useState(2)
+  return (
+    <Steps orientation="horizontal">
+      {['Account', 'Shipping', 'Payment', 'Review'].map((title, index) => {
+        const status = index < current ? 'completed' : index === current ? 'active' : 'upcoming'
+        return (
+          <Step key={title} status={status}>
+            <StepIndicator status={status}>{index < current ? <Check /> : index + 1}</StepIndicator>
+            <StepContent>
+              <StepTitle as="h3">
+                {index <= current ? <StepTrigger onClick={() => setCurrent(index)}>{title}</StepTrigger> : title}
+              </StepTitle>
+            </StepContent>
+          </Step>
+        )
+      })}
+    </Steps>
+  )
+}
+
 interface StepsExamplesProps {
-  section: 'vertical' | 'horizontal'
+  section: 'vertical' | 'horizontal' | 'pressable'
 }
 
 export function StepsExamples({ section }: StepsExamplesProps) {
@@ -74,6 +97,14 @@ export function StepsExamples({ section }: StepsExamplesProps) {
             </Step>
           ))}
         </Steps>
+      </div>
+    )
+  }
+
+  if (section === 'pressable') {
+    return (
+      <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-8 text-card-foreground">
+        <PressableSteps />
       </div>
     )
   }

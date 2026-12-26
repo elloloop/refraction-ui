@@ -78,6 +78,32 @@ describe('FileUpload list', () => {
   })
 })
 
+describe('a FileUpload that is disabled', () => {
+  it('takes no files, and lets one on the list be removed', () => {
+    const onFilesSelected = vi.fn()
+    const onFilesChange = vi.fn()
+    const files: FileEntry[] = [{ id: 'a', name: 'a.txt', size: 5, type: '', progress: 0, status: 'pending' }]
+    draw({ disabled: true, files, onFilesSelected, onFilesChange })
+    const input = container.querySelector('input')!
+    input.click = vi.fn()
+
+    expect(zone().getAttribute('aria-disabled')).toBe('true')
+    expect(zone().tabIndex).toBe(-1)
+    expect(input.disabled).toBe(true)
+    drag('dragenter')
+    expect(zone().className).toContain('cursor-not-allowed')
+    drag('drop', { files: [file('b.txt')] })
+    act(() => zone().click())
+    act(() => void zone().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    expect(input.click).not.toHaveBeenCalled()
+    expect(onFilesSelected).not.toHaveBeenCalled()
+    expect(onFilesChange).not.toHaveBeenCalled()
+
+    act(() => container.querySelector<HTMLElement>('[aria-label="Remove a.txt"]')!.click())
+    expect(onFilesChange).toHaveBeenCalledWith([])
+  })
+})
+
 describe('FileUpload with a list the app keeps', () => {
   const entry = (id: string, more: Partial<FileEntry> = {}): FileEntry => ({
     id,

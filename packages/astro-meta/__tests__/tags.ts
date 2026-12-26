@@ -11,6 +11,11 @@ export function openTag(html: string, name: string, ...attributes: (string | Reg
   return found
 }
 
+/** The same page with each `>` of a class such as `[&>svg]:size-4` written as `&gt;`, so that `[^>]*` stays inside of one tag. */
+export function closedTags(html: string): string {
+  return html.replace(/<[a-z](?:[^>"]|"[^"]*")*>/gi, (tag) => `${tag.slice(0, -1).replaceAll('>', '&gt;')}>`)
+}
+
 /** The text directly inside the element that starts with this tag. */
 export function textIn(html: string, tag: string): string {
   return html.slice(html.indexOf(tag) + tag.length).split('<')[0].trim()

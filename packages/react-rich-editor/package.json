@@ -27,7 +27,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@refraction-ui/rich-editor": "workspace:*"
+    "@refraction-ui/rich-editor": "workspace:*",
+    "@refraction-ui/shared": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",
@@ -36,6 +37,7 @@
   "devDependencies": {
     "@types/react": "19.0.0",
     "@types/react-dom": "19.0.0",
+    "jsdom": "29.0.2",
     "react": "19.0.0",
     "react-dom": "19.0.0"
   },

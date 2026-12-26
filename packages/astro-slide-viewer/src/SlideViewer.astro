@@ -68,7 +68,7 @@ const bookmarkClasses = {
 
   <!-- Header with type badge and bookmark -->
   <div class={slideViewerHeaderClass}>
-    <div class="flex items-center gap-2.5">
+    <div class="flex items-center gap-2">
       {currentSlide && (
         <span
           class={slideTypeBadgeVariants({ type: currentSlide.type })}
@@ -256,14 +256,16 @@ const bookmarkClasses = {
       if (bookmarkBtn) bookmarkBtn.addEventListener('click', toggleBookmark)
 
       root.addEventListener('keydown', (e) => {
-        if (e.altKey || e.ctrlKey || e.metaKey) return
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
         // A field, a video or a sound inside a slide keeps its own arrow keys.
         const target = e.target as HTMLElement
         if (target.isContentEditable || target.matches('input,textarea,select,audio,video')) return
-        if (e.key === 'ArrowRight') {
+        // The arrow keys follow the reading direction.
+        const rtl = getComputedStyle(root).direction === 'rtl'
+        if (e.key === (rtl ? 'ArrowLeft' : 'ArrowRight')) {
           e.preventDefault()
           goNext()
-        } else if (e.key === 'ArrowLeft') {
+        } else if (e.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) {
           e.preventDefault()
           goPrev()
         }

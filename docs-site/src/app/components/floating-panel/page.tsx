@@ -204,7 +204,7 @@ export default function FloatingPanelPage() {
             The drag handle is a native button named &quot;Move panel&quot;, reachable with Tab,
             with a 44 × 44 px target and a visible focus ring. Arrow keys move the panel to the
             adjacent corner (Up/Down change the top/bottom edge, Left/Right the side); at an edge
-            the key does nothing rather than wrapping. Every move is announced in a polite live
+            the key does nothing rather than wrapping, and with Alt, Ctrl, ⌘ or Shift it is the browser&apos;s. Every move is announced in a polite live
             region (&quot;Panel moved to top left&quot;).
           </li>
           <li>

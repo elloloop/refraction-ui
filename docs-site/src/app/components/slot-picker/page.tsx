@@ -33,7 +33,18 @@ const slotPickerProps = [
   {
     name: 'selectedDayId',
     type: 'string',
-    description: 'The day whose times show at first, when no time is chosen yet. Astro only.',
+    description: 'The day whose times show, when your page holds it. In Astro, the one at first.',
+  },
+  {
+    name: 'defaultSelectedDayId',
+    type: 'string',
+    description: 'The day whose times show at first, when no time is chosen yet. React only.',
+  },
+  {
+    name: 'onDaySelected',
+    type: '(dayId: string) => void',
+    description:
+      'Called when another day is picked, before there is a time on it, to load its times. In Astro, listen for `rfr-slot-day-change`.',
   },
   {
     name: 'timezoneLabel',
@@ -47,9 +58,15 @@ const slotPickerProps = [
     description: 'Times that show and cannot be chosen, on every day that has them.',
   },
   {
+    name: 'labels',
+    type: 'Partial<SlotPickerLabels>',
+    default: "{ day: 'Pick a day', time: 'Pick a time', empty: 'No times on this day.' }",
+    description: 'The words of the picker, for a page in another language.',
+  },
+  {
     name: 'aria-label',
     type: 'string',
-    default: "'Pick a time'",
+    default: 'labels.time',
     description: 'The name of the whole picker for a screen reader.',
   },
   {
@@ -171,6 +188,17 @@ export default function SlotPickerPage() {
           only a label: give the times in that zone.
         </p>
         <SlotPickerExamples section="timezone" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Open on a day</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded">defaultSelectedDayId</code> shows the times of a day before one is
+          chosen, and <code className="text-xs bg-muted px-1 rounded">onDaySelected</code> tells which day is picked next,
+          so that its times can be loaded. <code className="text-xs bg-muted px-1 rounded">labels</code> has the words for
+          another language.
+        </p>
+        <SlotPickerExamples section="day" />
       </section>
 
       <section className="space-y-4">

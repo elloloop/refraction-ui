@@ -22,6 +22,55 @@ const paymentProps = [
   },
 ]
 
+const summaryProps = [
+  {
+    name: 'items',
+    type: '{ id: string; name: string; description?: string; price: number; quantity?: number }[]',
+    description: 'What is bought. Quantity is 1 when it is left out.',
+  },
+  { name: 'taxAmount', type: 'number', default: '0', description: 'The tax. Its line is only there when it is more than 0.' },
+  { name: 'shippingAmount', type: 'number', default: '0', description: 'The shipping. Its line is only there when it is more than 0.' },
+  { name: 'currency', type: 'string', default: "'USD'", description: 'The currency of all amounts.' },
+  { name: 'locale', type: 'string', default: "'en-US'", description: 'The language that the amounts are written in.' },
+  { name: 'formatAmount', type: '(amount: number) => string', description: 'Writes an amount in your own way.' },
+  { name: 'labels', type: 'Partial<PaymentLabels>', description: 'The words, in another language.' },
+]
+
+const methodsProps = [
+  {
+    name: 'methods',
+    type: '{ id: string; title: string; description?: string; icon?: React.ReactNode }[]',
+    description: 'The ways to pay. In Astro the icon is the markup of an <svg>.',
+  },
+  { name: 'value', type: 'string', description: 'The id of the chosen method, when your code keeps track of it. In Astro, the one chosen at first.' },
+  { name: 'defaultValue', type: 'string', description: 'The id of the method chosen at first. Without it, the first one is.' },
+  { name: 'onValueChange', type: '(id: string) => void', description: 'Called with the id when a person chooses another method.' },
+  { name: 'name', type: 'string', description: 'The name under which a form sends the id. In Astro it is payment-method when left out.' },
+  { name: 'labels', type: '{ paymentMethod?: string }', description: 'The heading.' },
+]
+
+const orderCode = `<Payment>
+  <PaymentContent>
+    <PaymentSummary
+      items={[
+        { id: 'plan', name: 'Team plan', description: 'Billed every month', price: 12, quantity: 3 },
+        { id: 'setup', name: 'Setup', price: 5 },
+      ]}
+      taxAmount={3.28}
+    />
+    <PaymentMethods
+      methods={[
+        { id: 'card', title: 'Card', description: 'Ending in 4242' },
+        { id: 'bank', title: 'Bank transfer' },
+      ]}
+      name="method"
+    />
+  </PaymentContent>
+  <PaymentFooter>
+    <PaymentButton>Pay $44.28</PaymentButton>
+  </PaymentFooter>
+</Payment>`
+
 const usageCode = `import {
   Payment,
   PaymentHeader,
@@ -156,6 +205,17 @@ export default function PaymentPage() {
       <div className="h-px bg-border" />
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Order and payment methods</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded">PaymentSummary</code> lists what is bought and adds it up.{' '}
+          <code className="text-xs bg-muted px-1 rounded">PaymentMethods</code> asks how to pay: Tab stops at it once,
+          and the arrow keys, Home and End choose.
+        </p>
+        <PaymentExamples section="order" />
+        <CodeBlock code={orderCode} />
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">While it pays</h2>
         <p className="text-sm text-muted-foreground">
           Pass <code className="text-xs bg-muted px-1 rounded">disabled</code> while the payment is on its way.
@@ -176,8 +236,9 @@ export default function PaymentPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
           Every colour and size is a custom property. Each one left out follows the theme;{' '}
-          <code className="text-xs bg-muted px-1 rounded">paymentTokens</code> lists its own, and{' '}
-          <code className="text-xs bg-muted px-1 rounded">buttonTokens</code> those of its button.
+          <code className="text-xs bg-muted px-1 rounded">paymentTokens</code> lists its own,{' '}
+          <code className="text-xs bg-muted px-1 rounded">buttonTokens</code> those of its button, and{' '}
+          <code className="text-xs bg-muted px-1 rounded">radioTokens</code> those of the circles.
         </p>
         <CodeBlock code={brandCode} language="css" />
       </section>
@@ -187,6 +248,10 @@ export default function PaymentPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
         <PropsTable props={paymentProps} />
+        <h3 className="text-base font-semibold text-foreground">PaymentSummary</h3>
+        <PropsTable props={summaryProps} />
+        <h3 className="text-base font-semibold text-foreground">PaymentMethods</h3>
+        <PropsTable props={methodsProps} />
       </section>
     </div>
   )

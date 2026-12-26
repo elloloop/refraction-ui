@@ -1,11 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show Assertiveness;
+import 'package:flutter/services.dart';
 
+import '../internal/announce.dart';
 import '../internal/choice_mark.dart';
 import '../internal/focus_ring.dart';
 import '../internal/notice_panel.dart';
 import '../internal/rise_in.dart';
+import '../internal/theme_measures.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -54,13 +60,14 @@ class RefractionToastStyle
   /// The shadow.
   final List<BoxShadow>? shadow;
 
-  /// The room around the content.
+  /// The room around the content. The cross stands in it at the end, unless
+  /// this says how much there is.
   final EdgeInsetsGeometry? padding;
 
   /// How wide it is, on a screen that has the room.
   final double? width;
 
-  /// The room between the icon, the text and the action.
+  /// The room between the icon, the text and the buttons.
   final double? gap;
 
   /// The size of the icon.
@@ -78,6 +85,25 @@ class RefractionToastStyle
 
   /// The button of the action.
   final RefractionButtonStyle? actionStyle;
+
+  /// The cross of the dismiss button.
+  final Color? closeColor;
+
+  /// The cross under the pointer.
+  final Color? closeHoverColor;
+
+  /// The fill of the dismiss button under the pointer.
+  final Color? closeHoverBackground;
+
+  /// The size of the cross.
+  final double? closeSize;
+
+  /// The ring around the button that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// How long it takes to come in and to leave. A person who asked for less
+  /// motion gets none.
+  final Duration? duration;
 
   /// Corrections for single variants.
   final Map<RefractionToastVariant, RefractionToastStyle> variants;
@@ -99,6 +125,12 @@ class RefractionToastStyle
     this.titleStyle,
     this.descriptionStyle,
     this.actionStyle,
+    this.closeColor,
+    this.closeHoverColor,
+    this.closeHoverBackground,
+    this.closeSize,
+    this.focusRingColor,
+    this.duration,
     this.variants = const {},
   });
 
@@ -122,6 +154,12 @@ class RefractionToastStyle
       descriptionStyle:
           other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
       actionStyle: actionStyle?.merge(other.actionStyle) ?? other.actionStyle,
+      closeColor: closeColor ?? other.closeColor,
+      closeHoverColor: closeHoverColor ?? other.closeHoverColor,
+      closeHoverBackground: closeHoverBackground ?? other.closeHoverBackground,
+      closeSize: closeSize ?? other.closeSize,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
       variants: variants.isEmpty ? other.variants : variants,
     );
   }
@@ -137,11 +175,22 @@ class RefractionToastStyle
     RefractionToastStyle? own,
     RefractionToastVariant variant,
   ) {
-    final themed = RefractionTheme.of(
-      context,
-    ).data.componentStyle<RefractionToastStyle>()?.of(variant);
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionToastStyle>()
+        ?.of(variant);
     return own?.of(variant).merge(themed) ?? themed;
   }
+}
+
+/// One toast that was shown, as [RefractionToast.show] gives it back.
+class RefractionToastHandle {
+  const RefractionToastHandle._(this._dismiss);
+
+  final VoidCallback _dismiss;
+
+  /// Closes the toast, for when what it says no longer holds. Once it is gone
+  /// this does nothing.
+  void dismiss() => _dismiss();
 }
 
 /// Imperative API for showing transient toast notifications.
@@ -174,41 +223,64 @@ class RefractionToast {
   /// The toasts that are up in each overlay.
   static final Expando<_Toasts> _shown = Expando();
 
+  /// How long a toast stays when [show] is given no `duration`.
+  static const Duration defaultDuration = Duration(seconds: 4);
+
   /// Displays a toast at the bottom end corner of the nearest [Overlay].
   ///
-  /// The toast contains a bold [title] and an optional [description] under it.
-  /// [variant] says whether it tells of a success, a warning or an error.
+  /// The toast contains a bold [title] and an optional [description] under it,
+  /// or a [description] alone, for a message that needs no heading. [variant]
+  /// says whether it tells of a success, a warning or an error. The last three
+  /// have an [icon] of their own, which another one can stand in for; without
+  /// one, when [showIcon] is false, say the status in the words, because color
+  /// alone does not tell it to everyone.
   ///
   /// With an [actionLabel] and an [onAction] it offers that one action, such
   /// as Undo; taking it closes the toast and calls [onAction]. An action can
   /// be missed, so offer nothing here that is found nowhere else.
   ///
   /// After [duration] has elapsed it goes away by itself; pass a longer
-  /// [duration] for messages that need more reading time. Its time stands
-  /// still while a person points at it or has focus inside it. [style] is the
-  /// look of this one toast, before the theme's own toast style.
+  /// [duration] for messages that need more reading time, and [Duration.zero]
+  /// for one that stays until it is dismissed. Its time stands still while a
+  /// person points at it or has focus inside it. A person dismisses it with its
+  /// cross, whose accessible name is [dismissLabel], or with Escape while the
+  /// keyboard is inside it; the app does with the handle this gives back.
+  /// [style] is the look of this one toast, before the theme's own toast style.
+  ///
+  /// A screen reader says an error at once, and everything else when it has
+  /// finished what it was saying.
   ///
   /// The [context] must have an ancestor [Overlay] — typically the one
   /// created by [MaterialApp].
-  static void show({
+  static RefractionToastHandle show({
     required BuildContext context,
-    required String title,
+    String? title,
     String? description,
     RefractionToastVariant variant = RefractionToastVariant.standard,
     String? actionLabel,
     VoidCallback? onAction,
-    Duration duration = const Duration(seconds: 4),
+    Widget? icon,
+    bool showIcon = true,
+    Duration duration = defaultDuration,
+    String dismissLabel = 'Dismiss',
     RefractionToastStyle? style,
   }) {
+    assert(
+      title != null || description != null,
+      'A toast needs a title or a description.',
+    );
     final overlay = Overlay.of(context);
-    (_shown[overlay] ??= _Toasts(overlay)).add((
+    return (_shown[overlay] ??= _Toasts(overlay)).add((
       title: title,
       description: description,
       variant: variant,
       action: actionLabel == null || onAction == null
           ? null
           : (label: actionLabel, onPressed: onAction),
+      icon: icon,
+      showIcon: showIcon,
       duration: duration,
+      dismissLabel: dismissLabel,
       style: RefractionToastStyle.resolve(context, style, variant),
       // The overlay may sit above the theme, so a toast is given the theme of
       // the place it was shown from.
@@ -218,11 +290,14 @@ class RefractionToast {
 }
 
 typedef _Toast = ({
-  String title,
+  String? title,
   String? description,
   RefractionToastVariant variant,
   ({String label, VoidCallback onPressed})? action,
+  Widget? icon,
+  bool showIcon,
   Duration duration,
+  String dismissLabel,
   RefractionToastStyle? style,
   RefractionThemeData theme,
 });
@@ -233,18 +308,29 @@ class _Toasts {
   _Toasts(this._overlay);
 
   final OverlayState _overlay;
-  final Map<Key, _Toast> _toasts = {};
+  final Map<GlobalKey<_ToastViewState>, _Toast> _toasts = {};
   OverlayEntry? _entry;
 
-  void add(_Toast toast) {
-    _toasts[UniqueKey()] = toast;
-    final entry = _entry;
-    if (entry != null) return entry.markNeedsBuild();
-    _overlay.insert(_entry = OverlayEntry(builder: _build));
+  RefractionToastHandle add(_Toast toast) {
+    final key = GlobalKey<_ToastViewState>();
+    _toasts[key] = toast;
+    if (_entry case final entry?) {
+      entry.markNeedsBuild();
+    } else {
+      _overlay.insert(_entry = OverlayEntry(builder: _build));
+    }
+    return RefractionToastHandle._(() {
+      if (key.currentState case final view?) {
+        view._close();
+      } else {
+        // Shown in this very frame, and not on the screen yet.
+        _remove(key);
+      }
+    });
   }
 
-  void _remove(Key key) {
-    _toasts.remove(key);
+  void _remove(GlobalKey<_ToastViewState> key) {
+    if (_toasts.remove(key) == null) return;
     final entry = _entry!;
     if (_toasts.isNotEmpty) return entry.markNeedsBuild();
     _entry = null;
@@ -269,9 +355,13 @@ class _Toasts {
             children: [
               for (final MapEntry(:key, value: toast) in _toasts.entries)
                 RefractionTheme(
-                  key: key,
+                  key: ObjectKey(key),
                   data: toast.theme,
-                  child: _ToastView(toast: toast, onClosed: () => _remove(key)),
+                  child: _ToastView(
+                    key: key,
+                    toast: toast,
+                    onClosed: () => _remove(key),
+                  ),
                 ),
             ],
           ),
@@ -282,7 +372,7 @@ class _Toasts {
 }
 
 class _ToastView extends StatefulWidget {
-  const _ToastView({required this.toast, required this.onClosed});
+  const _ToastView({super.key, required this.toast, required this.onClosed});
 
   final _Toast toast;
 
@@ -293,6 +383,17 @@ class _ToastView extends StatefulWidget {
   State<_ToastView> createState() => _ToastViewState();
 }
 
+/// The colors of a status, whose outline is stronger than that of a notice in
+/// the page: a toast has the page behind it.
+NoticeColors _status(Color status, Color text) {
+  final notice = statusNotice(status, text);
+  return (
+    background: notice.background,
+    foreground: notice.foreground,
+    border: status.withValues(alpha: 0.35),
+  );
+}
+
 class _ToastViewState extends State<_ToastView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _entrance = AnimationController(vsync: this)
@@ -301,7 +402,10 @@ class _ToastViewState extends State<_ToastView>
     });
 
   /// How wide a toast is when its style does not say.
-  static const double _width = 320;
+  static const double _width = 384;
+
+  /// What ends a sentence, so that a screen reader pauses there.
+  static final _sentenceEnd = RegExp('[.!?\u2026\u3002\uFF01\uFF1F]\$');
 
   Timer? _time;
 
@@ -310,6 +414,7 @@ class _ToastViewState extends State<_ToastView>
   bool _pointedAt = false;
   bool _focused = false;
   bool _closing = false;
+  bool _said = false;
 
   @override
   void initState() {
@@ -320,8 +425,33 @@ class _ToastViewState extends State<_ToastView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _entrance.duration = motionOf(context);
+    _entrance.duration = motionOf(context, widget.toast.style?.duration);
     if (!_closing) _entrance.forward();
+    if (_interrupts && !_said) {
+      _said = true;
+      announce(context, _words, assertiveness: Assertiveness.assertive);
+    }
+  }
+
+  /// Whether a screen reader says it at once, and does not finish what it was
+  /// saying first.
+  bool get _interrupts =>
+      widget.toast.variant == RefractionToastVariant.error &&
+      !needsLiveRegion(context);
+
+  /// What a screen reader says: the title, the text and the action.
+  String get _words {
+    final toast = widget.toast;
+    final parts = [
+      for (final part in [toast.title, toast.description, toast.action?.label])
+        if (part != null && part.trim().isNotEmpty) part.trim(),
+    ];
+    return [
+      for (final (index, part) in parts.indexed)
+        index == parts.length - 1 || _sentenceEnd.hasMatch(part)
+            ? part
+            : '$part.',
+    ].join(' ');
   }
 
   @override
@@ -336,6 +466,7 @@ class _ToastViewState extends State<_ToastView>
     _pointedAt = pointedAt ?? _pointedAt;
     _focused = focused ?? _focused;
     _time?.cancel();
+    if (widget.toast.duration == Duration.zero) return;
     if (_closing || _pointedAt || _focused) {
       _shown.stop();
     } else {
@@ -345,6 +476,7 @@ class _ToastViewState extends State<_ToastView>
   }
 
   void _close() {
+    if (_closing) return;
     _closing = true;
     _time?.cancel();
     _entrance.reverse();
@@ -367,6 +499,7 @@ class _ToastViewState extends State<_ToastView>
       foreground: ink,
       borderColor: colors.popoverForeground.withValues(alpha: 0.2),
       hoverBackground: colors.popoverForeground.withValues(alpha: 0.06),
+      focusRingColor: style?.focusRingColor,
     );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -393,6 +526,31 @@ class _ToastViewState extends State<_ToastView>
     );
   }
 
+  /// The button that dismisses it.
+  Widget _cross() {
+    final toast = widget.toast;
+    final style = toast.style;
+    final ink = toast.theme.colors.popoverForeground;
+    return TouchArea(
+      child: RefractionButton(
+        variant: RefractionButtonVariant.ghost,
+        size: RefractionButtonSize.icon,
+        semanticLabel: toast.dismissLabel,
+        onPressed: _close,
+        style: RefractionButtonStyle(
+          foreground: style?.closeColor ?? ink.withValues(alpha: 0.6),
+          hoverForeground: style?.closeHoverColor ?? ink,
+          hoverBackground:
+              style?.closeHoverBackground ?? ink.withValues(alpha: 0.06),
+          focusRingColor: style?.focusRingColor,
+          height: toast.theme.controlHeightSm,
+          iconSize: style?.closeSize ?? 20,
+        ),
+        child: const Icon(Icons.close),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final (
@@ -400,26 +558,29 @@ class _ToastViewState extends State<_ToastView>
       :description,
       :variant,
       :action,
+      icon: ownIcon,
+      :showIcon,
       :style,
       :theme,
       duration: _,
+      dismissLabel: _,
     ) = widget.toast;
     final colors = theme.colors;
     final body = theme.resolvedTypography.body;
-    final outline = style?.borderWidth ?? theme.borderWidth;
+    final outline = style?.borderWidth ?? theme.lineWidth;
     final gap = style?.gap ?? theme.spacingMd;
     final (status, icon) = switch (variant) {
       RefractionToastVariant.standard => (null, null),
       RefractionToastVariant.success => (
-        statusNotice(colors.success, colors.successText),
+        _status(colors.success, colors.successText),
         Icons.check_circle_outline,
       ),
       RefractionToastVariant.warning => (
-        statusNotice(colors.warning, colors.warningText),
+        _status(colors.warning, colors.warningText),
         Icons.warning_amber_rounded,
       ),
       RefractionToastVariant.error => (
-        statusNotice(colors.destructive, colors.destructiveText),
+        _status(colors.destructiveText, colors.destructiveText),
         Icons.cancel_outlined,
       ),
     };
@@ -429,6 +590,30 @@ class _ToastViewState extends State<_ToastView>
         .copyWith(fontWeight: FontWeight.w600)
         .merge(style?.titleStyle)
         .copyWith(color: foreground);
+    final textStyle = body
+        .merge(style?.descriptionStyle)
+        .copyWith(
+          // Alone it is the message itself, not a line under one.
+          color: title == null
+              ? foreground
+              : style?.descriptionColor ??
+                    colors.popoverForeground.withValues(alpha: 0.8),
+        );
+    final firstStyle = title == null ? textStyle : titleStyle;
+    final mark = !showIcon
+        ? null
+        : ownIcon ?? (icon == null ? null : Icon(icon));
+
+    // The room above and below is the text's. The buttons are taller than a
+    // line and stand in that room, the cross beside the first line.
+    final above = style?.padding == null ? 14.0 : 0.0;
+    final firstLine =
+        MediaQuery.textScalerOf(context).scale(firstStyle.fontSize!) *
+        firstStyle.height!;
+    final crossTop = math.max(
+      0.0,
+      above + (firstLine - theme.controlHeightSm) / 2,
+    );
 
     return riseTransition(
       _entrance.drive(CurveTween(curve: theme.motionCurve)),
@@ -436,7 +621,7 @@ class _ToastViewState extends State<_ToastView>
         type: MaterialType.transparency,
         child: Semantics(
           container: true,
-          liveRegion: true,
+          liveRegion: !_interrupts,
           child: MouseRegion(
             onEnter: (_) => _hold(pointedAt: true),
             onExit: (_) => _hold(pointedAt: false),
@@ -444,11 +629,22 @@ class _ToastViewState extends State<_ToastView>
               canRequestFocus: false,
               skipTraversal: true,
               onFocusChange: (focused) => _hold(focused: focused),
+              onKeyEvent: (_, event) {
+                if (event is! KeyDownEvent ||
+                    event.logicalKey != LogicalKeyboardKey.escape) {
+                  return KeyEventResult.ignored;
+                }
+                _close();
+                return KeyEventResult.handled;
+              },
               child: Container(
                 width: style?.width ?? _width,
                 padding:
                     style?.padding ??
-                    EdgeInsets.symmetric(horizontal: theme.spacingLg),
+                    EdgeInsetsDirectional.only(
+                      start: theme.spacingLg,
+                      end: theme.spacingSm,
+                    ),
                 decoration: BoxDecoration(
                   // The page lies behind it, so the tint is laid over the fill.
                   color:
@@ -473,56 +669,65 @@ class _ToastViewState extends State<_ToastView>
                       : null,
                   boxShadow: style?.shadow ?? theme.elevationLg,
                 ),
-                child: Row(
-                  spacing: gap,
+                child: Stack(
                   children: [
-                    Expanded(
-                      child: Padding(
-                        // The room above and below is the text's. The action
-                        // is taller than a line and stands in that room.
-                        padding: EdgeInsets.symmetric(
-                          vertical: style?.padding == null ? 14 : 0,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: gap,
-                          children: [
-                            if (icon != null)
-                              OnFirstLine(
-                                style: titleStyle,
-                                child: Icon(
-                                  icon,
-                                  size: style?.iconSize ?? 18,
-                                  color: foreground,
-                                ),
-                              ),
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
+                    Container(
+                      constraints: BoxConstraints(
+                        minHeight: theme.controlHeightSm,
+                      ),
+                      padding: EdgeInsetsDirectional.only(
+                        end: theme.controlHeightSm + gap,
+                      ),
+                      child: Row(
+                        spacing: gap,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: above),
+                              child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                spacing: 2,
+                                spacing: gap,
                                 children: [
-                                  Text(title, style: titleStyle),
-                                  if (description != null)
-                                    Text(
-                                      description,
-                                      style: body
-                                          .merge(style?.descriptionStyle)
-                                          .copyWith(
-                                            color:
-                                                style?.descriptionColor ??
-                                                colors.popoverForeground
-                                                    .withValues(alpha: 0.8),
+                                  if (mark != null)
+                                    OnFirstLine(
+                                      style: firstStyle,
+                                      child: ExcludeSemantics(
+                                        child: IconTheme.merge(
+                                          data: IconThemeData(
+                                            size: style?.iconSize ?? 18,
+                                            color: foreground,
                                           ),
+                                          child: mark,
+                                        ),
+                                      ),
                                     ),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      spacing: 2,
+                                      children: [
+                                        if (title != null)
+                                          Text(title, style: titleStyle),
+                                        if (description != null)
+                                          Text(description, style: textStyle),
+                                      ],
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          if (action != null) _action(action.label, foreground),
+                        ],
                       ),
                     ),
-                    if (action != null) _action(action.label, foreground),
+                    PositionedDirectional(
+                      top: crossTop,
+                      end: 0,
+                      child: _cross(),
+                    ),
                   ],
                 ),
               ),

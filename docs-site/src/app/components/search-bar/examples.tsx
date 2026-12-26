@@ -131,6 +131,18 @@ export function SearchBarExamples({ section }: SearchBarExamplesProps) {
           <p className="text-sm font-medium text-foreground">Disabled</p>
           <SearchBar aria-label="Disabled" placeholder="Search guides" disabled />
         </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-foreground">Read-only</p>
+          <SearchBar aria-label="Read-only" defaultValue="calendar" readOnly />
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-foreground">Small</p>
+          <SearchBar aria-label="Small" placeholder="Search guides" size="sm" />
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-foreground">Large</p>
+          <SearchBar aria-label="Large" placeholder="Search guides" size="lg" />
+        </div>
       </div>
     </div>
   )

@@ -8,6 +8,7 @@ export const infiniteCanvasTokens = {
   tokens: {
     bg: { variable: '--rfr-infinite-canvas-bg', fallback: 'hsl(var(--background))', description: 'The canvas' },
     ring: { variable: '--rfr-infinite-canvas-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of the canvas and its buttons' },
+    'ring-width': { variable: '--rfr-infinite-canvas-ring-width', fallback: '2px', description: 'Width of that ring' },
     gridFg: { variable: '--rfr-infinite-canvas-grid-fg', fallback: 'hsl(var(--muted-foreground)/0.35)', description: 'Dots of the grid' },
     gridSize: { variable: '--rfr-infinite-canvas-grid-size', fallback: '1px', description: 'Radius of a dot' },
     gridGap: { variable: '--rfr-infinite-canvas-grid-gap', fallback: '1.5rem', description: 'Room between dots at a zoom of 1' },
@@ -37,7 +38,7 @@ export const infiniteCanvasVariants = cva({
   base: [
     'relative overflow-hidden bg-[color:var(--rfr-infinite-canvas-bg,hsl(var(--background)))]',
     // Inside the edge: a frame around the canvas would cut an outer ring off.
-    'outline-none focus-visible:[outline:2px_solid_var(--rfr-infinite-canvas-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]',
+    'outline-none focus-visible:[outline:var(--rfr-infinite-canvas-ring-width,2px)_solid_var(--rfr-infinite-canvas-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]',
   ].join(' '),
   variants: {
     grid: {
@@ -85,9 +86,11 @@ export function canvasGridStyle({ zoom, x, y }: CanvasTransform): {
  */
 export const canvasContentClass = 'absolute inset-0 origin-top-left'
 
-/** Zoom-controls cluster — pinned to the bottom-right of the viewport. */
+/** Zoom-controls cluster — pinned to the bottom corner where a line of text ends. */
 export const canvasControlsClass = [
-  'absolute bottom-3 right-3 z-10 flex cursor-default items-center gap-0.5 p-0.5',
+  'absolute bottom-3 end-3 z-10 flex cursor-default items-center gap-0.5 p-0.5',
+  // A finger gets 44 pixels for each button, and none of them overlap.
+  '[@media(pointer:coarse)]:gap-4 [@media(pointer:coarse)]:p-2.5',
   'rounded-[var(--rfr-infinite-canvas-controls-radius,var(--radius))] border-[length:max(1px,var(--border-width,1px))] border-solid border-[color:var(--rfr-infinite-canvas-controls-border,hsl(var(--border)))]',
   'bg-[var(--rfr-infinite-canvas-controls-bg,hsl(var(--card)))] [box-shadow:var(--rfr-infinite-canvas-controls-shadow,var(--shadow-sm))]',
 ].join(' ')
@@ -99,6 +102,7 @@ export const canvasZoomButtonVariants = cva({
     'cursor-pointer duration-[var(--rfr-infinite-canvas-duration,var(--transition-duration,150ms))] focus-visible:[outline-offset:-2px]!',
     '[--rfr-button-height-xs:var(--rfr-infinite-canvas-button-size,1.75rem)] [--rfr-button-radius:var(--rfr-infinite-canvas-button-radius,max(0px,calc(var(--radius)-3px)))] [--rfr-button-ring:var(--rfr-infinite-canvas-ring,hsl(var(--ring)))]',
     '[--rfr-button-ghost-fg:var(--rfr-infinite-canvas-button-fg,hsl(var(--muted-foreground)))] [--rfr-button-ghost-bg-hover:var(--rfr-infinite-canvas-button-bg-hover,hsl(var(--muted)))] [--rfr-button-ghost-fg-hover:var(--rfr-infinite-canvas-button-fg-hover,hsl(var(--foreground)))]',
+    'relative [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2',
     '[&:not([aria-disabled=true])]:active:bg-[var(--rfr-infinite-canvas-button-bg-active,color-mix(in_srgb,hsl(var(--muted)),hsl(var(--foreground))_6%))]',
     'aria-disabled:cursor-not-allowed aria-disabled:opacity-[var(--rfr-infinite-canvas-button-opacity-disabled,var(--disabled-opacity,0.5))] aria-disabled:[--rfr-button-ghost-bg-hover:transparent] aria-disabled:[--rfr-button-ghost-fg-hover:var(--rfr-infinite-canvas-button-fg,hsl(var(--muted-foreground)))]',
   ].join(' '),

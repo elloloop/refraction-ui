@@ -5,10 +5,11 @@ import { cn } from '@refraction-ui/shared'
 interface Props extends astroHTML.JSX.ButtonHTMLAttributes {}
 
 const { id = '', class: className, ...props } = Astro.props
-// The two attributes in front are read by accordion-parts.ts, in this order.
+// The attribute of the heading and the two in front on the button are read by
+// accordion-parts.ts, in this order.
 ---
 
-<h3 class="flex m-0 p-0">
+<h3 data-rfr-accordion-heading class="flex m-0 p-0">
   <button
     data-rfr-accordion-trigger={id}
     data-state="closed"

@@ -4,6 +4,7 @@ import {
   fieldControlClass,
   fieldErrorId,
   fieldHintId,
+  fieldLabelId,
   fieldOptionalClass,
   fieldRequiredClass,
   fieldWordsClass,
@@ -150,8 +151,20 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(function Field
     )
   }
 
+  // A `label` names a form control by itself. A group of several, such as a
+  // radio group, is an element that no `label` can name, so it takes the id.
+  const labelId = fieldLabelId(controlId ?? generatedId)
+  React.useEffect(() => {
+    const group = controlId === undefined ? null : document.getElementById(controlId)
+    if (!group || 'labels' in group || group.hasAttribute('aria-label') || group.hasAttribute('aria-labelledby')) return
+    group.setAttribute('aria-labelledby', labelId)
+    return () => {
+      if (group.getAttribute('aria-labelledby') === labelId) group.removeAttribute('aria-labelledby')
+    }
+  })
+
   const labelNode = (
-    <label data-slot="field-label" htmlFor={controlId} className={api.labelClass}>
+    <label data-slot="field-label" id={labelId} htmlFor={controlId} className={api.labelClass}>
       {label}
       {required && (
         <span aria-hidden="true" data-slot="field-required" className={fieldRequiredClass}>

@@ -75,10 +75,10 @@ describe('Waveform (React)', () => {
 // ---------------------------------------------------------------
 
 describe('Waveform – defaults (React)', () => {
-  it('applies the default 80px height and full width', () => {
+  it('is 80px high unless a brand says otherwise, and as wide as there is room', () => {
     const html = renderToString(React.createElement(Waveform))
 
-    expect(html).toContain('height:80px')
+    expect(html).toContain('height:var(--rfr-waveform-height,80px)')
     expect(html).toContain('width:100%')
   })
 

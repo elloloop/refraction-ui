@@ -631,7 +631,7 @@ void main() {
     }
 
     var frame = await box(field());
-    expect(tester.getSize(find.byType(AnimatedContainer)).height, 36);
+    expect(tester.getSize(find.byType(AnimatedContainer)).height, 40);
     expect(drawn.outline(frame).color, theme.colors.input);
     expect(drawn.look(frame).color, theme.colors.background);
     expect(drawn.ring(frame), isNull);
@@ -760,6 +760,151 @@ void main() {
       other.hoverBorderColor,
     );
   });
+
+  testWidgets('keeps the time itself when none is given', (tester) async {
+    await tester.pumpWidget(
+      app(
+        RefractionTimePicker(
+          initialValue: at(9, 30),
+          use24HourClock: true,
+          onChanged: changes.add,
+        ),
+      ),
+    );
+    expect(text(tester), '09:30');
+    await tester.tap(find.byType(TextField));
+    await type(tester, '1015');
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(changes, [at(10, 15)]);
+    expect(text(tester), '10:15');
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(changes.last, at(10, 30));
+  });
+
+  testWidgets('one that is read only shows its time and never changes', (
+    tester,
+  ) async {
+    const hint = Color(0xff334455);
+    const fill = Color(0xffddeeff);
+    Widget readOnly({TimeOfDay? value}) => app(
+      RefractionTimePicker(
+        value: value,
+        readOnly: true,
+        placeholder: 'none',
+        onChanged: changes.add,
+        style: const RefractionTimePickerStyle(
+          readOnlyPlaceholderColor: hint,
+          readOnlyBackground: fill,
+        ),
+      ),
+    );
+    await tester.pumpWidget(readOnly());
+    expect(tester.widget<Text>(find.text('none')).style!.color, hint);
+    expect(drawn.look(drawn.drawnBox(tester)).color, fill);
+    await tester.pumpWidget(readOnly(value: at(9)));
+    await tester.tap(find.byType(TextField));
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(text(tester), '9:00 AM');
+    expect(list, findsNothing);
+    expect(changes, isEmpty);
+  });
+
+  testWidgets('a check of your own marks it as wrong', (tester) async {
+    final theme = RefractionThemeData.minimalLight();
+    await tester.pumpWidget(
+      themed(
+        RefractionTimePicker(value: at(9), invalid: true, onChanged: (_) {}),
+        theme: theme,
+      ),
+    );
+    expect(
+      drawn.outline(drawn.drawnBox(tester)).color,
+      theme.colors.destructiveText,
+    );
+    expect(find.textContaining('Enter a time'), findsNothing);
+  });
+
+  testWidgets('the list opens around the time, and is never too narrow', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: 90,
+            child: picker(value: at(12, 7), use24: true),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(list).width, moreOrLessEquals(158, epsilon: 2));
+    // 12:00 is the nearest one.
+    expect(
+      tester.getCenter(row('12:00')).dy,
+      moreOrLessEquals(tester.getCenter(list).dy, epsilon: 1),
+    );
+  });
+
+  testWidgets('how long a suggestion is has words and a color of its own', (
+    tester,
+  ) async {
+    const color = Color(0xff335577);
+    Widget after(RefractionTimePicker picker) =>
+        app(SizedBox(width: 260, child: picker));
+    await tester.pumpWidget(
+      after(
+        RefractionTimePicker(
+          start: at(10),
+          onChanged: changes.add,
+          formatDuration: (duration) => 'plus ${duration.inMinutes}',
+          style: const RefractionTimePickerStyle(durationColor: color),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    final words = tester.widget<Text>(
+      find.textContaining('plus 15').first,
+    );
+    expect(
+      ((words.textSpan! as TextSpan).children!.single as TextSpan).style!.color,
+      color,
+    );
+
+    final old = RefractionTimePicker(
+      // The old name still works.
+      // ignore: deprecated_member_use_from_same_package
+      durationFormatter: (duration) => '+${duration.inMinutes}',
+    );
+    expect(old.formatDuration(const Duration(minutes: 5)), '+5');
+    // ignore: deprecated_member_use_from_same_package
+    expect(old.durationFormatter, old.formatDuration);
+  });
+
+  testWidgets('the words for a refusal can have a color of their own', (
+    tester,
+  ) async {
+    const words = Color(0xff223344);
+    await tester.pumpWidget(
+      themed(
+        field(
+          style: const RefractionTimePickerStyle(
+            messageStyle: TextStyle(color: words),
+          ),
+        ),
+      ),
+    );
+    await type(tester, 'soon');
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(
+      tester.widget<Text>(find.textContaining('Enter a time')).style!.color,
+      words,
+    );
+  });
+
   testWidgets('the app is told of an entry that nobody can read', (
     tester,
   ) async {

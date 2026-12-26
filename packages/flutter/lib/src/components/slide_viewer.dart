@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../internal/announce.dart';
 import '../internal/card_surface.dart';
 import '../internal/focus_ring.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_category_colors.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -29,6 +32,24 @@ class SlideData {
     required this.type,
     required this.content,
   });
+}
+
+/// How wide a [RefractionSlideViewer] gets at most, from the side the text
+/// starts on.
+enum RefractionSlideViewerSize {
+  /// 672.
+  compact(672),
+
+  /// 896.
+  defaultSize(896),
+
+  /// All the room there is.
+  full(double.infinity);
+
+  const RefractionSlideViewerSize(this.maxWidth);
+
+  /// The width at which it stops growing.
+  final double maxWidth;
 }
 
 /// The look of a [RefractionSlideViewer].
@@ -77,6 +98,10 @@ class RefractionSlideViewerStyle
   /// The height of the progress bar.
   final double? progressHeight;
 
+  /// How long the progress bar takes to move, and a page to turn. Defaults to
+  /// 300 ms. A person who asked for less motion sees none.
+  final Duration? duration;
+
   /// The badge with the slide's type.
   final RefractionBadgeStyle? badge;
 
@@ -105,6 +130,7 @@ class RefractionSlideViewerStyle
     this.progressColor,
     this.progressTrackColor,
     this.progressHeight,
+    this.duration,
     this.badge,
     this.badges = const {},
     this.bookmark,
@@ -128,6 +154,7 @@ class RefractionSlideViewerStyle
       progressColor: progressColor ?? other.progressColor,
       progressTrackColor: progressTrackColor ?? other.progressTrackColor,
       progressHeight: progressHeight ?? other.progressHeight,
+      duration: duration ?? other.duration,
       badge: badge?.merge(other.badge) ?? other.badge,
       badges: badges.isEmpty ? other.badges : badges,
       bookmark: bookmark?.merge(other.bookmark) ?? other.bookmark,
@@ -139,8 +166,9 @@ class RefractionSlideViewerStyle
 /// Shows a deck one slide at a time: the kind of slide, the place in the deck,
 /// a bookmark, and buttons to go back and forth.
 ///
-/// A swipe and the left and right arrow keys turn the page too. It fills the
-/// height it is given, and a slide that is longer than that scrolls.
+/// A swipe and the left and right arrow keys turn the page too, both in the
+/// reading direction. It fills the height it is given, and a slide that is
+/// longer than that scrolls. It grows as wide as its [size] lets it.
 ///
 /// ```dart
 /// RefractionSlideViewer(
@@ -168,10 +196,14 @@ class RefractionSlideViewer extends StatefulWidget {
   final Widget Function(BuildContext context, SlideData slide, int index)?
   renderSlide;
 
+  /// How wide it gets at most.
+  final RefractionSlideViewerSize size;
+
   /// The look of this one viewer. What it leaves out comes from the
   /// [RefractionSlideViewerStyle] of the theme, and then from its tokens.
   final RefractionSlideViewerStyle? style;
 
+  /// Creates a viewer that shows [slides] one at a time.
   const RefractionSlideViewer({
     super.key,
     required this.slides,
@@ -179,6 +211,7 @@ class RefractionSlideViewer extends StatefulWidget {
     this.onSlideChange,
     this.onComplete,
     this.renderSlide,
+    this.size = RefractionSlideViewerSize.defaultSize,
     this.style,
   });
 
@@ -233,19 +266,36 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
 
   bool get _isLast => _currentSlide >= widget.slides.length - 1;
 
+  /// What a screen reader says of a slide.
+  String _nameOf(int slide) => widget.slides.isEmpty
+      ? 'No slides'
+      : 'Slide ${slide + 1} of ${widget.slides.length}: '
+            '${widget.slides[slide].type.name} slide';
+
+  Duration get _pageTurn => motionOf(
+    context,
+    RefractionComponentStyle.resolve<RefractionSlideViewerStyle>(
+          context,
+          widget.style,
+        )?.duration ??
+        const Duration(milliseconds: 300),
+  );
+
   void _onPageChanged(int index) {
     setState(() => _currentSlide = index);
+    announce(context, _nameOf(index));
     widget.onSlideChange?.call(index);
   }
 
   void _goTo(int slide) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    final duration = _pageTurn;
+    if (duration <= Duration.zero) {
       _controller.jumpToPage(slide);
     } else {
       _controller.animateToPage(
         slide,
-        duration: _pageTurn,
-        curve: Curves.easeInOut,
+        duration: duration,
+        curve: Curves.easeOut,
       );
     }
   }
@@ -293,11 +343,15 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
     if (focused?.findAncestorStateOfType<EditableTextState>() != null) {
       return KeyEventResult.ignored;
     }
-    if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final (on, back) = rtl
+        ? (LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight)
+        : (LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowLeft);
+    if (event.logicalKey == on) {
       _next();
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+    if (event.logicalKey == back) {
       _prev();
       return KeyEventResult.handled;
     }
@@ -324,7 +378,7 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
     );
     final type = theme.resolvedTypography;
     final isEmpty = widget.slides.isEmpty;
-    final lineWidth = style?.borderWidth ?? theme.borderWidth;
+    final lineWidth = style?.borderWidth ?? theme.lineWidth;
     final line = lineWidth > 0
         ? BorderSide(
             color: style?.borderColor ?? theme.colors.border,
@@ -332,12 +386,11 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
           )
         : BorderSide.none;
     final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
+    // The same at the sides of the header, the slide and the buttons.
+    final side = theme.spacingLg + theme.spacingXs;
     final barPadding =
         style?.barPadding ??
-        EdgeInsets.symmetric(
-          horizontal: theme.spacingLg,
-          vertical: theme.spacingMd,
-        );
+        EdgeInsets.symmetric(horizontal: side, vertical: theme.spacingMd);
     final counterStyle = type.body
         .copyWith(
           color: theme.colors.mutedForeground,
@@ -345,7 +398,7 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
         )
         .merge(style?.counterStyle);
 
-    return Focus(
+    final viewer = Focus(
       focusNode: _focusNode,
       onFocusChange: (_) => setState(() {
         if (!_focusNode.hasPrimaryFocus) _tapped = false;
@@ -371,7 +424,7 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
               theme,
               background: style?.background,
               borderColor: style?.borderColor,
-              borderWidth: style?.borderWidth,
+              borderWidth: style?.borderWidth ?? theme.lineWidth,
               borderRadius: radius,
               shadow: style?.shadow ?? const [],
             ),
@@ -382,10 +435,8 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
                 ColoredBox(
                   color: style?.progressTrackColor ?? theme.colors.muted,
                   child: AnimatedFractionallySizedBox(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : _pageTurn,
-                    curve: Curves.easeInOut,
+                    duration: _pageTurn,
+                    curve: Curves.easeOut,
                     alignment: AlignmentDirectional.centerStart,
                     widthFactor: _progress,
                     child: ColoredBox(
@@ -402,15 +453,16 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
                   padding:
                       style?.barPadding ??
                       EdgeInsetsDirectional.fromSTEB(
-                        theme.spacingLg,
+                        side,
                         theme.spacingMd,
-                        theme.spacingLg - theme.spacingSm,
+                        side - theme.spacingSm,
                         theme.spacingMd,
                       ),
                   decoration: BoxDecoration(border: Border(bottom: line)),
                   child: Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: theme.spacingMd,
                     runSpacing: theme.spacingXs,
                     children: [
                       Wrap(
@@ -423,14 +475,11 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
                               type: widget.slides[_currentSlide].type,
                               style: style,
                             ),
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              isEmpty
-                                  ? '0 / 0'
-                                  : '${_currentSlide + 1} / ${widget.slides.length}',
-                              style: counterStyle,
-                            ),
+                          Text(
+                            isEmpty
+                                ? '0 / 0'
+                                : '${_currentSlide + 1} / ${widget.slides.length}',
+                            style: counterStyle,
                           ),
                         ],
                       ),
@@ -445,54 +494,75 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
                   ),
                 ),
                 Expanded(
-                  child: isEmpty
-                      ? Center(child: Text('No slides', style: counterStyle))
-                      : DefaultTextStyle.merge(
-                          style: type.body
-                              .apply(fontSizeFactor: 8 / 7)
-                              .copyWith(color: theme.colors.cardForeground)
-                              .merge(style?.textStyle),
-                          child: PageView.builder(
-                            controller: _controller,
-                            onPageChanged: _onPageChanged,
-                            itemCount: widget.slides.length,
-                            itemBuilder: (context, index) {
-                              final slide = widget.slides[index];
-                              final render = widget.renderSlide;
-                              if (render != null) {
-                                return render(context, slide, index);
-                              }
-                              return SingleChildScrollView(
-                                padding:
-                                    style?.padding ??
-                                    EdgeInsets.symmetric(
-                                      horizontal: theme.spacingLg,
-                                      vertical: theme.spacingXl,
-                                    ),
-                                child: Text(slide.content),
-                              );
-                            },
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    liveRegion: needsLiveRegion(context),
+                    label: _nameOf(_currentSlide),
+                    child: isEmpty
+                        ? Center(
+                            child: ExcludeSemantics(
+                              child: Text('No slides', style: counterStyle),
+                            ),
+                          )
+                        : DefaultTextStyle.merge(
+                            style: type.body
+                                .apply(fontSizeFactor: 8 / 7)
+                                .copyWith(
+                                  color: theme.colors.cardForeground,
+                                  height: 1.625,
+                                )
+                                .merge(style?.textStyle),
+                            child: PageView.builder(
+                              controller: _controller,
+                              onPageChanged: _onPageChanged,
+                              itemCount: widget.slides.length,
+                              itemBuilder: (context, index) {
+                                final slide = widget.slides[index];
+                                final render = widget.renderSlide;
+                                if (render != null) {
+                                  return render(context, slide, index);
+                                }
+                                return SingleChildScrollView(
+                                  padding:
+                                      style?.padding ??
+                                      EdgeInsets.symmetric(
+                                        horizontal: side,
+                                        vertical: theme.spacingXl,
+                                      ),
+                                  child: Text(slide.content),
+                                );
+                              },
+                            ),
                           ),
-                        ),
+                  ),
                 ),
                 Container(
                   padding: barPadding,
                   decoration: BoxDecoration(border: Border(top: line)),
                   child: Wrap(
                     alignment: WrapAlignment.spaceBetween,
-                    spacing: theme.spacingSm,
-                    runSpacing: theme.spacingSm,
+                    spacing: theme.spacingMd,
+                    runSpacing: theme.spacingMd,
                     children: [
                       RefractionButton(
+                        semanticLabel: 'Previous slide',
                         variant: RefractionButtonVariant.outline,
                         onPressed: isEmpty || _currentSlide == 0
                             ? null
                             : _pressPrev,
-                        child: const Text('Previous'),
+                        child: const ExcludeSemantics(child: Text('Previous')),
                       ),
                       RefractionButton(
+                        semanticLabel: !isEmpty && _isLast
+                            ? 'Complete'
+                            : 'Next slide',
                         onPressed: isEmpty ? null : _next,
-                        child: Text(!isEmpty && _isLast ? 'Complete' : 'Next'),
+                        child: ExcludeSemantics(
+                          child: Text(
+                            !isEmpty && _isLast ? 'Complete' : 'Next',
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -503,11 +573,16 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
         ),
       ),
     );
+    if (widget.size.maxWidth == double.infinity) return viewer;
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: widget.size.maxWidth),
+        child: viewer,
+      ),
+    );
   }
 }
-
-/// How long a page takes to turn.
-const _pageTurn = Duration(milliseconds: 300);
 
 class _TypeBadge extends StatelessWidget {
   final SlideType type;
@@ -577,6 +652,8 @@ class _BookmarkButton extends StatelessWidget {
         child: RefractionButton(
           variant: RefractionButtonVariant.ghost,
           size: RefractionButtonSize.sm,
+          // The name stays while it is on: that it is on is said beside it.
+          semanticLabel: 'Toggle bookmark',
           onPressed: onPressed,
           style: own?.merge(look) ?? look,
           child: Row(
@@ -584,7 +661,11 @@ class _BookmarkButton extends StatelessWidget {
             spacing: theme.spacingXs * 1.5,
             children: [
               Icon(bookmarked ? Icons.bookmark : Icons.bookmark_border),
-              Flexible(child: Text(bookmarked ? 'Bookmarked' : 'Bookmark')),
+              Flexible(
+                child: ExcludeSemantics(
+                  child: Text(bookmarked ? 'Bookmarked' : 'Bookmark'),
+                ),
+              ),
             ],
           ),
         ),

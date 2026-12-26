@@ -1,6 +1,8 @@
+import 'dart:ui' as ui show Image;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -79,6 +81,81 @@ void main() {
       );
     });
 
+    testWidgets('comes round once in the time it is given', (tester) async {
+      Widget app(Duration round) => buildTestApp(
+        RefractionMarqueeStrip(
+          scroll: true,
+          items: const ['BRAND_A', 'BRAND_B'],
+          style: RefractionMarqueeStripStyle(duration: round),
+        ),
+      );
+      await tester.pumpWidget(app(const Duration(seconds: 10)));
+      await tester.pump(const Duration(seconds: 1));
+      final group =
+          (position(tester).maxScrollExtent +
+              position(tester).viewportDimension) /
+          2;
+      expect(position(tester).pixels, moreOrLessEquals(group / 10, epsilon: 1));
+
+      await tester.pumpWidget(app(Duration.zero));
+      final held = position(tester).pixels;
+      await tester.pump(const Duration(seconds: 1));
+      expect(position(tester).pixels, held);
+    });
+
+    test('a speed of its own wins over the time of a round behind it', () {
+      const behind = RefractionMarqueeStripStyle(
+        speed: 10,
+        duration: Duration(seconds: 20),
+      );
+      final own = const RefractionMarqueeStripStyle(speed: 50).merge(behind);
+      expect(own.speed, 50);
+      expect(own.duration, isNull);
+      final none = const RefractionMarqueeStripStyle().merge(behind);
+      expect(none.duration, const Duration(seconds: 20));
+    });
+
+    testWidgets('fades 32 in from its ends', (tester) async {
+      const box = Key('box');
+      await tester.pumpWidget(
+        buildTestApp(
+          const Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 200,
+              child: RepaintBoundary(
+                key: box,
+                child: RefractionMarqueeStrip(
+                  scroll: true,
+                  items: ['XXXXXXXXXXXXXXXXXXXXXXXXXXXXXX'],
+                  style: RefractionMarqueeStripStyle(
+                    background: Color(0xFFFFFFFF),
+                    itemStyle: TextStyle(color: Color(0xFF000000)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(box),
+      );
+      late ui.Image image;
+      final bytes = await tester.runAsync(() async {
+        image = await boundary.toImage();
+        return image.toByteData();
+      });
+      // How dark the text is at [x], from 0 to 1. The font of a test draws a
+      // letter as a full square.
+      double ink(int x) =>
+          1 - bytes!.getUint8((image.height ~/ 2 * image.width + x) * 4) / 255;
+      expect(ink(16), moreOrLessEquals(0.5, epsilon: 0.06));
+      expect(ink(28), moreOrLessEquals(0.875, epsilon: 0.06));
+      expect(ink(40), 1);
+      image.dispose();
+    });
+
     testWidgets('stops under the pointer', (tester) async {
       await tester.pumpWidget(buildTestApp(strip));
       await tester.pump(const Duration(seconds: 1));
@@ -134,6 +211,31 @@ void main() {
       expect(find.text('BRAND_A'), findsOneWidget);
       expect(tester.hasRunningAnimations, isFalse);
     });
+  });
+
+  testWidgets('puts its label on the line of the items', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionMarqueeStrip(label: 'Trusted by', items: ['Acme']),
+      ),
+    );
+    final label = tester.widget<Text>(find.text('TRUSTED BY'));
+    expect(label.style!.fontSize, 12);
+    expect(label.style!.fontWeight, FontWeight.w600);
+    expect(label.style!.letterSpacing, moreOrLessEquals(0.6));
+
+    double baseline(String text) {
+      final box = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(text), matching: find.byType(RichText)),
+      );
+      return box.localToGlobal(Offset.zero).dy +
+          box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
+    }
+
+    expect(
+      baseline('TRUSTED BY'),
+      moreOrLessEquals(baseline('Acme'), epsilon: 0.5),
+    );
   });
 
   testWidgets('its own style wins over the theme, and that over the tokens', (

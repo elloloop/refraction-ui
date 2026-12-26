@@ -1,3 +1,5 @@
+export { getInitials } from '@refraction-ui/shared'
+
 /** A participant in an audio-only room. */
 export interface AudioParticipant {
   /** Unique participant identifier. */
@@ -16,25 +18,9 @@ export interface AudioParticipant {
 
 export interface AudioRoomAPI {
   /** ARIA attributes to spread on the room container element. */
-  ariaProps: { role: 'group' }
+  ariaProps: { role: 'group'; 'aria-label': string }
   /** Data attributes for styling hooks. */
   dataAttributes: Record<string, string>
-}
-
-/**
- * Derive up to two uppercase initials from a display name.
- *
- * Examples: "Alice" → "A", "Bob Smith" → "BS", "Dr. Jane Doe" → "JD"
- * (words without a letter, of any script, are left out).
- */
-export function getInitials(name: string): string {
-  const words = name
-    .trim()
-    .split(/\s+/)
-    .filter((w) => /\p{L}/u.test(w))
-  if (words.length === 0) return ''
-  const ends = words.length === 1 ? words : [words[0], words[words.length - 1]]
-  return ends.map((word) => [...word][0]).join('').toUpperCase()
 }
 
 /**
@@ -90,12 +76,12 @@ export const AUDIO_ROOM_ICONS = {
 /**
  * Build the framework-agnostic container props for an audio room.
  *
- * Returns `role="group"` plus data attributes that adapters spread onto
- * their outermost container element.
+ * Returns `role="group"`, a name and data attributes that adapters spread onto
+ * their outermost container element. A name the app gives wins.
  */
 export function createAudioRoom(): AudioRoomAPI {
   return {
-    ariaProps: { role: 'group' },
+    ariaProps: { role: 'group', 'aria-label': 'Audio room' },
     dataAttributes: {
       'data-component': 'audio-room',
     },

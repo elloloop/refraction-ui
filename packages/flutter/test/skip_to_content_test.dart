@@ -215,7 +215,7 @@ void main() {
         .first;
 
     final semantics = tester.widget<Semantics>(semanticsFinder);
-    expect(semantics.properties.button, isTrue);
+    expect(semantics.properties.link, isTrue);
     expect(semantics.properties.focused, isTrue);
     expect(semantics.properties.label, 'Skip to main content');
   });
@@ -1541,6 +1541,16 @@ void main() {
     expect(targetNode.hasFocus, isTrue);
   });
 
+  /// The link with its edge, where it is drawn now.
+  Rect edge(WidgetTester tester) => tester.getRect(
+    find
+        .ancestor(
+          of: find.text('Skip to main content'),
+          matching: find.byType(Container),
+        )
+        .first,
+  );
+
   /// [child] in a theme that has [themed] as its own style.
   Widget styled(Widget child, [RefractionComponentStyle<dynamic>? themed]) =>
       MaterialApp(
@@ -1656,6 +1666,56 @@ void main() {
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(tester.getTopLeft(find.text('Skip to main content')).dy, 29);
+    expect(edge(tester).top, 16);
+  });
+
+  testWidgets('it is as high as a field, and its label in the middle', (
+    tester,
+  ) async {
+    final target = FocusNode();
+    addTearDown(target.dispose);
+    final theme = RefractionThemeData.minimalLight();
+    await tester.pumpWidget(
+      styled(RefractionSkipToContent(targetNode: target)),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final link = edge(tester);
+    final label = tester.getRect(find.text('Skip to main content'));
+    expect(link.topLeft, const Offset(16, 16));
+    expect(link.height, theme.controlHeightMd);
+    expect(label.center.dy, closeTo(link.center.dy, .5));
+    expect(label.left - link.left, 16 + 1);
+  });
+
+  testWidgets('a style sets its height, its place and its time, and it waits '
+      'above the screen however far it stands from the edge', (tester) async {
+    final target = FocusNode();
+    addTearDown(target.dispose);
+    await tester.pumpWidget(
+      styled(
+        RefractionSkipToContent(targetNode: target),
+        const RefractionSkipToContentStyle(
+          height: 50,
+          offset: 60,
+          duration: Duration(milliseconds: 1000),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(edge(tester).bottom, lessThanOrEqualTo(0));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(edge(tester).top, lessThan(60));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(edge(tester).top, 60);
+    expect(edge(tester).height, 50);
+  });
+
+  test('the old name of the offset still sets it', () {
+    // ignore: deprecated_member_use_from_same_package
+    const old = RefractionSkipToContentStyle(inset: 8);
+    expect(old.offset, 8);
+    expect(const RefractionSkipToContentStyle().merge(old).offset, 8);
   });
 }

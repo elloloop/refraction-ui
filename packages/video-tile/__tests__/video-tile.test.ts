@@ -13,6 +13,10 @@ import {
   videoTileNameChipClass,
   videoTileBadgeVariants,
   videoTileMicIconClass,
+  videoTileMenuClass,
+  videoTileInitialsSvg,
+  videoTileTopEndClass,
+  videoTileTopStartClass,
   videoTileReactionBadgeClass,
   videoTileSpeakingIconClass,
   videoTileTokens,
@@ -31,8 +35,8 @@ describe('getInitials', () => {
     expect(getInitials('john doe')).toBe('JD')
   })
 
-  it('takes only the first two words when more are given', () => {
-    expect(getInitials('Mary Anne Smith')).toBe('MA')
+  it('takes the first and the last word when more are given', () => {
+    expect(getInitials('Mary Anne Smith')).toBe('MS')
   })
 
   it('handles leading/trailing whitespace', () => {
@@ -166,6 +170,27 @@ describe('styles', () => {
     expect(videoTileAvatarCircleClass).toContain('max-h-[var(--rfr-video-tile-avatar-size,clamp(4rem,36cqh,7rem))]')
     // It is never moved further down than the room below it.
     expect(videoTileAvatarCircleClass).toContain('[translate:0_clamp(0px,calc((100cqh_-_var(--rfr-video-tile-avatar-size,clamp(4rem,36cqh,7rem)))/2),1rem)]')
+  })
+
+  it('puts everything at the start or the end, so that a right-to-left tile is the mirror image', () => {
+    expect(videoTileNameChipClass).toContain('start-2')
+    expect(videoTileTopStartClass).toContain('start-2')
+    expect(videoTileTopEndClass).toContain('end-2')
+    for (const classes of [videoTileNameChipClass, videoTileTopStartClass, videoTileTopEndClass]) {
+      expect(classes).not.toMatch(/(^|\s)(left|right)-/)
+    }
+  })
+
+  it('draws the initials at the share of the circle that Avatar gives them', () => {
+    expect(videoTileInitialsSvg.fontSize / 40).toBe(0.36)
+    expect(videoTileAvatarCircleClass).toContain('font-medium')
+  })
+
+  it('gives a ghost button in the menu a fill, an edge and the size of a badge', () => {
+    expect(videoTileMenuClass).toContain('[--rfr-button-ghost-bg:var(--rfr-video-tile-menu-bg,hsl(var(--background)/0.9))]')
+    expect(videoTileMenuClass).toContain('[--rfr-icon-button-height:var(--rfr-video-tile-menu-size,1.75rem)]')
+    // Without weight, so that a button with a shadow of its own keeps it.
+    expect(videoTileMenuClass).toContain('[:where(&_[class*=rfr-button-ghost])]:[box-shadow:')
   })
 
   it('gives everything on the picture a fill of its own, to be read on any picture', () => {

@@ -15,6 +15,7 @@ export {
 export {
   type SelectAPI,
   type SelectOption,
+  selectRootClass,
   selectTriggerVariants,
   selectContentVariants,
   selectItemVariants,

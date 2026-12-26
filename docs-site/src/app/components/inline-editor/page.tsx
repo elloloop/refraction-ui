@@ -17,6 +17,17 @@ const inlineEditorProps = [
     type: '() => void',
     description: 'Called when somebody presses Cancel. The text stays as it was. In Astro listen for `rfr-inline-editor-cancel`.',
   },
+  {
+    name: 'placeholder',
+    type: 'string',
+    default: "'Click to edit...'",
+    description: 'Stands in for a text that is empty.',
+  },
+  {
+    name: 'labels',
+    type: 'Partial<InlineEditorLabels>',
+    description: 'The words, for another language: `edit`, `toolbar`, `bold`, `heading`, `list`, `link`, `text`, `preview`, `cancel` and `save`. Those left out stay in English.',
+  },
   { name: 'className', type: 'string', description: 'Classes for the frame.' },
 ]
 

@@ -9,12 +9,14 @@ import {
   getColumnValue,
   resolveColumnAlign,
   type ColumnDef,
+  type DataTableSize,
 } from '@refraction-ui/data-table'
 import { cn } from '@refraction-ui/shared'
 
 /** The rows of one body of a DataTable. It is a part of that component, and not for use alone. */
 interface Props {
   columns: ColumnDef[]
+  size: DataTableSize
   rows: {
     row: Record<string, unknown>
     /** Where it stands in the order of the table */
@@ -29,13 +31,13 @@ interface Props {
   }[]
 }
 
-const { columns, rows } = Astro.props
+const { columns, size, rows } = Astro.props
 ---
 
 {rows.map(({ row, index, place, class: rowClass, attributes, selectLabel, selected }) => (
   <tr class={rowClass} data-rfr-data-table-row={place} {...attributes}>
     {selectLabel !== undefined && (
-      <td role="cell" class={cn(cellVariants(), dataTableSelectCellClass)}>
+      <td role="cell" class={cn(cellVariants({ size }), dataTableSelectCellClass)}>
         <Checkbox class={dataTableSelectBoxClass} aria-label={selectLabel} checked={selected} data-rfr-data-table-select />
       </td>
     )}
@@ -44,7 +46,7 @@ const { columns, rows } = Astro.props
       return (
         <td
           role="cell"
-          class={cn(cellVariants(), dataTableAlignClass[resolveColumnAlign(col)], col.numeric && dataTableNumericClass, col.className)}
+          class={cn(cellVariants({ size }), dataTableAlignClass[resolveColumnAlign(col)], col.numeric && dataTableNumericClass, col.className)}
           data-column={col.id}
         >
           {typeof Cell === 'function' ? <Cell row={row} index={index} /> : Cell}

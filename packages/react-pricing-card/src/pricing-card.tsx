@@ -108,27 +108,29 @@ export const PricingCard = React.forwardRef<HTMLDivElement, PricingCardProps>(
           <p className={`mt-2 ${pricingCardDescriptionClass}`}>{description}</p>
         )}
 
-        <ul className={pricingCardFeatureListClass}>
-          {features.map((feature) => (
-            <li key={feature} className={pricingCardFeatureRowClass}>
-              <svg
-                className={pricingCardFeatureTickClass}
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M3 8l3.5 3.5L13 4.5"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span className="min-w-0">{feature}</span>
-            </li>
-          ))}
-        </ul>
+        {features.length > 0 && (
+          <ul className={pricingCardFeatureListClass}>
+            {features.map((feature, index) => (
+              <li key={index} className={pricingCardFeatureRowClass}>
+                <svg
+                  className={pricingCardFeatureTickClass}
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3 8l3.5 3.5L13 4.5"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span className="min-w-0">{feature}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {cta && (
           <div className={pricingCardCtaRowClass}>

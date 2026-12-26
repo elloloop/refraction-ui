@@ -1,10 +1,11 @@
 /**
  * Pure, JSX-free headless logic for a drag-to-reorder vertical list.
  *
- * Three exports:
- *   - `reorder`           — immutable array move, clamped
- *   - `getNextOrderIndex` — keyboard navigation rule (clamped, no wrap)
- *   - `createSortableList` — builds ARIA props for the list container
+ *   - `reorder`             — immutable array move, clamped
+ *   - `getNextOrderIndex`   — keyboard navigation rule (clamped, no wrap)
+ *   - `getSortableDropIndex` — where a row held at some height belongs
+ *   - `followSortableTouch` — a finger that drags a row by its grip
+ *   - `createSortableList`  — builds ARIA props for the list container
  */
 
 export interface SortableListAPI {
@@ -70,6 +71,70 @@ export function getNextOrderIndex(
     default:
       return clamped
   }
+}
+
+const MOVE_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']
+
+/** Whether a key pressed on a grip moves its row. With Alt, Control or Command it is a shortcut of the browser. */
+export function isSortableMoveKey(
+  event: Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey'>,
+): boolean {
+  return MOVE_KEYS.includes(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey
+}
+
+/** The name of a grip, before the content of its row. */
+export const DEFAULT_SORTABLE_GRIP_LABEL = 'Reorder item'
+
+/** What a screen reader says once a row stands in its new place. 1 is the top. */
+export function sortableMovedLabel(position: number, count: number): string {
+  return `Moved to ${position} of ${count}`
+}
+
+/** The place at a height among the rows of a list, given without the row that is dragged. */
+export function getSortableDropIndex(y: number, others: readonly { top: number; bottom: number }[]): number {
+  return others.filter(({ top, bottom }) => y > (top + bottom) / 2).length
+}
+
+export interface SortableTouchOptions {
+  /** The rows as they stand now, from top to bottom. */
+  rows: () => readonly Element[]
+  /** The index of the row that is dragged, as it is now. */
+  index: () => number
+  /** The row belongs somewhere else now. */
+  onMove: (to: number) => void
+  /** The finger is gone. */
+  onEnd: () => void
+}
+
+/**
+ * Follows a finger from its press on a grip until it is lifted. The browser
+ * drags for a mouse, but for a finger only after a long press, if at all.
+ *
+ * It listens on the page: the grip moves with its row, and an element that is
+ * put elsewhere hears no more of the finger.
+ */
+export function followSortableTouch(
+  press: Pick<PointerEvent, 'pointerId' | 'target'>,
+  { rows, index, onMove, onEnd }: SortableTouchOptions,
+): void {
+  const page = (press.target as Element).ownerDocument
+  const follow = (event: PointerEvent) => {
+    if (event.pointerId !== press.pointerId) return
+    const from = index()
+    const others = rows().filter((_, place) => place !== from)
+    const to = getSortableDropIndex(event.clientY, others.map((row) => row.getBoundingClientRect()))
+    if (to !== from) onMove(to)
+  }
+  const end = (event: PointerEvent) => {
+    if (event.pointerId !== press.pointerId) return
+    page.removeEventListener('pointermove', follow)
+    page.removeEventListener('pointerup', end)
+    page.removeEventListener('pointercancel', end)
+    onEnd()
+  }
+  page.addEventListener('pointermove', follow)
+  page.addEventListener('pointerup', end)
+  page.addEventListener('pointercancel', end)
 }
 
 /**

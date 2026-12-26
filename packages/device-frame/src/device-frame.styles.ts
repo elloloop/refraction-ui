@@ -7,15 +7,16 @@ export const deviceFrameTokens: TokenContract = {
   tokens: {
     scale: { variable: '--rfr-device-frame-scale', fallback: '1', description: 'How large the device is drawn, with everything on its screen: 0.5 is half its size' },
     border: { variable: '--rfr-device-frame-border', fallback: 'black', description: 'The body of the device around the screen, and the notch' },
-    'border-width': { variable: '--rfr-device-frame-border-width', fallback: '6px', description: 'How wide the body of an iPhone is around its screen' },
-    'border-width-ipad': { variable: '--rfr-device-frame-border-width-ipad', fallback: '6px', description: 'The same of an iPad' },
-    'border-width-android-phone': { variable: '--rfr-device-frame-border-width-android-phone', fallback: '4px', description: 'The same of an Android phone' },
-    'border-width-android-tablet': { variable: '--rfr-device-frame-border-width-android-tablet', fallback: '4px', description: 'The same of an Android tablet' },
-    radius: { variable: '--rfr-device-frame-radius', fallback: '44px', description: 'Corners of an iPhone' },
-    'radius-ipad': { variable: '--rfr-device-frame-radius-ipad', fallback: '18px', description: 'Corners of an iPad' },
-    'radius-android-phone': { variable: '--rfr-device-frame-radius-android-phone', fallback: '24px', description: 'Corners of an Android phone' },
-    'radius-android-tablet': { variable: '--rfr-device-frame-radius-android-tablet', fallback: '16px', description: 'Corners of an Android tablet' },
-    shadow: { variable: '--rfr-device-frame-shadow', fallback: '0_0_0_calc(1px/var(--rfr-device-frame-scale,1))_hsl(var(--foreground)/0.2),var(--shadow-lg)', description: 'Shadow, with a line around the body that tells it from a dark page. It is a pixel wide at any scale' },
+    'border-width': { variable: '--rfr-device-frame-border-width', fallback: '6px', description: 'How wide the body is around the screen, 6px for an iPhone. The next three are for one of the others' },
+    'border-width-ipad': { variable: '--rfr-device-frame-border-width-ipad', fallback: 'var(--rfr-device-frame-border-width,6px)', description: 'The same of an iPad alone' },
+    'border-width-android-phone': { variable: '--rfr-device-frame-border-width-android-phone', fallback: 'var(--rfr-device-frame-border-width,4px)', description: 'The same of an Android phone alone' },
+    'border-width-android-tablet': { variable: '--rfr-device-frame-border-width-android-tablet', fallback: 'var(--rfr-device-frame-border-width,4px)', description: 'The same of an Android tablet alone' },
+    radius: { variable: '--rfr-device-frame-radius', fallback: '44px', description: 'Corners, 44px for an iPhone. The next three are for one of the others' },
+    'radius-ipad': { variable: '--rfr-device-frame-radius-ipad', fallback: 'var(--rfr-device-frame-radius,18px)', description: 'Corners of an iPad alone' },
+    'radius-android-phone': { variable: '--rfr-device-frame-radius-android-phone', fallback: 'var(--rfr-device-frame-radius,24px)', description: 'Corners of an Android phone alone' },
+    'radius-android-tablet': { variable: '--rfr-device-frame-radius-android-tablet', fallback: 'var(--rfr-device-frame-radius,16px)', description: 'Corners of an Android tablet alone' },
+    edge: { variable: '--rfr-device-frame-edge', fallback: 'hsl(var(--foreground)/0.2)', description: 'The line around the body that tells it from a dark page. It is a pixel wide at any scale' },
+    shadow: { variable: '--rfr-device-frame-shadow', fallback: 'var(--shadow-lg)', description: 'Shadow under the device' },
     bg: { variable: '--rfr-device-frame-bg', fallback: 'hsl(var(--background))', description: 'Screen' },
     fg: { variable: '--rfr-device-frame-fg', fallback: 'hsl(var(--foreground))', description: 'Text on the screen' },
     'indicator-bg': { variable: '--rfr-device-frame-indicator-bg', fallback: 'hsl(var(--foreground)/0.4)', description: 'Bar at the foot of the screen' },
@@ -24,16 +25,16 @@ export const deviceFrameTokens: TokenContract = {
 
 /** The body. A device is black in every theme, and as large as a real one. */
 export const deviceFrameVariants = cva({
-  base: 'relative box-border shrink-0 overflow-hidden border-solid bg-[var(--rfr-device-frame-border,black)] border-[color:var(--rfr-device-frame-border,black)] [zoom:var(--rfr-device-frame-scale,1)] [box-shadow:var(--rfr-device-frame-shadow,0_0_0_calc(1px/var(--rfr-device-frame-scale,1))_hsl(var(--foreground)/0.2),var(--shadow-lg))]',
+  base: 'relative box-border shrink-0 overflow-hidden border-solid bg-[var(--rfr-device-frame-border,black)] border-[color:var(--rfr-device-frame-border,black)] [zoom:var(--rfr-device-frame-scale,1)] [box-shadow:var(--rfr-device-frame-shadow,var(--shadow-lg))] [outline:calc(1px/var(--rfr-device-frame-scale,1))_solid_var(--rfr-device-frame-edge,hsl(var(--foreground)/0.2))]',
   variants: {
     device: {
       iphone:
         'rounded-[var(--rfr-device-frame-radius,44px)] border-[length:var(--rfr-device-frame-border-width,6px)]',
-      ipad: 'rounded-[var(--rfr-device-frame-radius-ipad,18px)] border-[length:var(--rfr-device-frame-border-width-ipad,6px)]',
+      ipad: 'rounded-[var(--rfr-device-frame-radius-ipad,var(--rfr-device-frame-radius,18px))] border-[length:var(--rfr-device-frame-border-width-ipad,var(--rfr-device-frame-border-width,6px))]',
       'android-phone':
-        'rounded-[var(--rfr-device-frame-radius-android-phone,24px)] border-[length:var(--rfr-device-frame-border-width-android-phone,4px)]',
+        'rounded-[var(--rfr-device-frame-radius-android-phone,var(--rfr-device-frame-radius,24px))] border-[length:var(--rfr-device-frame-border-width-android-phone,var(--rfr-device-frame-border-width,4px))]',
       'android-tablet':
-        'rounded-[var(--rfr-device-frame-radius-android-tablet,16px)] border-[length:var(--rfr-device-frame-border-width-android-tablet,4px)]',
+        'rounded-[var(--rfr-device-frame-radius-android-tablet,var(--rfr-device-frame-radius,16px))] border-[length:var(--rfr-device-frame-border-width-android-tablet,var(--rfr-device-frame-border-width,4px))]',
     },
     orientation: {
       portrait: '',

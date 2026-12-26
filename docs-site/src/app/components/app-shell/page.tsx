@@ -11,6 +11,24 @@ const appShellProps = [
       'Widths of the sidebar, height of the header, the side the sidebar stands on, the widths of the window at which the layout changes, and whether a phone has a bar at the bottom. In Astro each of them is a prop too.',
   },
   {
+    name: 'sidebarOpen',
+    type: 'boolean',
+    description: 'Whether the drawer is open on a phone. Without it the shell keeps the state. React only.',
+  },
+  { name: 'onSidebarOpenChange', type: '(open: boolean) => void', description: 'Called when the drawer is to open or close. React only.' },
+  {
+    name: 'sidebarCollapsed',
+    type: 'boolean',
+    description: 'Whether the sidebar beside the page is narrowed to icons. Without it the shell keeps the state. React only.',
+  },
+  {
+    name: 'onSidebarCollapsedChange',
+    type: '(collapsed: boolean) => void',
+    description: 'Called when the sidebar is to be narrowed or widened, so that you can remember it. A tablet that narrows it by itself does not call it. React only.',
+  },
+  { name: 'rightSidebarOpen', type: 'boolean', description: 'The same as `sidebarOpen` for the second sidebar. React only.' },
+  { name: 'onRightSidebarOpenChange', type: '(open: boolean) => void', description: 'Called when the drawer of the second sidebar is to open or close. React only.' },
+  {
     name: 'className',
     type: 'string',
     description: 'Added to the classes of the shell. Give it a height, such as `h-screen`.',
@@ -20,6 +38,7 @@ const appShellProps = [
 const configProps = [
   { name: 'sidebarWidth', type: 'string', default: "'16rem'", description: 'Width of the sidebar.' },
   { name: 'sidebarCollapsedWidth', type: 'string', default: "'4rem'", description: 'Its width when it is narrowed to icons.' },
+  { name: 'rightSidebarWidth', type: 'string', default: "'16rem'", description: 'Width of the second sidebar.' },
   { name: 'sidebarPosition', type: "'left' | 'right'", default: "'left'", description: 'The side it stands on. Left is where a line of text starts, so right-to-left text turns it round.' },
   { name: 'sidebarCollapsible', type: 'boolean', default: 'true', description: 'Whether it can be narrowed.' },
   { name: 'sidebarDefaultCollapsed', type: 'boolean', default: 'false', description: 'Whether it starts narrow.' },
@@ -53,6 +72,16 @@ const parts = [
     description: 'A column beside the page, and a drawer over it on a phone.',
   },
   {
+    name: 'AppShell.RightSidebar',
+    type: 'aside',
+    description: 'A second column, across from the first, and a drawer on a phone. A screen reader calls it “Secondary”; `aria-label` says it in your words.',
+  },
+  {
+    name: 'AppShell.Body',
+    type: 'div',
+    description: 'What stands side by side below a header: the sidebar and the main column, or the content and the second sidebar.',
+  },
+  {
     name: 'AppShell.Main',
     type: 'div',
     description: 'Holds the header and the content.',
@@ -60,12 +89,17 @@ const parts = [
   {
     name: 'AppShell.Header',
     type: 'header',
-    description: 'Stays at the top. On a phone it starts with the button that opens the drawer, if there is a sidebar. `hideToggle` leaves the button out, for an app whose places are all in the bar at the bottom.',
+    description: 'Stays at the top. On a phone it starts with the button that opens the drawer, if there is a sidebar. `hideToggle` leaves the button out, for an app whose places are all in the bar at the bottom. `toggleLabel` names it, “Toggle sidebar” without one.',
   },
   {
     name: 'AppShell.Content',
     type: 'main',
     description: 'The part that scrolls. `maxWidth`, such as `6xl`, keeps long lines readable; the scrollbar stays at the edge.',
+  },
+  {
+    name: 'AppShell.Footer',
+    type: 'footer',
+    description: 'A bar below the page that does not scroll with it. On a phone it stands above the bar at the bottom.',
   },
   {
     name: 'AppShell.MobileNav',
@@ -148,6 +182,54 @@ const astroBottomBarCode = `<AppShell class="h-screen" sidebarCollapsedOnTablet>
   <AppShellMobileNav>
     <BottomNav tabs={tabs} currentPath={Astro.url.pathname} />
   </AppShellMobileNav>
+</AppShell>`
+
+const detailsCode = `import { AppShell, Button, useAppShell } from '@refraction-ui/react'
+
+function DetailsButton() {
+  const { api, state } = useAppShell()
+
+  // On a wider screen the details are beside the page.
+  if (!state.isMobile) return null
+
+  return (
+    <Button variant="ghost" size="sm" aria-expanded={state.rightSidebarOpen} onClick={() => api.toggleRightSidebar()}>
+      Details
+    </Button>
+  )
+}
+
+export function Orders() {
+  return (
+    <AppShell className="h-screen">
+      <AppShell.Header>
+        Orders
+        <DetailsButton />
+      </AppShell.Header>
+      <AppShell.Body>
+        <AppShell.Sidebar>…</AppShell.Sidebar>
+        <AppShell.Content>…</AppShell.Content>
+        <AppShell.RightSidebar aria-label="Details">…</AppShell.RightSidebar>
+      </AppShell.Body>
+      <AppShell.Footer>12 orders</AppShell.Footer>
+      <AppShell.Overlay />
+    </AppShell>
+  )
+}`
+
+const astroDetailsCode = `<AppShell class="h-screen">
+  <AppShellHeader>
+    Orders
+    <!-- On a wider screen the details are beside the page. -->
+    <button type="button" class="md:hidden" data-rfr-shell-toggle="right">Details</button>
+  </AppShellHeader>
+  <AppShellBody>
+    <AppShellSidebar>…</AppShellSidebar>
+    <AppShellContent>…</AppShellContent>
+    <AppShellRightSidebar aria-label="Details">…</AppShellRightSidebar>
+  </AppShellBody>
+  <AppShellFooter>12 orders</AppShellFooter>
+  <AppShellOverlay />
 </AppShell>`
 
 const toggleCode = `import { Button, useAppShell } from '@refraction-ui/react'
@@ -260,6 +342,16 @@ export default function AppShellPage() {
           needs no button.
         </p>
         <CodeBlock frameworks={{ react: bottomBarCode, astro: astroBottomBarCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">A second sidebar</h2>
+        <p className="text-sm text-muted-foreground">
+          Details of what the page shows stand across from the places to go. With a{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">Body</code> below it, the header reaches over all three.
+        </p>
+        <AppShellExamples section="details" />
+        <CodeBlock frameworks={{ react: detailsCode, astro: astroDetailsCode }} />
       </section>
 
       <section className="space-y-4">

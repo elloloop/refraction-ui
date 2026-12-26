@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildTestWidget(Widget child) {
@@ -197,6 +199,160 @@ void main() {
     expect(find.text('two'), findsOneWidget);
   });
 
+  group('Tab', () {
+    Future<(TextEditingController, FocusNode, List<String>)> show(
+      WidgetTester tester, {
+      bool readOnly = false,
+    }) async {
+      final controller = TextEditingController(text: 'a\nb');
+      final after = FocusNode();
+      final heard = <String>[];
+      addTearDown(controller.dispose);
+      addTearDown(after.dispose);
+      await tester.pumpWidget(
+        themed(
+          Column(
+            children: [
+              RefractionCodeEditor(
+                controller: controller,
+                readOnly: readOnly,
+                onChanged: heard.add,
+              ),
+              Focus(
+                focusNode: after,
+                child: const SizedBox.square(dimension: 10),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.byType(EditableText));
+      controller.selection = const TextSelection.collapsed(offset: 2);
+      await tester.pump();
+      return (controller, after, heard);
+    }
+
+    testWidgets('indents where the caret is, and leaves it behind the indent', (
+      tester,
+    ) async {
+      final (controller, after, heard) = await show(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      expect(controller.text, 'a\n  b');
+      expect(controller.selection, const TextSelection.collapsed(offset: 4));
+      expect(heard, ['a\n  b']);
+      expect(after.hasFocus, isFalse);
+    });
+
+    testWidgets('moves on after Escape', (tester) async {
+      final (controller, after, _) = await show(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(controller.text, 'a\nb');
+      expect(after.hasFocus, isTrue);
+    });
+
+    testWidgets('moves on from code that cannot be changed', (tester) async {
+      final (controller, after, _) = await show(tester, readOnly: true);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(controller.text, 'a\nb');
+      expect(after.hasFocus, isTrue);
+    });
+  });
+
+  testWidgets('It keeps its own code, which starts as the initial one', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestWidget(const RefractionCodeEditor(initialValue: 'one')),
+    );
+    expect(find.text('one'), findsOneWidget);
+  });
+
+  testWidgets('It is called after its language, or as it is told', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestWidget(const RefractionCodeEditor(language: 'python')),
+    );
+    expect(find.bySemanticsLabel('Code editor - Python'), findsOneWidget);
+    await tester.pumpWidget(
+      buildTestWidget(
+        const RefractionCodeEditor(language: 'python', semanticLabel: 'Query'),
+      ),
+    );
+    expect(find.bySemanticsLabel('Query'), findsOneWidget);
+    expect(find.bySemanticsLabel('Code editor - Python'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('It is drawn in the theme it is given, in its size', (
+    tester,
+  ) async {
+    final dark = RefractionThemeData.dark();
+    await tester.pumpWidget(
+      buildTestWidget(
+        RefractionCodeEditor(theme: dark, size: RefractionCodeEditorSize.lg),
+      ),
+    );
+    final code = tester.widget<EditableText>(find.byType(EditableText)).style;
+    expect(code.color, dark.colors.foreground);
+    expect(code.fontSize, 16);
+    expect(code.height, 1.6);
+  });
+
+  testWidgets(
+    'Its header is 36 high and its code at least 200, as on the web',
+    (tester) async {
+      await tester.pumpWidget(buildTestWidget(const RefractionCodeEditor()));
+      final frame = tester.getRect(find.byType(RefractionCodeEditor));
+      expect(frame.height, 1 + 36 + 200 + 1);
+      expect(tester.getTopLeft(find.byType(TextField)).dy - frame.top, 37 + 12);
+    },
+  );
+
+  testWidgets('The code runs from left to right on every page', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionCodeEditor(initialValue: 'a();'),
+        direction: TextDirection.rtl,
+      ),
+    );
+    final code = tester.widget<EditableText>(find.byType(EditableText));
+    expect(code.textDirection, TextDirection.ltr);
+    expect(code.textAlign, TextAlign.left);
+  });
+
+  testWidgets('One that is read only has no shadow and a quieter placeholder', (
+    tester,
+  ) async {
+    const quiet = Color(0xFF123456);
+    List<BoxShadow>? shadow() =>
+        (tester
+                    .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+                    .decoration!
+                as BoxDecoration)
+            .boxShadow;
+    await tester.pumpWidget(buildTestWidget(const RefractionCodeEditor()));
+    expect(shadow(), RefractionThemeData.light().elevationSm);
+    await tester.pumpWidget(
+      buildTestWidget(
+        const RefractionCodeEditor(
+          readOnly: true,
+          placeholder: 'No code yet',
+          style: RefractionCodeEditorStyle(
+            placeholderColor: Color(0xFFAA0000),
+            readOnlyPlaceholderColor: quiet,
+          ),
+        ),
+      ),
+    );
+    expect(shadow(), isNull);
+    expect(tester.widget<Text>(find.text('No code yet')).style!.color, quiet);
+  });
+
   testWidgets('A long name of a language leaves room for the actions', (
     tester,
   ) async {
@@ -238,5 +394,33 @@ void main() {
         ),
       ],
     );
+  });
+
+  testWidgets('a style can correct one size', (tester) async {
+    const style = RefractionCodeEditorStyle(
+      codeStyle: TextStyle(fontSize: 14),
+      sizes: {
+        RefractionCodeEditorSize.sm: RefractionCodeEditorStyle(
+          codeStyle: TextStyle(fontSize: 10),
+        ),
+      },
+    );
+    double fontSize() => tester
+        .widget<EditableText>(find.byType(EditableText))
+        .style
+        .fontSize!;
+    await tester.pumpWidget(
+      buildTestWidget(const RefractionCodeEditor(style: style)),
+    );
+    expect(fontSize(), 14);
+    await tester.pumpWidget(
+      buildTestWidget(
+        const RefractionCodeEditor(
+          size: RefractionCodeEditorSize.sm,
+          style: style,
+        ),
+      ),
+    );
+    expect(fontSize(), 10);
   });
 }

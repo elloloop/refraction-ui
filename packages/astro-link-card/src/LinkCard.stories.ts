@@ -9,6 +9,13 @@ export default meta
 
 export const Default = {
   args: {
-    default: '<span>Default Slot Content</span>'
-  }
+    href: '#documentation',
+    title: 'Documentation',
+    description: 'Guides, API references, and examples for getting started.',
+    url: 'docs.example.com',
+  },
+}
+
+export const Disabled = {
+  args: { title: 'Billing', description: 'Only the owner can open it.', disabled: true },
 }

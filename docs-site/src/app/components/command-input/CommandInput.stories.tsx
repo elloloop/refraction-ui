@@ -29,7 +29,7 @@ export const Commands: Story = {
   ),
 }
 
-/** Empty, one line, many lines, a word too long for it, invalid, and with what it lists open. */
+/** Empty, one line, many lines, a word too long for it, invalid, disabled, and with what it lists open. */
 export const Everything: Story = {
   render: () => (
     <div className="grid max-w-3xl items-start gap-6 sm:grid-cols-2">
@@ -44,6 +44,7 @@ export const Everything: Story = {
         <CommandInput aria-label="Invalid" aria-invalid="true" aria-describedby="command-input-invalid" value="Assign to @nobody" />
         <p id="command-input-invalid" className="text-xs text-[hsl(var(--destructive-text,var(--destructive)))]">Nobody by that name is in this project.</p>
       </div>
+      <CommandInput aria-label="Disabled" disabled value="Comments are closed." />
       <OpenMention />
     </div>
   ),

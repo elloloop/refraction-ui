@@ -135,6 +135,34 @@ describe('computeContextSubmenuPosition', () => {
   })
 })
 
+describe('where the text runs from right to left', () => {
+  const direction = 'rtl'
+  const anchor = { top: 100, bottom: 132, left: 500, right: 700 }
+
+  it('a menu opens leftwards of its point, and rightwards only without room there', () => {
+    expect(computeContextMenuPosition({ x: 500, y: 100 }, MENU, VIEWPORT, { direction })).toMatchObject({ x: 500 - MENU.width, flippedX: false })
+    expect(computeContextMenuPosition({ x: 50, y: 100 }, MENU, VIEWPORT, { direction })).toMatchObject({ x: 50, flippedX: true })
+  })
+
+  it('a submenu opens to the left of its trigger, and to the right only without room there', () => {
+    expect(computeContextSubmenuPosition(anchor, MENU, VIEWPORT, { direction })).toMatchObject({ x: anchor.left - MENU.width, flippedX: false })
+    const near = { ...anchor, left: 20, right: 220 }
+    expect(computeContextSubmenuPosition(near, MENU, VIEWPORT, { direction })).toMatchObject({ x: near.right, flippedX: true })
+  })
+
+  it('a menu opened with a key is at the right edge of what has the focus', () => {
+    expect(getContextMenuElementAnchor(anchor, direction)).toEqual({ x: anchor.right, y: anchor.bottom })
+  })
+
+  it('left opens a submenu and right closes it', () => {
+    expect(isContextSubmenuOpenKey('ArrowLeft', direction)).toBe(true)
+    expect(isContextSubmenuOpenKey('Enter', direction)).toBe(true)
+    expect(isContextSubmenuOpenKey('ArrowRight', direction)).toBe(false)
+    expect(isContextSubmenuCloseKey('ArrowRight', direction)).toBe(true)
+    expect(isContextSubmenuCloseKey('ArrowLeft', direction)).toBe(false)
+  })
+})
+
 describe('getContextMenuElementAnchor', () => {
   it('anchors at the bottom-start corner of the focused element', () => {
     expect(getContextMenuElementAnchor({ top: 10, bottom: 50, left: 30, right: 300 })).toEqual({ x: 30, y: 50 })
@@ -322,9 +350,9 @@ describe('styles', () => {
   it('applies destructive tone and inset variants', () => {
     expect(contextMenuItemVariants({ variant: 'destructive' })).toContain('--destructive-text')
     expect(contextMenuItemVariants()).not.toContain('--destructive-text')
-    expect(contextMenuItemVariants({ inset: 'true' })).toContain('pl-[calc(')
-    expect(contextMenuLabelVariants({ inset: 'true' })).toContain('pl-[calc(')
-    expect(contextMenuLabelVariants()).not.toContain('pl-[calc(')
+    expect(contextMenuItemVariants({ inset: 'true' })).toContain('ps-[calc(')
+    expect(contextMenuLabelVariants({ inset: 'true' })).toContain('ps-[calc(')
+    expect(contextMenuLabelVariants()).not.toContain('ps-[calc(')
   })
 
   it('draws headings, separators and shortcuts as DropdownMenu does', () => {

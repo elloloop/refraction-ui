@@ -56,3 +56,46 @@ describe("CollapsibleTrigger with the caller's own onClick", () => {
     expect(container.textContent).not.toContain('Content')
   })
 })
+
+describe('CollapsibleContent that closes', () => {
+  const press = () => act(() => container.querySelector('button')!.click())
+  const content = () => container.querySelector<HTMLElement>('[role="region"]')
+
+  it('leaves the page at once where nothing moves', () => {
+    click(() => {})
+    press()
+    expect(content()).toBeNull()
+  })
+
+  it('stays until it has closed, hidden from a screen reader', async () => {
+    click(() => {})
+    let finish = () => {}
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    content()!.getAnimations = () => [{ finished }] as unknown as Animation[]
+    press()
+    expect(content()!.hidden).toBe(true)
+    await act(async () => {
+      finish()
+      await finished
+    })
+    expect(content()).toBeNull()
+  })
+
+  it('stays when it is opened again while it closes', async () => {
+    click(() => {})
+    let finish = () => {}
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    content()!.getAnimations = () => [{ finished }] as unknown as Animation[]
+    press()
+    press()
+    await act(async () => {
+      finish()
+      await finished
+    })
+    expect(content()!.hidden).toBe(false)
+  })
+})

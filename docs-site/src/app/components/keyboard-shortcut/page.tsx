@@ -5,25 +5,28 @@ import { InstallCommand } from '@/components/install-command'
 const code = 'rounded-sm bg-muted px-1 font-mono text-xs'
 
 const badgeProps = [
-  { name: 'keys', type: 'string[]', description: "The keys, as in `['Ctrl', 'K']`." },
-  { name: 'platform', type: 'boolean', default: 'true', description: 'Writes the keys with the signs of a Mac on a Mac, as in ⌘K. `false` writes words everywhere.' },
+  { name: 'keys', type: 'string[]', description: "The keys, as in `['Mod', 'K']`." },
+  { name: 'platform', type: "boolean | 'apple' | 'other'", default: 'true', description: "Whose keyboard: `'apple'` writes ⌘K and `'other'` writes Ctrl+K. `true` follows the reader's own; `false` is `'other'`." },
+  { name: 'semanticLabel', type: 'string', description: 'What a screen reader says, such as `Command K`. Without it the badge is a picture beside words, and a screen reader passes it by.' },
   { name: 'className', type: 'string', description: 'Classes for the badge.' },
 ]
 const listenerProps = [
-  { name: 'keys', type: 'string[]', description: 'Any of `Ctrl`, `Alt`, `Shift` and `Meta`, and one key.' },
+  { name: 'keys', type: 'string[]', description: 'Any of `Mod`, `Ctrl`, `Alt`, `Shift` and `Meta`, and one key. `Mod` is ⌘ on a Mac and Ctrl elsewhere.' },
   { name: 'onTrigger', type: '() => void', description: 'Called when the keys are pressed together. In Astro, listen for `rfr-shortcut-trigger`.' },
   { name: 'enabled', type: 'boolean', default: 'true', description: 'Whether the keys are listened for.' },
   { name: 'preventDefault', type: 'boolean', default: 'true', description: 'Keeps the browser from acting on the same keys.' },
+  { name: 'description', type: 'string', description: 'What the shortcut does. With it, ShortcutsDialog lists the shortcut. React only.' },
+  { name: 'group', type: 'string', description: 'The heading that ShortcutsDialog lists it under. React only.' },
 ]
 const hintProps = [
   { name: 'shortcut', type: 'string', description: 'The keys in one string, as in `Alt+N`.' },
   { name: 'action', type: 'string', description: 'In place of `shortcut`: a common action, such as `save`, `search` or `undo`, with its usual keys.' },
-  { name: 'platform', type: 'boolean', default: 'true', description: 'As for ShortcutBadge.' },
+  { name: 'platform', type: "boolean | 'apple' | 'other'", default: 'true', description: 'As for ShortcutBadge.' },
   { name: 'className', type: 'string', description: 'Classes for the box that holds the badge, to put it elsewhere.' },
 ]
 
 const usageCode = `import { useState } from 'react'
-import { Button, KeyboardShortcut, ShortcutBadge } from '@refraction-ui/react'
+import { Button, ShortcutBadge, ShortcutListener } from '@refraction-ui/react'
 
 export function StarButton() {
   const [starred, setStarred] = useState(false)
@@ -31,7 +34,7 @@ export function StarButton() {
 
   return (
     <>
-      <KeyboardShortcut keys={['S']} onTrigger={toggle} />
+      <ShortcutListener keys={['S']} onTrigger={toggle} />
       <Button variant="ghost" onClick={toggle}>
         {starred ? 'Remove star' : 'Star'} <ShortcutBadge keys={['S']} />
       </Button>
@@ -39,10 +42,10 @@ export function StarButton() {
   )
 }`
 const astroUsageCode = `---
-import { Button, KeyboardShortcut, ShortcutBadge } from '@refraction-ui/astro'
+import { Button, ShortcutBadge, ShortcutListener } from '@refraction-ui/astro'
 ---
 
-<KeyboardShortcut keys={['S']} />
+<ShortcutListener keys={['S']} />
 <Button id="star" variant="ghost">
   Star <ShortcutBadge keys={['S']} />
 </Button>
@@ -111,14 +114,15 @@ export default function KeyboardShortcutPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <p className="text-sm text-muted-foreground">
-          <code className={code}>KeyboardShortcut</code> draws nothing and listens on the whole page. Press S, U or E to
-          act on this message. A letter on its own is left alone while someone types in a field.
+          <code className={code}>ShortcutListener</code> draws nothing and listens on the whole page. Press S, U or E to
+          act on this message. A letter on its own is left alone while someone types in a field, and so is a key that a
+          menu or a dialog has already acted on.
         </p>
         <KeyboardShortcutExamples section="listening" />
         <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
         <p className="text-sm text-muted-foreground">
-          <code className={code}>Meta</code> is ⌘ on a Mac and the Windows key elsewhere, so give{' '}
-          <code className={code}>Ctrl</code> to everyone who is not on a Mac.
+          Write <code className={code}>Mod</code> for the main modifier: ⌘ on a Mac and Ctrl elsewhere.{' '}
+          <code className={code}>Meta</code> is ⌘ on a Mac too, but the Windows key elsewhere.
         </p>
       </section>
 
@@ -149,7 +153,7 @@ export default function KeyboardShortcutPage() {
         <PropsTable props={badgeProps} />
       </section>
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">KeyboardShortcut props</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">ShortcutListener props</h2>
         <PropsTable props={listenerProps} />
       </section>
       <section className="space-y-4">

@@ -77,8 +77,8 @@ function pointer(el: EventTarget, type: string, init: PointerEventInit = {}) {
   })
 }
 
-function key(el: Element, k: string) {
-  const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })
+function key(el: Element, k: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init })
   act(() => {
     el.dispatchEvent(event)
   })
@@ -115,6 +115,13 @@ describe('header', () => {
     click($('button:not([aria-label])'))
     expect(onDateChange).toHaveBeenLastCalledWith('2026-10-14')
     expect(title()).toBe('Oct 11 – 17, 2026')
+  })
+
+  it('says nothing where Today is already on show', () => {
+    const onDateChange = vi.fn()
+    render({ onDateChange })
+    click(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Today')!)
+    expect(onDateChange).not.toHaveBeenCalled()
   })
 
   it('switches views from the view switch', () => {
@@ -264,6 +271,15 @@ describe('creating by pointer (time grid)', () => {
     })
   })
 
+  it('without onCreate nothing is drawn, lights up or can be pressed', () => {
+    render()
+    pointer(slot('2026-10-14', 9 * H), 'pointerdown')
+    expect(container.querySelector('[data-create-preview]')).toBeNull()
+    expect(slot('2026-10-14', 9 * H).className).not.toContain('cursor-pointer')
+    // The keyboard still starts from where the reader pressed.
+    expect(cursor().dataset.slot).toBe(String(9 * H))
+  })
+
   it('Escape or pointercancel aborts a drag; right-click never starts one', () => {
     const onCreate = vi.fn()
     render({ onCreate })
@@ -359,9 +375,32 @@ describe('keyboard (time grid)', () => {
     })
   })
 
-  it('leaves unrelated keys alone', () => {
+  it('leaves unrelated keys alone, and those that belong to a shortcut', () => {
     render()
     expect(key(cursor(), 'a').defaultPrevented).toBe(false)
+    for (const held of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+      expect(key(cursor(), 'ArrowRight', held).defaultPrevented).toBe(false)
+    }
+    expect(cursor().dataset.date).toBe('2026-10-14')
+  })
+
+  it('goes the other way where the text runs from right to left', () => {
+    render()
+    $('[data-time-grid]').style.direction = 'rtl'
+    key(cursor(), 'ArrowLeft')
+    expect(cursor().dataset.date).toBe('2026-10-15')
+    const review = $('[data-event-id="review"]')
+    review.style.direction = 'rtl'
+    review.focus()
+    key(review, 'ArrowLeft')
+    expect(document.activeElement).toBe($('[data-event-id="lunch"]'))
+  })
+
+  it('scrolls to below the head, which lies over the hours', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(96)
+    render()
+    expect($('[data-time-grid]').style.scrollPaddingTop).toBe('96px')
+    height.mockRestore()
   })
 })
 
@@ -386,6 +425,17 @@ describe('keyboard (month)', () => {
       end: { date: '2026-11-25', minutes: 0 },
       allDay: true,
     })
+  })
+
+  it('goes to the month of the day the keyboard moves to, also when that day is shown already', () => {
+    const onDateChange = vi.fn()
+    render({ onDateChange, defaultView: 'month', defaultDate: '2026-09-30' })
+    expect(title()).toBe('September 2026')
+    cursor().focus()
+    key(cursor(), 'ArrowRight')
+    expect(title()).toBe('October 2026')
+    expect(onDateChange).toHaveBeenCalledWith('2026-10-01')
+    expect((document.activeElement as HTMLElement).dataset.date).toBe('2026-10-01')
   })
 
   it('"+N more" opens the day view for that date', () => {

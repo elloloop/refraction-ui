@@ -23,6 +23,7 @@ import {
   type CommandDialogFilter,
   type CommandDialogGroup,
   type CommandDialogItem,
+  type CommandDialogKeyboard,
   type CommandDialogPlatform,
 } from '@refraction-ui/command-dialog'
 import {
@@ -36,7 +37,7 @@ import {
 import { Dialog, DialogContent, DialogOverlay, DialogTitle } from '@refraction-ui/react-dialog'
 import { HighlightText, splitHighlightQuery } from '@refraction-ui/react-highlight-text'
 import { useShortcut } from '@refraction-ui/react-keyboard-shortcut'
-import { cn } from '@refraction-ui/shared'
+import { cn, directionOf } from '@refraction-ui/shared'
 
 /** A result row: the headless item plus an optional leading icon/avatar. */
 export interface CommandDialogItemData extends CommandDialogItem {
@@ -61,14 +62,17 @@ export interface CommandDialogProps {
   /**
    * Which keyboard `Mod` targets. Detected from `navigator` after mount when
    * omitted (Ctrl until then, including SSR); pass it to pin the behaviour.
+   * `'mac'` is the older word for `'apple'`.
    */
-  platform?: CommandDialogPlatform
+  platform?: CommandDialogKeyboard
   /** Result groups for the current query — the caller searches, sync or async. */
   groups?: readonly CommandDialogGroupData[]
   /** Group ids in display order, so streamed results do not reshuffle. */
   groupOrder?: readonly string[]
   /** Results are being fetched; shows the status at the end of the field and marks the list busy. */
   loading?: boolean
+  /** The search failed: `errorLabel` stands in place of the groups and is read out. */
+  error?: boolean
   /** Called with the raw input text on every change, and with `''` on close. */
   onQueryChange?: (query: string) => void
   /** Filter chips. An "All" chip is added first automatically. */
@@ -103,6 +107,8 @@ export interface CommandDialogProps {
   emptyLabel?: string
   /** Status text while `loading`. */
   loadingLabel?: string
+  /** Shown and read out after an `error`. */
+  errorLabel?: string
   /** Screen-reader announcement of the result count once a query has results or none. */
   formatResultCount?: (count: number) => string
   /** Extra classes for the dialog panel. */
@@ -113,6 +119,7 @@ const DEFAULT_TITLE = 'Search'
 const DEFAULT_PLACEHOLDER = 'Search or jump to…'
 const DEFAULT_EMPTY_LABEL = 'No results found.'
 const DEFAULT_LOADING_LABEL = 'Searching…'
+const DEFAULT_ERROR_LABEL = 'The search failed. Change the text to try again.'
 const DEFAULT_RECENT_HEADING = 'Recent'
 const DEFAULT_ALL_FILTER_LABEL = 'All'
 const DEFAULT_FILTERS_LABEL = 'Filter results'
@@ -127,7 +134,7 @@ const keepEveryItem = () => true
  * The platform `Mod` should target. `navigator` is read only in an effect,
  * so server and first client render agree and SSR never touches it.
  */
-function useCommandDialogPlatform(override: CommandDialogPlatform | undefined): CommandDialogPlatform {
+function useCommandDialogPlatform(override: CommandDialogKeyboard | undefined): CommandDialogKeyboard {
   const [detected, setDetected] = React.useState<CommandDialogPlatform>(DEFAULT_COMMAND_DIALOG_PLATFORM)
   React.useEffect(() => {
     if (override !== undefined) return
@@ -189,11 +196,13 @@ function FilterChips({ options, active, label, onChange }: FilterChipsProps) {
   const activeIndex = options.findIndex((option) => option.id === active)
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    // Escape must still reach Command/Dialog so the palette closes.
-    if (event.key === 'Escape') return
+    // Escape must still reach Command/Dialog so the palette closes, and a key with a
+    // modifier the page, for the shortcut that closes it.
+    if (event.key === 'Escape' || event.ctrlKey || event.metaKey || event.altKey) return
     // Otherwise keep keys away from Command's list navigation (Enter would select a result).
     event.stopPropagation()
-    const target = getCommandDialogFilterKeyTarget(event.key, activeIndex, options.length)
+    const direction = directionOf(event.currentTarget)
+    const target = getCommandDialogFilterKeyTarget(event.key, activeIndex, options.length, direction)
     if (target === undefined) return
     event.preventDefault()
     onChange(options[target].id)
@@ -243,6 +252,7 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
     groups,
     groupOrder,
     loading = false,
+    error = false,
     onQueryChange,
     filters = NO_FILTERS,
     activeFilter: activeFilterProp,
@@ -260,6 +270,7 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
     placeholder = DEFAULT_PLACEHOLDER,
     emptyLabel = DEFAULT_EMPTY_LABEL,
     loadingLabel = DEFAULT_LOADING_LABEL,
+    errorLabel = DEFAULT_ERROR_LABEL,
     formatResultCount = defaultFormatResultCount,
     className,
   },
@@ -285,10 +296,11 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
   )
   const activeFilter = resolveCommandDialogActiveFilter(filterOptions, requestedFilter)
 
+  const failed = error && !loading
   const sections = React.useMemo(
     () =>
       buildCommandDialogSections({
-        groups,
+        groups: failed ? undefined : groups,
         recentItems: recents,
         query,
         activeFilter,
@@ -296,15 +308,19 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
         maxRecentItems,
         recentHeading,
       }),
-    [groups, recents, query, activeFilter, groupOrder, maxRecentItems, recentHeading],
+    [failed, groups, recents, query, activeFilter, groupOrder, maxRecentItems, recentHeading],
   )
   const resultCount = sections.reduce((total, section) => total + section.items.length, 0)
   // Highlight marks are not reliably announced, so the count is spoken instead.
+  // As it opens nothing was asked for yet, by text or by filter.
+  const isUntouched = isCommandDialogQueryBlank(query) && activeFilter === COMMAND_DIALOG_ALL_FILTER
   const statusText = loading
     ? loadingLabel
-    : isCommandDialogQueryBlank(query)
-      ? ''
-      : formatResultCount(resultCount)
+    : failed
+      ? errorLabel
+      : isUntouched
+        ? ''
+        : formatResultCount(resultCount)
   const highlightTerms = React.useMemo(() => splitHighlightQuery(query), [query])
 
   // The shortcut toggles; a ref keeps the callback stable for useShortcut.
@@ -335,6 +351,12 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
     onQueryChange?.(event.target.value)
   }
 
+  // While it searches, the results are still those of the text before: Enter would open
+  // something that nobody asked for.
+  const handleInputRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (loading && event.key === 'Enter') event.stopPropagation()
+  }
+
   const handleSelect = (item: CommandDialogItemData) => {
     const nextRecents = mergeCommandDialogRecents(recents, item, maxRecentItems)
     setRecents(nextRecents)
@@ -349,7 +371,7 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
       <DialogContent ref={ref} className={cn(commandDialogContentClass, className)}>
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <Command onOpenChange={setOpen} filter={keepEveryItem}>
-          <div className={commandDialogInputRowClass}>
+          <div className={commandDialogInputRowClass} onKeyDown={handleInputRowKeyDown}>
             <CommandInput
               value={query}
               onChange={handleInputChange}
@@ -370,7 +392,8 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
             />
           ) : null}
           <CommandList aria-busy={loading}>
-            {loading ? null : <CommandEmpty>{emptyLabel}</CommandEmpty>}
+            {/* The status above says it. */}
+            {loading ? null : <CommandEmpty aria-live="off">{failed ? errorLabel : emptyLabel}</CommandEmpty>}
             {sections.map((section) => (
               <CommandGroup key={section.id} heading={section.heading} data-section={section.kind}>
                 {section.items.map((item) => (

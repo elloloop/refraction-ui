@@ -27,7 +27,7 @@ const iconButtonProps = [
     name: 'shortcutHint',
     type: 'string',
     description:
-      'Keys that do the same, such as `Ctrl+K`. The tooltip shows them after the label. Your app listens for them, with `useShortcut` for example.',
+      'Keys that do the same, such as `Mod+K`: `Mod` is ⌘ on a Mac and Ctrl elsewhere. The tooltip shows them after the label, and a screen reader is told. Your app listens for them, with `useShortcut` for example.',
   },
   {
     name: 'variant',
@@ -103,9 +103,9 @@ const shortcutCode = `import { IconButton, useShortcut } from '@refraction-ui/re
 import { Search } from 'lucide-react'
 
 export function SearchButton({ onSearch }: { onSearch: () => void }) {
-  useShortcut({ shortcut: 'Ctrl+K', onTrigger: onSearch })
+  useShortcut({ shortcut: 'Mod+K', onTrigger: onSearch })
 
-  return <IconButton icon={<Search />} label="Search" shortcutHint="Ctrl+K" onClick={onSearch} />
+  return <IconButton icon={<Search />} label="Search" shortcutHint="Mod+K" onClick={onSearch} />
 }`
 
 const brandCode = `/* Once for the whole app, or on any element around some icon buttons. */

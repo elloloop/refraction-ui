@@ -129,6 +129,47 @@ describe('SplitButton — primary action', () => {
   })
 })
 
+describe('SplitButton — the caret’s tooltip', () => {
+  const tooltip = () => document.body.querySelector<HTMLElement>('[role="tooltip"]')
+  const pointer = (type: 'mouseover' | 'mouseout') =>
+    act(() => {
+      caret().dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: document.body }))
+      vi.advanceTimersByTime(400)
+    })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('shows its name, which a screen reader hears once', () => {
+    render(<Example trigger={{ label: 'More ways to save' }} />)
+    pointer('mouseover')
+    expect(tooltip()?.textContent).toBe('More ways to save')
+    expect(tooltip()?.getAttribute('aria-hidden')).toBe('true')
+    expect(caret().closest('[aria-describedby]')).toBeNull()
+    pointer('mouseout')
+    expect(tooltip()).toBeNull()
+  })
+
+  it('gives way to the menu', () => {
+    render(<Example />)
+    pointer('mouseover')
+    expect(tooltip()?.textContent).toBe('More options')
+    click(caret())
+    expect(menu()).not.toBeNull()
+    expect(tooltip()).toBeNull()
+  })
+
+  it('is not there for a disabled caret', () => {
+    render(<Example disabled />)
+    pointer('mouseover')
+    expect(tooltip()).toBeNull()
+  })
+})
+
 describe('SplitButton — caret', () => {
   it('opens the menu on click and moves focus to the first enabled item', () => {
     render(<Example />)
@@ -290,10 +331,12 @@ describe('SplitButton — menu', () => {
     expect(menu()!.getAttribute('data-align')).toBe('end')
   })
 
-  it('mirrors the alignment right-to-left, so the menu still opens under the control', () => {
+  it('lines the end edges up right-to-left too, so the menu still opens under the control', () => {
     render(<Example trigger={{ style: { direction: 'rtl' } }} />)
+    caret().getBoundingClientRect = () => new DOMRect(300, 100, 40, 40)
     click(caret())
-    expect(menu()!.getAttribute('data-align')).toBe('start')
+    expect(menu()!.getAttribute('data-align')).toBe('end')
+    expect(menu()!.style.left).toBe('300px')
   })
 
   it('takes an explicit logical alignment', () => {

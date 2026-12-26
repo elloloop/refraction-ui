@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../internal/label_tooltip.dart';
 import '../internal/nav_look.dart';
 import '../theme/refraction_component_style.dart';
@@ -39,8 +40,12 @@ class RefractionNavStyle extends RefractionComponentStyle<RefractionNavStyle> {
   /// The width of that ring. Zero leaves it out.
   final double? focusRingWidth;
 
-  /// The size of an icon that has none of its own.
+  /// The size of an icon that has none of its own, in every navigation that
+  /// sets none.
   final double? iconSize;
+
+  /// How long a change of colour takes.
+  final Duration? duration;
 
   /// The text, on top of the theme's. Its color is one of the foregrounds.
   final TextStyle? textStyle;
@@ -60,6 +65,7 @@ class RefractionNavStyle extends RefractionComponentStyle<RefractionNavStyle> {
     this.focusRingColor,
     this.focusRingWidth,
     this.iconSize,
+    this.duration,
     this.textStyle,
     this.selectedTextStyle,
   });
@@ -78,6 +84,7 @@ class RefractionNavStyle extends RefractionComponentStyle<RefractionNavStyle> {
       focusRingColor: focusRingColor ?? other.focusRingColor,
       focusRingWidth: focusRingWidth ?? other.focusRingWidth,
       iconSize: iconSize ?? other.iconSize,
+      duration: duration ?? other.duration,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       selectedTextStyle:
           other.selectedTextStyle?.merge(selectedTextStyle) ??
@@ -102,10 +109,21 @@ class RefractionNavItemStyle
   /// The room between the icon, the label and the count.
   final double? gap;
 
-  /// The bar at the start of the current item.
+  /// The size of an icon that has none of its own.
+  final double? iconSize;
+
+  /// The colour of the bar at the start of the current item.
+  final Color? indicatorColor;
+
+  /// The width of that bar. Zero leaves it out.
+  final double? indicatorWidth;
+
+  /// The old name of [indicatorColor].
+  @Deprecated('Use indicatorColor')
   final Color? barColor;
 
-  /// The width of the bar. Zero leaves it out.
+  /// The old name of [indicatorWidth].
+  @Deprecated('Use indicatorWidth')
   final double? barWidth;
 
   /// The count, on top of the look of every badge.
@@ -124,12 +142,18 @@ class RefractionNavItemStyle
     this.height,
     this.padding,
     this.gap,
-    this.barColor,
-    this.barWidth,
+    this.iconSize,
+    this.indicatorColor,
+    this.indicatorWidth,
+    @Deprecated('Use indicatorColor') this.barColor,
+    @Deprecated('Use indicatorWidth') this.barWidth,
     this.badge,
     this.surface,
     this.disabledOpacity,
   });
+
+  Color? get _indicatorColor => indicatorColor ?? barColor;
+  double? get _indicatorWidth => indicatorWidth ?? barWidth;
 
   @override
   RefractionNavItemStyle merge(RefractionNavItemStyle? other) {
@@ -139,8 +163,9 @@ class RefractionNavItemStyle
       height: height ?? other.height,
       padding: padding ?? other.padding,
       gap: gap ?? other.gap,
-      barColor: barColor ?? other.barColor,
-      barWidth: barWidth ?? other.barWidth,
+      iconSize: iconSize ?? other.iconSize,
+      indicatorColor: _indicatorColor ?? other._indicatorColor,
+      indicatorWidth: _indicatorWidth ?? other._indicatorWidth,
       badge: badge?.merge(other.badge) ?? other.badge,
       surface: surface ?? other.surface,
       disabledOpacity: disabledOpacity ?? other.disabledOpacity,
@@ -231,9 +256,13 @@ class RefractionNavItem extends StatelessWidget {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    final look = NavLook.of(context, style?.entry);
+    final look = NavLook.of(
+      context,
+      own: style?.entry,
+      iconSize: style?.iconSize,
+    );
     final height = style?.height ?? theme.controlHeightLg;
-    final barWidth = style?.barWidth ?? theme.spacingXs;
+    final indicatorWidth = style?._indicatorWidth ?? theme.spacingXs;
     final name =
         semanticLabel ?? navCountName(label, count, countLabel, max: maxCount);
     final shownIcon = selected ? activeIcon ?? icon : icon;
@@ -246,16 +275,15 @@ class RefractionNavItem extends StatelessWidget {
             style: style?.badge,
           );
 
-    Widget edged(Widget child, BorderRadius borderRadius) => NavMarkEdge(
-      color: selected
-          ? look.selectedBackground
-          : style?.surface ?? colors.background,
-      borderRadius: borderRadius,
-      child: child,
-    );
     final round = BorderRadius.circular(theme.radiusPill);
 
-    Widget content(BuildContext context, TextStyle text) {
+    Widget content(TextStyle text, Color? fill) {
+      Widget edged(Widget child, BorderRadius borderRadius) => NavMarkEdge(
+        look: look,
+        color: fill ?? style?.surface ?? colors.background,
+        borderRadius: borderRadius,
+        child: child,
+      );
       final iconBox = shownIcon == null && !collapsed
           ? null
           : SizedBox.square(
@@ -334,18 +362,18 @@ class RefractionNavItem extends StatelessWidget {
           selected: selected,
           onPressed: onTap,
           label: name,
-          builder: (context, text) => Stack(
+          builder: (context, text, fill) => Stack(
             children: [
-              content(context, text),
-              if (selected && barWidth > 0)
+              content(text, fill),
+              if (selected && indicatorWidth > 0)
                 PositionedDirectional(
                   start: 0,
                   top: theme.spacingSm,
                   bottom: theme.spacingSm,
-                  width: barWidth,
+                  width: indicatorWidth,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: style?.barColor ?? colors.primary,
+                      color: style?._indicatorColor ?? colors.primary,
                       borderRadius: round,
                     ),
                   ),

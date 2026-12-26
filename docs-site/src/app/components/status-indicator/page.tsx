@@ -33,7 +33,7 @@ const statusProps = [
     description:
       'Shows the label. With `false` only the dot is seen; the label stays its `aria-label`.',
   },
-  { name: 'className', type: 'string', description: 'Additional CSS classes on the wrapper.' },
+  { name: 'className', type: 'string', description: 'Additional CSS classes on the wrapper. The other attributes of a `span` go there too.' },
 ]
 
 const usageCode = `import { StatusIndicator } from '@refraction-ui/react'

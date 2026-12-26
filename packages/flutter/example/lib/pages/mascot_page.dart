@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
 import '../dev_tools/preview_canvas.dart';
 
 class MascotPage extends StatelessWidget {
@@ -9,8 +10,7 @@ class MascotPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return const PreviewCanvas(
       title: "Mascot",
-      description:
-          "A drawn character with different moods and toggleable animations.",
+      description: "A drawn character in three moods that stands still, floats or jumps.",
       child: Center(
         child: Wrap(
           spacing: 32,
@@ -40,13 +40,26 @@ class MascotPage extends StatelessWidget {
             ),
             Column(
               children: [
-                Text("Static (No Animation)"),
+                Text("Floats"),
+                SizedBox(height: 16),
+                RefractionMascot(size: 160.0, animation: MascotAnimation.float),
+              ],
+            ),
+            Column(
+              children: [
+                Text("Jumps"),
                 SizedBox(height: 16),
                 RefractionMascot(
                   size: 160.0,
-                  mood: MascotMood.happy,
-                  animate: false,
+                  animation: MascotAnimation.bounce,
                 ),
+              ],
+            ),
+            Column(
+              children: [
+                Text("Does not even blink"),
+                SizedBox(height: 16),
+                RefractionMascot(size: 160.0, animate: false),
               ],
             ),
           ],

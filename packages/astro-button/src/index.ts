@@ -3,6 +3,12 @@ export { default as Button } from './Button.astro'
 export {
   buttonVariants,
   buttonTokens,
+  buttonInLineClass,
+  buttonLoadingClass,
+  buttonSpinnerClass,
+  buttonSpinnerIconClass,
+  buttonStackVariants,
+  buttonStackPartVariants,
   buttonTouchTargetStyles,
   type ButtonVariant,
   type ButtonSize,

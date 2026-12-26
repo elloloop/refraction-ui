@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+
 import '../internal/choice_mark.dart';
+import '../internal/field_status.dart';
 import '../internal/press_look.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
+import 'radio_group.dart';
 
 /// The look of a [RefractionRadio], and of the circles in a radio group, down
 /// to the pixel. What a field leaves out comes from the theme's tokens.
@@ -28,6 +34,9 @@ class RefractionRadioStyle
   /// to [checkedBackground].
   final Color? hoverCheckedBackground;
 
+  /// The outline of a circle whose choice is wrong.
+  final Color? invalidColor;
+
   /// The dot in the chosen circle.
   final Color? dotColor;
 
@@ -43,6 +52,12 @@ class RefractionRadioStyle
   /// The width and height of the circle.
   final double? size;
 
+  /// How long a change of color takes.
+  final Duration? duration;
+
+  /// The opacity while disabled.
+  final double? disabledOpacity;
+
   /// Creates a style. Everything is optional.
   const RefractionRadioStyle({
     this.background,
@@ -51,11 +66,14 @@ class RefractionRadioStyle
     this.hoverBorderColor,
     this.checkedBackground,
     this.hoverCheckedBackground,
+    this.invalidColor,
     this.dotColor,
     this.dotSize,
     this.focusRingColor,
     this.borderWidth,
     this.size,
+    this.duration,
+    this.disabledOpacity,
   });
 
   @override
@@ -72,11 +90,14 @@ class RefractionRadioStyle
           hoverCheckedBackground ??
           checkedBackground ??
           other.hoverCheckedBackground,
+      invalidColor: invalidColor ?? other.invalidColor,
       dotColor: dotColor ?? other.dotColor,
       dotSize: dotSize ?? other.dotSize,
       focusRingColor: focusRingColor ?? other.focusRingColor,
       borderWidth: borderWidth ?? other.borderWidth,
       size: size ?? other.size,
+      duration: duration ?? other.duration,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
     );
   }
 }
@@ -86,6 +107,11 @@ class RefractionRadioStyle
 /// Controlled by [value] and [groupValue].
 /// When [value] == [groupValue], it is selected.
 /// When tapped, [onChanged] is called with [value].
+///
+/// It is a circle without words, for a row of a table or a card of your own. For
+/// a few options with their words use a [RefractionRadioGroup], which has the
+/// arrow keys too. A finger can press it a little beside the circle: the area is
+/// 44 wide and high, as far as the widget around it goes.
 ///
 /// Mirrors the shadcn-ui `RadioGroupItem` primitive.
 class RefractionRadio<T> extends StatelessWidget {
@@ -101,6 +127,10 @@ class RefractionRadio<T> extends StatelessWidget {
   /// When true, the radio button is dimmed and ignores taps.
   final bool disabled;
 
+  /// Whether the choice is wrong or missing: the outline says so. It is also
+  /// while the [RefractionField] around it has an error.
+  final bool invalid;
+
   /// The look of this one radio button, before the theme's own radio style.
   final RefractionRadioStyle? style;
 
@@ -111,6 +141,7 @@ class RefractionRadio<T> extends StatelessWidget {
     required this.groupValue,
     required this.onChanged,
     this.disabled = false,
+    this.invalid = false,
     this.style,
   });
 
@@ -120,22 +151,33 @@ class RefractionRadio<T> extends StatelessWidget {
     final look = RefractionComponentStyle.resolve(context, style);
     final onChanged = this.onChanged;
     final selected = value == groupValue;
+    final wrong = invalid || FieldStatus.invalidOf(context);
 
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      enabled: !disabled,
-      child: ChoiceLook(
-        disabled: disabled,
-        onPressed: onChanged == null ? null : () => onChanged(value),
-        builder: (context, hovered, focused, pressed) => Opacity(
-          opacity: disabled ? data.disabledOpacity : 1,
-          child: RadioMark(
-            chosen: selected,
-            hovered: hovered,
-            focused: focused,
-            pressed: pressed,
-            style: look,
+    return TouchArea(
+      child: Semantics(
+        inMutuallyExclusiveGroup: true,
+        checked: selected,
+        enabled: !disabled,
+        validationResult: wrong
+            ? SemanticsValidationResult.invalid
+            : SemanticsValidationResult.none,
+        child: ChoiceLook(
+          disabled: disabled,
+          onPressed: onChanged == null ? null : () => onChanged(value),
+          builder: (context, hovered, focused, pressed) => Opacity(
+            opacity: disabled
+                ? look?.disabledOpacity ?? data.disabledOpacity
+                : 1,
+            child: RadioMark(
+              chosen: selected,
+              stateColor: wrong
+                  ? look?.invalidColor ?? data.colors.destructiveText
+                  : null,
+              hovered: hovered,
+              focused: focused,
+              pressed: pressed,
+              style: look,
+            ),
           ),
         ),
       ),

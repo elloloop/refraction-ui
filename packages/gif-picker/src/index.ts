@@ -45,6 +45,7 @@ export {
   gifPickerVariants,
   gifPickerSearchRowClass,
   gifPickerSearchClass,
+  gifPickerTabsClass,
   gifPickerTabListClass,
   gifPickerTabClass,
   gifPickerPanelClass,

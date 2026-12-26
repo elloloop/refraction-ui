@@ -4,6 +4,7 @@ import {
   Form,
   FormControl,
   FormDescription,
+  FormError,
   FormField,
   FormItem,
   FormLabel,
@@ -51,6 +52,7 @@ function EverythingForm({ className, style }: { className: string; style?: React
     errors: {
       email: { type: 'pattern', message: 'Enter an address with an @ in it.' },
       bio: { type: 'required', message: longText },
+      root: { type: 'server', message: 'We could not create the account. Try again in a minute.' },
     },
   })
   return (
@@ -60,7 +62,7 @@ function EverythingForm({ className, style }: { className: string; style?: React
           control={form.control}
           name="name"
           render={({ field }) => (
-            <FormItem>
+            <FormItem required>
               <FormLabel>Name</FormLabel>
               <FormControl>
                 <Input placeholder="As others see it" {...field} />
@@ -87,7 +89,7 @@ function EverythingForm({ className, style }: { className: string; style?: React
           control={form.control}
           name="bio"
           render={({ field }) => (
-            <FormItem>
+            <FormItem optional>
               <FormLabel>{longText}</FormLabel>
               <FormControl>
                 <Textarea rows={2} {...field} />
@@ -122,6 +124,7 @@ function EverythingForm({ className, style }: { className: string; style?: React
             </FormItem>
           )}
         />
+        <FormError className="col-span-2" />
         <div>
           <Button type="submit">Create account</Button>
         </div>
@@ -144,10 +147,13 @@ export const Branded: Story = {
         '--rfr-form-gap': '0.625rem',
         '--rfr-form-label-font-size': '1rem',
         '--rfr-form-label-font-weight': '700',
-        '--rfr-form-label-fg-invalid': 'hsl(var(--foreground))',
+        '--rfr-form-label-fg-invalid': 'hsl(var(--destructive-text))',
         '--rfr-form-description-font-size': '0.875rem',
         '--rfr-form-message-font-size': '0.875rem',
-        '--rfr-form-message-font-weight': '400',
+        '--rfr-form-message-font-weight': '600',
+        '--rfr-form-error-radius': '1rem',
+        '--rfr-form-error-padding': '1rem',
+        '--rfr-form-error-border-width': '2px',
         '--rfr-input-height': '3rem',
         '--rfr-input-border-width': '2px',
       } as React.CSSProperties}

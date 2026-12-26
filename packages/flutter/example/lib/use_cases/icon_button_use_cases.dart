@@ -11,6 +11,7 @@ Widget defaultIconButton(BuildContext context) {
         RefractionIconButton(
           icon: const Icon(Icons.search),
           label: 'Search',
+          shortcutHint: 'Mod+K',
           size: size,
           onPressed: () {},
         ),

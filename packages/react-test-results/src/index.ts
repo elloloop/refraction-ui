@@ -7,6 +7,13 @@ export {
 
 export {
   testDiffBlockVariants,
+  testDiffClass,
+  testDiffLabelClass,
+  testDiffValueClass,
+  testDurationClass,
+  testListClass,
+  testMessageClass,
+  testNameClass,
   testResultsContainerVariants,
   testResultsSummaryVariants,
   testResultsTokens,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/highlight_matcher.dart';
+
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
@@ -89,10 +90,19 @@ void main() {
   });
 
   group('draws', () {
-    Widget app(RefractionHighlightText text, {Color? warning}) => MaterialApp(
+    Widget app(
+      RefractionHighlightText text, {
+      RefractionHighlightTextStyle? look,
+      double? width,
+    }) => MaterialApp(
       home: RefractionTheme(
-        data: RefractionThemeData.minimalLight(),
-        child: text,
+        data: RefractionThemeData.minimalLight().copyWith(
+          componentStyles: [?look],
+        ),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(width: width, child: text),
+        ),
       ),
     );
 
@@ -141,6 +151,79 @@ void main() {
       expect(spans(tester), [('cat', true), (' concat', false)]);
     });
 
+    testWidgets('what a person typed as one phrase', (tester) async {
+      await tester.pumpWidget(
+        app(
+          const RefractionHighlightText('new York, New York', query: 'new y'),
+        ),
+      );
+      expect(spans(tester), [
+        ('new Y', true),
+        ('ork, ', false),
+        ('New Y', true),
+        ('ork', false),
+      ]);
+      await tester.pumpWidget(
+        app(
+          const RefractionHighlightText(
+            'new York, New York',
+            query: 'new york',
+            terms: [','],
+          ),
+        ),
+      );
+      expect(spans(tester), [
+        ('new York,', true),
+        (' ', false),
+        ('New York', true),
+      ]);
+    });
+
+    testWidgets('a fill around the letters of each line it is on', (
+      tester,
+    ) async {
+      final fills = <RRect>[];
+      Future<void> draw({RefractionHighlightTextStyle? look}) async {
+        fills.clear();
+        await tester.pumpWidget(
+          app(
+            const RefractionHighlightText(
+              'aaaa bbbb',
+              query: 'aaaa bbbb',
+              style: TextStyle(fontSize: 20, height: 2),
+            ),
+            look: look,
+            width: 100,
+          ),
+        );
+        expect(
+          find.byType(RefractionHighlightText),
+          paints..everything((method, arguments) {
+            if (method == #drawRRect) fills.add(arguments.first as RRect);
+            return true;
+          }),
+        );
+      }
+
+      await draw();
+      expect(fills, hasLength(2));
+      for (final fill in fills) {
+        // Its letters are 20 high in a line of 40.
+        expect(fill.height, moreOrLessEquals(22, epsilon: 0.1));
+        expect(fill.width, moreOrLessEquals(82, epsilon: 0.1));
+        expect(fill.tlRadiusX, 3.75);
+      }
+
+      await draw(
+        look: RefractionHighlightTextStyle(
+          borderRadius: BorderRadius.circular(8),
+          spread: 3,
+        ),
+      );
+      expect(fills.first.height, moreOrLessEquals(26, epsilon: 0.1));
+      expect(fills.first.tlRadiusX, 8);
+    });
+
     testWidgets('a mark in colour and weight, read as one text', (
       tester,
     ) async {
@@ -157,8 +240,8 @@ void main() {
       final root = tester.widget<Text>(find.byType(Text)).textSpan! as TextSpan;
       final style = root.children![1].style!;
       expect(
-        style.backgroundColor,
-        RefractionThemeData.minimalLight().colors.warning,
+        find.byType(RefractionHighlightText),
+        paints..rrect(color: RefractionThemeData.minimalLight().colors.warning),
       );
       expect(
         style.color,
@@ -193,7 +276,8 @@ void main() {
       final theme = tokens.copyWith(
         componentStyles: const [
           RefractionHighlightTextStyle(
-            markStyle: TextStyle(backgroundColor: red, color: Colors.white),
+            background: red,
+            markStyle: TextStyle(color: Colors.white),
           ),
         ],
       );
@@ -203,7 +287,7 @@ void main() {
           theme: theme,
         ),
       );
-      expect(mark(tester).backgroundColor, red);
+      expect(find.byType(RefractionHighlightText), paints..rrect(color: red));
 
       await tester.pumpWidget(
         themed(
@@ -215,7 +299,7 @@ void main() {
           theme: theme,
         ),
       );
-      expect(mark(tester).backgroundColor, blue);
+      expect(find.byType(RefractionHighlightText), paints..rrect(color: blue));
       expect(mark(tester).color, Colors.white);
       expect(mark(tester).fontWeight, FontWeight.w600);
     },
@@ -223,12 +307,27 @@ void main() {
 
   expectReadableInEveryTheme(
     'A mark',
-    // The whole text is the mark, and its line higher than its letters: that is
-    // how the colour behind it can be measured.
+    // The whole text is the mark, its line is higher than its letters and the
+    // fill as high as the line: that is how the colour behind it can be measured.
     () => const RefractionHighlightText(
       'harbour',
-      terms: ['harbour'],
+      query: 'harbour',
       style: TextStyle(fontSize: 14, height: 1.5),
+      look: RefractionHighlightTextStyle(
+        borderRadius: BorderRadius.zero,
+        spread: 8,
+      ),
     ),
   );
+
+  test('a fill in the text style of a mark is its fill', () {
+    const red = Color(0xFFAA0000);
+    const blue = Color(0xFF0000AA);
+    const own = RefractionHighlightTextStyle(
+      markStyle: TextStyle(backgroundColor: red),
+    );
+    const theme = RefractionHighlightTextStyle(background: blue);
+    expect(own.merge(theme).background, red);
+    expect(theme.merge(own).background, blue);
+  });
 }

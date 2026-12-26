@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 
 import '../components/dropdown_menu.dart';
 import '../components/field.dart';
+import '../components/highlight_text.dart';
 import '../theme/refraction_theme.dart';
 import 'anchored_panel.dart';
+import 'field_frame.dart';
 import 'field_status.dart';
 import 'field_text.dart';
 import 'focus_ring.dart';
@@ -14,6 +16,8 @@ import 'menu_look.dart';
 import 'multi_combobox_logic.dart';
 import 'picker_surface.dart';
 import 'pressable.dart';
+import 'theme_measures.dart';
+import 'window_media.dart';
 
 /// What the styles of all fields that open a list have in common.
 abstract interface class SelectFieldStyle {
@@ -42,14 +46,17 @@ class SelectTrigger extends StatelessWidget {
     required this.style,
     required this.onPressed,
     required this.open,
+    this.semanticLabel,
     this.focusNode,
     this.empty = false,
     this.dimmed = false,
+    this.disabledOpacity,
     this.invalid = false,
     this.invalidColor,
     this.readOnly = false,
     this.readOnlyBackground,
     this.fills = true,
+    this.minWidth = 0,
     this.ringed = true,
     this.height,
     this.textStyle,
@@ -64,6 +71,9 @@ class SelectTrigger extends StatelessWidget {
   /// Opens and closes the list. Without it the field cannot be opened.
   final VoidCallback? onPressed;
   final bool open;
+
+  /// The name of the field, where no field around it has one.
+  final String? semanticLabel;
   final FocusNode? focusNode;
 
   /// Whether [child] is the placeholder.
@@ -71,6 +81,9 @@ class SelectTrigger extends StatelessWidget {
 
   /// Whether it is drawn as disabled.
   final bool dimmed;
+
+  /// How much shows of one that is [dimmed], over the theme's.
+  final double? disabledOpacity;
 
   /// Whether the choice is wrong. It is also while the field around it has an
   /// error.
@@ -87,6 +100,9 @@ class SelectTrigger extends StatelessWidget {
   /// Whether it takes all the width there is, or only what [child] needs.
   final bool fills;
 
+  /// The least width, where there is the room for it.
+  final double minWidth;
+
   /// Whether the focus may show; it does not after a press with the mouse.
   final bool ringed;
 
@@ -95,15 +111,18 @@ class SelectTrigger extends StatelessWidget {
   final TextStyle? textStyle;
 
   @override
-  Widget build(BuildContext context) => RefractionFieldControl(
-    invalid: invalid,
-    child: MergeSemantics(
+  Widget build(BuildContext context) => MergeSemantics(
+    child: RefractionFieldControl(
+      label: semanticLabel,
+      invalid: invalid,
       child: Semantics(
         button: true,
         enabled: onPressed != null,
         expanded: open,
         child: Opacity(
-          opacity: dimmed ? context.refractionTheme.disabledOpacity : 1,
+          opacity: dimmed
+              ? disabledOpacity ?? context.refractionTheme.disabledOpacity
+              : 1,
           child: Pressable(
             focusNode: focusNode,
             onPressed: onPressed,
@@ -149,6 +168,7 @@ class SelectTrigger extends StatelessWidget {
       duration: motionOf(context),
       curve: data.motionCurve,
       constraints: BoxConstraints(
+        minWidth: minWidth,
         minHeight: style?.height ?? height ?? data.controlHeightMd,
       ),
       padding:
@@ -161,7 +181,7 @@ class SelectTrigger extends StatelessWidget {
         color:
             (readOnly ? readOnlyBackground : null) ??
             style?.background ??
-            (dimmed || readOnly ? colors.muted : colors.background),
+            (readOnly ? colors.muted : colors.background),
         borderRadius: radius,
         border: Border.all(
           color:
@@ -171,9 +191,9 @@ class SelectTrigger extends StatelessWidget {
                         style?.borderColor ??
                         colors.foreground.withValues(alpha: 0.25)
                   : style?.borderColor ?? colors.input),
-          width: style?.borderWidth ?? data.borderWidth,
+          width: style?.borderWidth ?? data.lineWidth,
         ),
-        boxShadow: style?.shadow,
+        boxShadow: style?.shadow ?? fieldShadow(data, readOnly: readOnly),
       ),
       // Over the outline, so nothing moves.
       foregroundDecoration: focusRing(
@@ -198,6 +218,9 @@ class SelectTrigger extends StatelessWidget {
 
 const double _iconSize = 16;
 
+/// The least width of a list, which is otherwise as wide as its field.
+const double _listWidth = 160;
+
 /// The words of one choice in a list; those of a chosen one are heavier.
 class ChoiceLabel extends StatelessWidget {
   const ChoiceLabel(
@@ -205,6 +228,9 @@ class ChoiceLabel extends StatelessWidget {
     super.key,
     required this.chosen,
     this.oneLine = false,
+    this.active = false,
+    this.query = '',
+    this.leading,
   });
 
   final String text;
@@ -213,17 +239,45 @@ class ChoiceLabel extends StatelessWidget {
   /// Whether what is too long ends in "…", where all rows have one height.
   final bool oneLine;
 
+  /// Whether its row is the active one.
+  final bool active;
+
+  /// What was typed, to mark the letters that match it.
+  final String query;
+
+  /// Before the words, such as an icon. A screen reader does not hear of it.
+  final Widget? leading;
+
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    maxLines: oneLine ? 1 : null,
-    overflow: oneLine ? TextOverflow.ellipsis : null,
-    style: TextStyle(
+  Widget build(BuildContext context) {
+    final look = MenuLook.of(context);
+    final maxLines = oneLine ? 1 : null;
+    final overflow = oneLine ? TextOverflow.ellipsis : null;
+    final style = TextStyle(
       fontWeight: chosen
           ? FontWeight.w500
-          : MenuLook.of(context).itemTextStyle.fontWeight ?? FontWeight.normal,
-    ),
-  );
+          : look.itemTextStyle.fontWeight ?? FontWeight.normal,
+    );
+    final terms = RefractionHighlightText.splitQuery(query);
+    final words = terms.isEmpty
+        ? Text(text, maxLines: maxLines, overflow: overflow, style: style)
+        : RefractionHighlightText(
+            text,
+            terms: terms,
+            maxLines: maxLines,
+            overflow: overflow,
+            style: style,
+            markStyle: look.matchStyle(active: active),
+          );
+    if (leading == null) return words;
+    return Row(
+      spacing: look.itemGap,
+      children: [
+        ExcludeSemantics(child: leading),
+        Expanded(child: words),
+      ],
+    );
+  }
 }
 
 /// A row to choose, with a check at its end when it is chosen.
@@ -336,17 +390,20 @@ class SelectField extends StatefulWidget {
     required this.child,
     required this.choices,
     required this.style,
+    this.semanticLabel,
     this.empty = false,
     this.canOpen = true,
     this.dimmed = false,
+    this.disabledOpacity,
     this.invalid = false,
     this.invalidColor,
     this.readOnly = false,
     this.readOnlyBackground,
     this.focusNode,
     this.fills = true,
+    this.minWidth = 0,
     this.staysOpen = false,
-    this.listWidth = 160,
+    this.maxListHeight = 320,
     this.height,
     this.textStyle,
   });
@@ -354,14 +411,17 @@ class SelectField extends StatefulWidget {
   /// See [SelectTrigger].
   final Widget child;
   final SelectFieldStyle? style;
+  final String? semanticLabel;
   final bool empty;
   final bool dimmed;
+  final double? disabledOpacity;
   final bool invalid;
   final Color? invalidColor;
   final bool readOnly;
   final Color? readOnlyBackground;
   final FocusNode? focusNode;
   final bool fills;
+  final double minWidth;
   final double? height;
   final TextStyle? textStyle;
 
@@ -371,16 +431,14 @@ class SelectField extends StatefulWidget {
   /// Whether the list stays after a choice, to make another one.
   final bool staysOpen;
 
-  /// The least width of the list, which is otherwise as wide as the field.
-  final double listWidth;
+  /// The most the list is high, where the window has the room.
+  final double maxListHeight;
 
   @override
   State<SelectField> createState() => _SelectFieldState();
 }
 
 class _SelectFieldState extends State<SelectField> {
-  static const _maxListHeight = 320.0;
-
   final _list = OverlayPortalController();
   final _scroll = ScrollController();
   FocusNode? _ownField;
@@ -450,7 +508,7 @@ class _SelectFieldState extends State<SelectField> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_list.isShowing) return;
       _active < 0 ? _field.requestFocus() : _rows[_active].requestFocus();
-      _reveal(_active);
+      _reveal(_active, inMiddle: true);
     });
   }
 
@@ -468,7 +526,9 @@ class _SelectFieldState extends State<SelectField> {
 
   void _toggle() => _list.isShowing ? _closeAndReturn() : _open(byKey: false);
 
-  void _reveal(int index) {
+  /// Scrolls the list to a row, and no further than it has to. When the list
+  /// opens the row is [inMiddle], so that its neighbours on both sides show.
+  void _reveal(int index, {bool inMiddle = false}) {
     if (index < 0 || !_scroll.hasClients) return;
     final position = _scroll.position;
     // The ends, with the heading and the room there.
@@ -479,6 +539,10 @@ class _SelectFieldState extends State<SelectField> {
     // Only this list: the page around the field must not move.
     final row = _rows[index].context?.findRenderObject();
     if (row == null) return;
+    if (inMiddle) {
+      position.ensureVisible(row, alignment: 0.5);
+      return;
+    }
     for (final policy in [
       ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       ScrollPositionAlignmentPolicy.keepVisibleAtStart,
@@ -614,21 +678,24 @@ class _SelectFieldState extends State<SelectField> {
       onTapOutside: (_) => _closeAndReturn(),
       child: _ListAnchor(
         controller: _list,
-        minWidth: widget.listWidth,
-        maxHeight: _maxListHeight,
+        minWidth: _listWidth,
+        maxHeight: widget.maxListHeight,
         listBuilder: _buildList,
         child: SelectTrigger(
           style: widget.style,
+          semanticLabel: widget.semanticLabel,
           focusNode: _field,
           onPressed: _canOpen ? _toggle : null,
           open: _list.isShowing,
           empty: widget.empty,
           dimmed: widget.dimmed,
+          disabledOpacity: widget.disabledOpacity,
           invalid: widget.invalid,
           invalidColor: widget.invalidColor,
           readOnly: widget.readOnly,
           readOnlyBackground: widget.readOnlyBackground,
           fills: widget.fills,
+          minWidth: widget.minWidth,
           ringed: _keyed,
           height: widget.height,
           textStyle: widget.textStyle,
@@ -663,7 +730,7 @@ class _ListAnchor extends StatelessWidget {
   Widget build(BuildContext context) => OverlayPortal.overlayChildLayoutBuilder(
     controller: controller,
     overlayChildBuilder: (context, info) {
-      final media = MediaQuery.of(context);
+      final media = windowMediaOf(context);
       final anchor = MatrixUtils.transformRect(
         info.childPaintTransform,
         Offset.zero & info.childSize,

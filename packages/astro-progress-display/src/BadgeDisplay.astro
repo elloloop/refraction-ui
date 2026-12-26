@@ -12,20 +12,24 @@ import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   badges: BadgeData[]
+  /** The most that stand in a row; fewer do where a badge would get too narrow. Defaults to 4. */
+  columns?: 3 | 4 | 5
+  /** The word under a badge still to be earned. Defaults to `'Locked'`. */
+  lockedLabel?: string
 }
 
-const { badges, class: className, ...props } = Astro.props
-const api = createProgressDisplay({ stats: [], badges })
+const { badges, columns = 4, lockedLabel = 'Locked', class: className, ...props } = Astro.props
+const api = createProgressDisplay({ stats: [], badges, lockedLabel })
 ---
 
-<div class={cn(badgeGridVariants(), className)} {...{ role: 'list', ...props }}>
+<div class={cn(badgeGridVariants({ columns: `${columns}` }), className)} {...{ role: 'list', ...props }}>
   {(api.badges || []).map((badge) => {
     const state = badge.isUnlocked ? 'unlocked' : 'locked'
     return (
       <div class={badgeItemVariants({ state })} role="listitem" {...api.getBadgeAriaProps(badge)}>
         <span class={badgeIconVariants({ state })} aria-hidden="true">{badge.icon}</span>
         <span class={badgeNameClass}>{badge.name}</span>
-        {!badge.isUnlocked && <span class={badgeStatusClass}>Locked</span>}
+        {!badge.isUnlocked && <span class={badgeStatusClass}>{lockedLabel}</span>}
       </div>
     )
   })}

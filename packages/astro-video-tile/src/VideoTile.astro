@@ -18,6 +18,7 @@ import {
   videoTileInitialsSvg,
   videoTileTopStartClass,
   videoTileTopEndClass,
+  videoTileMenuClass,
   videoTileBadgeVariants,
   videoTileReactionBadgeClass,
   videoTileIcons,
@@ -35,7 +36,7 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   speaking?: boolean
   /** Whether the tile is pinned: a primary edge and a pin badge. */
   pinned?: boolean
-  /** Whether the participant has raised their hand: a hand badge at the top-left. */
+  /** Whether the participant has raised their hand: a hand badge at the top start corner. */
   handRaised?: boolean
   /** Whether the tile carries a shared screen: a "Presenting" qualifier and letterboxed media. */
   screenShare?: boolean
@@ -157,11 +158,15 @@ const attributes = { 'aria-label': label, ...ariaProps, ...dataAttributes, ...re
           </svg>
         </span>
       )}
-      {hasMenu && <slot name="menu" />}
+      {hasMenu && (
+        <div class={videoTileMenuClass}>
+          <slot name="menu" />
+        </div>
+      )}
     </div>
   )}
 
-  <!-- Name chip (bottom-left) -->
+  <!-- Name chip (bottom start) -->
   <div class={videoTileNameChipClass}>
     {speaking && (
       <span class={videoTileSpeakingIconClass} role="img" aria-label={labels.speaking}>

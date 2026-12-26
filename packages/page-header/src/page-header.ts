@@ -1,5 +1,5 @@
 /** Heading element used for the page title. */
-export type PageHeaderTitleLevel = 'h1' | 'h2' | 'h3'
+export type PageHeaderTitleLevel = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
 
 export interface PageHeaderProps {
   /** Whether an actions slot will be rendered. */

@@ -19,6 +19,14 @@ Future<void> _pump(
   ),
 );
 
+/// The sizes that are not a square for one icon.
+const _withWords = [
+  RefractionButtonSize.xs,
+  RefractionButtonSize.sm,
+  RefractionButtonSize.defaultSize,
+  RefractionButtonSize.lg,
+];
+
 BoxDecoration _box(WidgetTester tester) =>
     tester
             .widget<Container>(
@@ -36,14 +44,13 @@ void main() {
     () => Wrap(
       children: [
         for (final variant in RefractionButtonVariant.values)
-          for (final size in RefractionButtonSize.values)
-            if (size != RefractionButtonSize.icon)
-              RefractionButton(
-                variant: variant,
-                size: size,
-                onPressed: () {},
-                child: Text(variant.name),
-              ),
+          for (final size in _withWords)
+            RefractionButton(
+              variant: variant,
+              size: size,
+              onPressed: () {},
+              child: Text(variant.name),
+            ),
       ],
     ),
   );
@@ -187,6 +194,7 @@ void main() {
   testWidgets('sizes follow the control heights of the theme', (tester) async {
     final data = RefractionThemeData.light();
     for (final (size, height) in [
+      (RefractionButtonSize.xs, data.controlHeightSm - 4),
       (RefractionButtonSize.sm, data.controlHeightSm),
       (RefractionButtonSize.defaultSize, data.controlHeightMd),
       (RefractionButtonSize.lg, data.controlHeightLg),
@@ -198,6 +206,189 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(RefractionButton)).height, height);
     }
+  });
+
+  testWidgets('an icon size is a square', (tester) async {
+    final data = RefractionThemeData.light();
+    for (final (size, side) in [
+      (RefractionButtonSize.iconXs, data.controlHeightSm - 4),
+      (RefractionButtonSize.iconSm, data.controlHeightSm),
+      (RefractionButtonSize.icon, data.controlHeightMd),
+    ]) {
+      await _pump(
+        tester,
+        RefractionButton(
+          size: size,
+          onPressed: () {},
+          semanticLabel: 'Close',
+          child: const Icon(Icons.close),
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(RefractionButton)),
+        Size.square(side),
+        reason: size.name,
+      );
+      expect(tester.getSize(find.byType(Icon)), const Size.square(16));
+    }
+  });
+
+  testWidgets('one with an outline has the fill of an input', (tester) async {
+    final data = RefractionThemeData.dark();
+    await _pump(
+      tester,
+      RefractionButton(
+        variant: RefractionButtonVariant.outline,
+        onPressed: () {},
+        child: const Text('Cancel'),
+      ),
+      data,
+    );
+    expect(_box(tester).color, data.colors.background);
+  });
+
+  testWidgets('the focus ring stands off the edge and moves nothing', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      RefractionButton(onPressed: () {}, child: const Text('Go')),
+    );
+    final size = tester.getSize(find.byType(RefractionButton));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final ring = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(RefractionButton),
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .where((box) => box.position == DecorationPosition.foreground)
+        .map((box) => (box.decoration as BoxDecoration).border)
+        .whereType<Border>()
+        .single
+        .top;
+    expect(ring.color, RefractionThemeData.light().colors.ring);
+    expect(ring.width, 2);
+    // Its inner edge is 2 off the button.
+    expect(ring.strokeOutset - ring.width, 2);
+    expect(tester.getSize(find.byType(RefractionButton)), size);
+  });
+
+  testWidgets('a finger may miss one that has a touch target', (tester) async {
+    var presses = 0;
+    Widget close({required bool touchTarget}) => SizedBox(
+      width: 100,
+      height: 100,
+      child: Center(
+        child: RefractionButton(
+          size: RefractionButtonSize.iconXs,
+          touchTarget: touchTarget,
+          semanticLabel: 'Close',
+          onPressed: () => presses++,
+          child: const Icon(Icons.close),
+        ),
+      ),
+    );
+    for (final (touchTarget, expected) in [(false, 0), (true, 1)]) {
+      await _pump(tester, close(touchTarget: touchTarget));
+      final button = find.byType(RefractionButton);
+      expect(tester.getSize(button), const Size.square(28));
+      await tester.tapAt(tester.getCenter(button) + const Offset(0, 20));
+      expect(presses, expected, reason: '$touchTarget');
+    }
+  });
+
+  group('its shortcut', () {
+    Future<void> altN(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    }
+
+    testWidgets('presses it, unless it is disabled or loading', (tester) async {
+      var presses = 0;
+      Widget add({bool enabled = true, bool isLoading = false}) =>
+          RefractionButton(
+            onPressed: enabled ? () => presses++ : null,
+            isLoading: isLoading,
+            shortcut: 'Alt+N',
+            child: const Text('New'),
+          );
+      await _pump(tester, add());
+      await altN(tester);
+      expect(presses, 1);
+
+      await _pump(tester, add(enabled: false));
+      await altN(tester);
+      await _pump(tester, add(isLoading: true));
+      await altN(tester);
+      expect(presses, 1);
+    });
+
+    testWidgets('is shown while Alt is held down', (tester) async {
+      await _pump(
+        tester,
+        RefractionShortcutProvider(
+          child: RefractionButton(
+            onPressed: () {},
+            shortcut: 'Alt+N',
+            child: const Text('New document'),
+          ),
+        ),
+      );
+      final size = tester.getSize(find.byType(RefractionButton));
+      expect(find.byType(RefractionShortcutBadge), findsNothing);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(RefractionShortcutBadge), findsOneWidget);
+      expect(tester.getSize(find.byType(RefractionButton)), size);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(RefractionShortcutBadge), findsNothing);
+    });
+
+    testWidgets('is said by a screen reader while it does something', (
+      tester,
+    ) async {
+      Future<void> says(String hint, {bool enabled = true}) async {
+        await _pump(
+          tester,
+          RefractionButton(
+            onPressed: enabled ? () {} : null,
+            shortcut: 'Alt+N',
+            child: const Text('New'),
+          ),
+        );
+        expect(
+          tester.getSemantics(find.text('New')),
+          isSemantics(label: 'New', hint: hint),
+        );
+      }
+
+      await says('Alt N');
+      await says('', enabled: false);
+    });
+
+    testWidgets('can be a common action, listed with its words', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        RefractionButton(
+          onPressed: () {},
+          action: RefractionShortcutAction.save,
+          child: const Text('Save'),
+        ),
+      );
+      expect(
+        RefractionShortcutRegistry.instance.shortcuts.map(
+          (shortcut) => shortcut.description,
+        ),
+        contains(RefractionShortcutAction.save.description),
+      );
+    });
   });
   group('while it is loading', () {
     final button = find.byType(RefractionButton);
@@ -237,21 +428,76 @@ void main() {
 
     testWidgets('an icon shows no words, but has them', (tester) async {
       final handle = tester.ensureSemantics();
+      for (final size in RefractionButtonSize.values) {
+        if (_withWords.contains(size)) continue;
+        await _pump(
+          tester,
+          RefractionButton(
+            onPressed: () {},
+            size: size,
+            semanticLabel: 'Send',
+            isLoading: true,
+            loadingLabel: 'Sending…',
+            child: const Icon(Icons.send),
+          ),
+        );
+        expect(find.text('Sending…'), findsNothing);
+        expect(tester.getSemantics(button), isSemantics(label: 'Sending…'));
+        expect(tester.takeException(), isNull);
+      }
+      handle.dispose();
+    });
+
+    testWidgets('it is as dim as a disabled one, as its style says', (
+      tester,
+    ) async {
+      final fill = RefractionThemeData.light().colors.primary;
+      for (final (style, opacity) in [
+        (null, 0.5),
+        (const RefractionButtonStyle(disabledOpacity: 0.8), 0.8),
+      ]) {
+        for (final isLoading in [true, false]) {
+          await _pump(
+            tester,
+            RefractionButton(
+              key: UniqueKey(),
+              onPressed: isLoading ? () {} : null,
+              isLoading: isLoading,
+              style: style,
+              child: const Text('Save'),
+            ),
+          );
+          expect(_box(tester).color!.a, closeTo(fill.a * opacity, 0.01));
+        }
+      }
+    });
+
+    testWidgets('its style sets the spinner and the room beside it', (
+      tester,
+    ) async {
       await _pump(
         tester,
         RefractionButton(
           onPressed: () {},
-          size: RefractionButtonSize.icon,
-          semanticLabel: 'Send',
           isLoading: true,
-          loadingLabel: 'Sending…',
-          child: const Icon(Icons.send),
+          loadingLabel: 'Saving…',
+          style: const RefractionButtonStyle(iconSize: 20, gap: 11),
+          child: const Text('Save'),
         ),
       );
-      expect(find.text('Sending…'), findsNothing);
-      expect(tester.getSemantics(button), isSemantics(label: 'Sending…'));
-      expect(tester.takeException(), isNull);
-      handle.dispose();
+      final spinner = tester.getRect(find.byType(CircularProgressIndicator));
+      final ring = tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(CircularProgressIndicator),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is SizedBox && widget.width == 20,
+              ),
+            )
+            .first,
+      );
+      expect(ring.contains(spinner.center), isTrue);
+      expect(tester.getRect(find.text('Saving…')).left - ring.right, 11);
     });
 
     testWidgets('it keeps the focus and answers no press', (tester) async {

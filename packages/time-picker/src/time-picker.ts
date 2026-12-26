@@ -401,6 +401,9 @@ export interface TimePickerKeyState {
   open: boolean
   /** Whether Alt/Option is held (Alt+↓ opens, Alt+↑ closes — ARIA combobox). */
   altKey?: boolean
+  shiftKey?: boolean
+  ctrlKey?: boolean
+  metaKey?: boolean
 }
 
 /**
@@ -409,13 +412,15 @@ export interface TimePickerKeyState {
  * - List closed: ↑ steps later, ↓ steps earlier, Alt+↓ opens the list.
  * - List open: ↑/↓ move the active suggestion, Alt+↑ closes.
  * - Enter commits; Escape reverts the text and closes.
+ * - Shift, Control or Command with an arrow moves or selects in the text.
  *
  * Returns `null` for keys the picker leaves to the text field.
  */
 export function getTimePickerKeyAction(
   key: string,
-  { open, altKey = false }: TimePickerKeyState,
+  { open, altKey = false, shiftKey = false, ctrlKey = false, metaKey = false }: TimePickerKeyState,
 ): TimePickerKeyAction | null {
+  if (key.startsWith('Arrow') && (shiftKey || ctrlKey || metaKey)) return null
   switch (key) {
     case 'Enter':
       return 'commit'

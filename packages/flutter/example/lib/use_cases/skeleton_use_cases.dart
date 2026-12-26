@@ -29,3 +29,19 @@ Widget shapeSkeletons(BuildContext context) {
 Widget textBlockSkeleton(BuildContext context) {
   return const SizedBox(width: 360, child: RefractionSkeletonText(lines: 4));
 }
+
+@widgetbook.UseCase(name: 'Blocks', type: RefractionSkeleton)
+Widget blockSkeletons(BuildContext context) => const Center(
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 16,
+    children: [
+      RefractionSkeleton(width: 112, height: 64),
+      RefractionSkeleton(
+        shape: SkeletonShape.rectangular,
+        width: 112,
+        height: 64,
+      ),
+    ],
+  ),
+);

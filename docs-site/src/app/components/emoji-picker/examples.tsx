@@ -77,7 +77,7 @@ function ArtworkExample() {
     <div className={`${FRAME} grid justify-items-center gap-6 sm:grid-cols-2`}>
       {pickers.map(({ name, props }) => (
         <figure key={name} className={`${PICKER} space-y-3`}>
-          <EmojiPicker className="h-72 w-full" stickerSets={[]} {...props} />
+          <EmojiPicker className="h-72 w-full" {...props} />
           <figcaption className="text-center text-sm text-muted-foreground">{name}</figcaption>
         </figure>
       ))}

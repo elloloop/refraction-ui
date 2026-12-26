@@ -379,6 +379,38 @@ describe('VideoStage scroll control', () => {
     }
   })
 
+  it('goes on by whole tiles, so that nobody is passed over', () => {
+    stubOverflow()
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 250, 140))
+    render(<VideoStage participants={many} />)
+    click(byLabel('More participants'))
+    // Two of the tiles are whole in the 600 px that show.
+    expect(regionOf('grid')!.scrollLeft).toBe(500)
+  })
+
+  it('turns the pages the other way in a right-to-left stage', () => {
+    stubOverflow()
+    render(<VideoStage participants={many} />)
+    const grid = regionOf('grid')!
+    grid.style.direction = 'rtl'
+    // jsdom has no scrollBy, so the position is set; it counts down from zero.
+    click(byLabel('More participants'))
+    expect(grid.scrollLeft).toBe(-600)
+    act(() => {
+      grid.dispatchEvent(new Event('scroll'))
+    })
+    expect(byLabel('Previous participants')!.disabled).toBe(false)
+    expect(byLabel('More participants')!.disabled).toBe(true)
+    const thumb = container.querySelector<HTMLElement>('[data-video-stage-scroller] [aria-hidden="true"] > div')!
+    expect(thumb.getAttribute('style')).toContain('inset-inline-start: 50%')
+  })
+
+  it('leaves a rail below the stage no more than a third of a short one', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 500, 210))
+    render(<VideoStage participants={PEOPLE} layout="spotlight" />)
+    expect(regionOf('rail')!.style.maxHeight).toBe('70px')
+  })
+
   it('falls back to setting the scroll position without scrollBy', () => {
     stubOverflow()
     render(<VideoStage participants={many} />)

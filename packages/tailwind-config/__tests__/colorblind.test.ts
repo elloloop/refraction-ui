@@ -172,8 +172,15 @@ describe('how far apart two colors look', () => {
   })
 })
 
-it.each(palettes)('chart colors of $name begin with the primary color', ({ vars }) => {
-  expect(vars['--chart-1']).toBe(vars['--primary'])
+it.each(palettes)('chart colors of $name begin with the primary color, or with a darker step of it', ({ vars }) => {
+  const [primary, first] = [vars['--primary'], vars['--chart-1']]
+  if (contrast(primary, vars['--card']) >= LEAST_CONTRAST) {
+    expect(first).toBe(primary)
+  } else {
+    // Too faint for a line on the card.
+    expect(Math.abs(parseHSL(first).h - parseHSL(primary).h)).toBeLessThan(1)
+    expect(parseHSL(first).l).toBeLessThan(parseHSL(primary).l)
+  }
 })
 
 describe.each([...palettes, ...examples])('chart colors of $name', ({ name, vars }) => {
@@ -214,7 +221,10 @@ describe('chart colors, where a theme is written out again', () => {
 
   it.each(palettes)('has the colors of $name in Flutter too', ({ vars }) => {
     const dart = read('packages/flutter/lib/src/theme/chart_ramps.dart')
-    const [, ramp] = dart.match(new RegExp(`\\('${vars['--primary']}'\\),\\s*\\[([^\\]]*)\\]`)) ?? []
+    // Black and white have those of the default theme there.
+    const { light, dark } = THEMES.refraction.colors
+    const primary = { '0 0% 0%': light['--primary'], '0 0% 100%': dark['--primary'] }[vars['--primary']] ?? vars['--primary']
+    const [, ramp] = dart.match(new RegExp(`\\('${primary}'\\),\\s*\\[([^\\]]*)\\]`)) ?? []
     expect([...(ramp ?? '').matchAll(/'([^']+)'/g)].map(([, value]) => value)).toEqual(
       CHART_KEYS.slice(1).map((key) => vars[key]),
     )

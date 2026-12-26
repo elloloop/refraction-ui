@@ -1221,6 +1221,106 @@ void main() {
     }
   });
 
+  testWidgets('has the name it is given', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionInstallPrompt(
+          delay: Duration.zero,
+          message: 'Read offline',
+          semanticLabel: 'Get the app',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.byType(RefractionInstallPrompt)),
+      matchesSemantics(label: 'Get the app\nRead offline'),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('comes in for as long as its style says', (tester) async {
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionInstallPrompt(
+          delay: Duration.zero,
+          style: RefractionInstallPromptStyle(
+            duration: Duration(milliseconds: 600),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1));
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find
+              .ancestor(
+                of: find.text('Install'),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
+        )
+        .opacity
+        .value;
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(opacity(), lessThan(1));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(opacity(), 1);
+  });
+
+  testWidgets('keeps the larger of its padding and the room for a home bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      buildApp(
+        const Align(
+          alignment: Alignment.bottomCenter,
+          child: RefractionInstallPrompt(delay: Duration.zero, message: 'Go'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final button = tester.getRect(
+      find.widgetWithText(RefractionButton, 'Install'),
+    );
+    expect(button.bottom, 800 - 34);
+    expect(button.right, 400 - 16);
+  });
+
+  testWidgets('puts its buttons below the message for large text on a phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final (scale, below) in [(1.0, false), (2.0, true)]) {
+      await tester.pumpWidget(
+        MediaQuery.withClampedTextScaling(
+          minScaleFactor: scale,
+          maxScaleFactor: scale,
+          child: buildApp(
+            const RefractionInstallPrompt(
+              delay: Duration.zero,
+              message: 'Read offline',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getTopLeft(find.widgetWithText(RefractionButton, 'Install')).dy >
+            tester.getBottomLeft(find.text('Read offline')).dy,
+        below,
+      );
+    }
+  });
+
   expectReadableInEveryTheme(
     'the banner',
     () => const RefractionInstallPrompt(delay: Duration.zero),

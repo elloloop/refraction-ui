@@ -20,6 +20,7 @@ import {
   composerMenuMessageVariants,
   composerNoticeVariants,
   composerPrimaryActionVariants,
+  composerStopActionClass,
   composerSurfaceVariants,
   composerTextButtonClass,
   composerTokenMarkClass,
@@ -152,6 +153,8 @@ export interface RefractionComposerProps
   /** Busy/streaming: swaps the default send button for a stop button. */
   busy?: boolean
   onStop?: () => void
+  /** Called by the Retry button of the error banner. Without it the banner has no button. */
+  onRetry?: () => void
   /**
    * Resting fill of the composer surface. `outlined` (default) is a
    * transparent-on-page card; `filled` uses a calm muted fill distinct from the
@@ -416,6 +419,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       readOnly = false,
       busy = false,
       onStop,
+      onRetry,
       surface = 'outlined',
       emojiArtwork = false,
       twemojiBaseUrl,
@@ -998,7 +1002,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
         key="stop"
         type="button"
         aria-label={strings.stopLabel}
-        className={composerPrimaryActionVariants({ enabled: 'true' })}
+        className={composerStopActionClass}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => onStopRef.current?.()}
       >
@@ -1122,6 +1126,11 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
           {state.error !== null && (
             <div role="alert" id={`${idBase}-error`} className={composerBannerVariants({ tone: 'error' })}>
               <span className="min-w-0 flex-1">{state.error}</span>
+              {onRetry && (
+                <button type="button" className={cn(composerTextButtonClass, '-me-2 -my-0.5')} onClick={() => onRetry()}>
+                  {strings.retryLabel}
+                </button>
+              )}
             </div>
           )}
 

@@ -12,7 +12,7 @@ const segmentedControlProps = [
   {
     name: 'defaultValue',
     type: 'string',
-    description: 'Initial selected value for uncontrolled usage.',
+    description: 'Initial selected value for uncontrolled usage. Without it no segment is chosen at first.',
   },
   {
     name: 'onValueChange',
@@ -24,6 +24,11 @@ const segmentedControlProps = [
     type: "'sm' | 'md'",
     default: "'md'",
     description: 'Visual size of the control.',
+  },
+  {
+    name: 'aria-label',
+    type: 'string',
+    description: 'What the control chooses, for a screen reader. In a Field it has the label of that.',
   },
   {
     name: 'className',
@@ -43,6 +48,12 @@ const itemProps = [
     name: 'children',
     type: 'ReactNode',
     description: 'Item content. May include a leading icon before the label.',
+  },
+  {
+    name: 'disabled',
+    type: 'boolean',
+    default: 'false',
+    description: 'Whether the item takes no press and looks faded. The keys pass it.',
   },
   {
     name: 'className',
@@ -116,7 +127,7 @@ export default function SegmentedControlPage() {
         <p className="text-sm text-muted-foreground">
           Controlled selection via <code className="text-xs bg-muted px-1 rounded">value</code> and{' '}
           <code className="text-xs bg-muted px-1 rounded">onValueChange</code>. Arrow keys move
-          between options; Home/End jump to the first/last.
+          between options; Home/End jump to the first/last. Where the segments do not fit, the control scrolls.
         </p>
         <SegmentedControlExamples section="basic" />
       </section>
@@ -162,7 +173,8 @@ export default function SegmentedControlPage() {
           With icons
         </h2>
         <p className="text-sm text-muted-foreground">
-          Place a leading icon before the label as part of the item children.
+          Place a leading icon before the label as part of the item children. One without a{' '}
+          <code className="text-xs bg-muted px-1 rounded">width</code> of its own is 1rem, or 0.875rem in the small size.
         </p>
         <SegmentedControlExamples section="icons" />
       </section>

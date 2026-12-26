@@ -1,6 +1,10 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import '../internal/focus_ring.dart' show motionOf;
+
+import '../internal/initials.dart';
+import '../internal/ping.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -8,9 +12,23 @@ import 'avatar.dart';
 import 'button.dart';
 import 'icon_button.dart';
 
-enum RefractionVoicePillSpeaker { ai, user, custom }
+/// Who a [RefractionVoicePill] stands for. It picks the initials and the color
+/// of the avatar.
+enum RefractionVoicePillSpeaker {
+  /// The assistant.
+  ai,
 
+  /// The person who uses the app.
+  user,
+
+  /// Somebody else, called [RefractionVoicePill.customSpeakerLabel].
+  custom,
+}
+
+/// Where a [RefractionVoicePill] floats. The start and the end of the top and
+/// the bottom follow the reading direction; the sides are left and right.
 enum RefractionVoicePillPosition {
+  /// Where it is put.
   inline,
   topStart,
   topCenter,
@@ -85,8 +103,12 @@ class RefractionVoicePillStyle
   /// [subForeground].
   final TextStyle? subStyle;
 
-  /// The control that turns the sound off.
+  /// The control that turns the sound off. Its pressed colors are for while the
+  /// sound is off.
   final RefractionIconButtonStyle? muteButton;
+
+  /// The length of one pulse. Defaults to 1.4 seconds.
+  final Duration? pulseDuration;
 
   /// Creates a style. Everything is optional.
   const RefractionVoicePillStyle({
@@ -109,6 +131,7 @@ class RefractionVoicePillStyle
     this.labelStyle,
     this.subStyle,
     this.muteButton,
+    this.pulseDuration,
   });
 
   @override
@@ -135,6 +158,7 @@ class RefractionVoicePillStyle
       labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
       subStyle: other.subStyle?.merge(subStyle) ?? subStyle,
       muteButton: muteButton?.merge(other.muteButton) ?? other.muteButton,
+      pulseDuration: pulseDuration ?? other.pulseDuration,
     );
   }
 }
@@ -144,21 +168,56 @@ class RefractionVoicePillStyle
 /// The avatar has the size, corners and text of the theme's
 /// [RefractionAvatarStyle], and the control that turns the sound off is a
 /// [RefractionIconButton].
+///
+/// It is a live region: a screen reader says who speaks, [label], [sub] and
+/// whether the pill is [muted] when one of them changes, and never the loudness.
+///
+/// ```dart
+/// RefractionVoicePill(
+///   label: 'Alex',
+///   sub: 'Listening',
+///   intensity: level,
+///   muted: muted,
+///   onToggleMute: () => setState(() => muted = !muted),
+/// )
+/// ```
 class RefractionVoicePill extends StatefulWidget {
+  /// Who the pill stands for.
   final RefractionVoicePillSpeaker speaker;
+
+  /// The name of a [RefractionVoicePillSpeaker.custom] speaker. It gives the
+  /// initials and is read out before [label].
   final String? customSpeakerLabel;
+
+  /// The name on the pill, or what goes on.
   final String label;
+
+  /// A second line, such as what the speaker is doing.
   final String? sub;
+
+  /// How loud the voice is, from 0 to 1. The rings around the avatar grow with
+  /// it; at 0 there are none.
   final double intensity;
+
+  /// Whether the sound is off. It greys the avatar, stops the rings and turns
+  /// the control on.
   final bool muted;
+
+  /// Shows the control that turns the sound off, and is called when it is
+  /// pressed. Change [muted] here.
   final VoidCallback? onToggleMute;
+
+  /// Where the pill floats. Defaults to the bottom, in the middle.
   final RefractionVoicePillPosition position;
+
+  /// A picture or an icon in place of the initials.
   final Widget? avatar;
 
   /// The look of this one pill. What it leaves out comes from the
   /// [RefractionVoicePillStyle] of the theme, and then from its tokens.
   final RefractionVoicePillStyle? style;
 
+  /// Creates a pill.
   const RefractionVoicePill({
     super.key,
     this.speaker = RefractionVoicePillSpeaker.ai,
@@ -181,6 +240,10 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
     with SingleTickerProviderStateMixin {
   /// The room the control takes, for a finger to hit it.
   static const _tapTarget = 44.0;
+
+  /// The length of one pulse, the same at every intensity: with a new length a
+  /// ring would jump at every change of a live voice.
+  static const _pulseDuration = Duration(milliseconds: 1400);
 
   late AnimationController _pulseController;
 
@@ -205,7 +268,12 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
   bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
   void _updatePulse() {
-    final duration = Duration(milliseconds: _pulseDurationMs);
+    final duration =
+        RefractionComponentStyle.resolve(
+          context,
+          widget.style,
+        )?.pulseDuration ??
+        _pulseDuration;
     if (_visualIntensity == 0 || _still) {
       _pulseController.reset();
     } else if (!_pulseController.isAnimating ||
@@ -234,7 +302,7 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
   String get _speakerKey {
     final raw = _speakerLabel
         .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true), '-')
         .replaceAll(RegExp(r'^-+|-+$'), '');
     return raw.isNotEmpty ? raw : 'ai';
   }
@@ -243,15 +311,16 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
     if (_speakerKey == 'ai') return 'AI';
     if (_speakerKey == 'user') return 'U';
 
-    final parts = _speakerLabel.split(RegExp(r'[\s_-]+'));
-    final initials = parts
-        .where((p) => p.isNotEmpty)
-        .map((p) => p[0])
-        .join('')
-        .substring(0, math.min(2, parts.length))
-        .toUpperCase();
-    return initials.isNotEmpty ? initials : 'V';
+    // A key such as `guest_host` has two words too.
+    return initialsOf(_speakerLabel.replaceAll(RegExp('[_-]+'), ' '));
   }
+
+  /// What a screen reader says.
+  String get _description => [
+    '$_speakerLabel: ${widget.label}',
+    ?widget.sub,
+    if (widget.muted) 'muted',
+  ].join(', ');
 
   double get _clampedIntensity => widget.intensity.clamp(0.0, 1.0);
   double get _visualIntensity => widget.muted ? 0.0 : _clampedIntensity;
@@ -259,8 +328,6 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
   double get _ringOpacity =>
       _visualIntensity == 0.0 ? 0.0 : 0.12 + _visualIntensity * 0.42;
   double get _ringScale => 1.0 + _visualIntensity * 0.35;
-  int get _pulseDurationMs =>
-      _visualIntensity == 0.0 ? 1800 : (1700 - _visualIntensity * 700).round();
 
   /// The accent and the initials on it.
   (Color, Color) _accent(
@@ -298,7 +365,9 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
       animation: _pulseController,
       builder: (context, child) {
         final still = _still;
-        final phase = still ? 0.0 : (_pulseController.value + phaseOffset) % 1;
+        final phase = still
+            ? 0.0
+            : pingCurve.transform((_pulseController.value + phaseOffset) % 1);
         final start = still ? 1.0 : 0.7;
 
         return Transform.scale(
@@ -366,7 +435,7 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
   ) {
     final colors = theme.colors;
     final typography = theme.resolvedTypography;
-    final borderWidth = style?.borderWidth ?? theme.borderWidth;
+    final borderWidth = style?.borderWidth ?? theme.lineWidth;
     final gap = style?.gap ?? theme.spacingMd;
     final canMute = widget.onToggleMute != null;
     // The row is as high as the control's room: a little higher than an
@@ -374,103 +443,121 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
     final edge =
         theme.spacingSm - (_tapTarget - RefractionAvatar.defaultSize) / 2;
 
-    // Round, like the end of the pill it sits in.
+    // Round, like the end of the pill it sits in. While the sound is off it
+    // looks the same under the pointer.
+    final own = style?.muteButton;
+    final muted = widget.muted;
+    final pressedBackground = own?.pressedBackground ?? colors.muted;
+    final pressedForeground = own?.pressedForeground ?? colors.foreground;
     final button = RefractionIconButtonStyle(
+      pressedBackground: pressedBackground,
+      pressedForeground: pressedForeground,
+      pressedBorderColor: Colors.transparent,
       button: RefractionButtonStyle(
         foreground: colors.mutedForeground,
-        hoverForeground: colors.accentForeground,
+        hoverBackground: muted ? pressedBackground : null,
+        hoverForeground: muted ? pressedForeground : colors.accentForeground,
         borderRadius: BorderRadius.circular(theme.radiusPill),
       ),
     );
 
-    return Container(
-      constraints: BoxConstraints(
-        maxWidth: math.min(
-          math.max(0, MediaQuery.sizeOf(context).width - 32),
-          style?.maxWidth ?? 352,
-        ),
-      ),
-      padding:
-          style?.padding ??
-          EdgeInsetsDirectional.fromSTEB(
-            theme.spacingSm,
-            edge,
-            canMute ? edge : theme.spacingLg,
-            edge,
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      liveRegion: true,
+      label: _description,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: math.min(
+            math.max(0, MediaQuery.sizeOf(context).width - 32),
+            style?.maxWidth ?? 352,
           ),
-      decoration: BoxDecoration(
-        color: style?.background ?? colors.background,
-        borderRadius:
-            style?.borderRadius ?? BorderRadius.circular(theme.radiusPill),
-        border: borderWidth > 0
-            ? Border.all(
-                color: style?.borderColor ?? colors.border,
-                width: borderWidth,
-              )
-            : null,
-        boxShadow: style?.shadow ?? theme.elevationLg,
-      ),
-      child: ConstrainedBox(
-        // As high with the control as without it.
-        constraints: const BoxConstraints(minHeight: _tapTarget),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildAvatar(theme, style),
-            SizedBox(width: gap),
-            Flexible(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AnimatedOpacity(
-                    duration: motionOf(context),
-                    opacity: widget.muted ? 0.8 : 1.0,
-                    child: Text(
-                      widget.label,
-                      style: typography.body
-                          .copyWith(fontWeight: FontWeight.w500, height: 1.25)
-                          .merge(style?.labelStyle)
-                          .copyWith(
-                            color: style?.foreground ?? colors.foreground,
-                          ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (widget.sub != null)
-                    Text(
-                      widget.sub!,
-                      style: typography.caption
-                          .merge(style?.subStyle)
-                          .copyWith(
-                            color:
-                                style?.subForeground ?? colors.mutedForeground,
-                          ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                ],
-              ),
+        ),
+        padding:
+            style?.padding ??
+            EdgeInsetsDirectional.fromSTEB(
+              theme.spacingSm,
+              edge,
+              canMute ? edge : theme.spacingLg,
+              edge,
             ),
-            if (canMute)
-              Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: math.max(
-                    0,
-                    gap - (_tapTarget - theme.controlHeightSm) / 2,
+        decoration: BoxDecoration(
+          color: style?.background ?? colors.background,
+          borderRadius:
+              style?.borderRadius ?? BorderRadius.circular(theme.radiusPill),
+          border: borderWidth > 0
+              ? Border.all(
+                  color: style?.borderColor ?? colors.border,
+                  width: borderWidth,
+                )
+              : null,
+          boxShadow: style?.shadow ?? theme.elevationLg,
+        ),
+        child: ConstrainedBox(
+          // As high with the control as without it.
+          constraints: const BoxConstraints(minHeight: _tapTarget),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // The pill says it all.
+              ExcludeSemantics(child: _buildAvatar(theme, style)),
+              SizedBox(width: gap),
+              Flexible(
+                child: ExcludeSemantics(
+                  child: Column(
+                    spacing: 2,
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.label,
+                        style: typography.body
+                            .copyWith(fontWeight: FontWeight.w500, height: 1.25)
+                            .merge(style?.labelStyle)
+                            .copyWith(
+                              color: style?.foreground ?? colors.foreground,
+                            ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (widget.sub != null)
+                        Text(
+                          widget.sub!,
+                          style: typography.caption
+                              .copyWith(height: 1.25)
+                              .merge(style?.subStyle)
+                              .copyWith(
+                                color:
+                                    style?.subForeground ??
+                                    colors.mutedForeground,
+                              ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
                   ),
                 ),
-                child: RefractionIconButton(
-                  icon: Icon(widget.muted ? Icons.volume_off : Icons.volume_up),
-                  label: widget.muted ? 'Unmute voice' : 'Mute voice',
-                  size: RefractionIconButtonSize.sm,
-                  minTapTarget: _tapTarget,
-                  onPressed: widget.onToggleMute,
-                  style: style?.muteButton?.merge(button) ?? button,
-                ),
               ),
-          ],
+              if (canMute)
+                Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: math.max(
+                      0,
+                      gap - (_tapTarget - theme.controlHeightSm) / 2,
+                    ),
+                  ),
+                  child: RefractionIconButton(
+                    icon: Icon(muted ? Icons.volume_off : Icons.volume_up),
+                    label: 'Mute voice',
+                    pressed: muted,
+                    size: RefractionIconButtonSize.sm,
+                    minTapTarget: _tapTarget,
+                    onPressed: widget.onToggleMute,
+                    style: own?.merge(button) ?? button,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -481,25 +568,25 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
       return child;
     }
 
-    Alignment alignment;
+    AlignmentGeometry alignment;
     switch (widget.position) {
       case RefractionVoicePillPosition.topStart:
-        alignment = Alignment.topLeft;
+        alignment = AlignmentDirectional.topStart;
         break;
       case RefractionVoicePillPosition.topCenter:
         alignment = Alignment.topCenter;
         break;
       case RefractionVoicePillPosition.topEnd:
-        alignment = Alignment.topRight;
+        alignment = AlignmentDirectional.topEnd;
         break;
       case RefractionVoicePillPosition.bottomStart:
-        alignment = Alignment.bottomLeft;
+        alignment = AlignmentDirectional.bottomStart;
         break;
       case RefractionVoicePillPosition.bottomCenter:
         alignment = Alignment.bottomCenter;
         break;
       case RefractionVoicePillPosition.bottomEnd:
-        alignment = Alignment.bottomRight;
+        alignment = AlignmentDirectional.bottomEnd;
         break;
       case RefractionVoicePillPosition.leftStart:
         alignment = Alignment.topLeft;

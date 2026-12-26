@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
+
 import '../internal/focus_ring.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
-/// The look of a [RefractionCollapsibleTrigger]. What a field leaves out comes
-/// from the theme's tokens. Everything else is the look of what is put in it.
+/// The look of a [RefractionCollapsible]. What a field leaves out comes from
+/// the theme's tokens. Everything else is the look of what is put in it.
 class RefractionCollapsibleStyle
     extends RefractionComponentStyle<RefractionCollapsibleStyle> {
-  /// The fill behind the trigger under the pointer.
+  /// The fill behind the trigger under the pointer. Without one it has none.
   final Color? hoverBackground;
 
   /// The corners of that fill and of the focus ring.
@@ -20,12 +21,16 @@ class RefractionCollapsibleStyle
   /// The opacity of a trigger that is disabled.
   final double? disabledOpacity;
 
+  /// How long the content takes to open or close.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionCollapsibleStyle({
     this.hoverBackground,
     this.borderRadius,
     this.focusRingColor,
     this.disabledOpacity,
+    this.duration,
   });
 
   @override
@@ -36,19 +41,19 @@ class RefractionCollapsibleStyle
       borderRadius: borderRadius ?? other.borderRadius,
       focusRingColor: focusRingColor ?? other.focusRingColor,
       disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+      duration: duration ?? other.duration,
     );
   }
 }
 
 /// A compound widget that expands and collapses its content.
 ///
-/// `RefractionCollapsible` mirrors the `Collapsible` component from the
-/// React and Astro Refraction UI packages. It manages the open state and
-/// animation controller, which are accessed by its descendant compound parts:
-/// [RefractionCollapsibleTrigger] and [RefractionCollapsibleContent].
+/// It holds whether its content is open, for its two parts:
+/// [RefractionCollapsibleTrigger] and [RefractionCollapsibleContent]. They look
+/// like what you put in them.
 ///
 /// It can be used uncontrolled (with [defaultOpen]) or controlled
-/// (passing [isOpen] and [onOpenChange]).
+/// (passing [open] and [onOpenChange]).
 ///
 /// ```dart
 /// RefractionCollapsible(
@@ -75,9 +80,13 @@ class RefractionCollapsibleStyle
 class RefractionCollapsible extends StatefulWidget {
   /// Whether the collapsible is open. If provided, the collapsible operates
   /// in controlled mode.
-  final bool? isOpen;
+  final bool? open;
 
-  /// Whether the collapsible is open by default. Only used if [isOpen] is null.
+  /// Whether the collapsible is open. Use [open].
+  @Deprecated('Use open')
+  bool? get isOpen => open;
+
+  /// Whether the collapsible is open by default. Only used if [open] is null.
   final bool defaultOpen;
 
   /// Callback fired when the open state changes.
@@ -90,19 +99,21 @@ class RefractionCollapsible extends StatefulWidget {
   /// and content.
   final Widget child;
 
-  /// The look of the trigger, before the theme's own collapsible style.
+  /// The look of this one collapsible, before the theme's own collapsible
+  /// style.
   final RefractionCollapsibleStyle? style;
 
   /// Creates a [RefractionCollapsible] state container.
   const RefractionCollapsible({
     super.key,
-    this.isOpen,
+    bool? open,
+    @Deprecated('Use open') bool? isOpen,
     this.defaultOpen = false,
     this.onOpenChange,
     this.disabled = false,
     this.style,
     required this.child,
-  });
+  }) : open = open ?? isOpen;
 
   /// Retrieves the [RefractionCollapsibleState] from the given [context].
   static RefractionCollapsibleState of(BuildContext context) {
@@ -128,12 +139,12 @@ class RefractionCollapsibleState extends State<RefractionCollapsible>
   late AnimationController animationController;
 
   /// Whether the collapsible is currently open.
-  bool get isOpen => widget.isOpen ?? _isOpen;
+  bool get isOpen => widget.open ?? _isOpen;
 
   @override
   void initState() {
     super.initState();
-    _isOpen = widget.isOpen ?? widget.defaultOpen;
+    _isOpen = widget.open ?? widget.defaultOpen;
     animationController = AnimationController(
       vsync: this,
       value: _isOpen ? 1.0 : 0.0,
@@ -143,14 +154,20 @@ class RefractionCollapsibleState extends State<RefractionCollapsible>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    animationController.duration = motionOf(context);
+    _setDuration();
+  }
+
+  void _setDuration() {
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    animationController.duration = motionOf(context, style?.duration);
   }
 
   @override
   void didUpdateWidget(RefractionCollapsible oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isOpen != null && widget.isOpen != oldWidget.isOpen) {
-      if (widget.isOpen!) {
+    _setDuration();
+    if (widget.open != null && widget.open != oldWidget.open) {
+      if (widget.open!) {
         animationController.forward();
       } else {
         animationController.reverse();
@@ -166,11 +183,13 @@ class RefractionCollapsibleState extends State<RefractionCollapsible>
 
   /// Toggles the open state of the collapsible.
   void toggle() {
-    if (widget.disabled) return;
+    if (!widget.disabled) _toggle();
+  }
 
+  void _toggle() {
     final newValue = !isOpen;
 
-    if (widget.isOpen == null) {
+    if (widget.open == null) {
       setState(() {
         _isOpen = newValue;
       });
@@ -223,14 +242,19 @@ class RefractionCollapsibleTrigger extends StatelessWidget {
   /// The widget to display as the trigger button.
   final Widget child;
 
-  /// Optional callback to run alongside the default toggle behavior.
+  /// Called when it is pressed, before the content opens or closes.
   final VoidCallback? onTap;
+
+  /// Whether this trigger is disabled. Without it the trigger follows
+  /// [RefractionCollapsible.disabled].
+  final bool? disabled;
 
   /// Creates a [RefractionCollapsibleTrigger].
   const RefractionCollapsibleTrigger({
     super.key,
     required this.child,
     this.onTap,
+    this.disabled,
   });
 
   @override
@@ -238,10 +262,9 @@ class RefractionCollapsibleTrigger extends StatelessWidget {
     final state = RefractionCollapsible.of(context);
     final theme = context.refractionTheme;
     final style = RefractionComponentStyle.resolve(context, state.widget.style);
-    final disabled = state.widget.disabled;
-    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusMd);
-    final hoverFill =
-        style?.hoverBackground ?? theme.colors.accent.withValues(alpha: 0.5);
+    final disabled = this.disabled ?? state.widget.disabled;
+    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusSm);
+    final hoverFill = style?.hoverBackground ?? Colors.transparent;
 
     return Opacity(
       opacity: disabled ? style?.disabledOpacity ?? theme.disabledOpacity : 1,
@@ -249,8 +272,8 @@ class RefractionCollapsibleTrigger extends StatelessWidget {
         onPressed: disabled
             ? null
             : () {
-                state.toggle();
                 onTap?.call();
+                state._toggle();
               },
         builder: (context, hovered, focused) => Semantics(
           expanded: state.isOpen,
@@ -293,6 +316,7 @@ class RefractionCollapsibleContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = RefractionCollapsible.of(context);
+    final open = state.animationController.drive(CurveTween(curve: curve));
 
     // What is closed has no height but is still there: neither the keyboard nor
     // a screen reader may find it.
@@ -301,10 +325,10 @@ class RefractionCollapsibleContent extends StatelessWidget {
       child: ExcludeSemantics(
         excluding: !state.isOpen,
         child: SizeTransition(
-          sizeFactor: state.animationController.drive(CurveTween(curve: curve)),
+          sizeFactor: open,
           // The content stays where it is and is uncovered from the top.
           alignment: AlignmentDirectional.topStart,
-          child: child,
+          child: FadeTransition(opacity: open, child: child),
         ),
       ),
     );

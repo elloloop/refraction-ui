@@ -33,6 +33,14 @@ export const videoTileTokens: TokenContract = {
     'badge-fg': { variable: '--rfr-video-tile-badge-fg', fallback: 'hsl(var(--primary-text,var(--primary)))', description: 'Icon of the pin' },
     'badge-hand-bg': { variable: '--rfr-video-tile-badge-hand-bg', fallback: 'hsl(var(--warning))', description: 'Fill of a raised hand' },
     'badge-hand-fg': { variable: '--rfr-video-tile-badge-hand-fg', fallback: 'hsl(var(--warning-foreground))', description: 'Icon of a raised hand' },
+    'menu-bg': { variable: '--rfr-video-tile-menu-bg', fallback: 'hsl(var(--background)/0.9)', description: 'Fill of a ghost button in the menu' },
+    'menu-bg-hover': { variable: '--rfr-video-tile-menu-bg-hover', fallback: 'hsl(var(--accent))', description: 'That fill under the pointer' },
+    'menu-fg': { variable: '--rfr-video-tile-menu-fg', fallback: 'hsl(var(--foreground))', description: 'Icon of a ghost button in the menu' },
+    'menu-fg-hover': { variable: '--rfr-video-tile-menu-fg-hover', fallback: 'hsl(var(--accent-foreground))', description: 'That icon under the pointer' },
+    'menu-border': { variable: '--rfr-video-tile-menu-border', fallback: 'hsl(var(--foreground)/0.2)', description: 'Edge of a ghost button in the menu, which sets it off from a picture of its own colour' },
+    'menu-radius': { variable: '--rfr-video-tile-menu-radius', fallback: 'var(--radius-pill,9999px)', description: 'Corners of an icon button in the menu' },
+    'menu-size': { variable: '--rfr-video-tile-menu-size', fallback: '1.75rem', description: 'Width and height of an icon button in the menu' },
+    'menu-icon-size': { variable: '--rfr-video-tile-menu-icon-size', fallback: '1rem', description: 'Icon of an icon button in the menu' },
     shadow: { variable: '--rfr-video-tile-shadow', fallback: 'var(--shadow-sm)', description: 'Shadow of what lies on the picture' },
     duration: { variable: '--rfr-video-tile-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time the line around the tile takes to come and go' },
   },
@@ -101,9 +109,9 @@ export const videoTileEdgeVariants = cva({
   },
 })
 
-/** Name chip anchored to the bottom-left of the tile. */
+/** Name chip anchored to the bottom start corner of the tile. */
 export const videoTileNameChipClass =
-  'absolute bottom-2 left-2 z-20 flex h-6 max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-[var(--rfr-video-tile-name-radius,calc(var(--radius)-2px))] bg-[var(--rfr-video-tile-name-bg,hsl(var(--background)/0.9))] px-[var(--rfr-video-tile-name-padding-x,0.5rem)] text-[length:var(--rfr-video-tile-name-font-size,var(--font-size-xs,0.75rem))] leading-4 [font-weight:var(--rfr-video-tile-name-font-weight,500)] text-[color:var(--rfr-video-tile-name-fg,hsl(var(--foreground)))] [box-shadow:var(--rfr-video-tile-shadow,var(--shadow-sm))] backdrop-blur-sm [&_svg]:size-[var(--rfr-video-tile-icon-size,0.875rem)]'
+  'absolute bottom-2 start-2 z-20 flex h-6 max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-[var(--rfr-video-tile-name-radius,calc(var(--radius)-2px))] bg-[var(--rfr-video-tile-name-bg,hsl(var(--background)/0.9))] px-[var(--rfr-video-tile-name-padding-x,0.5rem)] text-[length:var(--rfr-video-tile-name-font-size,var(--font-size-xs,0.75rem))] leading-4 [font-weight:var(--rfr-video-tile-name-font-weight,500)] text-[color:var(--rfr-video-tile-name-fg,hsl(var(--foreground)))] [box-shadow:var(--rfr-video-tile-shadow,var(--shadow-sm))] backdrop-blur-sm [&_svg]:size-[var(--rfr-video-tile-icon-size,0.875rem)]'
 
 /**
  * Participant name inside the chip — truncates instead of overflowing the
@@ -141,7 +149,7 @@ export const videoTileAvatarFallbackClass =
  * read it goes, and the name alone says who it is.
  */
 export const videoTileAvatarCircleClass =
-  'flex aspect-square h-full max-h-[var(--rfr-video-tile-avatar-size,clamp(4rem,36cqh,7rem))] items-center justify-center rounded-[var(--rfr-video-tile-avatar-radius,var(--avatar-radius,9999px))] bg-[var(--rfr-video-tile-avatar-bg,hsl(var(--card)))] text-[color:var(--rfr-video-tile-avatar-fg,hsl(var(--card-foreground)))] font-semibold select-none object-cover [translate:0_clamp(0px,calc((100cqh_-_var(--rfr-video-tile-avatar-size,clamp(4rem,36cqh,7rem)))/2),1rem)] [@container_(max-height:1.5rem)]:hidden'
+  'flex aspect-square h-full max-h-[var(--rfr-video-tile-avatar-size,clamp(4rem,36cqh,7rem))] items-center justify-center rounded-[var(--rfr-video-tile-avatar-radius,var(--avatar-radius,9999px))] bg-[var(--rfr-video-tile-avatar-bg,hsl(var(--card)))] text-[color:var(--rfr-video-tile-avatar-fg,hsl(var(--card-foreground)))] font-medium select-none object-cover [translate:0_clamp(0px,calc((100cqh_-_var(--rfr-video-tile-avatar-size,clamp(4rem,36cqh,7rem)))/2),1rem)] [@container_(max-height:1.5rem)]:hidden'
 
 /**
  * Initials inside the avatar circle — an SVG drawn to the circle's size, so the
@@ -150,25 +158,33 @@ export const videoTileAvatarCircleClass =
 export const videoTileInitialsClass = 'h-full w-full'
 
 /**
- * Geometry of the initials SVG: a 40-unit square with the letters centred at
- * about a third of its height (20px in a 4rem circle).
+ * Geometry of the initials SVG: a 40-unit square with the letters centred, at
+ * the share of its height that Avatar gives them (23px in a 4rem circle).
  */
 export const videoTileInitialsSvg = {
   viewBox: '0 0 40 40',
   x: 20,
   y: 20,
-  fontSize: 13,
+  fontSize: 14.4,
 } as const
 
-/** Top-left cluster — the raised-hand badge. */
-export const videoTileTopStartClass = 'absolute left-2 top-2 z-20 flex items-center gap-1'
+/** Cluster at the top start corner — the raised-hand badge. */
+export const videoTileTopStartClass = 'absolute start-2 top-2 z-20 flex items-center gap-1'
 
-/** Top-right cluster — reaction, pin badge and the tile menu, in that order. */
-export const videoTileTopEndClass = 'absolute right-2 top-2 z-20 flex items-center gap-1'
+/** Cluster at the top end corner — reaction, pin badge and the tile menu, in that order. */
+export const videoTileTopEndClass = 'absolute end-2 top-2 z-20 flex items-center gap-1'
+
+/**
+ * Around the tile menu. A ghost Button or IconButton has no fill of its own and
+ * would be lost on a picture, so it gets one here, with an edge and the size of
+ * the badges. The other variants have a fill and keep it.
+ */
+export const videoTileMenuClass =
+  'flex min-w-0 items-center gap-1 [--rfr-button-ghost-bg:var(--rfr-video-tile-menu-bg,hsl(var(--background)/0.9))] [--rfr-button-ghost-bg-hover:var(--rfr-video-tile-menu-bg-hover,hsl(var(--accent)))] [--rfr-button-ghost-fg:var(--rfr-video-tile-menu-fg,hsl(var(--foreground)))] [--rfr-button-ghost-fg-hover:var(--rfr-video-tile-menu-fg-hover,hsl(var(--accent-foreground)))] [--rfr-icon-button-radius:var(--rfr-video-tile-menu-radius,var(--radius-pill,9999px))] [--rfr-icon-button-height:var(--rfr-video-tile-menu-size,1.75rem)] [--rfr-icon-button-height-sm:var(--rfr-video-tile-menu-size,1.75rem)] [--rfr-icon-button-height-xs:var(--rfr-video-tile-menu-size,1.75rem)] [--rfr-icon-button-icon-size:var(--rfr-video-tile-menu-icon-size,1rem)] [--rfr-icon-button-icon-size-sm:var(--rfr-video-tile-menu-icon-size,1rem)] [--rfr-icon-button-icon-size-xs:var(--rfr-video-tile-menu-icon-size,1rem)] [:where(&_[class*=rfr-button-ghost])]:[box-shadow:inset_0_0_0_1px_var(--rfr-video-tile-menu-border,hsl(var(--foreground)/0.2)),var(--rfr-video-tile-shadow,var(--shadow-sm))]'
 
 /** Round status badge (raised hand, pinned). */
 export const videoTileBadgeVariants = cva({
-  base: 'flex size-[var(--rfr-video-tile-badge-size,1.75rem)] items-center justify-center rounded-[var(--rfr-video-tile-badge-radius,var(--radius-pill,9999px))] [box-shadow:var(--rfr-video-tile-shadow,var(--shadow-sm))] backdrop-blur-sm [&_svg]:size-[calc(var(--rfr-video-tile-badge-size,1.75rem)*0.54)]',
+  base: 'flex size-[var(--rfr-video-tile-badge-size,1.75rem)] items-center justify-center rounded-[var(--rfr-video-tile-badge-radius,var(--radius-pill,9999px))] [box-shadow:var(--rfr-video-tile-shadow,var(--shadow-sm))] backdrop-blur-sm [&_svg]:size-[calc(var(--rfr-video-tile-badge-size,1.75rem)*4/7)]',
   variants: {
     tone: {
       hand: 'bg-[var(--rfr-video-tile-badge-hand-bg,hsl(var(--warning)))] text-[color:var(--rfr-video-tile-badge-hand-fg,hsl(var(--warning-foreground)))]',
@@ -182,10 +198,10 @@ export const videoTileBadgeVariants = cva({
 })
 
 /**
- * Reaction badge — first item of the top-right cluster.
+ * Reaction badge — first item of the cluster at the top end corner.
  */
 export const videoTileReactionBadgeClass =
-  'flex h-[var(--rfr-video-tile-badge-size,1.75rem)] min-w-[var(--rfr-video-tile-badge-size,1.75rem)] items-center justify-center rounded-[var(--rfr-video-tile-badge-radius,var(--radius-pill,9999px))] bg-[var(--rfr-video-tile-badge-bg,hsl(var(--background)/0.9))] px-1.5 text-[length:calc(var(--rfr-video-tile-badge-size,1.75rem)*0.54)] leading-none [box-shadow:var(--rfr-video-tile-shadow,var(--shadow-sm))] backdrop-blur-sm'
+  'flex h-[var(--rfr-video-tile-badge-size,1.75rem)] min-w-[var(--rfr-video-tile-badge-size,1.75rem)] items-center justify-center rounded-[var(--rfr-video-tile-badge-radius,var(--radius-pill,9999px))] bg-[var(--rfr-video-tile-badge-bg,hsl(var(--background)/0.9))] px-1.5 text-[length:calc(var(--rfr-video-tile-badge-size,1.75rem)*4/7)] leading-none [box-shadow:var(--rfr-video-tile-shadow,var(--shadow-sm))] backdrop-blur-sm'
 
 /** The icons of a tile, drawn as lines on a 24-unit square. */
 export const videoTileIcons = {

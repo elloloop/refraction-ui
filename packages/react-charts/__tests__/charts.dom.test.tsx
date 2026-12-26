@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { Bars, Chart, Circles, Histogram, PieChart, ScatterPlot, XAxis, YAxis } from '../src/index.js'
+import { Bars, Chart, Circles, Histogram, Line, PieChart, ScatterPlot, XAxis, YAxis } from '../src/index.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
@@ -40,7 +40,12 @@ const showAt = (width: number) => act(() => observed.forEach((fire) => fire(widt
 const svg = () => container.querySelector('svg')!
 const texts = (selector: string) => Array.from(container.querySelectorAll(selector), (el) => el.textContent)
 const tooltip = () => container.querySelector('[data-rfr-chart-tooltip]')?.textContent
-const press = (key: string) => act(() => void svg().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+const press = (key: string, held: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...held })
+  act(() => void svg().dispatchEvent(event))
+  return event
+}
+const touch = (target: Element) => act(() => void target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })))
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const revenue = months.map((month, i) => ({ month, value: 1000 + i * 100 }))
@@ -125,6 +130,32 @@ describe('a chart in a narrower container', () => {
     showAt(120)
     expect(svg().getAttribute('viewBox')).toBe('0 0 120 120')
   })
+
+  it('keeps the hole of a ring, however thin the ring is', () => {
+    render(<PieChart data={[1, 2]} value={(d) => d} holeRadius={130} />)
+    // The arc that goes back is the one of the hole.
+    const hole = () => Number(/A([\d.]+),[\d.]+ 0 \d 0/.exec(container.querySelector('path')!.getAttribute('d')!)![1])
+    expect(hole()).toBeCloseTo(130)
+    showAt(120)
+    // The pie has a radius of 140px, and of 50 at this width.
+    expect(hole()).toBeCloseTo((130 * 50) / 140)
+  })
+
+  it('draws the area of a line along with it', () => {
+    render(
+      <Chart width={600} height={300} margin={margin}>
+        <Line data={[0, 1]} x={(d) => d} y={(d) => d} area />
+      </Chart>,
+    )
+    const paths = () => Array.from(container.querySelectorAll('path'), (path) => path.getAttribute('d')!)
+    expect(paths()).toEqual(['M0,260L540,0L540,260L0,260Z', 'M0,260L540,0'])
+    showAt(330)
+    const [area, line] = paths()
+    expect(line).not.toBe('M0,260L540,0')
+    expect(area.startsWith(`${line}L`)).toBe(true)
+    const [wash, own] = Array.from(container.querySelectorAll('path'))
+    expect(wash.parentElement!.getAttribute('transform')).toBe(own.getAttribute('transform'))
+  })
 })
 
 describe('the value of a mark', () => {
@@ -138,6 +169,38 @@ describe('the value of a mark', () => {
     expect(document.querySelector('[role="status"]')!.textContent).toBe('Shop, Dec: $2100')
     press('Escape')
     expect(tooltip()).toBeUndefined()
+  })
+
+  it('leaves a key that is held with another one to the browser', () => {
+    render(<Revenue name="Shop" />)
+    for (const held of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+      expect(press('ArrowRight', held).defaultPrevented).toBe(false)
+      expect(tooltip()).toBeUndefined()
+    }
+    expect(press('ArrowRight').defaultPrevented).toBe(true)
+    expect(tooltip()).toBe('JanShop1,000')
+  })
+
+  it('goes away with a touch elsewhere, and stays with one on the chart', () => {
+    render(<Revenue />)
+    press('ArrowRight')
+    touch(container.querySelectorAll('rect')[2])
+    expect(tooltip()).toBe('Jan1,000')
+    touch(document.body)
+    expect(tooltip()).toBeUndefined()
+  })
+
+  it('has the colour of its mark', () => {
+    render(
+      <Chart width={600} height={300} margin={margin}>
+        <Bars data={revenue} x={(d) => d.month} y={(d) => d.value} fill={(d) => (d.month === 'Feb' ? 'teal' : undefined)} />
+      </Chart>,
+    )
+    const swatch = () => container.querySelector('[data-rfr-chart-tooltip] rect')!.getAttribute('fill')
+    press('Home')
+    expect(swatch()).toBe('hsl(var(--chart-1))')
+    press('ArrowRight')
+    expect(swatch()).toBe('teal')
   })
 
   it('is shown under the pointer, and leaves with it', () => {

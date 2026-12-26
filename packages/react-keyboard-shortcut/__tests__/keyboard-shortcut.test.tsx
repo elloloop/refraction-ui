@@ -6,6 +6,7 @@ import {
   ShortcutBadge,
   ShortcutContext,
   ShortcutHint,
+  ShortcutListener,
 } from '../src/keyboard-shortcut.js'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -17,7 +18,7 @@ describe('ShortcutBadge (React SSR)', () => {
     const onMac = renderToString(badge)
     vi.stubGlobal('navigator', { platform: 'Linux x86_64', userAgent: '' })
     expect(onMac).toBe(renderToString(badge))
-    expect(onMac).toContain('>Meta</span>')
+    expect(onMac).toContain('>Win</span>')
   })
 
   it('renders a kbd element with presentation ARIA', () => {
@@ -40,8 +41,31 @@ describe('ShortcutBadge (React SSR)', () => {
     const html = renderToString(
       React.createElement(ShortcutBadge, { keys: ['Meta', 's'], platform: false }),
     )
-    expect(html).toContain('>Meta</span>')
+    expect(html).toContain('>Win</span>')
     expect(html).toContain('>S</span>')
+  })
+
+  it('writes the main modifier of the keyboard for Mod', () => {
+    const html = renderToString(
+      React.createElement(ShortcutBadge, { keys: ['Mod', 'K'], platform: false }),
+    )
+    expect(html).toContain('>Ctrl</span>')
+  })
+
+  it('shows the keys of the keyboard that is asked for, whoever reads', () => {
+    const badge = (platform: 'apple' | 'other') =>
+      renderToString(React.createElement(ShortcutBadge, { keys: ['Mod', 'K'], platform }))
+    expect(badge('apple')).toContain('>\u2318K</span>')
+    vi.stubGlobal('navigator', { platform: 'MacIntel', userAgent: '' })
+    expect(badge('other')).toContain('>Ctrl</span>')
+  })
+
+  it('is a picture beside words, and speaks for itself with a label', () => {
+    const badge = (semanticLabel?: string) =>
+      renderToString(React.createElement(ShortcutBadge, { keys: ['Mod', 'K'], semanticLabel }))
+    expect(badge()).toContain('aria-hidden="true"')
+    expect(badge('Control K')).toContain('role="img" aria-label="Control K"')
+    expect(badge('Control K')).not.toContain('aria-hidden')
   })
 
   it('renders known keys with their display aliases', () => {
@@ -76,6 +100,8 @@ describe('ShortcutHint (React SSR)', () => {
       ),
     )
     expect(html).toContain('pointer-events-none')
+    // The end of the line, also where the text runs from right to left.
+    expect(html).toContain('end-2')
     expect(html).toContain('<kbd')
     expect(html).toContain('>Ctrl</span>')
     expect(html).toContain('>K</span>')
@@ -89,8 +115,8 @@ describe('ShortcutHint (React SSR)', () => {
         React.createElement(ShortcutHint, { action: 'save', platform: false }),
       ),
     )
-    // SANE_DEFAULTS.save is ['Meta', 's'].
-    expect(html).toContain('>Meta</span>')
+    // SANE_DEFAULTS.save is ['Mod', 's'].
+    expect(html).toContain('>Ctrl</span>')
     expect(html).toContain('>S</span>')
   })
 
@@ -115,8 +141,12 @@ describe('ShortcutHint (React SSR)', () => {
     )
     expect(html).toContain('>Ctrl</span>')
     expect(html).toContain('>P</span>')
-    expect(html).not.toContain('>Meta</span>')
+    expect(html).not.toContain('>S</span>')
   })
+})
+
+it('KeyboardShortcut is the old name of ShortcutListener', () => {
+  expect(KeyboardShortcut).toBe(ShortcutListener)
 })
 
 describe('KeyboardShortcut (React SSR)', () => {

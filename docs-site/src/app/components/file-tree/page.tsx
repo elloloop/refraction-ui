@@ -8,7 +8,7 @@ const fileTreeProps = [
     name: 'nodes',
     type: 'FileTreeNode[]',
     description:
-      'The files and folders. Each has an `id` and a `label`; a folder has `children`, and `disabled` greys one out.',
+      'The files and folders. Each has an `id` and a `label`; a folder has `children`, which may be empty. `icon` takes the place of the drawn folder or file, and `disabled` greys a row out.',
   },
   {
     name: 'expandedIds',
@@ -162,7 +162,8 @@ export default function FileTreePage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>Tab goes to the tree once. The up and down arrow keys, Home and End move between the rows.</li>
-          <li>The right arrow key opens a folder and the left one closes it. Enter and Space choose a row.</li>
+          <li>The right arrow key opens a folder and the left one closes it; from right to left the two change places. Enter
+            and Space do what a press does: they choose a row, and open or close a folder.</li>
           <li>A screen reader says how deep a row is, whether a folder is open, and which row is selected.</li>
         </ul>
       </section>

@@ -66,6 +66,28 @@ void main() {
       expect(find.text('ship it'), findsNothing);
     });
 
+    testWidgets('Enter does not submit while a word is composed', (
+      tester,
+    ) async {
+      String? submitted;
+      await tester.pumpWidget(
+        buildApp(
+          RefractionRichChatInput(onSubmitted: (value) => submitted = value),
+        ),
+      );
+      await tester.showKeyboard(find.byType(TextField));
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'にほん',
+          selection: TextSelection.collapsed(offset: 3),
+          composing: TextRange(start: 0, end: 3),
+        ),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(submitted, isNull);
+    });
+
     testWidgets('whitespace-only submissions are ignored', (
       WidgetTester tester,
     ) async {

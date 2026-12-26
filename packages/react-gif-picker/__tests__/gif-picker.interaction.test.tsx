@@ -228,6 +228,13 @@ describe('GifPicker grid keyboard navigation', () => {
     expect(document.activeElement).toBe(items()[0])
   })
 
+  it('goes the other way in right-to-left text', () => {
+    render({ style: { direction: 'rtl' } })
+    focus(items()[0])
+    press(items()[0], 'ArrowLeft')
+    expect(document.activeElement).toBe(items()[1])
+  })
+
   it('keeps exactly one tab stop on the focused item', () => {
     render()
     focus(items()[0])

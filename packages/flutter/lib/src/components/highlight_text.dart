@@ -1,36 +1,59 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../internal/filled_text.dart';
 import '../internal/highlight_matcher.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
-/// How a theme draws the marks of every [RefractionHighlightText].
+/// The look of the marks of a [RefractionHighlightText].
 ///
-/// What it leaves out comes from the theme's tokens. A single text changes its
-/// marks with [RefractionHighlightText.markStyle].
+/// What it leaves out comes from the theme's tokens. Give it to one text as its
+/// [RefractionHighlightText.look], or to a theme for all of them:
 ///
 /// ```dart
 /// RefractionThemeData.light().copyWith(
 ///   componentStyles: const [
 ///     RefractionHighlightTextStyle(
-///       markStyle: TextStyle(backgroundColor: Color(0x33F59E0B)),
+///       background: Color(0x33F59E0B),
+///       borderRadius: BorderRadius.all(Radius.circular(4)),
 ///     ),
 ///   ],
 /// )
 /// ```
 class RefractionHighlightTextStyle
     extends RefractionComponentStyle<RefractionHighlightTextStyle> {
-  /// The marks: their fill is `backgroundColor`.
+  /// The fill of a mark. It goes before a `backgroundColor` of [markStyle].
+  final Color? background;
+
+  /// The letters of a mark.
   final TextStyle? markStyle;
 
+  /// The corners of a mark. Those of the theme, and 0.1875 of the size of the
+  /// letters at most.
+  final BorderRadius? borderRadius;
+
+  /// How far the fill reaches past the letters. It takes no room. One pixel.
+  final double? spread;
+
   /// Creates a style. Everything is optional.
-  const RefractionHighlightTextStyle({this.markStyle});
+  const RefractionHighlightTextStyle({
+    this.background,
+    this.markStyle,
+    this.borderRadius,
+    this.spread,
+  });
 
   @override
   RefractionHighlightTextStyle merge(RefractionHighlightTextStyle? other) {
     if (other == null) return this;
     return RefractionHighlightTextStyle(
+      background: background ?? markStyle?.backgroundColor ?? other.background,
       markStyle: other.markStyle?.merge(markStyle) ?? markStyle,
+      borderRadius: borderRadius ?? other.borderRadius,
+      spread: spread ?? other.spread,
     );
   }
 }
@@ -43,6 +66,10 @@ class RefractionHighlightTextStyle
 /// such as an emoji, in half.
 ///
 /// ```dart
+/// // One phrase.
+/// RefractionHighlightText('Crème brûlée recipe', query: 'creme brulee')
+///
+/// // Each word on its own.
 /// RefractionHighlightText(
 ///   'Crème brûlée recipe',
 ///   terms: RefractionHighlightText.splitQuery('creme recipe'),
@@ -52,12 +79,15 @@ class RefractionHighlightText extends StatefulWidget {
   /// The whole text.
   final String text;
 
-  /// What to mark. Each term is found on its own; a term with a space in it is
-  /// a phrase. See [splitQuery].
+  /// What to mark: one phrase, such as what a person typed.
+  final String? query;
+
+  /// What to mark when it is more than one phrase. Each is found on its own.
+  /// See [splitQuery].
   final List<String> terms;
 
-  /// Spans of [text] to mark besides the [terms], such as those a search
-  /// service returned.
+  /// Spans of [text] to mark besides the [query] and the [terms], such as those
+  /// a search service returned.
   final List<TextRange> ranges;
 
   /// Whether "a" and "A" differ.
@@ -72,9 +102,12 @@ class RefractionHighlightText extends StatefulWidget {
   /// The style of the text, on top of the one around it.
   final TextStyle? style;
 
-  /// The style of the marks, on top of the theme's
-  /// [RefractionHighlightTextStyle] and of their own.
+  /// The style of the marks, on top of their own and of that in [look].
   final TextStyle? markStyle;
+
+  /// The look of the marks here. What it leaves out comes from the
+  /// [RefractionHighlightTextStyle] of the theme, and then from its tokens.
+  final RefractionHighlightTextStyle? look;
 
   /// How the text is aligned.
   final TextAlign? textAlign;
@@ -89,6 +122,7 @@ class RefractionHighlightText extends StatefulWidget {
   const RefractionHighlightText(
     this.text, {
     super.key,
+    this.query,
     this.terms = const [],
     this.ranges = const [],
     this.caseSensitive = false,
@@ -96,6 +130,7 @@ class RefractionHighlightText extends StatefulWidget {
     this.wholeWord = false,
     this.style,
     this.markStyle,
+    this.look,
     this.textAlign,
     this.maxLines,
     this.overflow,
@@ -122,7 +157,7 @@ class _RefractionHighlightTextState extends State<RefractionHighlightText> {
         wholeWord: widget.wholeWord,
       ).find(
         widget.text,
-        terms: widget.terms,
+        terms: [?widget.query, ...widget.terms],
         ranges: [
           for (final range in widget.ranges)
             (start: range.start, end: range.end),
@@ -133,6 +168,7 @@ class _RefractionHighlightTextState extends State<RefractionHighlightText> {
   void didUpdateWidget(RefractionHighlightText old) {
     super.didUpdateWidget(old);
     if (old.text != widget.text ||
+        old.query != widget.query ||
         !listEquals(old.terms, widget.terms) ||
         !listEquals(old.ranges, widget.ranges) ||
         old.caseSensitive != widget.caseSensitive ||
@@ -144,17 +180,27 @@ class _RefractionHighlightTextState extends State<RefractionHighlightText> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.refractionColors;
-    final themed =
-        RefractionComponentStyle.resolve<RefractionHighlightTextStyle>(
-          context,
-          null,
-        );
-    final markStyle = TextStyle(
-      backgroundColor: colors.warning,
-      color: colors.warningForeground,
-      fontWeight: FontWeight.w600,
-    ).merge(themed?.markStyle).merge(widget.markStyle);
+    final theme = context.refractionTheme;
+    final colors = theme.colors;
+    final look = RefractionComponentStyle.resolve(context, widget.look);
+    final markStyle =
+        TextStyle(
+              backgroundColor: colors.warning,
+              color: colors.warningForeground,
+              fontWeight: FontWeight.w600,
+            )
+            .merge(look?.markStyle)
+            .copyWith(backgroundColor: look?.background)
+            .merge(widget.markStyle);
+    final fill = markStyle.backgroundColor;
+    final size = MediaQuery.textScalerOf(context).scale(
+      markStyle.fontSize ??
+          DefaultTextStyle.of(context).style.merge(widget.style).fontSize ??
+          kDefaultFontSize,
+    );
+    final borderRadius =
+        look?.borderRadius ??
+        BorderRadius.circular(math.min(theme.radiusMd, size * 0.1875));
 
     final text = widget.text;
     var end = 0;
@@ -165,19 +211,34 @@ class _RefractionHighlightTextState extends State<RefractionHighlightText> {
         ..add(
           TextSpan(
             text: text.substring(mark.start, mark.end),
-            style: markStyle,
+            style: fill == null
+                ? markStyle
+                : markStyle.copyWith(backgroundColor: Colors.transparent),
           ),
         );
       end = mark.end;
     }
     spans.add(TextSpan(text: text.substring(end)));
 
-    return Text.rich(
-      TextSpan(children: spans),
-      style: widget.style,
-      textAlign: widget.textAlign,
-      maxLines: widget.maxLines,
-      overflow: widget.overflow,
+    return FilledText(
+      fills: [
+        if (fill != null)
+          for (final mark in _marks)
+            (
+              start: mark.start,
+              end: mark.end,
+              color: fill,
+              borderRadius: borderRadius,
+              padding: EdgeInsets.all(look?.spread ?? 1),
+            ),
+      ],
+      child: Text.rich(
+        TextSpan(children: spans),
+        style: widget.style,
+        textAlign: widget.textAlign,
+        maxLines: widget.maxLines,
+        overflow: widget.overflow,
+      ),
     );
   }
 }

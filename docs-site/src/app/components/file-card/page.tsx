@@ -19,9 +19,19 @@ const fileCardProps = [
       'MIME type. Picks the kind (image, video, audio, pdf, archive, code, spreadsheet, document, presentation, text, other); a generic or missing type falls back to the extension.',
   },
   {
-    name: 'size',
+    name: 'kind',
+    type: 'FileKind',
+    description: 'The kind, when `mimeType` and the extension would tell it wrongly.',
+  },
+  {
+    name: 'sizeBytes',
     type: 'number',
-    description: 'Size in bytes, shown as `2.4 MB` (binary multiples).',
+    description: 'Size in bytes, shown as `2.4 MB` (binary multiples). Its earlier name `size` still works.',
+  },
+  {
+    name: 'formatSize',
+    type: '(bytes: number) => string',
+    description: 'Writes the size in your own way.',
   },
   {
     name: 'duration',
@@ -31,7 +41,7 @@ const fileCardProps = [
   {
     name: 'dimensions',
     type: '{ width: number; height: number }',
-    description: 'Pixel size, shown as `1,920 × 1,080`.',
+    description: 'Pixel size, shown as `1920 × 1080`.',
   },
   {
     name: 'status',
@@ -145,7 +155,7 @@ export function Attachment({ upload }: { upload: Upload }) {
     <FileCard
       name={upload.file.name}
       mimeType={upload.file.type}
-      size={upload.file.size}
+      sizeBytes={upload.file.size}
       status={upload.status}
       progress={upload.progress}
       error={upload.error}

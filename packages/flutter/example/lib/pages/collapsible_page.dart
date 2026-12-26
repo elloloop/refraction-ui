@@ -34,6 +34,9 @@ class _CollapsiblePageState extends State<CollapsiblePage> {
               ),
               const SizedBox(height: 16),
               RefractionCollapsible(
+                style: RefractionCollapsibleStyle(
+                  hoverBackground: theme.colors.accent.withValues(alpha: 0.5),
+                ),
                 child: Container(
                   decoration: BoxDecoration(
                     border: Border.all(color: theme.colors.border),
@@ -93,7 +96,7 @@ class _CollapsiblePageState extends State<CollapsiblePage> {
               ),
               const SizedBox(height: 16),
               RefractionCollapsible(
-                isOpen: _isOpen,
+                open: _isOpen,
                 onOpenChange: (open) => setState(() => _isOpen = open),
                 child: Container(
                   decoration: BoxDecoration(

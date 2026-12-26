@@ -1,0 +1,15 @@
+---
+import { sheetFooterStyles } from '@refraction-ui/sheet'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { class: className, ...props } = Astro.props
+---
+
+<div
+  class={cn(sheetFooterStyles, className)}
+  {...props}
+>
+  <slot />
+</div>

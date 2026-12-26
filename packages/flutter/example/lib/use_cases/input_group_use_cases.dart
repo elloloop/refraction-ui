@@ -28,3 +28,43 @@ Widget verticalInputGroup(BuildContext context) {
     ),
   );
 }
+
+@widgetbook.UseCase(name: 'With words and buttons', type: RefractionInputGroup)
+Widget wordsAndButtonsInputGroup(BuildContext context) {
+  return SizedBox(
+    width: 360,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        RefractionInputGroup(
+          semanticLabel: 'Web address',
+          children: [
+            const RefractionInputGroupText(child: Text('https://')),
+            const RefractionInput(placeholder: 'northwind'),
+            const RefractionInputGroupText(child: Text('.example.com')),
+            RefractionInputGroupButton(
+              onPressed: () {},
+              child: const Text('Check'),
+            ),
+          ],
+        ),
+        RefractionInputGroup(
+          semanticLabel: 'Invitation link',
+          children: [
+            const RefractionInputGroupText(child: Icon(Icons.link)),
+            const RefractionInput(
+              placeholder: 'https://example.com/join/4f8a',
+              readOnly: true,
+            ),
+            RefractionInputGroupButton(
+              onPressed: () {},
+              semanticLabel: 'Copy link',
+              child: const Icon(Icons.copy),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}

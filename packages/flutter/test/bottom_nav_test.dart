@@ -82,12 +82,99 @@ void main() {
     );
     expect(
       tester.getSemantics(find.text('Home')),
-      isSemantics(label: 'Home', isButton: true, isSelected: true),
+      isSemantics(label: 'Home', isLink: true, isSelected: true),
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(chosen, ['/search']);
+  });
+
+  testWidgets('it has a name, and can have another', (tester) async {
+    await tester.pumpWidget(buildApp(const RefractionBottomNav(tabs: tabs)));
+    expect(find.bySemanticsLabel('Main navigation'), findsOneWidget);
+    await tester.pumpWidget(
+      buildApp(const RefractionBottomNav(tabs: tabs, semanticLabel: 'Shop')),
+    );
+    expect(find.bySemanticsLabel('Shop'), findsOneWidget);
+  });
+
+  testWidgets('without onNavigate its tabs answer nothing', (tester) async {
+    await tester.pumpWidget(buildApp(const RefractionBottomNav(tabs: tabs)));
+    expect(
+      tester.getSemantics(find.text('Home')),
+      isSemantics(hasEnabledState: true, isEnabled: false),
+    );
+  });
+
+  testWidgets('it can be icons only, which still have their names', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        RefractionBottomNav(
+          tabs: [
+            tabs.first,
+            const NavTab(label: 'More', href: '/more'),
+          ],
+          showLabels: false,
+          onNavigate: (_) {},
+        ),
+      ),
+    );
+    expect(find.text('Home'), findsNothing);
+    expect(find.bySemanticsLabel('Home'), findsOneWidget);
+    // A tab without an icon would be empty.
+    expect(find.text('More'), findsOneWidget);
+  });
+
+  testWidgets('a text size for every navigation is not one for its small '
+      'names', (tester) async {
+    Future<double?> size([RefractionBottomNavStyle? own]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light().copyWith(
+              componentStyles: const [
+                RefractionNavStyle(textStyle: TextStyle(fontSize: 18)),
+              ],
+            ),
+            child: Scaffold(
+              body: RefractionBottomNav(tabs: tabs, style: own),
+            ),
+          ),
+        ),
+      );
+      return tester.widget<Text>(find.text('Home')).style!.fontSize;
+    }
+
+    expect(await size(), 12);
+    expect(
+      await size(
+        const RefractionBottomNavStyle(textStyle: TextStyle(fontSize: 13)),
+      ),
+      13,
+    );
+    expect(
+      await size(
+        const RefractionBottomNavStyle(
+          entry: RefractionNavStyle(textStyle: TextStyle(fontSize: 10)),
+        ),
+      ),
+      10,
+    );
+  });
+
+  testWidgets('its style sets the size of the icons', (tester) async {
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionBottomNav(
+          tabs: tabs,
+          style: RefractionBottomNavStyle(iconSize: 28),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byIcon(Icons.search)).height, 28);
   });
 
   testWidgets('a page below a tab marks the tab, and nothing else', (

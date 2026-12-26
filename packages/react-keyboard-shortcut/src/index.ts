@@ -1,20 +1,27 @@
 export {
   KeyboardShortcut,
+  ShortcutListener,
   ShortcutBadge,
   ShortcutProvider,
   useShortcut,
+  useAriaKeyShortcuts,
   ShortcutHint,
   ShortcutContext,
   type KeyboardShortcutProps,
+  type ShortcutListenerProps,
   type ShortcutBadgeProps,
   type UseShortcutOptions,
   type ShortcutHintProps,
 } from './keyboard-shortcut.js'
 
 export {
+  type ShortcutPlatform,
   type ShortcutProps as CoreShortcutProps,
   type KeyboardShortcutAPI,
   formatShortcut,
+  getAriaKeyShortcuts,
+  getShortcutKeys,
+  resolveShortcutKey,
   keyboardShortcutTokens,
   shortcutBadgeStyles,
   shortcutComboStyles,

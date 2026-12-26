@@ -13,6 +13,7 @@ import {
   getEventCalendarEventFocusIndex,
   getEventCalendarKeyboardTarget,
   getEventCalendarSlotRange,
+  isInEventCalendarPeriod,
   resolveEventCalendarTimeGrid,
   stepEventCalendarDate,
   type EventCalendarColor,
@@ -28,7 +29,7 @@ import {
 } from '@refraction-ui/event-calendar'
 import { Button } from '@refraction-ui/react-button'
 import { SegmentedControl, SegmentedControlItem } from '@refraction-ui/react-segmented-control'
-import { cn } from '@refraction-ui/shared'
+import { cn, directionOf } from '@refraction-ui/shared'
 import { EventCalendarMonthGrid, monthFocusKey } from './event-calendar-month-grid.js'
 import { EventCalendarTimeGrid, allDayFocusKey, timedFocusKey } from './event-calendar-time-grid.js'
 import type { EventCalendarEventWiring } from './event-calendar-event.js'
@@ -94,14 +95,16 @@ function useControllable<T>(
 ): [T, (next: T) => void] {
   const [internal, setInternal] = React.useState<T>(defaultValue)
   const isControlled = value !== undefined
+  const current = isControlled ? value : internal
   const set = React.useCallback(
     (next: T) => {
+      if (Object.is(next, current)) return
       if (!isControlled) setInternal(next)
       onChange?.(next)
     },
-    [isControlled, onChange],
+    [isControlled, current, onChange],
   )
-  return [isControlled ? (value as T) : internal, set]
+  return [current, set]
 }
 
 /** Focus keys of every rendered event, in chronological reading order. */
@@ -117,6 +120,11 @@ function getEventFocusOrder(model: EventCalendarModel): string[] {
   return [...bars, ...model.timed.flat().map(timedFocusKey)]
 }
 
+/** A key held with Alt, Control or Command is the browser's. */
+function isShortcut(event: React.KeyboardEvent): boolean {
+  return event.altKey || event.ctrlKey || event.metaKey
+}
+
 function ChevronIcon({ direction }: { direction: 'left' | 'right' }) {
   const LEFT_PATH = 'M15 18l-6-6 6-6'
   const RIGHT_PATH = 'M9 18l6-6-6-6'
@@ -124,7 +132,7 @@ function ChevronIcon({ direction }: { direction: 'left' | 'right' }) {
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className="size-4"
+      className="size-4 rtl:rotate-180"
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
@@ -216,10 +224,9 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
       rootRef.current?.querySelector<HTMLElement>('[data-cursor]')?.focus()
     })
 
-    const moveCursor = (next: EventCalendarCursor, focus: boolean) => {
+    const moveCursor = (next: EventCalendarCursor) => {
       setCursorState(next)
-      if (!visibleDates.includes(next.date)) setDate(next.date)
-      if (focus) pendingFocus.current = true
+      pendingFocus.current = true
     }
 
     const drag = useEventCalendarDrag(grid, onCreate)
@@ -227,6 +234,7 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
     const handleGridKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
       // Only the cursor cell navigates; keys on events and buttons inside it are theirs.
       if (!(event.target instanceof HTMLElement) || !event.target.hasAttribute('data-cursor')) return
+      if (isShortcut(event)) return
       if (CREATE_KEYS.has(event.key)) {
         event.preventDefault()
         onCreate?.(
@@ -236,39 +244,50 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
         )
         return
       }
-      const target = getEventCalendarKeyboardTarget(cursor, event.key, { view, weekStartsOn: model.weekStartsOn, grid })
+      const target = getEventCalendarKeyboardTarget(cursor, event.key, {
+        view,
+        weekStartsOn: model.weekStartsOn,
+        grid,
+        rtl: directionOf(event.currentTarget) === 'rtl',
+      })
       if (!target) return
       event.preventDefault()
-      moveCursor(target, true)
+      if (!isInEventCalendarPeriod(view, date, target.date, model.weekStartsOn)) setDate(target.date)
+      moveCursor(target)
     }
 
     // Event wiring is stable across renders; it reads the latest state through a ref.
     const eventRefs = React.useRef(new Map<string, HTMLButtonElement>())
     const latest = React.useRef({ order: [] as string[], onSelectEvent, moveCursor, cursor })
     latest.current = { order: getEventFocusOrder(model), onSelectEvent, moveCursor, cursor }
+    const opens = onSelectEvent !== undefined
     const wiring = React.useMemo<EventCalendarEventWiring>(
       () => ({
         register: (key, node) => {
           if (node) eventRefs.current.set(key, node)
           else eventRefs.current.delete(key)
         },
+        opens,
         onSelect: (event, element) => latest.current.onSelectEvent?.(event, element),
         onKeyDown: (keyEvent, key, eventDate) => {
+          if (isShortcut(keyEvent)) return
           const { order, moveCursor: move, cursor: current } = latest.current
           if (keyEvent.key === 'Escape') {
             keyEvent.preventDefault()
             keyEvent.stopPropagation()
-            move({ ...current, date: eventDate }, true)
+            move({ ...current, date: eventDate })
             return
           }
-          const next = getEventCalendarEventFocusIndex(order.indexOf(key), keyEvent.key, order.length)
+          const next = getEventCalendarEventFocusIndex(order.indexOf(key), keyEvent.key, order.length, {
+            rtl: directionOf(keyEvent.currentTarget) === 'rtl',
+          })
           if (next === null) return
           keyEvent.preventDefault()
           keyEvent.stopPropagation()
           eventRefs.current.get(order[next])?.focus()
         },
       }),
-      [],
+      [opens],
     )
 
     const goToToday = () => {
@@ -297,6 +316,7 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
       cursor,
       wiring,
       drag,
+      creates: onCreate !== undefined,
       onCursorChange: (next: EventCalendarCursor) => setCursorState(next),
       onGridKeyDown: handleGridKeyDown,
     }

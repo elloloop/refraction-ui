@@ -52,13 +52,13 @@ const eventCalendarProps = [
     name: 'onCreate',
     type: '(range: EventCalendarCreateRange) => void',
     description:
-      'Called with `{ start, end, allDay }` when an empty time is clicked, dragged over, or chosen with Enter or Space. `end` is the first moment after it.',
+      'Called with `{ start, end, allDay }` when an empty time is clicked, dragged over, or chosen with Enter or Space. `end` is the first moment after it. Without it an empty time does nothing.',
   },
   {
     name: 'onSelectEvent',
     type: '(event: EventCalendarEvent, element: HTMLButtonElement) => void',
     description:
-      'Called when an event is clicked, or chosen with Enter or Space. `element` is its button, to open something next to it.',
+      'Called when an event is clicked, or chosen with Enter or Space. `element` is its button, to open something next to it. Without it the events are only read.',
   },
   {
     name: 'loading',
@@ -230,6 +230,7 @@ const brandCode = `/* On :root for every calendar, or on any element around one.
   --rfr-event-calendar-radius: 1.5rem;
   --rfr-event-calendar-hour-height: 3rem;
   --rfr-event-calendar-grid-max-height: 32rem;
+  --rfr-event-calendar-day-width: 7rem;
   --rfr-event-calendar-half-hour-border: transparent;
   --rfr-event-calendar-now-color: hsl(var(--primary));
 
@@ -292,7 +293,7 @@ export default function EventCalendarPage() {
         <p className="text-sm text-muted-foreground">
           <Code>dayStartHour</Code> and <Code>dayEndHour</Code> leave out the hours nobody works. An event in one of
           them brings back the hours it needs, so none is lost. <Code>slotMinutes</Code> is 15 here. On a phone, where a
-          week is seven narrow columns, this is the view to start with.
+          week scrolls sideways, this is the view to start with.
         </p>
         <EventCalendarExamples section="day" />
       </section>
@@ -340,7 +341,7 @@ export default function EventCalendarPage() {
           <li>
             The grid is one Tab stop, and so is every event in it. In the grid the arrow keys move by a day, and by a slot
             or a week; Home and End go to the ends of the week, or of the day in the day view; Page Up and Page Down go a
-            whole period back or on.
+            whole period back or on. Where the text runs from right to left, the days and the arrow keys do too.
           </li>
           <li>Enter or Space on an empty time adds an event there, as a click does.</li>
           <li>

@@ -2,12 +2,16 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/button_look.dart';
 import '../internal/clock_text.dart';
 import '../internal/even_or_stacked.dart';
+import '../internal/ping.dart';
 import '../internal/pressable.dart';
+import '../internal/rise_in.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'avatar.dart';
@@ -73,12 +77,23 @@ class RefractionIncomingCallCardStyle
   /// The width and height of the avatar.
   final double? avatarSize;
 
-  /// The ring around the avatar and its pulse while it rings. Defaults to
-  /// [RefractionColors.primary].
+  /// The ring around the avatar while it rings, drawn at 30% of its strength,
+  /// and its pulse. Defaults to [RefractionColors.primary].
   final Color? haloColor;
 
-  /// The width of the ring around the avatar.
+  /// The ring around the avatar once the time is up. Defaults to
+  /// [RefractionColors.border].
+  final Color? haloIdleColor;
+
+  /// The width of the ring around the avatar while it rings.
   final double? haloWidth;
+
+  /// The disc that grows from behind the avatar. Defaults to [haloColor] at 40%
+  /// of its strength.
+  final Color? pulseColor;
+
+  /// How long that disc takes to grow. Defaults to 1.5 seconds.
+  final Duration? pulseDuration;
 
   /// The time left, in the bar. Defaults to [RefractionColors.primary].
   final Color? barColor;
@@ -101,17 +116,29 @@ class RefractionIncomingCallCardStyle
   /// The fill of Accept. Defaults to [RefractionColors.success].
   final Color? acceptColor;
 
+  /// The fill of Accept under the pointer. Defaults to [acceptColor] at 90% of
+  /// its strength.
+  final Color? acceptHoverColor;
+
   /// The words and the icon on Accept.
   final Color? acceptForeground;
 
   /// The fill of Decline. Defaults to [RefractionColors.destructive].
   final Color? declineColor;
 
+  /// The fill of Decline under the pointer. Defaults to [declineColor] at 90%
+  /// of its strength.
+  final Color? declineHoverColor;
+
   /// The words and the icon on Decline.
   final Color? declineForeground;
 
   /// The ring around whatever has the keyboard's focus.
   final Color? focusRingColor;
+
+  /// How long the overlay takes to appear. Defaults to
+  /// [RefractionThemeData.motionDuration].
+  final Duration? duration;
 
   /// Creates a style. Everything is optional.
   const RefractionIncomingCallCardStyle({
@@ -127,7 +154,10 @@ class RefractionIncomingCallCardStyle
     this.descriptionStyle,
     this.avatarSize,
     this.haloColor,
+    this.haloIdleColor,
     this.haloWidth,
+    this.pulseColor,
+    this.pulseDuration,
     this.barColor,
     this.barTrackColor,
     this.barHeight,
@@ -135,10 +165,13 @@ class RefractionIncomingCallCardStyle
     this.buttonRadius,
     this.buttonTextStyle,
     this.acceptColor,
+    this.acceptHoverColor,
     this.acceptForeground,
     this.declineColor,
+    this.declineHoverColor,
     this.declineForeground,
     this.focusRingColor,
+    this.duration,
   });
 
   @override
@@ -160,7 +193,10 @@ class RefractionIncomingCallCardStyle
           other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
       avatarSize: avatarSize ?? other.avatarSize,
       haloColor: haloColor ?? other.haloColor,
+      haloIdleColor: haloIdleColor ?? other.haloIdleColor,
       haloWidth: haloWidth ?? other.haloWidth,
+      pulseColor: pulseColor ?? other.pulseColor,
+      pulseDuration: pulseDuration ?? other.pulseDuration,
       barColor: barColor ?? other.barColor,
       barTrackColor: barTrackColor ?? other.barTrackColor,
       barHeight: barHeight ?? other.barHeight,
@@ -169,10 +205,13 @@ class RefractionIncomingCallCardStyle
       buttonTextStyle:
           other.buttonTextStyle?.merge(buttonTextStyle) ?? buttonTextStyle,
       acceptColor: acceptColor ?? other.acceptColor,
+      acceptHoverColor: acceptHoverColor ?? other.acceptHoverColor,
       acceptForeground: acceptForeground ?? other.acceptForeground,
       declineColor: declineColor ?? other.declineColor,
+      declineHoverColor: declineHoverColor ?? other.declineHoverColor,
       declineForeground: declineForeground ?? other.declineForeground,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -197,7 +236,7 @@ class RefractionIncomingCallCard extends StatefulWidget {
   final String callerName;
 
   /// A picture of the caller. Without one their initials show.
-  final String? imageUrl;
+  final String? avatarUrl;
 
   /// Voice only or video.
   final RefractionIncomingCallKind kind;
@@ -228,8 +267,8 @@ class RefractionIncomingCallCard extends StatefulWidget {
   /// counts down from [timeout].
   final Duration? remaining;
 
-  /// What Escape does.
-  final RefractionIncomingCallEscape escape;
+  /// What Escape does while the focus is in the card.
+  final RefractionIncomingCallEscape escapeBehavior;
 
   /// Over the app, or a window of its own.
   final RefractionIncomingCallLayout layout;
@@ -256,7 +295,8 @@ class RefractionIncomingCallCard extends StatefulWidget {
     required this.callerName,
     required this.onAccept,
     required this.onDecline,
-    this.imageUrl,
+    String? avatarUrl,
+    @Deprecated('Use avatarUrl') String? imageUrl,
     this.kind = RefractionIncomingCallKind.audio,
     this.kindLabel,
     this.detail,
@@ -264,14 +304,25 @@ class RefractionIncomingCallCard extends StatefulWidget {
     this.onTimeout,
     this.timeout,
     this.remaining,
-    this.escape = RefractionIncomingCallEscape.none,
+    RefractionIncomingCallEscape? escapeBehavior,
+    @Deprecated('Use escapeBehavior') RefractionIncomingCallEscape? escape,
     this.layout = RefractionIncomingCallLayout.overlay,
     this.autofocus = true,
     this.acceptLabel = 'Accept',
     this.declineLabel = 'Decline',
     this.countdownLabel = _endsIn,
     this.style,
-  });
+  }) : avatarUrl = avatarUrl ?? imageUrl,
+       escapeBehavior =
+           escapeBehavior ?? escape ?? RefractionIncomingCallEscape.none;
+
+  /// The picture of the caller.
+  @Deprecated('Use avatarUrl')
+  String? get imageUrl => avatarUrl;
+
+  /// What Escape does.
+  @Deprecated('Use escapeBehavior')
+  RefractionIncomingCallEscape get escape => escapeBehavior;
 
   static String _endsIn(String time) => 'Ends in $time';
 
@@ -283,10 +334,10 @@ class RefractionIncomingCallCard extends StatefulWidget {
 class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
     with SingleTickerProviderStateMixin {
   final _node = FocusNode(debugLabel: 'incoming call');
-  late final _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1500),
-  );
+  late final _pulse = AnimationController(vsync: this);
+
+  /// The disc grows fast and slows down, and is gone for the last quarter.
+  late final _growth = CurvedAnimation(parent: _pulse, curve: pingCurve);
   Timer? _ticker;
 
   /// The time left while the card keeps it.
@@ -332,6 +383,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
   @override
   void dispose() {
     _ticker?.cancel();
+    _growth.dispose();
     _pulse.dispose();
     _node.dispose();
     super.dispose();
@@ -366,7 +418,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    final action = switch (widget.escape) {
+    final action = switch (widget.escapeBehavior) {
       RefractionIncomingCallEscape.none => null,
       RefractionIncomingCallEscape.decline => widget.onDecline,
       RefractionIncomingCallEscape.dismiss => widget.onDismiss,
@@ -398,13 +450,15 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
     final avatar = theme.componentStyle<RefractionAvatarStyle>();
     final halo = look?.haloColor ?? colors.primary;
     final haloWidth = look?.haloWidth ?? 4;
+    final size = look?.avatarSize ?? 64;
     // The gap between the picture and its ring.
     const gap = 2.0;
+    final lineWidth = _expired ? math.min(2.0, haloWidth) : haloWidth;
     final corners =
-        (avatar?.borderRadius ?? BorderRadius.circular(theme.radiusPill)) +
-        BorderRadius.all(Radius.circular(gap + haloWidth));
+        avatar?.borderRadius ?? BorderRadius.circular(theme.avatarRadius);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final pulsing = !_expired && !reduceMotion;
+    _pulse.duration = look?.pulseDuration ?? const Duration(milliseconds: 1500);
     if (pulsing && !_pulse.isAnimating) {
       _pulse.repeat();
     } else if (!pulsing) {
@@ -416,15 +470,20 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
         clipBehavior: Clip.none,
         children: [
           if (pulsing)
+            // Smaller than the avatar, so that it has faded before it reaches
+            // the edge of the card.
             Positioned.fill(
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0.9, end: 1.5).animate(_pulse),
-                child: FadeTransition(
-                  opacity: Tween<double>(begin: 0.4, end: 0).animate(_pulse),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: halo,
-                      borderRadius: corners,
+              child: Padding(
+                padding: EdgeInsets.all(gap + haloWidth + size / 10),
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 1, end: 2).animate(_growth),
+                  child: FadeTransition(
+                    opacity: Tween<double>(begin: 1, end: 0).animate(_growth),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: look?.pulseColor ?? halo.withValues(alpha: 0.4),
+                        borderRadius: corners,
+                      ),
                     ),
                   ),
                 ),
@@ -432,19 +491,23 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
             ),
           Container(
             // The ring keeps its room when the time is up, so nothing moves.
+            margin: EdgeInsets.all(haloWidth - lineWidth),
             padding: const EdgeInsets.all(gap),
             decoration: BoxDecoration(
               color: look?.background ?? colors.card,
-              borderRadius: corners,
+              borderRadius:
+                  corners + BorderRadius.all(Radius.circular(gap + lineWidth)),
               border: Border.all(
-                width: haloWidth,
-                color: _expired ? colors.border : halo.withValues(alpha: 0.3),
+                width: lineWidth,
+                color: _expired
+                    ? look?.haloIdleColor ?? colors.border
+                    : halo.withValues(alpha: 0.3),
               ),
             ),
             child: RefractionAvatar(
-              imageUrl: widget.imageUrl,
+              imageUrl: widget.avatarUrl,
               fallbackText: widget.callerName,
-              size: look?.avatarSize ?? 72,
+              size: size,
             ),
           ),
         ],
@@ -507,6 +570,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
     required IconData icon,
     required String label,
     required Color color,
+    required Color? hoverColor,
     required Color foreground,
     required VoidCallback onPressed,
   }) {
@@ -520,11 +584,13 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
           minWidth: 44,
         ),
         padding: EdgeInsets.symmetric(
-          horizontal: theme.spacingMd,
+          horizontal: theme.spacingLg,
           vertical: theme.spacingXs,
         ),
         decoration: BoxDecoration(
-          color: hovered ? color.withValues(alpha: color.a * 0.9) : color,
+          color: hovered
+              ? hoverColor ?? color.withValues(alpha: color.a * 0.9)
+              : color,
           borderRadius:
               look?.buttonRadius ?? BorderRadius.circular(theme.radiusPill),
         ),
@@ -533,7 +599,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: theme.spacingSm,
           children: [
-            Icon(icon, size: 18, color: foreground),
+            Icon(icon, size: 16, color: foreground),
             Flexible(
               child: Text(
                 label,
@@ -567,7 +633,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
         .merge(look?.descriptionStyle);
 
     final content = Padding(
-      padding: look?.padding ?? EdgeInsets.all(theme.spacingXl),
+      padding: look?.padding ?? EdgeInsets.all(theme.cardPadding),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: look?.gap ?? 20,
@@ -575,7 +641,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
           _avatar(context, look),
           ExcludeSemantics(
             child: Column(
-              spacing: theme.spacingXs,
+              spacing: 6,
               children: [
                 Text(
                   widget.callerName,
@@ -585,28 +651,37 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
                       .copyWith(color: colors.cardForeground)
                       .merge(look?.titleStyle),
                 ),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 6),
-                          child: Icon(
-                            _kindIcon,
-                            size: 16,
-                            color: description.color,
+                Column(
+                  spacing: theme.spacingXs,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 6),
+                              child: Icon(
+                                _kindIcon,
+                                size: 16,
+                                color: description.color,
+                              ),
+                            ),
                           ),
-                        ),
+                          TextSpan(text: _kindLabel),
+                        ],
                       ),
-                      TextSpan(text: _kindLabel),
-                    ],
-                  ),
-                  textAlign: TextAlign.center,
-                  style: description,
+                      textAlign: TextAlign.center,
+                      style: description,
+                    ),
+                    if (detail != null)
+                      Text(
+                        detail,
+                        textAlign: TextAlign.center,
+                        style: description,
+                      ),
+                  ],
                 ),
-                if (detail != null)
-                  Text(detail, textAlign: TextAlign.center, style: description),
               ],
             ),
           ),
@@ -620,6 +695,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
                 icon: Icons.call_end,
                 label: widget.declineLabel,
                 color: look?.declineColor ?? colors.destructive,
+                hoverColor: look?.declineHoverColor,
                 foreground:
                     look?.declineForeground ?? colors.destructiveForeground,
                 onPressed: widget.onDecline,
@@ -630,6 +706,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
                 icon: _kindIcon,
                 label: widget.acceptLabel,
                 color: look?.acceptColor ?? colors.success,
+                hoverColor: look?.acceptHoverColor,
                 foreground: look?.acceptForeground ?? colors.successForeground,
                 onPressed: widget.onAccept,
               ),
@@ -642,10 +719,11 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
     final radius = window
         ? BorderRadius.zero
         : look?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
-    return Semantics(
+    final card = Semantics(
       container: true,
       explicitChildNodes: true,
       liveRegion: true,
+      role: SemanticsRole.alertDialog,
       label: [widget.callerName, _kindLabel, ?detail].join(', '),
       child: Focus(
         focusNode: _node,
@@ -661,7 +739,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
           decoration: BoxDecoration(
             color: look?.background ?? colors.card,
             borderRadius: radius,
-            boxShadow: window ? null : look?.shadow ?? theme.elevationLg,
+            boxShadow: window ? null : look?.shadow ?? theme.dialogShadow,
           ),
           foregroundDecoration: ringed
               ? BoxDecoration(
@@ -678,7 +756,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
                   borderRadius: radius,
                   border: Border.all(
                     color: look?.borderColor ?? colors.border,
-                    width: look?.borderWidth ?? theme.borderWidth,
+                    width: look?.borderWidth ?? theme.lineWidth,
                   ),
                 ),
           alignment: window ? Alignment.center : null,
@@ -686,5 +764,9 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
         ),
       ),
     );
+    // A window comes and goes by itself.
+    return window
+        ? card
+        : RiseIn(from: -8, duration: look?.duration, child: card);
   }
 }

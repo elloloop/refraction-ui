@@ -4,10 +4,7 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 @widgetbook.UseCase(name: 'Default', type: RefractionChecklist)
 Widget defaultChecklist(BuildContext context) {
-  return const Padding(
-    padding: EdgeInsets.all(16.0),
-    child: _ChecklistDemo(),
-  );
+  return const Padding(padding: EdgeInsets.all(16.0), child: _ChecklistDemo());
 }
 
 @widgetbook.UseCase(name: 'With Progress', type: RefractionChecklist)
@@ -18,12 +15,29 @@ Widget progressChecklist(BuildContext context) {
   );
 }
 
+@widgetbook.UseCase(name: 'Disabled', type: RefractionChecklist)
+Widget disabledChecklist(BuildContext context) {
+  return const Padding(
+    padding: EdgeInsets.all(16.0),
+    child: RefractionChecklist(
+      semanticLabel: 'Before the event',
+      defaultItems: [
+        RefractionChecklistItemData(id: 'badges', label: 'Print the badges'),
+        RefractionChecklistItemData(
+          id: 'hand',
+          label: 'Hand them out',
+          description: 'Once they are printed.',
+          disabled: true,
+        ),
+      ],
+    ),
+  );
+}
+
 class _ChecklistDemo extends StatefulWidget {
   final bool showProgress;
 
-  const _ChecklistDemo({
-    this.showProgress = false,
-  });
+  const _ChecklistDemo({this.showProgress = false});
 
   @override
   State<_ChecklistDemo> createState() => _ChecklistDemoState();
@@ -42,10 +56,7 @@ class _ChecklistDemoState extends State<_ChecklistDemo> {
       label: 'Design UI layout',
       description: 'Create Figma wireframes and design system styles.',
     ),
-    RefractionChecklistItemData(
-      id: '3',
-      label: 'Write unit tests',
-    ),
+    RefractionChecklistItemData(id: '3', label: 'Write unit tests'),
   ];
 
   @override

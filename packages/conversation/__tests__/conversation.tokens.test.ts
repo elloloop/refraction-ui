@@ -14,6 +14,7 @@ const classes = [
   ...each(['true', 'false'], (active) => styles.conversationMenuItemVariants({ active })),
   ...each(['true', 'false'], (active) => styles.conversationMenuIconVariants({ active })),
   ...each(['true', 'false'], (active) => styles.conversationMenuHintVariants({ active })),
+  ...each(['true', 'false'], (own) => styles.conversationLineVariants({ own })),
   ...Object.values(styles).filter((value) => typeof value === 'string'),
 ].join(' ')
 

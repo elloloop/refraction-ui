@@ -29,7 +29,9 @@ void main() {
         ..addScenario(
           'Custom Min/Max Lines',
           Builder(builder: (ctx) => customLinesTextarea(ctx)),
-        );
+        )
+        ..addScenario('Sizes', Builder(builder: (ctx) => textareaSizes(ctx)))
+        ..addScenario('States', Builder(builder: (ctx) => textareaStates(ctx)));
 
       await tester.pumpWidgetBuilder(
         builder.build(),
@@ -38,7 +40,7 @@ void main() {
           ThemeData.light(),
           RefractionThemeData.light(),
         ),
-        surfaceSize: const Size(600, 800),
+        surfaceSize: const Size(600, 1400),
       );
 
       await screenMatchesGolden(
@@ -54,7 +56,7 @@ void main() {
           ThemeData.dark(),
           RefractionThemeData.dark(),
         ),
-        surfaceSize: const Size(600, 800),
+        surfaceSize: const Size(600, 1400),
       );
 
       await screenMatchesGolden(

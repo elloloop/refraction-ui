@@ -52,6 +52,111 @@ void main() {
     expect(alicePositioned.top, equals(100));
   });
 
+  group('people come and go:', () {
+    CursorData cursor(String id, {double x = 0, Color? color}) =>
+        CursorData(id: id, name: id, x: x, y: 0, color: color);
+
+    Color fillOf(WidgetTester tester, String name) => tester
+        .widget<RefractionCursor>(find.widgetWithText(RefractionCursor, name))
+        .color;
+
+    testWidgets('who stays keeps their color, who is new gets a free one', (
+      tester,
+    ) async {
+      Future<void> show(List<String> ids) => tester.pumpWidget(
+        buildTestApp(
+          RefractionLiveCursors(cursors: [for (final id in ids) cursor(id)]),
+        ),
+      );
+      await show(['Ana', 'Ben', 'Cleo']);
+      final ben = fillOf(tester, 'Ben');
+      final cleo = fillOf(tester, 'Cleo');
+      expect([ben, cleo], [cursorColors[1], cursorColors[2]]);
+
+      await show(['Ben', 'Cleo', 'Dan']);
+      expect(fillOf(tester, 'Ben'), ben);
+      expect(fillOf(tester, 'Cleo'), cleo);
+      expect([ben, cleo], isNot(contains(fillOf(tester, 'Dan'))));
+
+      await show(['Ben', 'Ana']);
+      expect(fillOf(tester, 'Ana'), cursorColors[0]);
+    });
+
+    test('an own color is left alone and given to nobody else', () {
+      final colors = assignCursorColors([
+        cursor('a', color: cursorColors[1]),
+        cursor('b'),
+      ]);
+      expect(colors.first, cursorColors[1]);
+      expect(colors.last, isNot(cursorColors[1]));
+    });
+
+    testWidgets('one person can be here twice', (tester) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          RefractionLiveCursors(
+            cursors: [cursor('Ana'), cursor('Ana', x: 200)],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Ana'), findsNWidgets(2));
+    });
+  });
+
+  group('a cursor', () {
+    Widget at(double x, {bool still = false, TextDirection? direction}) =>
+        buildTestApp(
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: still),
+              child: Directionality(
+                textDirection: direction ?? TextDirection.ltr,
+                child: Stack(
+                  children: [
+                    RefractionLiveCursors(
+                      cursors: [CursorData(id: 'a', name: 'Ana', x: x, y: 0)],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+    double left(WidgetTester tester) =>
+        tester.getTopLeft(find.byType(CustomPaint).last).dx;
+
+    testWidgets('glides to its next place', (tester) async {
+      await tester.pumpWidget(at(0));
+      final start = left(tester);
+      await tester.pumpWidget(at(100));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(left(tester) - start, closeTo(50, 1));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(left(tester) - start, 100);
+    });
+
+    testWidgets('goes there at once under less motion', (tester) async {
+      await tester.pumpWidget(at(0, still: true));
+      final start = left(tester);
+      await tester.pumpWidget(at(100, still: true));
+      await tester.pump();
+      expect(left(tester) - start, 100);
+    });
+
+    testWidgets('has its name at the right in every language', (tester) async {
+      await tester.pumpWidget(at(200, direction: TextDirection.rtl));
+      expect(tester.getTopLeft(find.text('Ana')).dx, greaterThan(left(tester)));
+    });
+
+    testWidgets('is not read out', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(at(0));
+      expect(find.bySemanticsLabel('Ana'), findsNothing);
+      handle.dispose();
+    });
+  });
+
   expectReadableInEveryTheme(
     'the name on every cursor color',
     () => SizedBox(

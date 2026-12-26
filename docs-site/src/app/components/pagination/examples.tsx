@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Pagination } from '@refraction-ui/react-pagination'
 
 interface PaginationExamplesProps {
-  section: 'basic' | 'range' | 'disabled'
+  section: 'basic' | 'range' | 'controls' | 'disabled'
 }
 
 export function PaginationExamples({ section }: PaginationExamplesProps) {
@@ -14,6 +14,16 @@ export function PaginationExamples({ section }: PaginationExamplesProps) {
 
   if (section === 'range') {
     return <Pages total={24} start={12} />
+  }
+
+  if (section === 'controls') {
+    return (
+      <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-card p-8">
+        <Pagination defaultPage={2} totalPages={5} previousLabel="Newer" nextLabel="Older" className="justify-center" />
+        <Pagination defaultPage={2} totalPages={5} previousLabel={null} nextLabel={null} className="justify-center" />
+        <Pagination defaultPage={2} totalPages={5} showControls={false} className="justify-center" />
+      </div>
+    )
   }
 
   if (section === 'disabled') {

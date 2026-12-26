@@ -1,15 +1,25 @@
 ---
-import { radioItemVariants, radioCircleVariants, radioDotClass } from '@refraction-ui/radio'
+import {
+  radioItemVariants,
+  radioCircleVariants,
+  radioAloneClass,
+  radioDescriptionClass,
+  radioDotClass,
+} from '@refraction-ui/radio'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   value: string
   disabled?: boolean
   checked?: boolean
+  /** Muted words below the text. For markup, use the slot of the same name. */
+  description?: string
 }
 
 // radio-parts.ts reads the label from its first attribute on.
-const { value, disabled = false, checked = false, class: className, ...props } = Astro.props
+const { value, disabled = false, checked = false, description, class: className, ...props } = Astro.props
+const hasDescription = Boolean(description) || Astro.slots.has('description')
+const hasWords = Astro.slots.has('default') || hasDescription
 ---
 
 <label
@@ -26,11 +36,11 @@ const { value, disabled = false, checked = false, class: className, ...props } =
     aria-disabled={disabled || undefined}
     tabindex={checked ? 0 : -1}
     disabled={disabled || undefined}
-    class={cn(radioCircleVariants({ checked: checked ? 'true' : 'false' }))}
+    class={cn(radioCircleVariants({ checked: checked ? 'true' : 'false' }), !hasWords && radioAloneClass)}
     data-rfr-radio-item
     data-rfr-radio-item-value={value}
   >
     {checked && <span class={radioDotClass} data-rfr-radio-dot />}
   </button>
-  <span class="min-w-0"><slot /></span>
+  {hasWords && <span class="min-w-0"><slot />{hasDescription && <span class={radioDescriptionClass}><slot name="description">{description}</slot></span>}</span>}
 </label>

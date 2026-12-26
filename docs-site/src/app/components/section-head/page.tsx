@@ -23,13 +23,18 @@ const sectionHeadProps = [
     name: 'align',
     type: "'center' | 'left'",
     default: "'center'",
-    description: 'Horizontal alignment of the kicker, title, and lede.',
+    description: 'In the middle, or at the start of the line: the left, or the right in a language read from there.',
+  },
+  {
+    name: 'headingLevel',
+    type: 'number',
+    default: '2',
+    description: 'The level of the title as a heading, 1 to 6.',
   },
   {
     name: 'as',
     type: "'h1' | 'h2' | 'h3'",
-    default: "'h2'",
-    description: 'Override the heading element rendered for the title.',
+    description: 'Deprecated: the heading element. Use `headingLevel`.',
   },
   {
     name: 'className',
@@ -116,7 +121,7 @@ export default function SectionHeadPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Title alone</h2>
         <p className="text-sm text-muted-foreground">
-          The kicker and the lede are optional. <code className="text-xs bg-muted px-1 rounded">as</code> sets the level of
+          The kicker and the lede are optional. <code className="text-xs bg-muted px-1 rounded">headingLevel</code> sets the level of
           the heading, and its look stays the same.
         </p>
         <SectionHeadExamples section="title" />

@@ -15,7 +15,17 @@ import { cn } from '@refraction-ui/shared'
 // ---------------------------------------------------------------------------
 
 export interface DeviceFrameProps extends React.HTMLAttributes<HTMLDivElement> {
-  device: DeviceType
+  /**
+   * Which device is drawn.
+   *
+   * @default 'iphone'
+   */
+  device?: DeviceType
+  /**
+   * How it is held.
+   *
+   * @default 'portrait'
+   */
   orientation?: DeviceOrientation
 }
 
@@ -25,7 +35,7 @@ export interface DeviceFrameProps extends React.HTMLAttributes<HTMLDivElement> {
  */
 export const DeviceFrame = React.forwardRef<HTMLDivElement, DeviceFrameProps>(
   function DeviceFrame(
-    { device, orientation = 'portrait', className, style, children, ...props },
+    { device = 'iphone', orientation = 'portrait', className, style, children, ...props },
     ref,
   ) {
     const api = createDeviceFrame({ device, orientation })

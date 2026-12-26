@@ -45,17 +45,19 @@ void main() {
     RefractionVoiceNoteStatus status = RefractionVoiceNoteStatus.paused,
     Duration position = const Duration(seconds: 12),
     Duration? duration = const Duration(seconds: 40),
-    double? rate,
-    List<double> rates = const [1, 1.5, 2],
-    ValueChanged<double>? onRateChanged,
+    double? playbackRate,
+    double initialPlaybackRate = 1,
+    List<double> playbackRates = const [1, 1.5, 2],
+    ValueChanged<double>? onPlaybackRateChanged,
   }) => RefractionVoiceNote(
     samples: const [0.2, 0.8, 0.4],
     status: status,
     position: position,
     duration: duration,
-    rate: rate,
-    rates: rates,
-    onRateChanged: onRateChanged,
+    playbackRate: playbackRate,
+    initialPlaybackRate: initialPlaybackRate,
+    playbackRates: playbackRates,
+    onPlaybackRateChanged: onPlaybackRateChanged,
     onPlay: () => calls.add('play'),
     onPause: () => calls.add('pause'),
     onSeek: seeks.add,
@@ -161,7 +163,7 @@ void main() {
   testWidgets('steps through the speeds', (tester) async {
     final handle = tester.ensureSemantics();
     final rates = <double>[];
-    await tester.pumpWidget(app(note(onRateChanged: rates.add)));
+    await tester.pumpWidget(app(note(onPlaybackRateChanged: rates.add)));
 
     for (final label in ['1×', '1.5×', '2×']) {
       await tester.tap(find.text(label));
@@ -173,16 +175,52 @@ void main() {
     expect(rates.last, 1.5);
 
     // The app's own speed, not in the list, starts the list again.
-    await tester.pumpWidget(app(note(rate: 3, onRateChanged: rates.add)));
+    await tester.pumpWidget(
+      app(note(playbackRate: 3, onPlaybackRateChanged: rates.add)),
+    );
     await tester.tap(find.text('3×'));
     expect(rates.last, 1);
 
     await tester.pumpWidget(
-      app(note(rate: -1, rates: const [], onRateChanged: rates.add)),
+      app(
+        note(
+          playbackRate: -1,
+          playbackRates: const [],
+          onPlaybackRateChanged: rates.add,
+        ),
+      ),
     );
     await tester.tap(find.text('1×'));
     expect(rates.last, 1);
     handle.dispose();
+  });
+
+  testWidgets('starts at its own speed', (tester) async {
+    await tester.pumpWidget(app(note(initialPlaybackRate: 1.5)));
+    await tester.tap(find.text('1.5×'));
+    await tester.pump();
+    expect(find.text('2×'), findsOneWidget);
+  });
+
+  testWidgets('the former names of the speed still work', (tester) async {
+    final rates = <double>[];
+    final old = RefractionVoiceNote(
+      samples: const [1],
+      onPlay: () {},
+      onPause: () {},
+      onSeek: (_) {},
+      // ignore: deprecated_member_use_from_same_package
+      rate: 1,
+      // ignore: deprecated_member_use_from_same_package
+      rates: const [1, 3],
+      // ignore: deprecated_member_use_from_same_package
+      onRateChanged: rates.add,
+    );
+    await tester.pumpWidget(app(old));
+    await tester.tap(find.text('1×'));
+    expect(rates, [3]);
+    // ignore: deprecated_member_use_from_same_package
+    expect((old.rate, old.rates), (1, const [1.0, 3.0]));
   });
 
   testWidgets('says that it is loading', (tester) async {
@@ -190,14 +228,7 @@ void main() {
       app(note(status: RefractionVoiceNoteStatus.loading)),
     );
     expect(find.text('Loading…'), findsOneWidget);
-    expect(
-      tester
-          .widget<CircularProgressIndicator>(
-            find.byType(CircularProgressIndicator),
-          )
-          .value,
-      isNull,
-    );
+    expect(tester.hasRunningAnimations, isTrue);
 
     await tester.pumpWidget(
       app(note(status: RefractionVoiceNoteStatus.loading), still: true),
@@ -229,6 +260,38 @@ void main() {
 
     await tester.pumpWidget(app(note(status: RefractionVoiceNoteStatus.error)));
     expect(playhead(), findsNothing);
+  });
+
+  testWidgets('outlines a note that cannot be played in a soft red', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(note(status: RefractionVoiceNoteStatus.error)));
+    final colors = RefractionThemeData.minimalLight().colors;
+    final box = tester.widget<Container>(
+      find
+          .descendant(
+            of: find.byType(RefractionVoiceNote),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(
+      ((box.decoration! as BoxDecoration).border! as Border).top.color,
+      colors.destructiveText.withValues(alpha: 0.5),
+    );
+    expect(tester.widget<Icon>(find.byIcon(Icons.error)).size, 12);
+  });
+
+  testWidgets('writes the times from left to right in every language', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(note(), direction: TextDirection.rtl));
+    for (final text in ['0:12 / 0:40', '1×']) {
+      expect(
+        tester.widget<Text>(find.text(text)).textDirection,
+        TextDirection.ltr,
+      );
+    }
   });
 
   testWidgets('fits large text in a narrow space', (tester) async {
@@ -324,6 +387,27 @@ void main() {
     expect(
       tester.widget<Text>(find.text('0:00 / 0:04')).style!.color,
       data.colors.mutedForeground,
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('1×'))).style.color,
+      own,
+    );
+  });
+
+  testWidgets('the speed takes the color of the text on the surface', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    await tester.pumpWidget(
+      app(
+        RefractionVoiceNote(
+          samples: const [1],
+          onPlay: () {},
+          onPause: () {},
+          onSeek: (_) {},
+          style: const RefractionVoiceNoteStyle(foreground: own),
+        ),
+      ),
     );
     expect(
       DefaultTextStyle.of(tester.element(find.text('1×'))).style.color,

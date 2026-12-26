@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'modifier_keys.dart';
 import 'roving_grid.dart';
 
 /// The keyboard of a group of which one is chosen, as a group of radio buttons
@@ -64,13 +65,8 @@ class ChoiceKeys {
     bool wrap = true,
     bool upIsMore = false,
   }) {
-    final keyboard = HardwareKeyboard.instance;
     final from = _focused;
-    if (event is KeyUpEvent ||
-        from < 0 ||
-        keyboard.isControlPressed ||
-        keyboard.isMetaPressed ||
-        keyboard.isAltPressed) {
+    if (event is KeyUpEvent || from < 0 || shortcutModifierHeld()) {
       return KeyEventResult.ignored;
     }
     // An arrow moves the way it points, also where text runs right to left.

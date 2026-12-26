@@ -1,5 +1,4 @@
-import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@refraction-ui/react-command'
-import { menuShortcutClass } from '@refraction-ui/react-dropdown-menu'
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@refraction-ui/react-command'
 import { CopyIcon, PencilIcon, SettingsIcon } from '../dropdown-menu/icons'
 import { paletteClass } from './palette'
 
@@ -13,17 +12,17 @@ export default function Preview() {
           <CommandItem value="rename">
             <PencilIcon />
             Rename
-            <span className={menuShortcutClass}>⌘R</span>
+            <CommandShortcut>⌘R</CommandShortcut>
           </CommandItem>
           <CommandItem value="duplicate">
             <CopyIcon />
             Duplicate
-            <span className={menuShortcutClass}>⌘D</span>
+            <CommandShortcut>⌘D</CommandShortcut>
           </CommandItem>
           <CommandItem value="settings">
             <SettingsIcon />
             Settings
-            <span className={menuShortcutClass}>⌘,</span>
+            <CommandShortcut>⌘,</CommandShortcut>
           </CommandItem>
         </CommandGroup>
       </CommandList>

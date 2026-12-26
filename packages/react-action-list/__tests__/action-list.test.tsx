@@ -42,6 +42,38 @@ describe('ActionList (SSR)', () => {
     expect(html).toContain('data-disabled=""')
   })
 
+  it('is a link with href', () => {
+    const html = renderToString(
+      h(ActionListItem, { title: 'Report', href: '/reports/1', target: '_blank', rel: 'noopener', id: 'one' }),
+    )
+    const link = html.match(/^<li>(<a[^>]*>)/)?.[1]
+    expect(link).toContain('href="/reports/1"')
+    expect(link).toContain('target="_blank"')
+    expect(link).toContain('rel="noopener"')
+    expect(link).toContain('id="one"')
+    expect(link).toContain('data-slot="action-list-item"')
+    expect(link).not.toContain('type=')
+    expect(html).not.toContain('<button')
+  })
+
+  it('draws the link of a router', () => {
+    const html = renderToString(
+      h(ActionListItem, {
+        title: 'Report',
+        href: '/reports/1',
+        renderLink: ({ href, ...props }) => h('a', { ...props, href: `/en${href}` }),
+      }),
+    )
+    expect(html).toMatch(/<a [^>]*href="\/en\/reports\/1"/)
+    expect(html).toContain('Report')
+  })
+
+  it('leads nowhere while it is disabled', () => {
+    const html = renderToString(h(ActionListItem, { title: 'Report', href: '/reports/1', disabled: true }))
+    expect(html).not.toContain('href')
+    expect(html).toContain('<button type="button" disabled=""')
+  })
+
   it('applies compact density', () => {
     const html = renderToString(h(ActionListItem, { title: 'Report', density: 'compact' }))
     expect(html).toContain('data-density="compact"')

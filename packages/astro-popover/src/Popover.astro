@@ -5,15 +5,24 @@ import { connectParts } from './popover-parts.js'
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Whether the popover starts open */
   defaultOpen?: boolean
+  /** Whether a press outside closes it. */
+  closeOnPressOutside?: boolean
+  /** Whether opening moves the focus to the first control in it, or to the popover itself. */
+  focusOnOpen?: boolean
+  /** Whether closing gives the focus back to the trigger. */
+  returnFocus?: boolean
 }
 
-const { defaultOpen = false, class: className, ...props } = Astro.props
+const { defaultOpen = false, closeOnPressOutside = true, focusOnOpen = true, returnFocus = true, class: className, ...props } = Astro.props
 const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultOpen)
 ---
 
 <div
   data-rfr-popover
   data-state={defaultOpen ? 'open' : 'closed'}
+  data-rfr-popover-stays={closeOnPressOutside ? undefined : ''}
+  data-rfr-popover-keeps-focus={focusOnOpen ? undefined : ''}
+  data-rfr-popover-leaves-focus={returnFocus ? undefined : ''}
   class={cn('relative inline-block', className)}
   {...props}
 >
@@ -22,8 +31,8 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
 
 <script>
   import { computePopoverPosition, isPopoverSheet } from '@refraction-ui/popover'
-  import { getFocusableElements, keepInVisibleArea } from '@refraction-ui/shared'
-  import type { Side } from '@refraction-ui/shared'
+  import { directionOf, getFocusableElements, keepInVisibleArea } from '@refraction-ui/shared'
+  import type { Align, Side } from '@refraction-ui/shared'
 
   const ROOT = '[data-rfr-popover]'
 
@@ -68,6 +77,9 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
           content: { width: content.offsetWidth, height: content.offsetHeight },
           viewport: { width: window.innerWidth, height: window.innerHeight },
           side: (content.dataset.side ?? 'bottom') as Side,
+          align: (content.dataset.align ?? 'center') as Align,
+          direction: directionOf(trigger),
+          offset: Number(content.dataset.rfrPopoverOffset ?? 8),
         })
         content.style.left = `${position.left - at.left}px`
         content.style.top = `${position.top - at.top}px`
@@ -89,14 +101,14 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
         if (open) {
           content?.removeAttribute('hidden')
           place()
-          if (content && !content.contains(document.activeElement)) {
+          if (content && !root.hasAttribute('data-rfr-popover-keeps-focus') && !content.contains(document.activeElement)) {
             const [first = content] = getFocusableElements(content) as HTMLElement[]
             first.focus({ preventScroll: true })
           }
         } else {
           letGo()
           content?.setAttribute('hidden', '')
-          if (returnFocus) trigger?.focus()
+          if (returnFocus && !root.hasAttribute('data-rfr-popover-leaves-focus')) trigger?.focus()
         }
 
         root.dispatchEvent(new CustomEvent('rfr-popover-change', { detail: { open }, bubbles: true }))
@@ -119,7 +131,7 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
       // A press outside closes it. What was pressed keeps the focus it takes.
       document.addEventListener('pointerdown', function outside(e) {
         if (!root.isConnected) return document.removeEventListener('pointerdown', outside)
-        if (isOpen && !root.contains(e.target as Node)) setState(false, false)
+        if (isOpen && !root.hasAttribute('data-rfr-popover-stays') && !root.contains(e.target as Node)) setState(false, false)
       })
 
       place()

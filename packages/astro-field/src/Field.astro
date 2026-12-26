@@ -4,6 +4,7 @@ import {
   fieldControlClass,
   fieldErrorId,
   fieldHintId,
+  fieldLabelId,
   fieldOptionalClass,
   fieldRequiredClass,
   fieldWordsClass,
@@ -20,7 +21,9 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
    * to slotted markup, so the control carries this id itself and, when there
    * is a hint, `aria-describedby="<htmlFor>-hint"`. With an error that is
    * `aria-invalid="true" aria-describedby="<htmlFor>-error"`, and a required
-   * control has `required` or `aria-required="true"`.
+   * control has `required` or `aria-required="true"`. A group of several, such
+   * as a radio group, also has `aria-labelledby="<htmlFor>-label"`, because a
+   * `label` names a single form control only.
    */
   htmlFor: string
   /** Helper copy under the control. Its id is `<htmlFor>-hint`. */
@@ -71,7 +74,7 @@ const Words = horizontal ? 'div' : Fragment
 <div class={cn(api.rootClass, className)} {...{ ...api.dataAttributes, ...rest }}>
   {layout === 'inline' && <slot />}
   <Words {...(horizontal ? { 'data-slot': 'field-words', class: fieldWordsClass } : {})}>
-    <label data-slot="field-label" for={htmlFor} class={api.labelClass}>{label}{required && <span aria-hidden="true" data-slot="field-required" class={fieldRequiredClass}>*</span>}{optional && !required && <span data-slot="field-optional" class={fieldOptionalClass}>{` ${optionalLabel}`}</span>}</label>
+    <label data-slot="field-label" id={fieldLabelId(htmlFor)} for={htmlFor} class={api.labelClass}>{label}{required && <span aria-hidden="true" data-slot="field-required" class={fieldRequiredClass}>*</span>}{optional && !required && <span data-slot="field-optional" class={fieldOptionalClass}>{` ${optionalLabel}`}</span>}</label>
     {layout === 'stacked' && <slot />}
     {hint && !error && <p data-slot="field-hint" id={fieldHintId(htmlFor)} class={api.hintClass}>{hint}</p>}
     {error && <p role="alert" data-slot="field-error" id={fieldErrorId(htmlFor)} class={api.errorClass}>{error}</p>}

@@ -30,10 +30,10 @@ import { defineEditorTheme, useEditorLook } from './editor-look.js'
 
 export interface DiffViewerProps {
   /** Files in this diff */
-  files: DiffFile[]
-  /** Original file content (left side) */
+  files?: DiffFile[]
+  /** The text before the change. Without it, the active file's own. */
   original?: string
-  /** Modified file content (right side) */
+  /** The text after the change. Without it, the active file's own. */
   modified?: string
   /** Language for syntax highlighting (auto-detected from file if omitted) */
   language?: string
@@ -44,13 +44,13 @@ export interface DiffViewerProps {
    * Monaco has one theme for all the editors of a page, so viewers that are shown together need the same one.
    */
   theme?: DiffViewerTheme
-  /** Two columns, or one. Where the code has less than 560px it is one. */
+  /** Two columns, or one; the key `v` changes it. Where the code has less than 560px it is one. */
   viewMode?: DiffViewMode
   /** Whether to show the file sidebar */
   showSidebar?: boolean
   /** Whether to show the tab bar */
   showTabs?: boolean
-  /** Whether to show the status bar */
+  /** Whether to show the status bar. It is left out while there is nothing to say in it. */
   showStatusBar?: boolean
   /** Sidebar width in pixels */
   sidebarWidth?: number
@@ -100,6 +100,8 @@ function FileStatus({ status }: { status: DiffFileStatus }) {
   )
 }
 
+const NO_FILES: DiffFile[] = []
+
 const editorLoading = (
   <div role="status" className={editorLoadingStyles}>
     Loading editor...
@@ -113,9 +115,9 @@ const editorLoading = (
 export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
   function DiffViewer(
     {
-      files,
-      original = '',
-      modified = '',
+      files = NO_FILES,
+      original,
+      modified,
       language,
       monacoTheme,
       theme = 'dark',
@@ -188,6 +190,7 @@ export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
         if (e.key === 'j') api.nextFile()
         else if (e.key === 'k') api.prevFile()
         else if (e.key === 'b') api.toggleSidebar()
+        else if (e.key === 'v') api.toggleViewMode()
       }
       window.addEventListener('keydown', onKey)
       return () => window.removeEventListener('keydown', onKey)
@@ -203,7 +206,7 @@ export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
         {/* Main area: sidebar + editor */}
         <div className="flex min-h-0 flex-1">
           {/* File sidebar */}
-          {sidebarOpen && (
+          {sidebarOpen && files.length > 0 && (
             <div className={sidebarVariants({ theme })} style={{ width: sidebarWidth }}>
               <div className={sidebarHeadingStyles}>{`Files (${files.length})`}</div>
               {files.map((f, i) => {
@@ -257,14 +260,14 @@ export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
               </div>
             )}
 
-            {/* Monaco DiffEditor */}
-            <div className="min-h-0 flex-1">
+            {/* Monaco DiffEditor; code runs from left to right on every page */}
+            <div dir="ltr" className="min-h-0 flex-1">
               {/* The editor waits for its colours. They are known in the browser only, so a server draws the wait. */}
               {look ? (
                 <React.Suspense fallback={editorLoading}>
                   <MonacoDiffEditor
-                    original={original}
-                    modified={modified}
+                    original={original ?? activeFile?.original ?? ''}
+                    modified={modified ?? activeFile?.modified ?? ''}
                     language={detectedLang}
                     theme={monacoTheme ?? editorTheme}
                     loading={editorLoading}
@@ -305,11 +308,11 @@ export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
         </div>
 
         {/* Status bar */}
-        {showStatusBar && (
+        {showStatusBar && (files.length > 0 || statusBarTitle || statusBarStatus) && (
           <div className={statusBarVariants({ theme })}>
             {statusBarTitle && <span>{statusBarTitle}</span>}
             {activeFile && <span className="min-w-0 truncate">{activeFile.path}</span>}
-            <span className="ml-auto">{`+${api.totalAdditions()} -${api.totalDeletions()}`}</span>
+            <span className="ms-auto">{`+${api.totalAdditions()} -${api.totalDeletions()}`}</span>
             {statusBarStatus && <span>{statusBarStatus}</span>}
             <span>
               {`${files.length} ${files.length === 1 ? 'file' : 'files'}`}

@@ -138,6 +138,9 @@ describe('a message', () => {
     await click(button('Edit', message('m3')))
     const field = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Edit message"]')!
     expect(field.value).toBe('Lost')
+    // Enter is for the word that is being composed.
+    await act(async () => { field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })) })
+    expect(document.contains(field)).toBe(true)
     await click(button('Cancel', message('m3')))
     expect(document.querySelector('textarea[aria-label="Edit message"]')).toBeNull()
 
@@ -192,6 +195,18 @@ describe('the composer', () => {
     const active = menu()!.querySelector('[aria-selected="true"]')!
     expect(active.textContent).toBe('Second')
     expect(field().getAttribute('aria-activedescendant')).toBe(active.id)
+  })
+
+  it('keeps Enter for the word that is being composed', async () => {
+    const onSubmit = vi.fn()
+    await composer({ onSubmit })
+    await typeInto(field(), 'にほん')
+    const enter = (isComposing: boolean) =>
+      act(async () => { field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing, bubbles: true, cancelable: true })) })
+    await enter(true)
+    expect(onSubmit).not.toHaveBeenCalled()
+    await enter(false)
+    expect(onSubmit).toHaveBeenCalledWith('にほん', undefined)
   })
 
   it('stays closed after Escape until something else is typed', async () => {

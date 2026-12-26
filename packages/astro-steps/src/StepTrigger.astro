@@ -1,0 +1,18 @@
+---
+import { createStepTrigger, stepTriggerVariants } from '@refraction-ui/steps'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.ButtonHTMLAttributes {}
+
+const { type = 'button', class: className, ...props } = Astro.props
+const api = createStepTrigger()
+---
+
+{/* Makes a step one to press: a button inside its StepTitle, which reaches over the whole step. */}
+<button
+  type={type}
+  class={cn(stepTriggerVariants(), className)}
+  {...{ ...api.dataAttributes, ...props }}
+>
+  <slot />
+</button>

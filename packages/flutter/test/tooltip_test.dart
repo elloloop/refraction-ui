@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -82,12 +83,73 @@ void main() {
       return ((box.decoration! as BoxDecoration).color, text.fontSize);
     }
 
-    expect(await look(plain, null), (plain.colors.popover, 12));
+    expect(await look(plain, null), (plain.colors.primary, 12));
     expect(await look(data, null), (fromTheme, 17));
     expect(await look(data, const RefractionTooltipStyle(background: own)), (
       own,
       17,
     ));
+  });
+
+  testWidgets('it shows on the side it is told to, 6 from its child', (
+    tester,
+  ) async {
+    for (final placement in RefractionPlacement.values) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        themed(
+          RefractionTooltip(
+            placement: placement,
+            message: const Text('Hint'),
+            child: const SizedBox.square(dimension: 60, child: Text('?')),
+          ),
+        ),
+      );
+      tester.state<TooltipState>(find.byType(Tooltip)).ensureTooltipVisible();
+      await tester.pumpAndSettle();
+      final child = tester.getRect(find.byType(RefractionTooltip));
+      // The box is its text and the room around it.
+      final text = tester.getRect(find.text('Hint'));
+      expect(
+        switch (placement) {
+          RefractionPlacement.top => child.top - (text.bottom + 6),
+          RefractionPlacement.right => (text.left - 10) - child.right,
+          RefractionPlacement.bottom => (text.top - 6) - child.bottom,
+          RefractionPlacement.left => child.left - (text.right + 10),
+        },
+        closeTo(6, 0.5),
+        reason: '$placement',
+      );
+    }
+  });
+
+  testWidgets('the focus shows it after the same wait, and Escape hides it', (
+    tester,
+  ) async {
+    Widget page({bool closeOnEscape = true}) => themed(
+      RefractionTooltip(
+        closeOnEscape: closeOnEscape,
+        message: const Text('Hint'),
+        child: RefractionButton(onPressed: () {}, child: const Text('Send')),
+      ),
+    );
+    await tester.pumpWidget(page());
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Hint'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(find.text('Hint'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Hint'), findsNothing);
+    // It goes away with the page while it waits.
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a screen reader hears it with what it explains', (tester) async {

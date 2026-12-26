@@ -27,8 +27,9 @@ export const reactionTrayTokens: TokenContract = {
 }
 
 /**
- * Surface that holds the grid rows, the same one every menu has. Where the row
- * does not fit it scrolls.
+ * Surface that holds the grid rows, the same one every menu has. An adapter puts
+ * fewer reactions in a row where they do not fit; until it has measured, the row
+ * scrolls.
  */
 export const reactionTrayClass =
   `inline-flex max-w-full flex-col gap-[var(--rfr-reaction-tray-gap,0.25rem)] overflow-x-auto ${menuSurfaceClass} ${menuPaddingClass} [scrollbar-width:none]`

@@ -49,7 +49,10 @@ const AddIcon = (
 
 export interface ReactionBarProps {
   reactions: Reaction[]
-  /** Called with a reaction's emoji when its pill is activated. */
+  /**
+   * Called with a reaction's emoji when its pill is activated. Without it the
+   * reactions are shown and cannot be pressed.
+   */
   onToggle?: (emoji: string) => void
   /**
    * Called when the add-reaction button is activated, with the button itself
@@ -64,6 +67,13 @@ export interface ReactionBarProps {
    * collapses it again). Omit to show every reaction.
    */
   maxVisible?: number
+  /** Set false to leave the counts out. A count of 0 is never shown. Default: true. */
+  showCounts?: boolean
+  /**
+   * Draws a reaction, for artwork of your own in place of the emoji. The
+   * reaction keeps its name, so what is drawn needs none.
+   */
+  renderGlyph?: (reaction: Reaction) => React.ReactNode
   /** Overrides for the user-facing strings (English defaults). */
   strings?: Partial<ReactionBarStrings>
   className?: string
@@ -77,6 +87,8 @@ export const ReactionBar = React.forwardRef<HTMLDivElement, ReactionBarProps>(
       onAddReaction,
       showAddButton = true,
       maxVisible,
+      showCounts = true,
+      renderGlyph,
       strings,
       className,
     },
@@ -92,7 +104,8 @@ export const ReactionBar = React.forwardRef<HTMLDivElement, ReactionBarProps>(
     // React ids agree across SSR and hydration, unlike the core's counter.
     const idPrefix = `rfr-reactions-${React.useId()}`
 
-    const api = createReactionBar({ reactions, onToggle, maxVisible, expanded, strings, idPrefix })
+    const interactive = onToggle !== undefined
+    const api = createReactionBar({ reactions, onToggle, maxVisible, expanded, interactive, strings, idPrefix })
 
     const openTooltip = reactions.find((reaction) => reaction.emoji === tooltipFor)
     const openTooltipId = openTooltip ? api.getReactorsTooltip(openTooltip)?.id : undefined
@@ -119,15 +132,17 @@ export const ReactionBar = React.forwardRef<HTMLDivElement, ReactionBarProps>(
     function renderReaction(reaction: Reaction) {
       const tooltip = api.getReactorsTooltip(reaction)
       const pill = React.createElement(
-        'button',
+        interactive ? 'button' : 'span',
         {
           key: tooltip ? undefined : reaction.emoji,
-          type: 'button',
           className: reactionPillVariants({
             state: reaction.userReacted ? 'active' : 'inactive',
+            interactive: interactive ? 'true' : 'false',
           }),
-          onClick: () => api.toggle(reaction.emoji),
+          ...(interactive && { type: 'button', onClick: () => api.toggle(reaction.emoji) }),
           ...api.getReactionAriaProps(reaction),
+          // Who reacted is for the keyboard too, also where nothing is pressed.
+          ...(tooltip && !interactive && { tabIndex: 0 }),
           ...(tooltip && {
             onPointerDown: () => {
               pointerPressed.current = true
@@ -140,7 +155,7 @@ export const ReactionBar = React.forwardRef<HTMLDivElement, ReactionBarProps>(
               pointerPressed.current = false
               closeTooltip(reaction.emoji)
             },
-            onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => {
+            onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
               // Escape belongs to the open tooltip first, not to an enclosing
               // dialog or popover.
               if (event.key === 'Escape' && tooltipFor === reaction.emoji) {
@@ -150,8 +165,10 @@ export const ReactionBar = React.forwardRef<HTMLDivElement, ReactionBarProps>(
             },
           }),
         },
-        React.createElement('span', { className: reactionEmojiStyles }, reaction.emoji),
-        React.createElement('span', { className: reactionCountStyles }, reaction.count),
+        React.createElement('span', { className: reactionEmojiStyles }, renderGlyph ? renderGlyph(reaction) : reaction.emoji),
+        showCounts &&
+          reaction.count > 0 &&
+          React.createElement('span', { className: reactionCountStyles }, reaction.count),
       )
       if (!tooltip) return pill
 

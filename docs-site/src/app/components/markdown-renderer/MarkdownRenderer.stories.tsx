@@ -47,6 +47,15 @@ The deck hangs from **two cables**, each of *27,572 wires*. Read [how it was bui
 \`\`\`js
 const load = lanes.reduce((sum, lane) => sum + lane.cars.length * averageWeightOfACar, 0) // every lane, in both directions
 \`\`\`
+
+| Span | Metres | Opened |
+| :--- | ---: | :---: |
+| Main | 2,737 | 1937 |
+| Side, ~~closed~~ open | 343 | 1937 |
+
+- [x] Paint the north tower
+- [ ] Paint the south tower
+  - [ ] its cables
 `
 
 const meta: Meta<typeof MarkdownRenderer> = {
@@ -82,6 +91,17 @@ export const Everything: Story = {
         <MarkdownRenderer size="sm" content={article} className="min-w-0" />
         <MarkdownRenderer size="lg" content={'## Large\n\nText with `code` and [a link](https://example.com).\n\n- One\n- Two'} />
       </div>
+    </div>
+  ),
+}
+
+/** Code and its colours stay as they are on a page that runs from right to left. */
+export const RightToLeft: Story = {
+  render: () => (
+    <div dir="rtl" className="max-w-lg w-full">
+      <MarkdownRenderer
+        content={'## جسر من قوس واحد\n\nشغّل `bridge --plan` لترى الخطة.\n\n- ستة مسارات\n- [x] طلاء البرج\n\n> لا أحد يراه.\n\n```js\nconst load = 42 // tonnes\n```\n\n| الجسر | متر |\n| --- | --- |\n| الرئيسي | 2737 |'}
+      />
     </div>
   ),
 }

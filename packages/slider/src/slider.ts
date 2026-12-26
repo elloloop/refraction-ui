@@ -39,6 +39,13 @@ export interface SliderAPI {
   dataAttributes: Record<string, string>
 }
 
+/** The value nearest to `value` that a slider can take: in its range, and whole steps from `min`. */
+function nearestSliderValue(value: number, min: number, max: number, step: number): number {
+  const nearest = roundToStep(clampSliderValue(value, min, max), min, step)
+  // The last step may not reach the end.
+  return clampSliderValue(nearest > max && step > 0 ? roundToStep(nearest - step, min, step) : nearest, min, max)
+}
+
 /** Clamp a value into `[min, max]`. */
 export function clampSliderValue(value: number, min = 0, max = 100): number {
   if (Number.isNaN(value)) return min
@@ -48,13 +55,20 @@ export function clampSliderValue(value: number, min = 0, max = 100): number {
 /**
  * Round a value to the nearest multiple of `step`, offset from `min`.
  * Non-positive steps leave the value unchanged. The result is re-rounded to
- * the step's decimal precision to avoid float noise (e.g. 0.30000000000000004).
+ * the decimal precision of `min` and `step` to avoid float noise (e.g.
+ * 0.30000000000000004).
  */
 export function roundToStep(value: number, min = 0, step = 1): number {
   if (!step || step <= 0 || Number.isNaN(value)) return value
   const snapped = min + Math.round((value - min) / step) * step
-  const decimals = (String(step).split('.')[1] ?? '').length
-  return Number(snapped.toFixed(decimals))
+  return Number(snapped.toFixed(Math.max(decimals(min), decimals(step))))
+}
+
+/** How many digits a number has after the point. */
+function decimals(value: number): number {
+  const [digits, exponent = '0'] = String(value).split('e')
+  const written = (digits.split('.')[1] ?? '').length
+  return Math.min(Math.max(written - Number(exponent), 0), 100)
 }
 
 /**
@@ -67,19 +81,25 @@ export function roundToStep(value: number, min = 0, step = 1): number {
  * - PageUp   / PageDown    → ±10×step
  * - Home / End             → min / max
  *
+ * With `rtl` the range runs from right to left, and the arrows left and right
+ * still move the thumb the way they point.
+ *
  * The result is clamped; unhandled keys return `current` unchanged.
  */
 export function getSliderValueFromKey(
   current: number,
   key: string,
-  options: { min?: number; max?: number; step?: number } = {},
+  options: { min?: number; max?: number; step?: number; rtl?: boolean } = {},
 ): number {
-  const { min = 0, max = 100, step = 1 } = options
+  const { min = 0, max = 100, step = 1, rtl = false } = options
+  const right = rtl ? -step : step
   switch (key) {
     case 'ArrowRight':
+      return clampSliderValue(current + right, min, max)
+    case 'ArrowLeft':
+      return clampSliderValue(current - right, min, max)
     case 'ArrowUp':
       return clampSliderValue(current + step, min, max)
-    case 'ArrowLeft':
     case 'ArrowDown':
       return clampSliderValue(current - step, min, max)
     case 'PageUp':
@@ -105,7 +125,7 @@ export function createSlider(props: SliderProps = {}): SliderAPI {
   const min = props.min ?? 0
   const max = props.max ?? 100
   const step = props.step ?? 1
-  const value = clampSliderValue(roundToStep(props.value ?? min, min, step), min, max)
+  const value = nearestSliderValue(props.value ?? min, min, max, step)
   const percentage = max === min ? 0 : ((value - min) / (max - min)) * 100
 
   const ariaProps: Record<string, string | number | boolean> = {

@@ -4,6 +4,7 @@ import {
   getDayState,
   calendarVariants,
   dayVariants,
+  dayCellVariants,
   calendarNavButtonStyles,
   calendarHeaderStyles,
   calendarTitleStyles,
@@ -12,12 +13,27 @@ import {
   calendarWeekdayStyles,
   DEFAULT_CALENDAR_LABELS,
   type CalendarLabels,
+  type CalendarSelectionMode,
   type CalendarWeekday,
 } from '@refraction-ui/calendar'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  /** Selected date (ISO string or Date-compatible value) */
+  /** How many days can be chosen: one by default, none, several, or a range */
+  selectionMode?: CalendarSelectionMode
+  /** The chosen day (ISO string) */
+  selectedDate?: string
+  /** The chosen days where `selectionMode` is `multiple` (ISO strings) */
+  selectedDates?: string[]
+  /** The chosen range where `selectionMode` is `range` (ISO strings) */
+  selectedRange?: { start: string; end: string }
+  /** Whether a press on the chosen day clears it (default: false, as the event then has no date) */
+  allowDeselect?: boolean
+  /** The month displayed at first (ISO string of any day in it). Without it that of the chosen day, or of today. */
+  defaultMonth?: string
+  /** Whether the days of the months before and after fill the first and the last weeks (default: true) */
+  showOutsideDays?: boolean
+  /** @deprecated Use `selectedDate`. */
   value?: string
   /** Minimum selectable date (ISO string) */
   minDate?: string
@@ -36,27 +52,47 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   labels?: Partial<CalendarLabels>
 }
 
-const { value, minDate, maxDate, disabledDates = [], today, locale, weekStartsOn, labels, class: className, ...props } = Astro.props
+const {
+  selectionMode = 'single',
+  value,
+  selectedDate = value,
+  selectedDates = [],
+  selectedRange,
+  allowDeselect = false,
+  defaultMonth,
+  showOutsideDays = true,
+  minDate,
+  maxDate,
+  disabledDates = [],
+  today,
+  locale,
+  weekStartsOn,
+  labels,
+  class: className,
+  ...props
+} = Astro.props
 
-const parsedValue = value ? new Date(value) : undefined
-const parsedMin = minDate ? new Date(minDate) : undefined
-const parsedMax = maxDate ? new Date(maxDate) : undefined
-const parsedDisabled = disabledDates.map((d: string) => new Date(d))
-const parsedToday = today ? new Date(today) : undefined
+const parse = (date: string | undefined) => (date ? new Date(date) : undefined)
 
 const api = createCalendar({
-  value: parsedValue,
-  month: parsedValue ?? parsedToday,
-  minDate: parsedMin,
-  maxDate: parsedMax,
-  disabledDates: parsedDisabled,
-  today: parsedToday,
+  selectionMode,
+  selectedDate: parse(selectedDate),
+  selectedDates: selectedDates.map((d: string) => new Date(d)),
+  selectedRange: selectedRange && { start: new Date(selectedRange.start), end: new Date(selectedRange.end) },
+  defaultMonth: parse(defaultMonth),
+  showOutsideDays,
+  minDate: parse(minDate),
+  maxDate: parse(maxDate),
+  disabledDates: disabledDates.map((d: string) => new Date(d)),
+  today: parse(today),
   locale,
   weekStartsOn,
 })
 
 const weeks = Array.from({ length: api.days.length / 7 }, (_, week) => api.days.slice(week * 7, week * 7 + 7))
 const tabStop = api.getTabStop()
+// Days that are only to be looked at are no buttons.
+const Day = selectionMode === 'none' ? 'div' : 'button'
 
 const currentYear = api.state.currentMonth.getFullYear()
 const currentMonthIndex = api.state.currentMonth.getMonth()
@@ -66,7 +102,13 @@ const currentMonthIndex = api.state.currentMonth.getMonth()
   data-rfr-calendar
   data-rfr-calendar-year={currentYear}
   data-rfr-calendar-month={currentMonthIndex}
-  data-rfr-calendar-selected={value || ''}
+  data-rfr-calendar-mode={selectionMode}
+  data-rfr-calendar-selected={selectedDate || ''}
+  data-rfr-calendar-selected-dates={JSON.stringify(selectedDates)}
+  data-rfr-calendar-range-start={selectedRange?.start || ''}
+  data-rfr-calendar-range-end={selectedRange?.end || ''}
+  data-rfr-calendar-allow-deselect={allowDeselect ? '' : undefined}
+  data-rfr-calendar-hide-outside-days={showOutsideDays ? undefined : ''}
   data-rfr-calendar-min={minDate || ''}
   data-rfr-calendar-max={maxDate || ''}
   data-rfr-calendar-disabled-dates={JSON.stringify(disabledDates)}
@@ -74,7 +116,7 @@ const currentMonthIndex = api.state.currentMonth.getMonth()
   data-rfr-calendar-locale={locale || ''}
   data-rfr-calendar-week-start={weekStartsOn}
   class={cn(calendarVariants(), className)}
-  {...{ role: 'grid', 'aria-labelledby': api.ids.label, ...props }}
+  {...{ role: 'grid', 'aria-labelledby': api.ids.label, 'aria-multiselectable': api.ariaProps['aria-multiselectable'] as boolean | undefined, ...props }}
 >
   <!-- Header: prev, month label, next -->
   <div class={calendarHeaderStyles}>
@@ -119,22 +161,21 @@ const currentMonthIndex = api.state.currentMonth.getMonth()
     {weeks.map((week) => (
       <div class={calendarGridStyles} role="row">
         {week.map((day) => {
-          const ariaProps = api.getDayAriaProps(day)
+          const isEmpty = day.isOutsideMonth && !showOutsideDays
           return (
-            <button
-              type="button"
-              class={dayVariants({ state: getDayState(day) })}
-              disabled={day.isDisabled}
-              tabindex={day.date === tabStop ? 0 : -1}
-              data-rfr-calendar-day
-              data-date={day.date.toISOString()}
-              data-current-month={day.isCurrentMonth ? '' : undefined}
-              role={ariaProps.role as string}
-              aria-selected={ariaProps['aria-selected'] as boolean}
-              aria-disabled={ariaProps['aria-disabled'] as boolean}
-              aria-current={ariaProps['aria-current'] as any}
-              aria-label={ariaProps['aria-label'] as string}
-            >{day.date.getDate()}</button>
+            <div role="none" class={dayCellVariants({ band: api.getDayBand(day) })}>
+              <Day
+                type={selectionMode === 'none' ? undefined : 'button'}
+                class={dayVariants({ state: getDayState(day) })}
+                hidden={isEmpty}
+                disabled={selectionMode === 'none' ? undefined : day.isDisabled}
+                tabindex={selectionMode === 'none' ? undefined : day.date === tabStop ? 0 : -1}
+                data-rfr-calendar-day
+                data-date={day.date.toISOString()}
+                data-current-month={day.isCurrentMonth ? '' : undefined}
+                {...(api.getDayAriaProps(day) as astroHTML.JSX.HTMLAttributes)}
+              >{day.date.getDate()}</Day>
+            </div>
           )
         })}
       </div>

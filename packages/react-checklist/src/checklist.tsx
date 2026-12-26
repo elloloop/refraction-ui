@@ -29,6 +29,8 @@ export interface ChecklistProps
   onItemToggle?: (id: string) => void
   /** Show a "{completed}/{total}" progress summary below the list. */
   showProgress?: boolean
+  /** Turns every item off. One item alone has its own `disabled`. */
+  disabled?: boolean
 }
 
 /**
@@ -37,6 +39,7 @@ export interface ChecklistProps
  * Supports controlled (`items`) and uncontrolled (`defaultItems`) usage.
  * Each item renders as a `role="checkbox"` button; clicking toggles its
  * checked state. Completed items receive muted + strikethrough styling.
+ * An `aria-label` or `aria-labelledby` names the list.
  * Logic and styles come from the headless `@refraction-ui/checklist` core.
  */
 export const Checklist = React.forwardRef<HTMLDivElement, ChecklistProps>(
@@ -47,7 +50,10 @@ export const Checklist = React.forwardRef<HTMLDivElement, ChecklistProps>(
       onChange,
       onItemToggle,
       showProgress = false,
+      disabled = false,
       className,
+      'aria-label': label,
+      'aria-labelledby': labelledBy,
       ...props
     },
     ref,
@@ -78,7 +84,7 @@ export const Checklist = React.forwardRef<HTMLDivElement, ChecklistProps>(
         {...dataAttributes}
         {...props}
       >
-        <ul className={checklistListClass} {...ariaProps}>
+        <ul className={checklistListClass} {...ariaProps} aria-label={label} aria-labelledby={labelledBy}>
           {items.map((item) => {
             const checked = Boolean(item.checked)
             return (
@@ -88,6 +94,7 @@ export const Checklist = React.forwardRef<HTMLDivElement, ChecklistProps>(
                   role="checkbox"
                   aria-checked={checked}
                   data-state={checked ? 'checked' : 'unchecked'}
+                  disabled={disabled || item.disabled}
                   className={checklistItemVariants({ checked: checked ? 'true' : 'false' })}
                   onClick={() => handleToggle(item.id)}
                 >

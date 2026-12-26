@@ -32,6 +32,17 @@ describe('emptyStateIconChipVariants', () => {
   })
 })
 
+it('sizes an icon that has no size of its own, and lets a class on it win', () => {
+  expect(emptyStateIconChipVariants()).toContain(
+    '[:where(&>svg:not([width]))]:size-[var(--rfr-empty-state-glyph-size,1.5rem)]',
+  )
+})
+
+it('sets the title as the other headings of the theme', () => {
+  expect(emptyStateTitleClass).toContain('leading-[var(--heading-line-height,1.2)]')
+  expect(emptyStateTitleClass).toContain('tracking-[var(--heading-letter-spacing,-0.02em)]')
+})
+
 describe('emptyStateVariants', () => {
   it('adds border classes when bordered', () => {
     const classes = emptyStateVariants({ bordered: 'true' })

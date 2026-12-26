@@ -5,5 +5,8 @@ export {
   codeBlockVariants,
   codeBlockHeaderVariants,
   codeBlockContentVariants,
+  codeBlockLanguageClass,
+  codeBlockCopyButtonClass,
+  codeBlockCopyIconClass,
   codeBlockTokens,
 } from '@refraction-ui/code-block'

@@ -29,6 +29,8 @@ export {
   type ContextMenuSubContentProps,
 } from './context-menu.js'
 
+export { useMenuHost, type MenuHost, type MenuHostOptions } from './menu-host.js'
+
 // Headless helpers, constants and styles, re-exported for custom menus and tests.
 export {
   CONTEXT_MENU_LONG_PRESS_DELAY_MS,
@@ -51,6 +53,7 @@ export {
   contextMenuShortcutClass,
   contextMenuSubChevronClass,
   contextMenuSubTriggerClass,
+  contextMenuTriggerClass,
   contextMenuTokens,
   type ContextMenuItemVariant,
   type ContextMenuPoint,

@@ -63,6 +63,11 @@ describe('TooltipContent placement', () => {
     expect(content().style.left).toBe('506px')
   })
 
+  it('stands as far away as it is told to', () => {
+    render({}, { sideOffset: 16 })
+    expect(content().style.top).toBe('204px')
+  })
+
   it('goes under a trigger at the top of the window', () => {
     trigger = box(400, 10, 100, 40)
     render({})

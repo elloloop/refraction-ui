@@ -16,8 +16,8 @@ class RefractionContentProtectionStyle
   /// How strong the watermark is. Text below it has to stay readable.
   final double? watermarkOpacity;
 
-  /// The text of the watermark, on top of the theme's label. The room between
-  /// the words grows with its size.
+  /// The text of the watermark, on top of the theme's body text in semibold.
+  /// The room between the words grows with its size.
   final TextStyle? watermarkTextStyle;
 
   /// What lies between locked content and the overlay, so that the overlay can
@@ -54,13 +54,24 @@ class RefractionContentProtectionStyle
 }
 
 /// A wrapper component that protects child content by obscuring it with a blur,
-/// overlay, or watermark until unlocked, and intercepting certain interactions.
+/// overlay, or watermark until unlocked, and keeps it from being copied.
 ///
 /// It is as large as its child, or as the overlay where that is larger.
-/// Blurred content is kept from screen readers too.
-class RefractionContentProtection extends StatelessWidget {
+/// Blurred content is kept from screen readers too. The child keeps its state
+/// as it is locked and unlocked.
+class RefractionContentProtection extends StatefulWidget {
   /// The child content to protect.
   final Widget child;
+
+  /// Turns the protection on, a lock too. The watermark shows either way.
+  final bool enabled;
+
+  /// Whether the text inside cannot be selected with what is around it, and not
+  /// be copied or cut with the keyboard.
+  ///
+  /// The copy button that a text field or a [SelectableText] shows by itself
+  /// is that widget's own: leave it out there with its `contextMenuBuilder`.
+  final bool disableCopy;
 
   /// Whether the content is currently locked and obscured.
   final bool isLocked;
@@ -74,10 +85,6 @@ class RefractionContentProtection extends StatelessWidget {
   /// Whether to absorb all pointer events (taps, scrolls) when locked. The
   /// keyboard cannot reach the content then either.
   final bool absorbPointersWhenLocked;
-
-  /// Whether to try preventing selection (wraps in SelectionArea/IgnorePointer if needed,
-  /// though Flutter handles this differently than web. This mostly acts as a semantic flag).
-  final bool preventSelection;
 
   /// Optional watermark text to tile over the content.
   final String? watermarkText;
@@ -94,42 +101,68 @@ class RefractionContentProtection extends StatelessWidget {
   const RefractionContentProtection({
     super.key,
     required this.child,
+    this.enabled = true,
+    bool? disableCopy,
+    @Deprecated('Use disableCopy') bool? preventSelection,
     this.isLocked = true,
     this.overlay,
     this.blurSigma = 4.0,
     this.absorbPointersWhenLocked = true,
-    this.preventSelection = true,
     this.watermarkText,
     this.watermarkOpacity,
     this.watermarkAngle = -45.0,
     this.style,
-  });
+  }) : disableCopy = disableCopy ?? preventSelection ?? true;
+
+  /// Whether the text inside cannot be selected.
+  @Deprecated('Use disableCopy')
+  bool get preventSelection => disableCopy;
+
+  @override
+  State<RefractionContentProtection> createState() =>
+      _RefractionContentProtectionState();
+}
+
+class _RefractionContentProtectionState
+    extends State<RefractionContentProtection> {
+  /// Moves the child with its state between the open and the locked content.
+  final _child = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
-    if (!isLocked && watermarkText == null) return child;
+    final isLocked = widget.enabled && widget.isLocked;
+    final watermark = widget.watermarkText;
+
+    Widget content = KeyedSubtree(key: _child, child: widget.child);
+    if (widget.enabled && widget.disableCopy) {
+      content = Actions(
+        actions: {CopySelectionTextIntent: DoNothingAction()},
+        child: SelectionContainer.disabled(child: content),
+      );
+    }
+    if (!isLocked && watermark == null) return content;
 
     final theme = RefractionTheme.of(context).data;
-    final style = RefractionComponentStyle.resolve(context, this.style);
+    final style = RefractionComponentStyle.resolve(context, widget.style);
     final corners = style?.borderRadius ?? BorderRadius.zero;
-    final blurred = isLocked && blurSigma > 0;
+    final sigma = widget.blurSigma;
 
-    var content = child;
-    if (blurred) {
+    if (isLocked && sigma > 0) {
       // The blur would run out over whatever is beside the content.
       content = ClipRRect(
         borderRadius: corners,
         child: ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+          imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
           child: ExcludeSemantics(child: content),
         ),
       );
     }
-    if (isLocked && absorbPointersWhenLocked) {
+    if (isLocked && widget.absorbPointersWhenLocked) {
       content = AbsorbPointer(child: ExcludeFocus(child: content));
     }
 
-    final showsOverlay = isLocked && overlay != null;
+    final showsOverlay = isLocked && widget.overlay != null;
+    final typography = theme.resolvedTypography;
     return Stack(
       alignment: Alignment.center,
       fit: StackFit.passthrough,
@@ -148,22 +181,27 @@ class RefractionContentProtection extends StatelessWidget {
               ),
             ),
           ),
-        if (watermarkText case final text?)
+        if (watermark != null)
           Positioned.fill(
             child: IgnorePointer(
               child: ClipRRect(
                 borderRadius: corners,
                 child: CustomPaint(
                   painter: _WatermarkPainter(
-                    text: text,
-                    angle: watermarkAngle,
-                    style: theme.resolvedTypography.label
-                        .copyWith(fontWeight: FontWeight.w600)
+                    text: watermark,
+                    angle: widget.watermarkAngle,
+                    style: typography.label
+                        .copyWith(
+                          fontSize: typography.body.fontSize,
+                          fontWeight: FontWeight.w600,
+                        )
                         .merge(style?.watermarkTextStyle)
                         .copyWith(
                           color: _fade(
                             style?.watermarkColor ?? theme.colors.foreground,
-                            watermarkOpacity ?? style?.watermarkOpacity ?? 0.08,
+                            widget.watermarkOpacity ??
+                                style?.watermarkOpacity ??
+                                0.08,
                           ),
                         ),
                     textScaler: MediaQuery.textScalerOf(context),
@@ -174,7 +212,7 @@ class RefractionContentProtection extends StatelessWidget {
             ),
           ),
         if (showsOverlay)
-          Center(widthFactor: 1, heightFactor: 1, child: overlay),
+          Center(widthFactor: 1, heightFactor: 1, child: widget.overlay),
       ],
     );
   }
@@ -209,8 +247,10 @@ class _WatermarkPainter extends CustomPainter {
       maxLines: 1,
     )..layout();
 
-    final dx = painter.width + 3 * painter.height;
-    final dy = 3 * painter.height;
+    // Four times the size of the text lies between two words and two rows.
+    final gap = 4 * textScaler.scale(style.fontSize!);
+    final dx = painter.width + gap;
+    final dy = gap;
     // Turned around its middle, the box lies within this distance of it.
     final reach =
         math.sqrt(size.width * size.width + size.height * size.height) / 2;

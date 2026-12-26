@@ -32,7 +32,7 @@ export const slotPickerTokens: TokenContract = {
     'weekday-font-size': { variable: '--rfr-slot-picker-weekday-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the weekday' },
     'number-font-size': { variable: '--rfr-slot-picker-number-font-size', fallback: 'var(--font-size-base,1rem)', description: 'Text size of the day of the month' },
     'number-font-weight': { variable: '--rfr-slot-picker-number-font-weight', fallback: '600', description: 'Weight of the day of the month' },
-    'slot-height': { variable: '--rfr-slot-picker-slot-height', fallback: 'var(--input-height,2.5rem)', description: 'Height of a time' },
+    'slot-height': { variable: '--rfr-slot-picker-slot-height', fallback: 'var(--input-height,2.5rem)', description: 'Height of a time. Under a finger it is at least 2.75rem' },
     'slot-width': { variable: '--rfr-slot-picker-slot-width', fallback: '5.5rem', description: 'Least width of a time. As many as fit stand side by side' },
     'slot-padding-x': { variable: '--rfr-slot-picker-slot-padding-x', fallback: '0.5rem', description: 'Room left and right in a time' },
     'slot-radius': { variable: '--rfr-slot-picker-slot-radius', fallback: 'var(--button-radius,calc(var(--radius)-2px))', description: 'Corners of a time' },
@@ -111,12 +111,12 @@ export const slotPickerGridClass =
   'grid gap-[var(--rfr-slot-picker-item-gap,0.5rem)] grid-cols-[repeat(auto-fill,minmax(min(var(--rfr-slot-picker-slot-width,5.5rem),100%),1fr))]'
 
 /**
- * Individual time-slot button.
+ * Individual time-slot button. Under a finger it is 44px high.
  *
  * `selected` → primary; `disabled` → dimmed regardless of selection.
  */
 export const slotPickerSlotVariants = cva({
-  base: `${item} h-[var(--rfr-slot-picker-slot-height,var(--input-height,2.5rem))] whitespace-nowrap rounded-[var(--rfr-slot-picker-slot-radius,var(--button-radius,calc(var(--radius)-2px)))] px-[var(--rfr-slot-picker-slot-padding-x,0.5rem)] text-[length:var(--rfr-slot-picker-slot-font-size,var(--font-size-sm,0.875rem))] [font-weight:var(--rfr-slot-picker-slot-font-weight,500)] tabular-nums`,
+  base: `${item} h-[var(--rfr-slot-picker-slot-height,var(--input-height,2.5rem))] [@media(pointer:coarse)]:h-[max(2.75rem,var(--rfr-slot-picker-slot-height,var(--input-height,2.5rem)))] whitespace-nowrap rounded-[var(--rfr-slot-picker-slot-radius,var(--button-radius,calc(var(--radius)-2px)))] px-[var(--rfr-slot-picker-slot-padding-x,0.5rem)] text-[length:var(--rfr-slot-picker-slot-font-size,var(--font-size-sm,0.875rem))] [font-weight:var(--rfr-slot-picker-slot-font-weight,500)] tabular-nums`,
   variants: {
     selected: {
       true: itemSelected.true,

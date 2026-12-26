@@ -73,7 +73,45 @@ describe('FileTree keyboard', () => {
   })
 })
 
+describe('FileTree from right to left', () => {
+  it('opens a folder with the arrow key its chevron points to', () => {
+    container.style.direction = 'rtl'
+    act(() => rows()[0]!.focus())
+    press('ArrowRight')
+    expect(rows()).toHaveLength(3)
+    press('ArrowLeft')
+    expect(rows()).toHaveLength(4)
+  })
+})
+
 describe('FileTree rows', () => {
+  it('draws the icon of a node in place of a file or folder', () => {
+    act(() =>
+      root.render(
+        <FileTree
+          nodes={[
+            { id: 'env', label: '.env', icon: <svg data-own="" /> },
+            { id: 'empty', label: 'empty', children: [], icon: <svg data-own="" /> },
+          ]}
+        />,
+      ),
+    )
+    expect(rows().map((row) => row.querySelectorAll('svg').length)).toEqual([1, 2])
+    expect(container.querySelectorAll('span[aria-hidden="true"] > svg[data-own]')).toHaveLength(2)
+  })
+
+  it('opens an empty folder without a list in it', () => {
+    act(() => root.render(<FileTree nodes={[{ id: 'empty', label: 'empty', children: [] }]} />))
+    act(() => rows()[0]!.click())
+    expect(rows()[0]!.getAttribute('aria-expanded')).toBe('true')
+    expect(container.querySelector('[role="group"]')).toBeNull()
+  })
+
+  it('shows an empty tree without nodes', () => {
+    act(() => root.render(<FileTree />))
+    expect(rows()).toHaveLength(0)
+  })
+
   it('draws a folder, an open folder and a file, and only a folder has a chevron', () => {
     const icons = () => rows().map((row) => row.querySelectorAll('svg').length)
     expect(icons()).toEqual([2, 1, 1])

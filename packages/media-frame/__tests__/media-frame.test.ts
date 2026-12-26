@@ -57,33 +57,42 @@ describe('createMediaFrame', () => {
   })
 
   it('derives the aspect ratio and orientation', () => {
-    const landscape = createMediaFrame({ ratio: '16:9' })
+    const landscape = createMediaFrame({ aspectRatio: '16:9' })
     expect(Number(landscape.aspectRatio)).toBeCloseTo(16 / 9)
     expect(landscape.dataAttributes['data-orientation']).toBe('landscape')
-    expect(createMediaFrame({ ratio: '9:16' }).orientation).toBe('portrait')
-    expect(createMediaFrame({ ratio: 1 }).orientation).toBe('square')
-    expect(createMediaFrame({ ratio: '4/4' }).orientation).toBe('square')
+    expect(createMediaFrame({ aspectRatio: '9:16' }).orientation).toBe('portrait')
+    expect(createMediaFrame({ aspectRatio: 1 }).orientation).toBe('square')
+    expect(createMediaFrame({ aspectRatio: '4/4' }).orientation).toBe('square')
   })
 
   it('falls back to a square and reports an unusable ratio', () => {
-    const api = createMediaFrame({ ratio: 'nope' })
+    const api = createMediaFrame({ aspectRatio: 'nope' })
     expect(api.aspectRatio).toBe('1')
     expect(api.ratioValid).toBe(false)
     expect(api.orientation).toBe('square')
   })
 
   it('places the caption in a logical corner', () => {
-    expect(createMediaFrame().labelClass).toContain('start-1.5 top-1.5')
-    expect(createMediaFrame({ labelPosition: 'top-end' }).labelClass).toContain('end-1.5 top-1.5')
-    expect(createMediaFrame({ labelPosition: 'bottom-start' }).labelClass).toContain(
-      'bottom-1.5 start-1.5',
+    const inset = '[var(--rfr-media-frame-label-inset,0.375rem)]'
+    expect(createMediaFrame().labelClass).toContain(`start-${inset} top-${inset}`)
+    expect(createMediaFrame({ labelAlignment: 'top-end' }).labelClass).toContain(`end-${inset} top-${inset}`)
+    expect(createMediaFrame({ labelAlignment: 'bottom-start' }).labelClass).toContain(
+      `bottom-${inset} start-${inset}`,
     )
-    expect(createMediaFrame({ labelPosition: 'bottom-end' }).labelClass).toContain(
-      'bottom-1.5 end-1.5',
+    expect(createMediaFrame({ labelAlignment: 'bottom-end' }).labelClass).toContain(
+      `bottom-${inset} end-${inset}`,
     )
-    expect(createMediaFrame({ labelPosition: 'bottom-end' }).labelClass).not.toMatch(
+    expect(createMediaFrame({ labelAlignment: 'bottom-end' }).labelClass).not.toMatch(
       /\b(left|right)-/,
     )
+  })
+
+  it('still takes the names of before, and lets the new ones win', () => {
+    const before = createMediaFrame({ ratio: '16:9', labelPosition: 'bottom-end' })
+    expect(before).toEqual(createMediaFrame({ aspectRatio: '16:9', labelAlignment: 'bottom-end' }))
+    const both = createMediaFrame({ ratio: '16:9', aspectRatio: 2, labelPosition: 'bottom-end', labelAlignment: 'top-end' })
+    expect(both.aspectRatio).toBe('2')
+    expect(both.labelClass).toBe(mediaFrameLabelVariants({ position: 'top-end' }))
   })
 
   it('switches both surfaces to the tertiary tone', () => {
@@ -94,7 +103,7 @@ describe('createMediaFrame', () => {
   })
 
   it('agrees with the exported variants', () => {
-    const api = createMediaFrame({ tone: 'tertiary', labelPosition: 'top-end' })
+    const api = createMediaFrame({ tone: 'tertiary', labelAlignment: 'top-end' })
     expect(api.rootClass).toBe(mediaFrameVariants({ tone: 'tertiary' }))
     expect(api.labelClass).toBe(mediaFrameLabelVariants({ tone: 'tertiary', position: 'top-end' }))
   })

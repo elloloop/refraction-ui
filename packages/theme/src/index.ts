@@ -20,8 +20,10 @@ export {
 export {
   themeModes,
   themeModeForKey,
+  themeToggleLabels,
   openThemeMenu,
   type ThemeIcon,
+  type ThemeToggleLabels,
 } from './theme-toggle.js'
 
 export {

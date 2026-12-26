@@ -13,7 +13,7 @@ const skipToContentProps = [
   {
     name: 'children',
     type: 'React.ReactNode',
-    default: "'Skip to content'",
+    default: "'Skip to main content'",
     description: 'What the link says.',
   },
   {

@@ -1,6 +1,10 @@
 export {
   createKeyboardShortcut,
   formatShortcut,
+  getAriaKeyShortcuts,
+  getShortcutKeys,
+  resolveShortcutKey,
+  type ShortcutPlatform,
   type ShortcutProps,
   type KeyboardShortcutAPI,
   SANE_DEFAULTS,

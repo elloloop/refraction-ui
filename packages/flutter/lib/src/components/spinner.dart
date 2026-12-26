@@ -1,6 +1,21 @@
 import 'package:flutter/material.dart';
+
+import '../internal/corrected_style.dart';
+import '../internal/spinner_ring.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// The sizes of a [RefractionSpinner] that have a name.
+enum RefractionSpinnerSize {
+  /// 16, as large as the one in a button.
+  sm,
+
+  /// 24 (default).
+  md,
+
+  /// 40, for a whole page or panel.
+  lg,
+}
 
 /// The look of a [RefractionSpinner].
 ///
@@ -10,21 +25,35 @@ class RefractionSpinnerStyle
   /// The part of the ring that turns.
   final Color? color;
 
-  /// The whole ring behind it. Defaults to a quarter of [color].
+  /// The whole ring behind it. Defaults to [color] at [trackOpacity].
   final Color? trackColor;
 
-  /// The spinner's width and height.
+  /// How much of [color] the ring behind it shows, 0.25 by default.
+  /// A [trackColor] is drawn as it is.
+  final double? trackOpacity;
+
+  /// The width and height of a spinner that is given none, 24 unless you set it.
   final double? size;
 
-  /// How thick the ring is. Defaults to an eighth of [size].
+  /// The look of single named sizes, before the fields that hold for all, such
+  /// as a [size] of 56 and a [strokeWidth] of 6 for the largest.
+  final Map<RefractionSpinnerSize, RefractionSpinnerStyle> sizes;
+
+  /// How thick the ring is. Defaults to a sixth of the spinner's width.
   final double? strokeWidth;
+
+  /// One turn, a second by default.
+  final Duration? duration;
 
   /// Creates a style. Everything is optional.
   const RefractionSpinnerStyle({
     this.color,
     this.trackColor,
+    this.trackOpacity,
     this.size,
+    this.sizes = const {},
     this.strokeWidth,
+    this.duration,
   });
 
   @override
@@ -33,10 +62,22 @@ class RefractionSpinnerStyle
     return RefractionSpinnerStyle(
       color: color ?? other.color,
       trackColor: trackColor ?? other.trackColor,
+      trackOpacity: trackOpacity ?? other.trackOpacity,
       size: size ?? other.size,
+      sizes: {
+        ...other.sizes,
+        for (final MapEntry(:key, :value) in sizes.entries)
+          key: value.merge(other.sizes[key]),
+      },
       strokeWidth: strokeWidth ?? other.strokeWidth,
+      duration: duration ?? other.duration,
     );
   }
+
+  /// The style of a spinner of a named [size]: the corrections for that size,
+  /// then the fields that hold for every size.
+  RefractionSpinnerStyle of(RefractionSpinnerSize? size) =>
+      sizes[size]?.merge(this) ?? this;
 }
 
 /// A ring that turns while something loads and nobody knows for how long.
@@ -54,8 +95,12 @@ class RefractionSpinnerStyle
 ///  * `RefractionProgressDisplay`, for progress that can be measured.
 ///  * `RefractionButton.isLoading`, a button that waits.
 class RefractionSpinner extends StatelessWidget {
-  /// The width and height, 24 by default.
+  /// The width and height in pixels. It wins over [sizeName].
   final double? size;
+
+  /// The size by its name: 16, 24 or 40, unless the style says otherwise.
+  /// Defaults to [RefractionSpinnerSize.md].
+  final RefractionSpinnerSize? sizeName;
 
   /// What a screen reader says. Make it empty when words beside the spinner
   /// already say what is going on.
@@ -73,29 +118,46 @@ class RefractionSpinner extends StatelessWidget {
   const RefractionSpinner({
     super.key,
     this.size,
+    this.sizeName,
     this.label = 'Loading',
     this.color,
     this.style,
   }) : assert(size == null || size > 0, 'size must be more than 0');
 
+  /// The size by its name. A number of pixels has none, and so takes no
+  /// corrections for one.
+  RefractionSpinnerSize? get _name =>
+      sizeName ?? (size == null ? RefractionSpinnerSize.md : null);
+
+  double _dimension(BuildContext context) {
+    double? named(RefractionSpinnerStyle? from) =>
+        from?.sizes[_name]?.size ??
+        (_name == RefractionSpinnerSize.md ? from?.size : null);
+    return size ??
+        named(style) ??
+        named(
+          context.refractionTheme.componentStyle<RefractionSpinnerStyle>(),
+        ) ??
+        switch (_name) {
+          RefractionSpinnerSize.sm => 16,
+          RefractionSpinnerSize.md || null => 24,
+          RefractionSpinnerSize.lg => 40,
+        };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final look = RefractionComponentStyle.resolve(context, style);
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final look = correctedStyle(context, style, (each) => each.of(_name));
     final color =
         this.color ?? look?.color ?? context.refractionColors.foreground;
-    final size = this.size ?? look?.size ?? 24;
-    final ring = ExcludeSemantics(
-      child: SizedBox.square(
-        dimension: size,
-        child: CircularProgressIndicator(
-          value: reduceMotion ? 0.75 : null,
-          color: color,
-          backgroundColor: look?.trackColor ?? color.withValues(alpha: 0.25),
-          strokeWidth: look?.strokeWidth ?? size / 8,
-          strokeAlign: CircularProgressIndicator.strokeAlignInside,
-        ),
-      ),
+    final ring = SpinnerRing(
+      size: _dimension(context),
+      color: color,
+      trackColor:
+          look?.trackColor ??
+          color.withValues(alpha: color.a * (look?.trackOpacity ?? 0.25)),
+      strokeWidth: look?.strokeWidth,
+      duration: look?.duration ?? const Duration(seconds: 1),
     );
 
     final words = label.trim();

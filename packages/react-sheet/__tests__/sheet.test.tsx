@@ -14,7 +14,7 @@ import {
   SheetDescription,
   SheetClose,
 } from '../src/sheet.js'
-import { sheetContentVariants, sheetOverlayStyles } from '../src/sheet.styles.js'
+import { sheetContentVariants, sheetOverlayStyles } from '@refraction-ui/sheet'
 
 beforeEach(() => {
   resetIdCounter()

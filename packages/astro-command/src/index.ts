@@ -5,10 +5,18 @@ export { default as CommandInput } from './CommandInput.astro'
 export { default as CommandItem } from './CommandItem.astro'
 export { default as CommandList } from './CommandList.astro'
 export { default as CommandSeparator } from './CommandSeparator.astro'
+export { default as CommandShortcut } from './CommandShortcut.astro'
 export {
   commandTokens,
-  commandGroupVariants,
-  commandInputVariants,
-  commandItemVariants,
   commandVariants,
+  commandInputRowClass,
+  commandInputIconClass,
+  commandInputVariants,
+  commandListClass,
+  commandEmptyClass,
+  commandItemVariants,
+  commandGroupVariants,
+  commandHeadingClass,
+  commandSeparatorClass,
+  commandShortcutClass,
 } from '@refraction-ui/command'

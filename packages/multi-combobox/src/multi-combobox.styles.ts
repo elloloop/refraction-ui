@@ -54,11 +54,11 @@ export const multiComboboxVariants = cva({
  * starts where an `Input` starts its own.
  */
 export const multiComboboxFieldVariants = cva({
-  base: 'flex w-full flex-wrap items-center gap-1.5 min-h-[var(--rfr-multi-combobox-height,var(--input-height,2.5rem))] text-[length:var(--rfr-multi-combobox-font-size,var(--font-size-sm,0.875rem))] leading-5 rounded-[var(--rfr-multi-combobox-radius,calc(var(--radius)-2px))] border-[length:var(--rfr-multi-combobox-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-multi-combobox-border,hsl(var(--input)))] bg-[var(--rfr-multi-combobox-bg,hsl(var(--background)))] text-[color:var(--rfr-multi-combobox-fg,hsl(var(--foreground)))] pl-[calc(var(--rfr-multi-combobox-padding-x,0.75rem)-0.375rem)] pr-[calc(var(--rfr-multi-combobox-padding-x,0.75rem)-0.375rem)] py-1.5 [box-shadow:var(--rfr-multi-combobox-shadow,var(--shadow-sm))] transition-[color,background-color,border-color] motion-reduce:transition-none has-[>input:focus-visible]:[outline:2px_solid_var(--rfr-multi-combobox-ring,hsl(var(--ring)))] has-[>input:focus-visible]:[outline-offset:-1px] has-[>input[aria-invalid=true]]:border-[color:var(--rfr-multi-combobox-border-invalid,hsl(var(--destructive-text,var(--destructive))))] has-[>input[aria-invalid=true]:focus-visible]:[outline:2px_solid_var(--rfr-multi-combobox-border-invalid,hsl(var(--destructive-text,var(--destructive))))]',
+  base: 'flex w-full flex-wrap items-center gap-1.5 min-h-[var(--rfr-multi-combobox-height,var(--input-height,2.5rem))] text-[length:var(--rfr-multi-combobox-font-size,var(--font-size-sm,0.875rem))] leading-5 rounded-[var(--rfr-multi-combobox-radius,calc(var(--radius)-2px))] border-[length:var(--rfr-multi-combobox-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-multi-combobox-border,hsl(var(--input)))] bg-[var(--rfr-multi-combobox-bg,hsl(var(--background)))] text-[color:var(--rfr-multi-combobox-fg,hsl(var(--foreground)))] px-[calc(var(--rfr-multi-combobox-padding-x,0.75rem)-0.375rem)] py-1.5 [box-shadow:var(--rfr-multi-combobox-shadow,var(--shadow-sm))] transition-[color,background-color,border-color] motion-reduce:transition-none has-[>input:focus-visible]:[outline:2px_solid_var(--rfr-multi-combobox-ring,hsl(var(--ring)))] has-[>input:focus-visible]:[outline-offset:-1px] has-[>input[aria-invalid=true]]:border-[color:var(--rfr-multi-combobox-border-invalid,hsl(var(--destructive-text,var(--destructive))))] has-[>input[aria-invalid=true]:focus-visible]:[outline:2px_solid_var(--rfr-multi-combobox-border-invalid,hsl(var(--destructive-text,var(--destructive))))]',
   variants: {
     disabled: {
       true: 'cursor-not-allowed opacity-[var(--rfr-multi-combobox-disabled-opacity,var(--disabled-opacity,0.5))]',
-      false: 'cursor-text hover:border-[color:var(--rfr-multi-combobox-border-hover,hsl(var(--foreground)/0.25))]',
+      false: 'cursor-text hover:[&:not(:has(>input[aria-invalid=true]))]:border-[color:var(--rfr-multi-combobox-border-hover,hsl(var(--foreground)/0.25))]',
     },
   },
   defaultVariants: {
@@ -74,7 +74,7 @@ export const multiComboboxChipListClass = 'contents'
 
 /** A selected-value chip. */
 export const multiComboboxChipClass =
-  'inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-[var(--rfr-multi-combobox-chip-radius,calc(var(--radius)-4px))] bg-[var(--rfr-multi-combobox-chip-bg,hsl(var(--muted)))] py-0.5 pl-1.5 pr-0.5 text-[color:var(--rfr-multi-combobox-chip-fg,hsl(var(--foreground)))]'
+  'inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-[var(--rfr-multi-combobox-chip-radius,calc(var(--radius)-4px))] bg-[var(--rfr-multi-combobox-chip-bg,hsl(var(--muted)))] py-0.5 ps-1.5 pe-0.5 text-[color:var(--rfr-multi-combobox-chip-fg,hsl(var(--foreground)))]'
 
 /** Chip label; truncates long names. */
 export const multiComboboxChipLabelClass = 'truncate'
@@ -96,14 +96,14 @@ export const multiComboboxChipRemoveClass = [
  * beside the chips while there is room; a browser that cannot do so gives it 6rem.
  */
 export const multiComboboxInputClass =
-  `min-w-[6rem] max-w-full flex-1 [field-sizing:content] supports-[field-sizing:content]:min-w-[2rem] supports-[field-sizing:content]:flex-auto text-ellipsis bg-transparent py-0.5 pl-1.5 text-inherit outline-none placeholder:text-[color:var(--rfr-multi-combobox-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] placeholder:opacity-100 disabled:cursor-not-allowed ${touchTextClass}`
+  `min-w-[6rem] max-w-full flex-1 [field-sizing:content] supports-[field-sizing:content]:min-w-[2rem] supports-[field-sizing:content]:flex-auto text-ellipsis bg-transparent py-0.5 ps-1.5 text-inherit outline-none placeholder:text-[color:var(--rfr-multi-combobox-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] placeholder:opacity-100 disabled:cursor-not-allowed ${touchTextClass}`
 
 /**
  * Popup panel under the field, or above it with `data-side=top`. The list inside
  * it scrolls; `--multi-combobox-available-height` holds it inside the window.
  */
 export const multiComboboxPopoverClass =
-  `absolute left-0 right-0 top-full mt-1 max-h-[min(24rem,var(--multi-combobox-available-height,100dvh))] origin-top flex-col overflow-hidden data-[side=top]:bottom-full data-[side=top]:top-auto data-[side=top]:mb-1 data-[side=top]:mt-0 data-[side=top]:origin-bottom [&:not([hidden])]:flex ${menuPanelClass}`
+  `absolute inset-x-0 top-full mt-1 max-h-[min(24rem,var(--multi-combobox-available-height,100dvh))] origin-top flex-col overflow-hidden data-[side=top]:bottom-full data-[side=top]:top-auto data-[side=top]:mb-1 data-[side=top]:mt-0 data-[side=top]:origin-bottom [&:not([hidden])]:flex ${menuPanelClass}`
 
 /** The listbox (scrolls when long). */
 export const multiComboboxListboxClass =
@@ -111,7 +111,7 @@ export const multiComboboxListboxClass =
 
 /** One option row. Active and selected states are also exposed via data-* and ARIA. */
 export const multiComboboxOptionVariants = cva({
-  base: `relative ${menuRowClass} cursor-default text-left outline-none ${menuIconClass} [:where(&:not([data-active])_svg)]:text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))]`,
+  base: `relative ${menuRowClass} cursor-default text-start outline-none ${menuIconClass} [:where(&:not([data-active])_svg)]:text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))]`,
   variants: {
     active: {
       true: menuRowActiveClass,

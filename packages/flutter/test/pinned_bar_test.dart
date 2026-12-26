@@ -199,7 +199,42 @@ void main() {
       tester.getTopLeft(next).dy,
       greaterThan(tester.getBottomLeft(find.text('First')).dy),
     );
+    // The pin and the toggle stay beside the message.
+    final toggle = find.byTooltip('Collapse pinned messages');
+    for (final beside in [find.byIcon(Icons.push_pin_outlined), toggle]) {
+      expect(
+        tester.getCenter(beside).dy,
+        lessThan(tester.getBottomLeft(find.text('First')).dy),
+      );
+    }
+
+    // With two buttons there is still room for the message.
+    await tester.pumpWidget(
+      themed(width: 420, const RefractionPinnedBar(items: _items)),
+    );
+    expect(
+      tester.getCenter(next).dy,
+      closeTo(tester.getCenter(find.byIcon(Icons.push_pin_outlined)).dy, 1),
+    );
   });
+
+  testWidgets(
+    'its icons stand as far from the edge as a page\'s text',
+    (tester) async {
+      await tester.pumpWidget(
+        themed(width: 600, const RefractionPinnedBar(items: _items)),
+      );
+      final bar = tester.getRect(find.byType(RefractionPinnedBar));
+      final pin = tester.getRect(find.byIcon(Icons.push_pin_outlined));
+      final toggle = tester.getRect(find.byIcon(Icons.expand_less));
+      expect(pin.left - bar.left, 16);
+      expect(bar.right - toggle.right, 16);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+    }),
+  );
 
   test('a long message is said in short', () {
     const labels = RefractionPinnedBarLabels();
@@ -248,7 +283,8 @@ void main() {
           componentStyles: const [
             RefractionPinnedBarStyle(
               iconColor: brand,
-              snippetStyle: TextStyle(color: brand, fontSize: 17),
+              textStyle: TextStyle(color: brand, fontSize: 17),
+              duration: Duration(milliseconds: 40),
             ),
           ],
         ),
@@ -262,9 +298,24 @@ void main() {
     expect(pin(), brand);
     expect(snippet().color, brand);
     expect(snippet().fontSize, 17);
+    // Which message it is follows the message, at its own size.
+    final position = tester.widget<Text>(find.text('1 of 3')).style!;
+    expect(position.color, brand);
+    expect(position.fontSize, 12);
+    expect(
+      tester
+          .widget<AnimatedContainer>(
+            find.ancestor(
+              of: find.text('First'),
+              matching: find.byType(AnimatedContainer),
+            ),
+          )
+          .duration,
+      const Duration(milliseconds: 40),
+    );
 
     await show(
-      const RefractionPinnedBarStyle(snippetStyle: TextStyle(color: own)),
+      const RefractionPinnedBarStyle(textStyle: TextStyle(color: own)),
     );
     expect(pin(), brand);
     expect(snippet().color, own);

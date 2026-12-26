@@ -43,6 +43,16 @@ describe('DatePicker with our calendar', () => {
     expect(html).not.toContain('<span')
   })
 
+  it('writes the date with a function of yours, and types it as before', () => {
+    const formatDate = (date: Date) => date.toLocaleDateString('en-GB', { dateStyle: 'long' })
+    const value = new Date(2024, 2, 15)
+    expect(field(render({ value, formatDate }))).toContain('value="15 March 2024"')
+    expect(field(render({ value, formatDate, format: 'DD/MM/YYYY' }))).toContain('value="15 March 2024"')
+    expect(field(render({ formatDate }))).toContain('placeholder="MM/DD/YYYY"')
+    // The browser has its own form of a date.
+    expect(render({ value, formatDate, native: true })).toContain('>15 March 2024</span>')
+  })
+
   it('says how to write a date while it is empty', () => {
     expect(field(render())).toContain('placeholder="MM/DD/YYYY"')
     expect(field(render())).toContain('value=""')

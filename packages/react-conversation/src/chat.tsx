@@ -161,7 +161,7 @@ function MessageBody({ message, emojiArtwork, twemojiBaseUrl }: { message: ChatM
     React.Fragment,
     null,
     message.content
-      ? h(MarkdownRenderer, { content: message.content, size: 'sm', className: conversationMarkdownStyles, emojiArtwork, twemojiBaseUrl })
+      ? h(MarkdownRenderer, { content: message.content, lineBreaks: true, size: 'sm', className: conversationMarkdownStyles, emojiArtwork, twemojiBaseUrl })
       : null,
     message.attachments && message.attachments.length > 0 ? h(Attachments, { attachments: message.attachments }) : null,
   )
@@ -296,6 +296,8 @@ function EditField({ message, conversation, onDone }: { message: ChatMessage; co
       'aria-label': 'Edit message',
       onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDraft(e.target.value),
       onKeyDown: (e: React.KeyboardEvent) => {
+        // Enter chooses a word while one is being composed.
+        if (e.nativeEvent.isComposing) return
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault()
           save()

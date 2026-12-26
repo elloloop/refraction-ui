@@ -27,6 +27,10 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   showAddButton?: boolean
   /** Reactions shown before a "+N" button that expands the bar. */
   maxVisible?: number
+  /** Set false to leave the counts out. A count of 0 is never shown. Default: true. */
+  showCounts?: boolean
+  /** Set false to show the reactions without letting anybody press them. Default: true. */
+  interactive?: boolean
   /** Overrides for the user-facing strings (English defaults). */
   strings?: Partial<ReactionBarStrings>
 }
@@ -35,16 +39,19 @@ const {
   reactions = [],
   showAddButton = true,
   maxVisible,
+  showCounts = true,
+  interactive = true,
   strings,
   class: className,
   ...props
 } = Astro.props
 
-const api = createReactionBar({ reactions, maxVisible, strings })
+const api = createReactionBar({ reactions, maxVisible, interactive, strings })
 // The same bar expanded, for the overflow button's "Show less" state.
 const expanded = createReactionBar({
   reactions,
   maxVisible,
+  interactive,
   strings,
   expanded: true,
   idPrefix: api.ids.container,
@@ -76,9 +83,21 @@ function pillState(reaction: Reaction, on: boolean) {
     const tooltip = api.getReactorsTooltip(reaction)
     const on = pillState(reaction, true)
     const off = pillState(reaction, false)
-    const pill = (
+    const face = <span class={reactionEmojiStyles}>{reaction.emoji}</span>
+    const pill = !interactive ? (
+      <span
+        data-rfr-rb-pill
+        class={reactionPillVariants({ state: reaction.userReacted ? 'active' : 'inactive', interactive: 'false' })}
+        tabindex={tooltip ? 0 : undefined}
+        {...api.getReactionAriaProps(reaction)}
+      >
+        {face}
+        {showCounts && reaction.count > 0 && <span class={reactionCountStyles}>{reaction.count}</span>}
+      </span>
+    ) : (
       <button
         type="button"
+        data-rfr-rb-pill
         data-rfr-rb-emoji={reaction.emoji}
         data-rfr-rb-count-on={on.count}
         data-rfr-rb-count-off={off.count}
@@ -89,8 +108,10 @@ function pillState(reaction: Reaction, on: boolean) {
         class={reactionPillVariants({ state: reaction.userReacted ? 'active' : 'inactive' })}
         {...api.getReactionAriaProps(reaction)}
       >
-        <span class={reactionEmojiStyles}>{reaction.emoji}</span>
-        <span class={reactionCountStyles} data-rfr-rb-count>{reaction.count}</span>
+        {face}
+        {showCounts && (
+          <span class={reactionCountStyles} data-rfr-rb-count hidden={reaction.count === 0}>{reaction.count}</span>
+        )}
       </button>
     )
     const chip = tooltip ? (

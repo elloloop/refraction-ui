@@ -96,6 +96,39 @@ describe('InlineEditor in use', () => {
     expect(view().textContent).toBe('')
   })
 
+  it('says what a press on an empty text does, or what it is told to', () => {
+    const shown = () => view().firstElementChild!
+    render(<InlineEditor value="" />)
+    expect(shown().getAttribute('data-placeholder')).toBe('Click to edit...')
+    // The name says it already.
+    expect(view().hasAttribute('aria-describedby')).toBe(false)
+
+    render(<InlineEditor value="" placeholder="Add notes" />)
+    expect(shown().getAttribute('data-placeholder')).toBe('Add notes')
+    expect(view().getAttribute('aria-describedby')).toBe(shown().id)
+  })
+
+  it('speaks another language', () => {
+    render(
+      <InlineEditor
+        value="Hallo"
+        labels={{ edit: 'Bearbeiten', bold: 'fett', text: 'Text', preview: 'Vorschau', cancel: 'Abbrechen', save: 'Sichern' }}
+      />,
+    )
+    expect(view().getAttribute('aria-label')).toBe('Bearbeiten')
+    click(view())
+    expect(container.querySelector('[data-action="bold"]')!.getAttribute('aria-label')).toBe('fett')
+    expect(container.querySelector('[data-action="bold"]')!.getAttribute('title')).toBe('Fett')
+    // What is left out stays in English.
+    expect(container.querySelector('[data-action="list"]')!.getAttribute('aria-label')).toBe('list')
+    expect(textarea().getAttribute('aria-label')).toBe('Text')
+    expect(container.querySelector('[role="region"]')!.getAttribute('aria-label')).toBe('Vorschau')
+    press('Abbrechen')
+    click(view())
+    press('Sichern')
+    expect(view().textContent).toBe('Hallo')
+  })
+
   it('goes back to the text on Cancel', () => {
     const onCancel = vi.fn()
     render(<InlineEditor value="old" onCancel={onCancel} />)

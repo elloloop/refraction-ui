@@ -72,6 +72,19 @@ describe('state machine transitions', () => {
   })
 })
 
+describe('ways out', () => {
+  it('closes on Escape and on a press beside it, unless it is told not to', () => {
+    const open = createDialog({ open: true })
+    expect(open.closeOnPressOutside).toBe(true)
+    expect(open.keyboardHandlers.Escape).toBeTypeOf('function')
+    expect(open.focusTrapConfig.onEscape).toBeTypeOf('function')
+    const kept = createDialog({ open: true, closeOnPressOutside: false, closeOnEscape: false })
+    expect(kept.closeOnPressOutside).toBe(false)
+    expect(kept.keyboardHandlers).toEqual({})
+    expect(kept.focusTrapConfig.onEscape).toBeUndefined()
+  })
+})
+
 describe('ARIA props', () => {
   it('provides trigger props with correct aria attributes', () => {
     const api = createDialog()

@@ -2,8 +2,12 @@ export {
   slotsForDay,
   isSlotSelected,
   createSlotPicker,
+  moveSlotChoice,
+  SLOT_PICKER_DEFAULT_LABELS,
   type SlotDay,
   type SlotSelection,
+  type SlotPickerLabels,
+  type SlotKeyEvent,
   type SlotPickerAPI,
 } from './slot-picker.js'
 

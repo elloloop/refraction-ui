@@ -153,6 +153,36 @@ describe('ReactionTray (interaction, jsdom)', () => {
     expect(option('Reaction 3').tabIndex).toBe(-1)
   })
 
+  it('the arrow keys follow a row that runs from right to left', () => {
+    render(
+      <div style={{ direction: 'rtl' }}>
+        <ReactionTray options={OPTIONS} inlineCount={3} autofocus />
+      </div>,
+    )
+    const cell = option('Reaction 0')
+    cell.style.direction = 'rtl'
+    keyDown(cell, 'ArrowLeft')
+    expect(focused()).toBe('Reaction 1')
+  })
+
+  it('a narrow place has fewer in a row', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(44)
+    const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(140)
+    render(<ReactionTray options={OPTIONS} initiallyExpanded />)
+    expect(container.querySelectorAll('[role="row"]')[0].children).toHaveLength(3)
+    expect(container.querySelectorAll('button[aria-pressed]')).toHaveLength(8)
+    expect(container.querySelector<HTMLElement>('[role="grid"]')?.style.width).toBe('')
+    width.mockRestore()
+    room.mockRestore()
+  })
+
+  it('the toggle is named on hover, as each reaction is', () => {
+    render(<ReactionTray options={OPTIONS} inlineCount={3} />)
+    expect(toggle().title).toBe('More reactions')
+    click(toggle())
+    expect(toggle().title).toBe('Fewer reactions')
+  })
+
   it('Home/End stay in the row; Ctrl+Home/End reach the grid ends', () => {
     render(<ReactionTray options={OPTIONS} inlineCount={3} initiallyExpanded />)
     act(() => option('Reaction 5').focus())

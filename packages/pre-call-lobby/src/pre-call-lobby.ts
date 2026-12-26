@@ -43,6 +43,11 @@ export function createPreCallLobby(props: PreCallLobbyProps): PreCallLobbyAPI {
   }
 }
 
+/** What a list of devices says while none of them is selected: "Choose a camera". */
+export function getDevicePrompt(kind: DeviceKind): string {
+  return `Choose a ${kind}`
+}
+
 /**
  * Convert a microphone level (0..1) to a count of lit bars.
  *
@@ -55,7 +60,7 @@ export function createPreCallLobby(props: PreCallLobbyProps): PreCallLobbyAPI {
  * @returns        Number of bars that should appear "lit" (0..barCount).
  */
 export function micLevelToBars(level: number, barCount: number): number {
-  if (barCount <= 0) return 0
+  if (barCount <= 0 || Number.isNaN(level)) return 0
   const clamped = Math.min(1, Math.max(0, level))
   return Math.round(clamped * barCount)
 }

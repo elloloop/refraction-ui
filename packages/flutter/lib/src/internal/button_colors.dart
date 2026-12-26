@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../components/button.dart';
 import '../theme/refraction_theme_data.dart';
 
@@ -38,10 +39,17 @@ import '../theme/refraction_theme_data.dart';
       colors.tertiaryForeground,
       null,
     ),
-    RefractionButtonVariant.outline || RefractionButtonVariant.ghost => (
+    // The fill of an input, which it often stands beside. Its words can be read
+    // on whatever lies under it.
+    RefractionButtonVariant.outline => (
+      hovered ? colors.accent : colors.background,
+      hovered ? colors.accentForeground : colors.foreground,
+      colors.input,
+    ),
+    RefractionButtonVariant.ghost => (
       hovered ? colors.accent : Colors.transparent,
       hovered ? colors.accentForeground : colors.foreground,
-      variant == RefractionButtonVariant.outline ? colors.input : null,
+      null,
     ),
     RefractionButtonVariant.link => (
       Colors.transparent,
@@ -62,8 +70,8 @@ import '../theme/refraction_theme_data.dart';
   );
   if (enabled) return own;
   // Dimmed from what it is, so that a transparent fill stays transparent.
-  Color dimmed(Color color) =>
-      color.withValues(alpha: color.a * theme.disabledOpacity);
+  final opacity = style?.disabledOpacity ?? theme.disabledOpacity;
+  Color dimmed(Color color) => color.withValues(alpha: color.a * opacity);
   return (
     background: dimmed(own.background),
     foreground: dimmed(own.foreground),

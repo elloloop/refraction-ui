@@ -2,6 +2,7 @@
 import {
   createBottomNav,
   bottomNavCountVariants,
+  bottomNavHiddenLabelClass,
   bottomNavIconClass,
   bottomNavLabelClass,
   bottomNavTabsClass,
@@ -20,9 +21,11 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
    * gives the bar a row of its own. In `AppShellMobileNav` the shell places it. Default: `fixed`.
    */
   position?: BottomNavPosition
+  /** Whether the names are drawn below the icons. A screen reader says them all the same. Default: true. */
+  showLabels?: boolean
 }
 
-const { tabs = [], currentPath, position = 'fixed', class: className, ...props } = Astro.props
+const { tabs = [], currentPath, position = 'fixed', showLabels = true, class: className, ...props } = Astro.props
 const api = createBottomNav({ tabs, currentPath })
 const classes = cn(bottomNavVariants({ position }), className)
 ---
@@ -50,7 +53,7 @@ const classes = cn(bottomNavVariants({ position }), className)
           {!Icon && countText !== null && (
             <span aria-hidden="true" class={bottomNavCountVariants({ icon: 'false' })}>{countText}</span>
           )}
-          <span class={bottomNavLabelClass}>{tab.label}</span>
+          <span class={showLabels || !Icon ? bottomNavLabelClass : bottomNavHiddenLabelClass}>{tab.label}</span>
         </a>
       )
     })}

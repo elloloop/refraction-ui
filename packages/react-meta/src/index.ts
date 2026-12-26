@@ -170,7 +170,13 @@ export {
   createDiffViewer,
   diffViewerVariants,
   sidebarVariants as diffViewerSidebarVariants,
+  sidebarHeadingStyles as diffViewerSidebarHeadingStyles,
   sidebarItemVariants as diffViewerSidebarItemVariants,
+  sidebarItemFolderStyles as diffViewerSidebarItemFolderStyles,
+  editorLoadingStyles as diffViewerEditorLoadingStyles,
+  diffSideHeadingStyles,
+  diffFileStatusLabels,
+  diffFileStatusPaths,
   tabBarVariants,
   tabVariants,
   statusBarVariants,
@@ -197,6 +203,7 @@ export * from '@refraction-ui/react-avatar'
 export {
   AvatarGroup,
   type AvatarGroupProps,
+  type AvatarGroupUser,
   type AvatarUser,
   avatarGroupTokens,
   avatarGroupVariants,
@@ -269,6 +276,7 @@ export * from '@refraction-ui/react-card-grid'
 
 
 export * from '@refraction-ui/react-payment'
+export * from '@refraction-ui/react-log-viewer'
 export * from '@refraction-ui/react-logger'
 export * from '@refraction-ui/react-analytics'
 
@@ -360,6 +368,7 @@ export * from '@refraction-ui/react-incoming-call-card'
 export * from '@refraction-ui/react-level-bars'
 export * from '@refraction-ui/react-floating-panel'
 export * from '@refraction-ui/react-voice-note'
+export * from '@refraction-ui/react-chat-bubble'
 export * from '@refraction-ui/react-file-card'
 export * from '@refraction-ui/react-jump-to-latest'
 export * from '@refraction-ui/react-command-dialog'

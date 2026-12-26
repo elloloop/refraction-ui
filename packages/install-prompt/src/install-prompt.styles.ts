@@ -28,14 +28,14 @@ export const installPromptTokens: TokenContract = {
 // `[&[hidden]]:hidden` keeps the banner away while it carries `hidden`, which
 // `flex` alone would override.
 export const installPromptVariants = cva({
-  base: 'fixed bottom-0 left-0 right-0 z-50 flex items-center justify-between gap-[var(--rfr-install-prompt-gap,1rem)] border-solid border-0 border-t-[length:var(--rfr-install-prompt-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-install-prompt-border,hsl(var(--border)))] bg-[var(--rfr-install-prompt-bg,hsl(var(--popover)))] px-[max(var(--rfr-install-prompt-padding-x,1rem),calc((100%_-_var(--rfr-install-prompt-width,64rem))/2))] pt-[var(--rfr-install-prompt-padding-y,0.75rem)] pb-[max(var(--rfr-install-prompt-padding-y,0.75rem),env(safe-area-inset-bottom))] text-[length:var(--rfr-install-prompt-font-size,var(--font-size-sm,0.875rem))] leading-snug text-[color:var(--rfr-install-prompt-fg,hsl(var(--popover-foreground)))] [box-shadow:var(--rfr-install-prompt-shadow,var(--shadow-lg))] motion-safe:animate-slide-up motion-safe:![animation-duration:var(--rfr-install-prompt-duration,250ms)] motion-reduce:animate-none [&[hidden]]:hidden',
+  base: 'fixed bottom-0 left-0 right-0 z-50 flex flex-wrap items-center justify-between gap-[var(--rfr-install-prompt-gap,1rem)] border-solid border-0 border-t-[length:var(--rfr-install-prompt-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-install-prompt-border,hsl(var(--border)))] bg-[var(--rfr-install-prompt-bg,hsl(var(--popover)))] px-[max(var(--rfr-install-prompt-padding-x,1rem),calc((100%_-_var(--rfr-install-prompt-width,64rem))/2))] pt-[var(--rfr-install-prompt-padding-y,0.75rem)] pb-[max(var(--rfr-install-prompt-padding-y,0.75rem),env(safe-area-inset-bottom))] text-[length:var(--rfr-install-prompt-font-size,var(--font-size-sm,0.875rem))] leading-snug text-[color:var(--rfr-install-prompt-fg,hsl(var(--popover-foreground)))] [box-shadow:var(--rfr-install-prompt-shadow,var(--shadow-lg))] motion-safe:animate-slide-up motion-safe:![animation-duration:var(--rfr-install-prompt-duration,250ms)] motion-reduce:animate-none [&[hidden]]:hidden',
 })
 
-/** The message takes the room the buttons leave. */
+/** The message takes the room the buttons leave. Where that is too little, they go below it. */
 export const installPromptMessageClass =
-  'min-w-0 flex-1 text-pretty break-words [font-weight:var(--rfr-install-prompt-font-weight,500)]'
+  'min-w-[6rem] flex-1 text-pretty break-words [font-weight:var(--rfr-install-prompt-font-weight,500)]'
 
-export const installPromptActionsClass = 'flex shrink-0 items-center gap-2'
+export const installPromptActionsClass = 'ms-auto flex max-w-full flex-wrap items-center justify-end gap-2'
 
 export const installPromptInstallClass = buttonVariants()
 

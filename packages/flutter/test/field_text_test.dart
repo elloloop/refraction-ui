@@ -10,7 +10,7 @@ void main() {
   final typed = <String, Widget>{
     'an input': const RefractionInput(placeholder: 'Hint'),
     'a text area': const RefractionTextarea(placeholder: 'Hint'),
-    'a password': const RefractionPasswordField(placeholder: 'Hint'),
+    'a password': const RefractionPasswordInput(placeholder: 'Hint'),
     'a search bar': const RefractionSearchBar(placeholder: 'Hint'),
     'a combobox': const RefractionCombobox<String>(
       items: options,

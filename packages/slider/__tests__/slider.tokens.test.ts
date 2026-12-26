@@ -14,4 +14,8 @@ describe('sliderTokens', () => {
     expect(token.description).toBeTruthy()
     expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
+
+  it('is as tall as a finger needs, where there is one', () => {
+    expect(classes).toContain('[@media(pointer:coarse)]:[:where(&)]:h-[max(2.5rem,var(--rfr-slider-height,1.25rem))]')
+  })
 })

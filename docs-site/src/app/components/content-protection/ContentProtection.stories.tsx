@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { ContentProtection } from '@refraction-ui/react-content-protection'
+import { LockedOffer } from './examples'
 
 const meta: Meta<typeof ContentProtection> = {
   title: 'Feedback/ContentProtection',
@@ -59,6 +60,22 @@ export const Everything: Story = {
       </ContentProtection>
       <ContentProtection enabled={false} watermarkText="Sample" className={surface}>
         <Letter title="A watermark on text that can be copied" />
+      </ContentProtection>
+    </div>
+  ),
+}
+
+/** Locked: with an overlay, with a watermark and a stronger blur, larger than its content, and readable. */
+export const Locked: Story = {
+  render: () => (
+    <div className="grid max-w-4xl items-start gap-4 md:grid-cols-2">
+      <LockedOffer />
+      <LockedOffer blurSigma={8} watermarkText="Sample" />
+      <ContentProtection isLocked overlay={<p className="p-6 text-sm font-medium">An overlay that is higher than the line below it</p>} className="rounded-lg border border-border bg-card text-card-foreground">
+        <p className="text-sm">One line.</p>
+      </ContentProtection>
+      <ContentProtection isLocked blurSigma={0} className={surface}>
+        <Letter title="Out of reach, and readable" />
       </ContentProtection>
     </div>
   ),

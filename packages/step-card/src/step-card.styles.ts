@@ -32,8 +32,8 @@ export const stepCardTokens: TokenContract = {
     'status-border': { variable: '--rfr-step-card-status-border', fallback: 'hsl(var(--border))', description: 'Outline of the status, not checked yet' },
     'status-checking-bg': { variable: '--rfr-step-card-status-checking-bg', fallback: 'hsl(var(--info))', description: 'Fill of the status, checking' },
     'status-checking-fg': { variable: '--rfr-step-card-status-checking-fg', fallback: 'hsl(var(--info-foreground))', description: 'Text and icon of the status, checking' },
-    'trouble-font-size': { variable: '--rfr-step-card-trouble-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the troubleshooting button and its tips' },
-    'trouble-font-weight': { variable: '--rfr-step-card-trouble-font-weight', fallback: '500', description: 'Weight of the troubleshooting button, as a number' },
+    'troubleshooting-font-size': { variable: '--rfr-step-card-troubleshooting-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the troubleshooting button and its tips' },
+    'troubleshooting-title-font-weight': { variable: '--rfr-step-card-troubleshooting-title-font-weight', fallback: '500', description: 'Weight of the troubleshooting button, as a number' },
     ring: { variable: '--rfr-step-card-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of the troubleshooting button' },
   },
 }
@@ -142,7 +142,7 @@ export const stepStatusIconVariants = cva({
  */
 export const stepCardTroubleshootingTriggerClass = [
   "relative flex items-center gap-1 rounded-sm before:absolute before:-inset-x-2 before:-inset-y-3 before:content-['']",
-  'text-[length:var(--rfr-step-card-trouble-font-size,var(--font-size-sm,0.875rem))] leading-5 [font-weight:var(--rfr-step-card-trouble-font-weight,500)]',
+  'text-[length:var(--rfr-step-card-troubleshooting-font-size,var(--font-size-sm,0.875rem))] leading-5 [font-weight:var(--rfr-step-card-troubleshooting-title-font-weight,500)]',
   'underline-offset-4 hover:underline',
   'focus-visible:[outline:2px_solid_var(--rfr-step-card-ring,hsl(var(--ring)))] focus-visible:[outline-offset:4px]',
   '[&>svg]:size-4 [&>svg]:transition-transform motion-reduce:[&>svg]:transition-none',
@@ -151,22 +151,23 @@ export const stepCardTroubleshootingTriggerClass = [
 
 /** Troubleshooting content; the open animation stops under reduced motion. */
 export const stepCardTroubleshootingContentClass =
-  'relative w-full pt-3 text-[length:var(--rfr-step-card-trouble-font-size,var(--font-size-sm,0.875rem))] leading-relaxed text-[color:var(--rfr-step-card-reason-fg,hsl(var(--muted-foreground)))] motion-reduce:animate-none'
+  'relative w-full pt-3 text-[length:var(--rfr-step-card-troubleshooting-font-size,var(--font-size-sm,0.875rem))] leading-normal text-[color:var(--rfr-step-card-reason-fg,hsl(var(--muted-foreground)))] motion-reduce:animate-none'
 
 export const stepCardTroubleshootingListClass = 'list-disc space-y-1.5 ps-5'
 
 /** InstructionList root: a muted well. */
 export const instructionListClass =
-  'flex w-full flex-col gap-2 rounded-[var(--rfr-instruction-list-radius,var(--radius))] bg-[var(--rfr-instruction-list-bg,hsl(var(--muted)))] px-[var(--rfr-instruction-list-padding-x,1rem)] py-[var(--rfr-instruction-list-padding-y,0.875rem)] text-[length:var(--rfr-instruction-list-font-size,var(--font-size-sm,0.875rem))] leading-relaxed text-[color:var(--rfr-instruction-list-fg,hsl(var(--foreground)))]'
+  'flex w-full flex-col gap-2 rounded-[var(--rfr-instruction-list-radius,var(--radius))] bg-[var(--rfr-instruction-list-bg,hsl(var(--muted)))] px-[var(--rfr-instruction-list-padding-x,1rem)] py-[var(--rfr-instruction-list-padding-y,0.875rem)] text-[length:var(--rfr-instruction-list-font-size,var(--font-size-sm,0.875rem))] leading-normal text-[color:var(--rfr-instruction-list-fg,hsl(var(--foreground)))]'
 
 export const instructionListTitleClass = '[font-weight:var(--rfr-instruction-list-title-font-weight,600)]'
 
 /**
  * Native decimal markers keep the list semantics (and "1 of 3") that a
- * `list-none` list loses in some screen readers.
+ * `list-none` list loses in some screen readers. The numbers begin below the
+ * title, and from ten steps on they have room for two digits.
  */
 export const instructionListItemsClass =
-  'flex list-decimal flex-col gap-[var(--rfr-instruction-list-gap,0.5rem)] ps-5 tabular-nums marker:[font-weight:var(--rfr-instruction-list-marker-font-weight,500)] marker:text-[color:var(--rfr-instruction-list-marker-fg,hsl(var(--muted-foreground)))]'
+  'flex list-decimal flex-col gap-[var(--rfr-instruction-list-gap,0.5rem)] ps-4 tabular-nums has-[>:nth-child(10)]:ps-6 marker:[font-weight:var(--rfr-instruction-list-marker-font-weight,500)] marker:text-[color:var(--rfr-instruction-list-marker-fg,hsl(var(--muted-foreground)))]'
 
 export const instructionListItemClass = 'break-words ps-1'
 

@@ -210,6 +210,17 @@ describe('SlideViewer interaction – arrow keys', () => {
     expect(container.textContent).toContain('1 / 5')
   })
 
+  it('follows the reading direction', () => {
+    render(React.createElement(SlideViewer, { slides: testSlides }))
+    viewer().style.direction = 'rtl'
+
+    keyDown(viewer(), 'ArrowLeft')
+    expect(container.textContent).toContain('2 / 5')
+
+    keyDown(viewer(), 'ArrowRight')
+    expect(container.textContent).toContain('1 / 5')
+  })
+
   it('ignores unrelated keys', () => {
     const onSlideChange = vi.fn()
     render(

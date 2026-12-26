@@ -1,10 +1,29 @@
 import 'package:flutter/widgets.dart';
+
 import '../theme/refraction_colors.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// The status type for the status indicator.
-enum RefractionStatusType { success, error, warning, info, pending, neutral }
+enum RefractionStatusType {
+  /// It works.
+  success,
+
+  /// It does not work.
+  error,
+
+  /// It works, but needs attention.
+  warning,
+
+  /// Something to know.
+  info,
+
+  /// Still being worked out. The dot pulses.
+  pending,
+
+  /// Neither good nor bad, such as off.
+  neutral,
+}
 
 /// The look of a [RefractionStatusIndicator].
 ///
@@ -16,6 +35,9 @@ class RefractionStatusIndicatorStyle
 
   /// The width and height of the dot.
   final double? dotSize;
+
+  /// The corners of the dot. It is a circle without them.
+  final BorderRadius? dotBorderRadius;
 
   /// The room between the dot and the label.
   final double? gap;
@@ -30,6 +52,7 @@ class RefractionStatusIndicatorStyle
   const RefractionStatusIndicatorStyle({
     this.dotColors = const {},
     this.dotSize,
+    this.dotBorderRadius,
     this.gap,
     this.textStyle,
     this.pulseDuration,
@@ -41,6 +64,7 @@ class RefractionStatusIndicatorStyle
     return RefractionStatusIndicatorStyle(
       dotColors: {...other.dotColors, ...dotColors},
       dotSize: dotSize ?? other.dotSize,
+      dotBorderRadius: dotBorderRadius ?? other.dotBorderRadius,
       gap: gap ?? other.gap,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       pulseDuration: pulseDuration ?? other.pulseDuration,
@@ -48,7 +72,23 @@ class RefractionStatusIndicatorStyle
   }
 }
 
-/// A status indicator widget that displays a colored dot with an optional label.
+/// A coloured dot with the status in words beside it, such as "Operational" or
+/// "Slower than usual".
+///
+/// A screen reader hears the words when they change, also where [showLabel] is
+/// false and only the dot is seen.
+///
+/// ```dart
+/// RefractionStatusIndicator(
+///   type: RefractionStatusType.success,
+///   label: 'Operational',
+/// )
+/// ```
+///
+/// See also:
+///
+///  * [RefractionStatusBadge], a badge with a dot or an icon for a status.
+///  * [RefractionPresenceIndicator], for what a person is doing.
 class RefractionStatusIndicator extends StatelessWidget {
   /// The type of the status.
   final RefractionStatusType type;
@@ -106,7 +146,13 @@ class RefractionStatusIndicator extends StatelessWidget {
     Widget dot = Container(
       width: dotSize,
       height: dotSize,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: color,
+        shape: style?.dotBorderRadius == null
+            ? BoxShape.circle
+            : BoxShape.rectangle,
+        borderRadius: style?.dotBorderRadius,
+      ),
     );
 
     if (shouldPulse) {
@@ -119,7 +165,7 @@ class RefractionStatusIndicator extends StatelessWidget {
     Widget labelWidget = const SizedBox.shrink();
     if (showLabel) {
       final labelStyle = theme.resolvedTypography.body
-          .copyWith(color: theme.colors.mutedForeground)
+          .copyWith(color: theme.colors.mutedForeground, height: 20 / 14)
           .merge(style?.textStyle)
           .merge(textStyle);
       labelWidget = child != null && label == null

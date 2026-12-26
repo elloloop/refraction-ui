@@ -62,7 +62,7 @@ function BasicExample() {
   const [items, setItems] = React.useState<ChecklistItemData[]>(BASIC_ITEMS)
   return (
     <div className="rounded-xl border border-border bg-card p-8">
-      <Checklist items={items} onChange={setItems} />
+      <Checklist items={items} onChange={setItems} aria-label="Before the trip" />
     </div>
   )
 }

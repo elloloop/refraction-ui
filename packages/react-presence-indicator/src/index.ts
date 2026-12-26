@@ -6,6 +6,7 @@ export {
   type PresenceStatus,
   STATUS_COLORS,
   STATUS_LABELS,
+  presenceDotColorClasses,
   presenceDotVariants,
   presenceContainerStyles,
   presenceLabelStyles,

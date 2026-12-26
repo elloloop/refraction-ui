@@ -1,10 +1,26 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
+/// The colour of each piece of [code] that has one of its own, without those
+/// of brackets.
+Map<String, Color> colorsOf(WidgetTester tester, String code) {
+  final found = <String, Color>{};
+  tester.widget<Text>(find.text(code)).textSpan!.visitChildren((span) {
+    if (span case TextSpan(:final text?, style: TextStyle(:final color?))
+        when !RegExp(r'^[^\w"/]+$').hasMatch(text)) {
+      found[text] = color;
+    }
+    return true;
+  });
+  return found;
+}
 
 void main() {
   final copied = <String>[];
@@ -74,6 +90,73 @@ void main() {
     expect(find.byType(Text), findsOneWidget);
   });
 
+  testWidgets('A header of its own stands in place of the language', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      const RefractionCodeBlock(
+        code: 'return',
+        language: 'js',
+        header: Text('index.js'),
+      ),
+    );
+    expect(find.text('index.js'), findsOneWidget);
+    expect(find.text('js'), findsNothing);
+    final look = DefaultTextStyle.of(tester.element(find.text('index.js')));
+    expect(look.style.fontSize, 12);
+    expect(look.style.fontWeight, FontWeight.w500);
+    expect(colorsOf(tester, 'return'), {
+      'return': RefractionThemeData.light().colors.primaryText,
+    });
+  });
+
+  testWidgets('Colours the code of a language that it knows', (tester) async {
+    final colors = RefractionThemeData.light().colors;
+    const code = 'return greet("a", 1); // x';
+    await show(tester, const RefractionCodeBlock(code: code, language: 'js'));
+    expect(colorsOf(tester, code), {
+      'return': colors.primaryText,
+      'greet': colors.infoText,
+      '"a"': colors.successText,
+      '1': colors.pendingText,
+      '// x': colors.mutedForeground,
+    });
+
+    await show(tester, const RefractionCodeBlock(code: code));
+    expect(colorsOf(tester, code), isEmpty);
+  });
+
+  testWidgets('Code runs from left to right on every page', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionCodeBlock(code: 'word ' * 200, showCopyButton: false),
+        direction: TextDirection.rtl,
+        width: 300,
+      ),
+    );
+    await tester.pump();
+    final code = find.textContaining('word');
+    expect(
+      tester.renderObject<RenderParagraph>(find.byType(RichText)).textDirection,
+      TextDirection.ltr,
+    );
+    expect(
+      tester.getTopLeft(code).dx,
+      greaterThan(0),
+      reason: 'the start of the line shows',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(
+      tester
+          .widget<SingleChildScrollView>(find.byType(SingleChildScrollView))
+          .controller!
+          .offset,
+      greaterThan(0),
+    );
+  });
+
   testWidgets('Arrow keys scroll a long line', (tester) async {
     await show(
       tester,
@@ -135,6 +218,36 @@ void main() {
     },
   );
 
+  testWidgets('The colours of its syntax merge with those of the theme', (
+    tester,
+  ) async {
+    const red = Color(0xFFAA0000);
+    const blue = Color(0xFF0000AA);
+    const code = 'return "a" 1';
+    await show(
+      tester,
+      const RefractionCodeBlock(
+        code: code,
+        language: 'js',
+        style: RefractionCodeBlockStyle(
+          syntaxColors: RefractionSyntaxColors(string: blue),
+        ),
+      ),
+      data: RefractionThemeData.light().copyWith(
+        componentStyles: const [
+          RefractionCodeBlockStyle(
+            syntaxColors: RefractionSyntaxColors(keyword: red, string: red),
+          ),
+        ],
+      ),
+    );
+    expect(colorsOf(tester, code), {
+      'return': red,
+      '"a"': blue,
+      '1': RefractionThemeData.light().colors.pendingText,
+    });
+  });
+
   expectReadableInEveryTheme(
     'A code block',
     () => const Column(
@@ -144,7 +257,11 @@ void main() {
               'a-language-with-a-name-that-is-far-too-long-for-the-header',
           code: 'final greeting = "hello";',
         ),
-        RefractionCodeBlock(code: 'final greeting = "hello";'),
+        RefractionCodeBlock(
+          language: 'dart',
+          header: Text('greeting.dart'),
+          code: 'class A { final n = f(1, "x"); } // a comment',
+        ),
         RefractionCodeBlock(language: 'dart', showCopyButton: false, code: ''),
       ],
     ),

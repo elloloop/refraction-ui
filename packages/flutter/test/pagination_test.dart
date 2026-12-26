@@ -20,11 +20,7 @@ void main() {
       (WidgetTester tester) async {
         await tester.pumpWidget(
           buildTestWidget(
-            RefractionPagination(
-              totalPages: 5,
-              currentPage: 3,
-              onPageChanged: (_) {},
-            ),
+            RefractionPagination(totalPages: 5, page: 3, onPageChanged: (_) {}),
           ),
         );
 
@@ -44,11 +40,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         buildTestWidget(
-          RefractionPagination(
-            totalPages: 10,
-            currentPage: 1,
-            onPageChanged: (_) {},
-          ),
+          RefractionPagination(totalPages: 10, page: 1, onPageChanged: (_) {}),
         ),
       );
 
@@ -64,11 +56,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         buildTestWidget(
-          RefractionPagination(
-            totalPages: 10,
-            currentPage: 10,
-            onPageChanged: (_) {},
-          ),
+          RefractionPagination(totalPages: 10, page: 10, onPageChanged: (_) {}),
         ),
       );
 
@@ -84,11 +72,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         buildTestWidget(
-          RefractionPagination(
-            totalPages: 20,
-            currentPage: 10,
-            onPageChanged: (_) {},
-          ),
+          RefractionPagination(totalPages: 20, page: 10, onPageChanged: (_) {}),
         ),
       );
 
@@ -105,7 +89,7 @@ void main() {
         buildTestWidget(
           RefractionPagination(
             totalPages: 20,
-            currentPage: 10,
+            page: 10,
             boundaryCount: 2,
             onPageChanged: (_) {},
           ),
@@ -124,7 +108,7 @@ void main() {
         buildTestWidget(
           RefractionPagination(
             totalPages: 20,
-            currentPage: 10,
+            page: 10,
             siblingCount: 2,
             onPageChanged: (_) {},
           ),
@@ -147,7 +131,7 @@ void main() {
         buildTestWidget(
           RefractionPagination(
             totalPages: 5,
-            currentPage: 1,
+            page: 1,
             onPageChanged: (page) => tappedPage = page,
           ),
         ),
@@ -165,7 +149,7 @@ void main() {
           buildTestWidget(
             RefractionPagination(
               totalPages: 5,
-              currentPage: 2,
+              page: 2,
               onPageChanged: (page) => tappedPage = page,
             ),
           ),
@@ -184,7 +168,7 @@ void main() {
           buildTestWidget(
             RefractionPagination(
               totalPages: 5,
-              currentPage: 5,
+              page: 5,
               onPageChanged: (page) => tappedPage = page,
             ),
           ),
@@ -203,7 +187,7 @@ void main() {
           buildTestWidget(
             RefractionPagination(
               totalPages: 5,
-              currentPage: 3,
+              page: 3,
               onPageChanged: (page) => tappedPage = page,
             ),
           ),
@@ -222,7 +206,7 @@ void main() {
           buildTestWidget(
             RefractionPagination(
               totalPages: 5,
-              currentPage: 1,
+              page: 1,
               onPageChanged: (page) => tappedPage = page,
             ),
           ),
@@ -241,7 +225,7 @@ void main() {
         buildTestWidget(
           RefractionPagination(
             totalPages: 5,
-            currentPage: 3,
+            page: 3,
             showControls: false,
             onPageChanged: (_) {},
           ),
@@ -259,7 +243,7 @@ void main() {
         buildTestWidget(
           RefractionPagination(
             totalPages: 5,
-            currentPage: 3,
+            page: 3,
             previousLabel: 'Back',
             nextLabel: 'Forward',
             onPageChanged: (_) {},
@@ -278,7 +262,7 @@ void main() {
         buildTestWidget(
           RefractionPagination(
             totalPages: 5,
-            currentPage: 3,
+            page: 3,
             previousLabel: null,
             nextLabel: null,
             onPageChanged: (_) {},
@@ -297,11 +281,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         buildTestWidget(
-          RefractionPagination(
-            totalPages: 5,
-            currentPage: 3,
-            onPageChanged: (_) {},
-          ),
+          RefractionPagination(totalPages: 5, page: 3, onPageChanged: (_) {}),
         ),
       );
 
@@ -325,11 +305,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         buildTestWidget(
-          RefractionPagination(
-            totalPages: 0,
-            currentPage: 1,
-            onPageChanged: (_) {},
-          ),
+          RefractionPagination(totalPages: 0, page: 1, onPageChanged: (_) {}),
         ),
       );
 
@@ -347,7 +323,7 @@ void main() {
               buildTestWidget(
                 RefractionPagination(
                   totalPages: totalPages,
-                  currentPage: current,
+                  page: current,
                   onPageChanged: (_) {},
                 ),
               ),
@@ -382,7 +358,7 @@ void main() {
             return buildTestWidget(
               RefractionPagination(
                 totalPages: 100,
-                currentPage: currentPage,
+                page: currentPage,
                 onPageChanged: (p) => setState(() => currentPage = p),
               ),
             );
@@ -446,13 +422,9 @@ void main() {
     () => Column(
       spacing: 16,
       children: [
+        RefractionPagination(page: 10, totalPages: 1024, onPageChanged: (_) {}),
         RefractionPagination(
-          currentPage: 10,
-          totalPages: 1024,
-          onPageChanged: (_) {},
-        ),
-        RefractionPagination(
-          currentPage: 2,
+          page: 2,
           totalPages: 3,
           previousLabel: null,
           nextLabel: null,
@@ -469,7 +441,7 @@ void main() {
     const blue = Color(0xFF0040C0);
     final colors = RefractionColors.minimalLight;
     Widget pages([RefractionPaginationStyle? style]) =>
-        RefractionPagination(currentPage: 2, totalPages: 3, style: style);
+        RefractionPagination(page: 2, totalPages: 3, style: style);
 
     await tester.pumpWidget(styled(pages()));
     expect(box(tester, '2').color, colors.primary);
@@ -506,7 +478,7 @@ void main() {
   testWidgets("it follows the theme's outline button", (tester) async {
     await tester.pumpWidget(
       styled(
-        const RefractionPagination(currentPage: 2, totalPages: 3),
+        const RefractionPagination(page: 2, totalPages: 3),
         const RefractionButtonStyle(borderRadius: BorderRadius.zero),
       ),
     );
@@ -518,7 +490,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      styled(const RefractionPagination(currentPage: 1, totalPages: 123456)),
+      styled(const RefractionPagination(page: 1, totalPages: 123456)),
     );
     Size size(String page) =>
         tester.getSize(find.widgetWithText(RefractionButton, page));
@@ -533,7 +505,7 @@ void main() {
     await tester.pumpWidget(
       styled(
         RefractionPagination(
-          currentPage: 2,
+          page: 2,
           totalPages: 3,
           previousLabel: null,
           onPageChanged: (_) {},
@@ -546,6 +518,171 @@ void main() {
       isSemantics(label: 'Page 2', isButton: true, isSelected: true),
     );
     expect(find.bySemanticsLabel('Previous page'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('it keeps the page itself, from the one it starts with', (
+    tester,
+  ) async {
+    final heard = <int>[];
+    await tester.pumpWidget(
+      styled(
+        RefractionPagination(
+          initialPage: 2,
+          totalPages: 3,
+          onPageChanged: heard.add,
+        ),
+      ),
+    );
+    final colors = RefractionColors.minimalLight;
+    expect(box(tester, '2').color, colors.primary);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(box(tester, '3').color, colors.primary);
+    expect(box(tester, '2').color, isNot(colors.primary));
+
+    await tester.tap(find.text('3'));
+    await tester.tap(find.text('Next'));
+    expect(heard, [3]);
+  });
+
+  testWidgets('it stays on the page it is given', (tester) async {
+    final heard = <int>[];
+    await tester.pumpWidget(
+      styled(
+        RefractionPagination(page: 2, totalPages: 3, onPageChanged: heard.add),
+      ),
+    );
+    await tester.tap(find.text('3'));
+    await tester.pumpAndSettle();
+    expect(heard, [3]);
+    expect(box(tester, '2').color, RefractionColors.minimalLight.primary);
+  });
+
+  testWidgets('it shows the nearest page there is', (tester) async {
+    await tester.pumpWidget(
+      styled(const RefractionPagination(page: 9, totalPages: 3)),
+    );
+    expect(box(tester, '3').color, RefractionColors.minimalLight.primary);
+  });
+
+  testWidgets('currentPage still says the page', (tester) async {
+    // ignore: deprecated_member_use_from_same_package
+    const pages = RefractionPagination(currentPage: 2, totalPages: 3);
+    expect(pages.page, 2);
+    // ignore: deprecated_member_use_from_same_package
+    expect(pages.currentPage, 2);
+  });
+
+  testWidgets('dots never stand for one page alone', (tester) async {
+    Future<int> dots(int page) async {
+      await tester.pumpWidget(
+        styled(RefractionPagination(page: page, totalPages: 10)),
+      );
+      return tester.widgetList(find.byIcon(Icons.more_horiz)).length;
+    }
+
+    expect(await dots(4), 1);
+    expect(find.text('2'), findsOneWidget);
+    expect(await dots(5), 2);
+    expect(await dots(7), 1);
+    expect(find.text('9'), findsOneWidget);
+  });
+
+  testWidgets('it can be switched off as a whole', (tester) async {
+    final heard = <int>[];
+    await tester.pumpWidget(
+      styled(
+        RefractionPagination(
+          initialPage: 2,
+          totalPages: 3,
+          enabled: false,
+          onPageChanged: heard.add,
+        ),
+      ),
+    );
+    for (final text in ['Previous', '1', 'Next']) {
+      await tester.tap(find.text(text), warnIfMissed: false);
+    }
+    expect(heard, isEmpty);
+    for (final button in tester.widgetList<RefractionButton>(
+      find.byType(RefractionButton),
+    )) {
+      expect(button.onPressed, isNull);
+    }
+  });
+
+  testWidgets('it stands where its style says', (tester) async {
+    Future<double> left(RefractionPaginationStyle? style) async {
+      await tester.pumpWidget(
+        styled(
+          SizedBox(
+            width: 600,
+            child: RefractionPagination(
+              page: 1,
+              totalPages: 2,
+              showControls: false,
+              style: style,
+            ),
+          ),
+        ),
+      );
+      return tester.getTopLeft(find.byType(RefractionButton).first).dx;
+    }
+
+    expect(await left(null), 0);
+    expect(
+      await left(
+        const RefractionPaginationStyle(alignment: WrapAlignment.center),
+      ),
+      greaterThan(200),
+    );
+  });
+
+  testWidgets('it takes controls of the app', (tester) async {
+    await tester.pumpWidget(
+      styled(
+        const RefractionPagination(totalPages: 3, children: [Text('More')]),
+      ),
+    );
+    expect(find.text('More'), findsOneWidget);
+    expect(find.text('Previous'), findsNothing);
+  });
+
+  testWidgets('a screen reader hears what each control is', (tester) async {
+    final semantics = tester.ensureSemantics();
+    Future<void> pump({
+      String? previous = 'Previous',
+      String Function(int)? page,
+      String label = 'Pagination',
+    }) => tester.pumpWidget(
+      styled(
+        RefractionPagination(
+          page: 10,
+          totalPages: 20,
+          previousLabel: previous,
+          pageLabel: page,
+          semanticLabel: label,
+        ),
+      ),
+    );
+
+    await pump();
+    expect(find.bySemanticsLabel('Pagination'), findsOneWidget);
+    expect(find.bySemanticsLabel('Previous page'), findsOneWidget);
+    expect(find.bySemanticsLabel('Next page'), findsOneWidget);
+
+    // Words of the app are said as they are seen.
+    await pump(
+      previous: 'Zurück',
+      page: (page) => 'Seite $page',
+      label: 'Seiten',
+    );
+    expect(find.bySemanticsLabel('Seiten'), findsOneWidget);
+    expect(find.bySemanticsLabel('Zurück'), findsOneWidget);
+    expect(find.bySemanticsLabel('Previous page'), findsNothing);
+    expect(find.bySemanticsLabel('Seite 11'), findsOneWidget);
     semantics.dispose();
   });
 }

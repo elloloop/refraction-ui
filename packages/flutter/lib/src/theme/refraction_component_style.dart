@@ -30,12 +30,14 @@ abstract class RefractionComponentStyle<T extends RefractionComponentStyle<T>> {
   T merge(T? other);
 
   /// The style of a component: [own] first, then the one in the theme of
-  /// [context]. `null` when neither says anything.
+  /// [context]. `null` when neither says anything, or without a theme.
   static T? resolve<T extends RefractionComponentStyle<T>>(
     BuildContext context,
     T? own,
   ) {
-    final themed = RefractionTheme.of(context).data.componentStyle<T>();
+    final themed = RefractionTheme.maybeOf(
+      context,
+    )?.data.componentStyle<T>();
     return own == null ? themed : own.merge(themed);
   }
 }

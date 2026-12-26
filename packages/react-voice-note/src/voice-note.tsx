@@ -13,6 +13,7 @@ import {
   getVoiceNoteSliderProps,
   getVoiceNoteStatusMessage,
   getVoiceNoteTimeFromPointer,
+  getVoiceNoteValueText,
   normalizeVoiceNotePlaybackRate,
   resolveVoiceNoteDuration,
   resolveVoiceNoteLabels,
@@ -25,6 +26,7 @@ import {
   voiceNoteSpinnerClass,
   voiceNoteStatusIconClass,
   voiceNoteStatusVariants,
+  voiceNoteToggleClass,
   voiceNoteTrackVariants,
   voiceNoteUnplayedClass,
   voiceNoteVariants,
@@ -36,15 +38,20 @@ import {
 import { IconButton } from '@refraction-ui/react-icon-button'
 import { Button } from '@refraction-ui/react-button'
 import { Waveform, type WaveformSampleInput } from '@refraction-ui/react-waveform'
-import { cn } from '@refraction-ui/shared'
+import { cn, directionOf } from '@refraction-ui/shared'
 
 export type { VoiceNoteLabels, VoiceNoteState }
 
 export interface VoiceNoteProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> {
   /** Audio URL. Only metadata is fetched until the user presses play. */
   src: string
-  /** Pre-computed waveform peaks (any length; resampled to the bar count). */
-  peaks: WaveformSampleInput
+  /**
+   * How loud the note is over time, each from 0 to 1, for the waveform (any
+   * length; resampled to the bar count). Without it the waveform is a row of dots.
+   */
+  samples?: WaveformSampleInput
+  /** @deprecated Use `samples`. */
+  peaks?: WaveformSampleInput
   /**
    * Known length in seconds. Shown before metadata loads and used whenever the
    * browser reports no finite duration (common for recorder-produced WebM).
@@ -54,15 +61,22 @@ export interface VoiceNoteProps extends Omit<React.HTMLAttributes<HTMLDivElement
   playbackRate?: number
   /** Initial playback speed when uncontrolled. Defaults to 1. */
   defaultPlaybackRate?: number
-  /** Called with the next speed (1 → 1.5 → 2 → 1) when the speed control is pressed. */
+  /** The speeds the speed control goes through, in order. Defaults to 1, 1.5 and 2. */
+  playbackRates?: readonly number[]
+  /** Called with the next speed of `playbackRates` when the speed control is pressed. */
   onPlaybackRateChange?: (rate: number) => void
-  /** Replaces the scrubber's default `aria-valuetext` ("0:12 of 0:45"). */
+  /**
+   * Replaces the scrubber's `aria-valuetext` ("0:12 of 0:45") from the seconds.
+   * To put only its words in another language, use `labels.position`.
+   */
   getAriaValueText?: (currentTime: number, duration: number) => string
   /** Overrides for the visible and accessible strings. */
   labels?: Partial<VoiceNoteLabels>
   /** Called whenever the playback state changes (not on mount). */
   onStateChange?: (state: VoiceNoteState) => void
 }
+
+const NO_SAMPLES: readonly number[] = []
 
 /** Only the primary button (or a touch / pen contact) seeks. */
 const PRIMARY_POINTER_BUTTON = 0
@@ -109,6 +123,7 @@ function readMediaState(audio: HTMLAudioElement): VoiceNoteState {
 function usePlaybackRate(
   playbackRate: number | undefined,
   defaultPlaybackRate: number | undefined,
+  playbackRates: readonly number[] | undefined,
   onPlaybackRateChange: ((rate: number) => void) | undefined,
 ) {
   const [internal, setInternal] = React.useState(() =>
@@ -118,10 +133,10 @@ function usePlaybackRate(
   const rate = normalizeVoiceNotePlaybackRate(isControlled ? playbackRate : internal)
 
   const cycle = React.useCallback(() => {
-    const next = getNextVoiceNotePlaybackRate(rate)
+    const next = getNextVoiceNotePlaybackRate(rate, playbackRates)
     if (!isControlled) setInternal(next)
     onPlaybackRateChange?.(next)
-  }, [isControlled, onPlaybackRateChange, rate])
+  }, [isControlled, onPlaybackRateChange, playbackRates, rate])
 
   return { rate, cycle }
 }
@@ -148,18 +163,21 @@ function useStateChangeCallback(
  * A play / pause IconButton, the existing Waveform as a seek slider
  * (`role="slider"` with "0:12 of 0:45" value text; arrows seek 5 s, Home / End
  * jump to the ends, pointer press / drag seeks), an elapsed / total clock, and
- * a 1× → 1.5× → 2× speed control. Loading and error states are shown in text
- * and announced through a polite status region. The `<audio>` element only
+ * a 1× → 1.5× → 2× speed control. The waveform runs the way the text does, so
+ * in a right-to-left language the note starts at the right. Loading and error
+ * states are shown in text and announced through a polite status region. The `<audio>` element only
  * preloads metadata. All rules (state machine, formatting, key map, clamping)
  * come from the headless `@refraction-ui/voice-note` core.
  */
 export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(function VoiceNote(
   {
     src,
+    samples,
     peaks,
     duration: durationProp,
     playbackRate,
     defaultPlaybackRate,
+    playbackRates,
     onPlaybackRateChange,
     getAriaValueText,
     labels: labelOverrides,
@@ -176,7 +194,12 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
   const [state, setState] = React.useState<VoiceNoteState>('idle')
   const [currentTime, setCurrentTime] = React.useState(0)
   const [mediaDuration, setMediaDuration] = React.useState<number | undefined>(undefined)
-  const { rate, cycle } = usePlaybackRate(playbackRate, defaultPlaybackRate, onPlaybackRateChange)
+  const { rate, cycle } = usePlaybackRate(
+    playbackRate,
+    defaultPlaybackRate,
+    playbackRates,
+    onPlaybackRateChange,
+  )
   useStateChangeCallback(state, onStateChange)
 
   const labels = resolveVoiceNoteLabels(labelOverrides)
@@ -185,7 +208,10 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
   const action = getVoiceNotePrimaryAction(state)
   const statusMessage = getVoiceNoteStatusMessage(state, labels)
   const percent = getVoiceNoteProgressPercent(currentTime, duration)
-  const bars = React.useMemo(() => getVoiceNoteBars(peaks), [peaks])
+  const heard = samples ?? peaks ?? NO_SAMPLES
+  const bars = React.useMemo(() => getVoiceNoteBars(heard), [heard])
+  // Without a length there is no place to seek to.
+  const isSeekable = !isError && duration > 0
 
   const syncTimes = React.useCallback((audio: HTMLAudioElement) => {
     setCurrentTime(audio.currentTime)
@@ -238,9 +264,10 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
   }
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (isError) return
+    if (!isSeekable) return
     const now = audioRef.current?.currentTime ?? currentTime
-    const target = getVoiceNoteSeekTarget(now, event.key, duration)
+    const rtl = directionOf(event.currentTarget) === 'rtl'
+    const target = getVoiceNoteSeekTarget(now, event.key, duration, undefined, rtl)
     if (target === null) return
     event.preventDefault()
     seekTo(target)
@@ -249,11 +276,12 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
   const seekToPointer = (clientX: number) => {
     const track = trackRef.current
     if (!track) return
-    seekTo(getVoiceNoteTimeFromPointer(clientX, track.getBoundingClientRect(), duration))
+    const rtl = directionOf(track) === 'rtl'
+    seekTo(getVoiceNoteTimeFromPointer(clientX, track.getBoundingClientRect(), duration, rtl))
   }
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (isError || event.button !== PRIMARY_POINTER_BUTTON) return
+    if (!isSeekable || event.button !== PRIMARY_POINTER_BUTTON) return
     draggingRef.current = true
     // jsdom and some older engines lack pointer capture; dragging then only
     // tracks while the pointer stays over the track.
@@ -276,7 +304,8 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
     currentTime,
     duration,
     label: labels.seek,
-    getAriaValueText,
+    getAriaValueText:
+      getAriaValueText ?? ((now, total) => getVoiceNoteValueText(now, total, labels.position)),
     disabled: isError,
   })
 
@@ -310,6 +339,7 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
         icon={action === 'pause' ? <PauseIcon /> : <PlayIcon />}
         label={action === 'pause' ? labels.pause : labels.play}
         variant="default"
+        className={voiceNoteToggleClass}
         disabled={isError}
         onClick={togglePlayback}
         data-voice-note-toggle=""
@@ -362,7 +392,7 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
         </div>
         <div className={voiceNoteMetaClass}>
           {statusMessage === null && (
-            <span className={voiceNoteStatusVariants({ tone: 'muted' })} data-voice-note-clock="">
+            <span dir="ltr" className={voiceNoteStatusVariants({ tone: 'muted' })} data-voice-note-clock="">
               {getVoiceNoteClockText(currentTime, duration)}
             </span>
           )}
@@ -382,7 +412,7 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
         data-voice-note-speed=""
       >
         <span className="sr-only">{`${labels.playbackRate} `}</span>
-        {formatVoiceNotePlaybackRate(rate)}
+        <span dir="ltr">{formatVoiceNotePlaybackRate(rate)}</span>
       </Button>
     </div>
   )

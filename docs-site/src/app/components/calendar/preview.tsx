@@ -14,7 +14,7 @@ export default function Preview() {
         '--rfr-calendar-gap': '1px',
       } as CSSProperties}
     >
-      <Calendar today={new Date(2026, 5, 10)} defaultValue={new Date(2026, 5, 18)} />
+      <Calendar today={new Date(2026, 5, 10)} defaultSelectedDate={new Date(2026, 5, 18)} />
     </div>
   )
 }

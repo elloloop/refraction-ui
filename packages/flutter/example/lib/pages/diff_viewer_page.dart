@@ -9,8 +9,7 @@ class DiffViewerPage extends StatefulWidget {
 }
 
 class _DiffViewerPageState extends State<DiffViewerPage> {
-  int _activeFileIndex = 0;
-  RefractionDiffViewMode _viewMode = RefractionDiffViewMode.inline;
+  RefractionDiffViewMode _viewMode = RefractionDiffViewMode.sideBySide;
 
   final List<RefractionDiffFile> _files = const [
     RefractionDiffFile(
@@ -71,44 +70,49 @@ class RefractionApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeFile = _files[_activeFileIndex];
+    final theme = RefractionTheme.of(context).data;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Diff Viewer'),
         actions: [
           Row(
+            spacing: 8,
             children: [
-              const Text('Inline'),
+              const Text('Two columns'),
               RefractionSwitch(
                 value: _viewMode == RefractionDiffViewMode.sideBySide,
-                onChanged: (val) {
-                  setState(() {
-                    _viewMode = val
-                        ? RefractionDiffViewMode.sideBySide
-                        : RefractionDiffViewMode.inline;
-                  });
-                },
+                onChanged: (twoColumns) => setState(
+                  () => _viewMode = twoColumns
+                      ? RefractionDiffViewMode.sideBySide
+                      : RefractionDiffViewMode.inline,
+                ),
               ),
-              const Text('Side-by-side'),
-              const SizedBox(width: 16),
+              const SizedBox(width: 8),
             ],
           ),
         ],
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: RefractionDiffViewer(
-          files: _files,
-          original: activeFile.original,
-          modified: activeFile.modified,
-          viewMode: _viewMode,
-          activeFileIndex: _activeFileIndex,
-          onFileSelect: (idx) {
-            setState(() {
-              _activeFileIndex = idx;
-            });
-          },
+        padding: const EdgeInsets.all(16),
+        // The viewer fills its parent, which gives it corners and an outline.
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          foregroundDecoration: BoxDecoration(
+            border: Border.all(color: theme.colors.border),
+            borderRadius: BorderRadius.circular(theme.radiusLg),
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(theme.radiusLg),
+          ),
+          // J and K go through the files, B hides the list, V turns two
+          // columns into one.
+          child: RefractionDiffViewer(
+            files: _files,
+            viewMode: _viewMode,
+            onViewModeChanged: (mode) => setState(() => _viewMode = mode),
+            statusBarTitle: 'new-name',
+          ),
         ),
       ),
     );

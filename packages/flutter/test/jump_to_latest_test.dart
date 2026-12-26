@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/press_look.dart';
 
 import 'widget_test_helper.dart';
 import 'theme_sweep.dart';
@@ -14,7 +15,8 @@ class _Messages extends StatelessWidget {
     this.controller,
     this.count, {
     this.reverse = false,
-    this.target = RefractionJumpTarget.latest,
+    this.jumpTo = RefractionJumpTarget.latest,
+    this.style,
     this.still = false,
     this.announces = true,
   });
@@ -22,7 +24,8 @@ class _Messages extends StatelessWidget {
   final RefractionJumpToLatestController controller;
   final int count;
   final bool reverse;
-  final RefractionJumpTarget target;
+  final RefractionJumpTarget jumpTo;
+  final RefractionJumpToLatestStyle? style;
   final bool still;
   final bool announces;
 
@@ -30,9 +33,8 @@ class _Messages extends StatelessWidget {
   Widget build(BuildContext context) => themed(
     Builder(
       builder: (context) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(disableAnimations: still, supportsAnnounce: announces),
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: still, supportsAnnounce: announces),
         child: SizedBox(
           height: 360,
           child: Column(
@@ -47,7 +49,11 @@ class _Messages extends StatelessWidget {
                   itemBuilder: (_, i) => Text('row $i'),
                 ),
               ),
-              RefractionJumpToLatest(controller: controller, target: target),
+              RefractionJumpToLatest(
+                controller: controller,
+                jumpTo: jumpTo,
+                style: style,
+              ),
             ],
           ),
         ),
@@ -371,7 +377,7 @@ void main() {
           asked.addAll([key, index, animate]),
     );
     await tester.pumpWidget(
-      _Messages(controller, 20, target: RefractionJumpTarget.firstUnread),
+      _Messages(controller, 20, jumpTo: RefractionJumpTarget.firstUnread),
     );
     await tester.pumpAndSettle();
     controller.updateKeys([for (var i = 0; i < 22; i++) i]);
@@ -491,6 +497,91 @@ void main() {
     expect(box().color, plain.color);
     await hover(tester, find.byType(RefractionJumpToLatest));
     expect(box().color, isNot(plain.color));
+  });
+
+  testWidgets('its style sets the room by the arrow and the pace', (
+    tester,
+  ) async {
+    final controller = make(count: 20);
+    double gap() =>
+        tester.getTopLeft(find.text('Jump to latest')).dx -
+        tester.getTopRight(find.byType(Icon)).dx;
+    double down() =>
+        tester.getTopLeft(find.byType(PressLook)).dy -
+        tester.getTopLeft(find.byType(RefractionJumpToLatest)).dy;
+    AnimatedOpacity fade() => tester.widget(find.byType(AnimatedOpacity));
+
+    await tester.pumpWidget(_Messages(controller, 20));
+    await tester.pumpAndSettle();
+    expect(gap(), 6);
+    expect(down(), 0);
+    expect(fade().duration, const Duration(milliseconds: 200));
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(down(), 8);
+
+    const slow = Duration(milliseconds: 500);
+    const style = RefractionJumpToLatestStyle(gap: 12, duration: slow);
+    await tester.pumpWidget(_Messages(controller, 20, style: style));
+    await tester.pumpAndSettle();
+    expect(gap(), 12);
+    expect(fade().duration, slow);
+
+    await tester.pumpWidget(
+      _Messages(controller, 20, style: style, still: true),
+    );
+    await tester.pumpAndSettle();
+    expect(down(), 0);
+    expect(fade().duration, Duration.zero);
+  });
+
+  testWidgets('the keyboard is back at the list once the button hides', (
+    tester,
+  ) async {
+    final controller = make(count: 20);
+    final list = FocusNode();
+    addTearDown(list.dispose);
+    await tester.pumpWidget(
+      themed(
+        Column(
+          children: [
+            Focus(
+              focusNode: list,
+              child: SizedBox(
+                height: 300,
+                child: ListView.builder(
+                  controller: scroll,
+                  itemExtent: _row,
+                  itemCount: 20,
+                  itemBuilder: (_, i) => Text('row $i'),
+                ),
+              ),
+            ),
+            RefractionJumpToLatest(controller: controller),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    list.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(list.hasFocus, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(shown(tester), isFalse);
+    expect(list.hasPrimaryFocus, isTrue);
+  });
+
+  test('target is the old name of jumpTo', () {
+    final controller = make(count: 3);
+    final old = RefractionJumpToLatest(
+      controller: controller,
+      // ignore: deprecated_member_use_from_same_package
+      target: RefractionJumpTarget.firstUnread,
+    );
+    expect(old.jumpTo, RefractionJumpTarget.firstUnread);
   });
 
   test('a controller without a list does nothing', () async {

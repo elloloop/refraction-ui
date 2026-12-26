@@ -3,6 +3,7 @@ import * as React from 'react'
 import { renderToString } from 'react-dom/server'
 import {
   EmojiPicker,
+  STARTER_STICKER_SET,
   nativeEmojiRenderer,
   twemojiRenderer,
 } from '../src/index.js'
@@ -56,19 +57,33 @@ describe('EmojiPicker structure (SSR)', () => {
   })
 
   it('draws the tabs through the same render seam as the emoji below them', () => {
-    const html = render(<EmojiPicker emojiRenderer={(entry) => `<${entry.shortcode}>`} />)
-    expect(html).toMatch(/role="tab"[^>]*aria-label="Flags"[^>]*><span>&lt;[^&]*flag/)
-    expect(html).toMatch(/role="tab"[^>]*aria-label="Stickers"[^>]*><span>&lt;star&gt;/)
+    const draw = (icon?: string) =>
+      render(
+        <EmojiPicker
+          emojiRenderer={(entry) => `<${entry.shortcode}>`}
+          stickerSets={[{ ...STARTER_STICKER_SET, icon }]}
+        />,
+      )
+    expect(draw()).toMatch(/role="tab"[^>]*aria-label="Flags"[^>]*><span>&lt;[^&]*flag/)
+    expect(draw()).toMatch(/role="tab"[^>]*aria-label="Stickers"[^>]*><span>&lt;star&gt;/)
+    expect(draw('🚀')).toMatch(/role="tab"[^>]*aria-label="Stickers"[^>]*><span>&lt;rocket&gt;/)
   })
 
-  it('renders a sticker tab by default (starter pack)', () => {
-    const html = render(<EmojiPicker />)
-    expect(html).toContain('aria-label="Stickers"')
+  it('has a sticker tab where a picked sticker is told of, or where it is given sets', () => {
+    const tab = 'aria-label="Stickers"'
+    expect(render(<EmojiPicker />)).not.toContain(tab)
+    expect(render(<EmojiPicker onStickerSelect={() => {}} />)).toContain(tab)
+    expect(render(<EmojiPicker onStickerSelect={() => {}} stickerSets={[]} />)).not.toContain(tab)
+    expect(render(<EmojiPicker stickerSets={[STARTER_STICKER_SET]} />)).toContain(tab)
   })
 
-  it('hides the sticker tab when stickerSets is empty', () => {
-    const html = render(<EmojiPicker stickerSets={[]} />)
-    expect(html).not.toContain('aria-label="Stickers"')
+  it('puts attributes of its own on the panel, and takes another name', () => {
+    const html = render(<EmojiPicker id="emoji" data-testid="panel" aria-label="Reactions" />)
+    const panel = /^<div[^>]*>/.exec(html)![0]
+    expect(panel).toContain('id="emoji"')
+    expect(panel).toContain('data-testid="panel"')
+    expect(panel).toContain('aria-label="Reactions"')
+    expect(panel).not.toContain('aria-labelledby')
   })
 
   it('renders recents when provided', () => {

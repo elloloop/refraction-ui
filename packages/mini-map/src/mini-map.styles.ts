@@ -10,6 +10,7 @@ export const miniMapTokens = {
     radius: { variable: '--rfr-mini-map-radius', fallback: 'var(--radius)', description: 'Corners of the box' },
     shadow: { variable: '--rfr-mini-map-shadow', fallback: 'none', description: 'Shadow of the box, for one that lies over a canvas' },
     ring: { variable: '--rfr-mini-map-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of a map that moves the viewport' },
+    'ring-width': { variable: '--rfr-mini-map-ring-width', fallback: '2px', description: 'Width of that ring' },
     dotBg: { variable: '--rfr-mini-map-dot-bg', fallback: 'hsl(var(--muted-foreground)/0.4)', description: 'Fill of an item' },
     dotRadius: { variable: '--rfr-mini-map-dot-radius', fallback: 'min(2px,var(--radius))', description: 'Corners of an item' },
     viewportBg: { variable: '--rfr-mini-map-viewport-bg', fallback: 'hsl(var(--primary)/0.08)', description: 'Fill of the viewport' },
@@ -34,7 +35,7 @@ export const miniMapVariants = cva({
       true: [
         // The finger moves the viewport, not the page.
         'cursor-grab touch-none active:cursor-grabbing',
-        'outline-none focus-visible:[outline:2px_solid_var(--rfr-mini-map-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',
+        'outline-none focus-visible:[outline:var(--rfr-mini-map-ring-width,2px)_solid_var(--rfr-mini-map-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',
       ].join(' '),
       false: '',
     },

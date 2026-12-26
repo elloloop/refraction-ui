@@ -16,7 +16,7 @@ export type { EditorTabData }
 
 /** A tab entry. In React its icon can be any element, such as an SVG. */
 export type EditorTabItem = Omit<EditorTabData, 'icon'> & {
-  /** Drawn in a 1rem box before the name. */
+  /** Drawn before the name, in a box of 1rem unless `--rfr-editor-tabs-icon-size` says otherwise. */
   icon?: React.ReactNode
 }
 
@@ -28,7 +28,10 @@ export interface EditorTabsProps
   activeId: string
   /** Called when the user clicks or navigates to a tab. */
   onSelect: (id: string) => void
-  /** Called when the user closes a closable tab: with its close button or the Delete key. */
+  /**
+   * Called when the user closes a closable tab: with its close button or the
+   * Delete key. Without it no tab can be closed.
+   */
   onClose?: (id: string) => void
 }
 
@@ -56,17 +59,20 @@ export const EditorTabs = React.forwardRef<HTMLDivElement, EditorTabsProps>(
       if (document.activeElement === document.body) tabRefs.current[tabbableIndex]?.focus()
     }, [tabs, tabbableIndex])
 
+    const canClose = (tab: EditorTabItem) => Boolean(tab.closable && onClose)
+
     const handleKeyDown = (
       event: React.KeyboardEvent<HTMLButtonElement>,
       index: number,
     ) => {
-      if (event.key === 'Delete' && tabs[index].closable && onClose) {
+      if (event.key === 'Delete' && canClose(tabs[index])) {
         event.preventDefault()
         closedByKey.current = true
-        onClose(tabs[index].id)
+        onClose?.(tabs[index].id)
         return
       }
-      const next = getNextTabIndex(index, event.key, tabs.length)
+      const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? 'rtl' : 'ltr'
+      const next = getNextTabIndex(index, event.key, tabs.length, direction)
       if (next !== index) {
         event.preventDefault()
         onSelect(tabs[next].id)
@@ -92,7 +98,7 @@ export const EditorTabs = React.forwardRef<HTMLDivElement, EditorTabsProps>(
               role="presentation"
               data-state={state}
               data-dirty={Boolean(tab.dirty)}
-              data-closable={Boolean(tab.closable)}
+              data-closable={canClose(tab)}
               className={editorTabFrameClass}
             >
               <button
@@ -103,7 +109,7 @@ export const EditorTabs = React.forwardRef<HTMLDivElement, EditorTabsProps>(
                 role="tab"
                 aria-selected={state === 'active'}
                 aria-controls={`tabpanel-${tab.id}`}
-                aria-keyshortcuts={tab.closable ? 'Delete' : undefined}
+                aria-keyshortcuts={canClose(tab) ? 'Delete' : undefined}
                 id={`tab-${tab.id}`}
                 tabIndex={index === tabbableIndex ? 0 : -1}
                 data-state={state}
@@ -125,7 +131,7 @@ export const EditorTabs = React.forwardRef<HTMLDivElement, EditorTabsProps>(
                   />
                 )}
               </button>
-              {tab.closable && (
+              {canClose(tab) && (
                 <button
                   type="button"
                   aria-label={`Close ${tab.label}`}

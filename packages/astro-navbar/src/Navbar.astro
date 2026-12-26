@@ -3,9 +3,13 @@ import {
   createNavbar,
   navbarActionsClass,
   navbarInnerClass,
+  navbarInnerCompactClass,
   navbarLinksClass,
+  navbarLinksCompactVariants,
   navbarLogoClass,
+  navbarLogoCompactClass,
   navbarMenuButtonClass,
+  navbarMenuButtonCompactClass,
   navbarVariants,
   navLinkIconClass,
   navLinkLabelClass,
@@ -19,22 +23,37 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   links?: NavLink[]
   currentPath?: string
   variant?: NavbarVariant
+  /** Draws the bar as on a phone however wide the window is, for one inside a narrow part of a page */
+  forceMobileLayout?: boolean
   /** Leaves out the menu that holds the links on a phone, for a page with a MobileNav of its own */
   hideMenu?: boolean
   /** Name of the button that opens that menu */
   menuLabel?: string
 }
 
-const { links = [], currentPath, variant, hideMenu = false, menuLabel = 'Menu', class: className, ...props } = Astro.props
+const {
+  links = [],
+  currentPath,
+  variant,
+  forceMobileLayout = false,
+  hideMenu = false,
+  menuLabel = 'Menu',
+  'aria-label': ariaLabel,
+  class: className,
+  ...props
+} = Astro.props
 const api = createNavbar({ links, currentPath, variant })
 const classes = cn(navbarVariants({ variant }), className)
 const linksId = links.length > 0 && !hideMenu ? generateId('rfr-navbar-links') : undefined
 ---
 
-<header data-rfr-navbar class={classes} {...props}>
-  <nav class={navbarInnerClass} {...api.ariaProps}>
+<header data-rfr-navbar={forceMobileLayout ? 'compact' : ''} class={classes} {...props}>
+  <nav
+    class={forceMobileLayout ? navbarInnerCompactClass : navbarInnerClass}
+    {...{ ...api.ariaProps, ...(ariaLabel ? { 'aria-label': ariaLabel } : {}) }}
+  >
     {Astro.slots.has('logo') && (
-      <div class={navbarLogoClass}>
+      <div class={forceMobileLayout ? navbarLogoCompactClass : navbarLogoClass}>
         <slot name="logo" />
       </div>
     )}
@@ -42,7 +61,7 @@ const linksId = links.length > 0 && !hideMenu ? generateId('rfr-navbar-links') :
       <button
         data-rfr-navbar-menu
         type="button"
-        class={navbarMenuButtonClass}
+        class={forceMobileLayout ? navbarMenuButtonCompactClass : navbarMenuButtonClass}
         aria-label={menuLabel}
         aria-expanded="false"
         aria-controls={linksId}
@@ -81,7 +100,7 @@ const linksId = links.length > 0 && !hideMenu ? generateId('rfr-navbar-links') :
         </svg>
       </button>
     )}
-    <ul id={linksId} class={navbarLinksClass}>
+    <ul id={linksId} class={forceMobileLayout ? navbarLinksCompactVariants() : navbarLinksClass}>
       {links.map((link) => (
         <li>
           <a
@@ -106,7 +125,7 @@ const linksId = links.length > 0 && !hideMenu ? generateId('rfr-navbar-links') :
 </header>
 
 <script>
-  import { navbarLinksOpenClass } from '@refraction-ui/navbar'
+  import { navbarLinksCompactVariants, navbarLinksOpenClass } from '@refraction-ui/navbar'
 
   function initNavbars() {
     document.querySelectorAll<HTMLElement>('[data-rfr-navbar]').forEach((root) => {
@@ -121,7 +140,11 @@ const linksId = links.length > 0 && !hideMenu ? generateId('rfr-navbar-links') :
         button.querySelectorAll('[data-rfr-navbar-icon]').forEach((icon) =>
           icon.toggleAttribute('hidden', (icon.getAttribute('data-rfr-navbar-icon') === 'open') !== open),
         )
-        for (const name of navbarLinksOpenClass.split(' ')) links.classList.toggle(name, open)
+        if (root.getAttribute('data-rfr-navbar') === 'compact') {
+          links.className = navbarLinksCompactVariants({ open: open ? 'true' : 'false' })
+        } else {
+          for (const name of navbarLinksOpenClass.split(' ')) links.classList.toggle(name, open)
+        }
       }
 
       button.addEventListener('click', () => setOpen(!isOpen()))

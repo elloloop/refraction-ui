@@ -68,6 +68,13 @@ export class CommandInput {
     this.notifyStateChange();
   }
 
+  /** Forgets the command that is being typed, until the text changes. No callback but `onStateChange` hears of it. */
+  public forget(): void {
+    this.state.activeTrigger = null;
+    this.state.activeCommandText = null;
+    this.notifyStateChange();
+  }
+
   public handleKeyDown(key: string, event?: CommandKeyEvent): void {
     if (this.state.activeTrigger) {
       if (key === 'Escape') {

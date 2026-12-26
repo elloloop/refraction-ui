@@ -7,6 +7,7 @@ const otpProps = [
   { name: 'length', type: 'number', default: '6', description: 'Number of boxes.' },
   { name: 'value', type: 'string', default: "''", description: 'The code so far.' },
   { name: 'onChange', type: '(value: string) => void', description: 'Called with the whole code after every change.' },
+  { name: 'onComplete', type: '(value: string) => void', description: 'Called with the code when every box is filled, after onChange. In Astro it is the event rfr-otp-complete.' },
   { name: 'type', type: "'number' | 'text'", default: "'number'", description: 'Digits only, or letters and digits. It also chooses the keyboard on a phone.' },
   { name: 'autoFocus', type: 'boolean', default: 'false', description: 'Puts the focus in the first box.' },
   { name: 'disabled', type: 'boolean', default: 'false', description: 'Disables every box.' },
@@ -23,10 +24,14 @@ export function SignInCode() {
   const [refused, setRefused] = useState(false)
   const boxes = useRef<HTMLDivElement>(null)
 
-  async function change(next: string) {
+  function change(next: string) {
     setCode(next)
+    setRefused(false)
+  }
+
+  async function check(whole: string) {
     // isRightCode asks your server.
-    setRefused(next.length === 6 && !(await isRightCode(next)))
+    setRefused(!(await isRightCode(whole)))
   }
 
   function startAgain() {
@@ -38,7 +43,15 @@ export function SignInCode() {
 
   return (
     <>
-      <OtpInput ref={boxes} length={6} value={code} onChange={change} aria-invalid={refused} autoFocus />
+      <OtpInput
+        ref={boxes}
+        length={6}
+        value={code}
+        onChange={change}
+        onComplete={check}
+        aria-invalid={refused}
+        autoFocus
+      />
       {refused && <button onClick={startAgain}>Start again</button>}
     </>
   )

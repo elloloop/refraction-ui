@@ -163,6 +163,27 @@ describe('navLinkVariants - additional', () => {
   })
 })
 
+describe('a bar that is drawn as on a phone in every window', () => {
+  it('has the same panel as on a phone, without a look at the window', () => {
+    const open = exported.navbarLinksCompactVariants({ open: 'true' }).split(' ')
+    const onPhone = exported.navbarLinksOpenClass.split(' ').filter((name) => !/first|last/.test(name))
+    expect(open).toEqual(expect.arrayContaining(onPhone.map((name) => name.replace('max-md:', ''))))
+  })
+
+  it('has a class for each part that no window changes', () => {
+    for (const classes of [
+      exported.navbarInnerCompactClass,
+      exported.navbarLogoCompactClass,
+      exported.navbarMenuButtonCompactClass,
+      exported.navbarLinksCompactVariants(),
+      exported.navbarLinksCompactVariants({ open: 'true' }),
+    ]) {
+      expect(classes).not.toMatch(/(^|[ :-])md:/)
+    }
+    expect(exported.navbarLinksCompactVariants().split(' ')).toContain('hidden')
+  })
+})
+
 describe('navbarTokens', () => {
   it('reads every custom property it declares, with the fallback it declares', () => {
     const classes = [

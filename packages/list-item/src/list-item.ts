@@ -1,18 +1,24 @@
 /**
- * The semantic context a ListItem lives in. It decides what `selected` means
- * to assistive technology, so it is always explicit (a group or a prop):
+ * What the rows of a list are for. It decides what `selected` means to
+ * assistive technology, so it is always explicit (a group or a prop):
  *
- * - `listbox`    — a selection widget (people picker, search results). The row
- *   is a `role="option"`; `selected` → `aria-selected`. Focus is roving.
- * - `navigation` — a list of destinations (conversation sidebar). The row's
- *   control is a native button; `selected` → `aria-current`.
+ * - `navigation` — places to go (conversation sidebar). The row's control is a
+ *   native button or link; `selected` → `aria-current`.
+ * - `choice`     — things to choose from (people picker, search results). The
+ *   row is a `role="option"`; `selected` → `aria-selected`. Focus is roving.
  */
+export type ListItemKind = 'navigation' | 'choice'
+
+/** @deprecated Use {@link ListItemKind}: `listbox` is its `choice`. */
 export type ListItemContext = 'listbox' | 'navigation'
 
 /** Row padding / minimum height. */
 export type ListItemDensity = 'compact' | 'comfortable'
 
-/** Context used by a ListItem rendered outside any group or explicit prop. */
+/** What a ListItem is for outside any group and without a prop of its own. */
+export const LIST_ITEM_DEFAULT_KIND: ListItemKind = 'navigation'
+
+/** @deprecated Use {@link LIST_ITEM_DEFAULT_KIND}. */
 export const LIST_ITEM_DEFAULT_CONTEXT: ListItemContext = 'navigation'
 
 /** Density used when none is given. */
@@ -25,11 +31,22 @@ export const LIST_ITEM_DEFAULT_DENSITY: ListItemDensity = 'comfortable'
  */
 export const LIST_ITEM_CURRENT_TOKEN = 'true'
 
+/** `aria-current` token for the selected row that is a link: the page it leads to is the open one. */
+export const LIST_ITEM_CURRENT_LINK_TOKEN = 'page'
+
+/** What a row or a group is for: its `kind`, or the `context` that was its name before. */
+export function getListItemKind(props: { kind?: ListItemKind; context?: ListItemContext }): ListItemKind | undefined {
+  if (props.kind !== undefined || props.context === undefined) return props.kind
+  return props.context === 'listbox' ? 'choice' : 'navigation'
+}
+
 /** Where the adapter spreads {@link ListItemAPI.ariaProps}. */
 export type ListItemAriaTarget = 'row' | 'control'
 
 export interface ListItemProps {
-  /** Semantic context; defaults to {@link LIST_ITEM_DEFAULT_CONTEXT}. */
+  /** What the row is for; defaults to {@link LIST_ITEM_DEFAULT_KIND}. */
+  kind?: ListItemKind
+  /** @deprecated Use `kind`: `listbox` is its `choice`. */
   context?: ListItemContext
   /** Whether the row is the selected / current one. */
   selected?: boolean
@@ -39,10 +56,12 @@ export interface ListItemProps {
   density?: ListItemDensity
   /**
    * Whether the row has an activation handler. A navigation row without one
-   * renders no control (it is static content). Listbox options are always
-   * interactive because they are selectable.
+   * renders no control (it is static content). Options are always interactive
+   * because they are selectable.
    */
   interactive?: boolean
+  /** Whether the row's control is a link. An option cannot be one. */
+  link?: boolean
 }
 
 export interface ListItemAPI {
@@ -50,9 +69,9 @@ export interface ListItemAPI {
   ariaProps: Record<string, string | number | boolean>
   /** Which element receives {@link ariaProps}: the `<li>` row or its inner control. */
   ariaTarget: ListItemAriaTarget
-  /** Whether the row itself is the focusable control (listbox options). */
+  /** Whether the row itself is the focusable control (options). */
   rowIsControl: boolean
-  /** Whether a navigation-style inner `<button>` should be rendered. */
+  /** Whether a navigation-style inner `<button>` or `<a>` should be rendered. */
   rendersControl: boolean
   /**
    * Whether a separate trailing `action` control may be rendered. Listbox
@@ -64,31 +83,39 @@ export interface ListItemAPI {
   dataAttributes: Record<string, string>
 }
 
+/** The value of `data-context`, which was there before `data-kind`. */
+function contextOf(kind: ListItemKind): ListItemContext {
+  return kind === 'choice' ? 'listbox' : 'navigation'
+}
+
 /**
  * Build the framework-agnostic semantics for one ListItem row.
  *
  * The row never nests one interactive element inside another: in a listbox
  * the `<li role="option">` is the only control; in navigation the main
- * `<button>` and the optional action are siblings inside a plain `<li>`.
+ * `<button>` or `<a>` and the optional action are siblings inside a plain
+ * `<li>`.
  */
 export function createListItem(props: ListItemProps = {}): ListItemAPI {
   const {
-    context = LIST_ITEM_DEFAULT_CONTEXT,
     selected = false,
     emphasized = false,
     density = LIST_ITEM_DEFAULT_DENSITY,
     interactive = false,
+    link = false,
   } = props
+  const kind = getListItemKind(props) ?? LIST_ITEM_DEFAULT_KIND
 
   const dataAttributes: Record<string, string> = {
     'data-slot': 'list-item',
-    'data-context': context,
+    'data-kind': kind,
+    'data-context': contextOf(kind),
     'data-density': density,
     'data-state': selected ? 'selected' : 'unselected',
   }
   if (emphasized) dataAttributes['data-emphasized'] = ''
 
-  if (context === 'listbox') {
+  if (kind === 'choice') {
     return {
       ariaProps: { role: 'option', 'aria-selected': selected },
       ariaTarget: 'row',
@@ -100,29 +127,32 @@ export function createListItem(props: ListItemProps = {}): ListItemAPI {
   }
 
   const ariaProps: Record<string, string | number | boolean> = {}
-  if (selected) ariaProps['aria-current'] = LIST_ITEM_CURRENT_TOKEN
+  if (selected) ariaProps['aria-current'] = link ? LIST_ITEM_CURRENT_LINK_TOKEN : LIST_ITEM_CURRENT_TOKEN
+  const rendersControl = interactive || link
 
   return {
     ariaProps,
-    ariaTarget: interactive ? 'control' : 'row',
+    ariaTarget: rendersControl ? 'control' : 'row',
     rowIsControl: false,
-    rendersControl: interactive,
+    rendersControl,
     allowsAction: true,
     dataAttributes,
   }
 }
 
 export interface ListItemGroupProps {
-  /** Semantic context shared by every row in the group (required: be explicit). */
-  context: ListItemContext
-  /** Listbox only: more than one option may be selected (checkbox pickers). */
+  /** What every row in the group is for (be explicit); defaults to {@link LIST_ITEM_DEFAULT_KIND}. */
+  kind?: ListItemKind
+  /** @deprecated Use `kind`: `listbox` is its `choice`. */
+  context?: ListItemContext
+  /** Choices only: more than one may be selected (checkbox pickers). */
   multiselectable?: boolean
 }
 
 export interface ListItemGroupAPI {
   /** Role for the `<ul>`; `role="list"` is explicit because `list-style: none` drops it in Safari. */
   ariaProps: Record<string, string | number | boolean>
-  /** Whether the group runs roving focus (listbox only). */
+  /** Whether the group runs roving focus (choices only). */
   roving: boolean
   /** Data attributes for styling hooks and tests. */
   dataAttributes: Record<string, string>
@@ -130,13 +160,15 @@ export interface ListItemGroupAPI {
 
 /** Build the framework-agnostic semantics for the list that holds ListItems. */
 export function createListItemGroup(props: ListItemGroupProps): ListItemGroupAPI {
-  const { context, multiselectable = false } = props
+  const { multiselectable = false } = props
+  const kind = getListItemKind(props) ?? LIST_ITEM_DEFAULT_KIND
   const dataAttributes: Record<string, string> = {
     'data-slot': 'list-item-group',
-    'data-context': context,
+    'data-kind': kind,
+    'data-context': contextOf(kind),
   }
 
-  if (context === 'listbox') {
+  if (kind === 'choice') {
     const ariaProps: Record<string, string | number | boolean> = { role: 'listbox' }
     if (multiselectable) ariaProps['aria-multiselectable'] = true
     return { ariaProps, roving: true, dataAttributes }

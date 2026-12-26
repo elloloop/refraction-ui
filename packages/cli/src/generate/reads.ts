@@ -12,7 +12,8 @@ const ASSIGNED = /(--[\w-]+)["']?\s*:/g
 /** Tailwind's own variables, which its utilities set. */
 const INTERNAL = /^--tw-/
 
-function codeIn(dir: string): string[] {
+/** The code of a folder that is published, without its comments. */
+export function codeIn(dir: string): string[] {
   if (!existsSync(dir)) return []
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((file) => CODE.test(file) && !NOT_PUBLISHED.test(file.split('\\').join('/')))

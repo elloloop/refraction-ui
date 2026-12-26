@@ -17,6 +17,15 @@ This is a **markdown** renderer designed for *Refraction UI*.
 - Fully responsive.
 - Matches standard Refraction themes.
 - Out-of-the-box support for [links](https://elloloop.github.io/refraction-ui).
+  - Tab reaches them, and Enter opens them.
+
+- [x] Tables
+- [ ] Your own text
+
+| Place | High | Low |
+| --- | ---: | ---: |
+| Oban | 05:41 | 11:58 |
+| Stornoway | 06:20 | 12:33 |
 
 ### Typography
 
@@ -51,7 +60,7 @@ print(hello);
                 content: sampleMarkdown,
                 onTapLink: (text, href, title) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Tapped link: \$href')),
+                    SnackBar(content: Text('Tapped link: $href')),
                   );
                 },
               ),

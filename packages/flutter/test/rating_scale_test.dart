@@ -98,7 +98,7 @@ void main() {
                   return RefractionRatingScale(
                     value: selectedVal,
                     count: 3,
-                    onValueChange: (val) {
+                    onChanged: (val) {
                       setState(() {
                         selectedVal = val;
                       });
@@ -190,9 +190,9 @@ void main() {
       await tester.pumpWidget(
         themed(
           RefractionRatingScale(
-            defaultValue: 2,
+            initialValue: 2,
             count: 3,
-            onValueChange: chosen.add,
+            onChanged: chosen.add,
           ),
         ),
       );
@@ -226,7 +226,7 @@ void main() {
           RefractionRatingScale(
             value: 1,
             disabled: true,
-            onValueChange: chosen.add,
+            onChanged: chosen.add,
           ),
         ),
       );
@@ -241,6 +241,106 @@ void main() {
         await tester.pumpWidget(themed(RefractionRatingScale(count: count)));
         expect(drawnBoxes(tester), hasLength(count));
       }
+    });
+
+    testWidgets('has the name it is given, or that of its field', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        themed(const RefractionRatingScale(semanticLabel: 'Your stay')),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Your stay')).role,
+        SemanticsRole.radioGroup,
+      );
+      await tester.pumpWidget(
+        themed(
+          const RefractionField(
+            label: 'How was your stay?',
+            child: RefractionRatingScale(),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('How was your stay?')).role,
+        SemanticsRole.radioGroup,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('the old names still work', (tester) async {
+      final chosen = <int>[];
+      await tester.pumpWidget(
+        themed(
+          RefractionRatingScale(
+            // ignore: deprecated_member_use_from_same_package
+            defaultValue: 4,
+            // ignore: deprecated_member_use_from_same_package
+            onValueChange: chosen.add,
+            // ignore: deprecated_member_use_from_same_package
+            style: const RefractionRatingScaleStyle(gap: 20),
+          ),
+        ),
+      );
+      expect(
+        look(drawnBox(tester, find.text('4'))).color,
+        RefractionThemeData.minimalLight().colors.primary,
+      );
+      await tester.tap(find.text('2'));
+      expect(chosen, [2]);
+      Rect box(String of) => tester.getRect(
+        find.ancestor(
+          of: find.text(of),
+          matching: find.byType(AnimatedContainer),
+        ),
+      );
+      expect(box('2').left - box('1').right, 20);
+    });
+
+    testWidgets('a style can set one size, the gaps, the time and the fading', (
+      tester,
+    ) async {
+      final data = RefractionThemeData.minimalLight().copyWith(
+        componentStyles: const [
+          RefractionRatingScaleStyle(
+            itemGap: 10,
+            labelGap: 30,
+            duration: Duration(seconds: 1),
+            disabledOpacity: 0.3,
+            sizes: {
+              RefractionRatingScaleSize.sm: RefractionRatingScaleStyle(
+                size: 28,
+              ),
+            },
+          ),
+        ],
+      );
+      Finder box(int index) => find.byType(AnimatedContainer).at(index);
+      for (final (size, side) in [
+        (RefractionRatingScaleSize.sm, 28.0),
+        (RefractionRatingScaleSize.md, 40.0),
+      ]) {
+        await tester.pumpWidget(
+          themed(
+            RefractionRatingScale(
+              size: size,
+              disabled: true,
+              minLabel: const Text('Poor'),
+            ),
+            theme: data,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.getSize(box(0)), Size(side, side));
+        expect(tester.getRect(box(1)).left - tester.getRect(box(0)).right, 10);
+      }
+      expect(
+        tester.getRect(box(0)).left - tester.getRect(find.text('Poor')).right,
+        30,
+      );
+      expect(drawnBoxes(tester).first.duration, const Duration(seconds: 1));
+      expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.3);
     });
 
     testWidgets('a style beats the theme style, which beats the tokens', (

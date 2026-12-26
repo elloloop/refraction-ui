@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lottie/lottie.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 void main() {
@@ -45,6 +46,8 @@ void main() {
       final joy = EmojiData.search('joy');
       expect(joy.first.emoji, '😂');
       expect(EmojiData.search('   '), isEmpty);
+      expect(EmojiData.search(':joy:'), joy);
+      expect(EmojiData.search(':jo'), EmojiData.search('jo'));
     });
   });
 
@@ -70,6 +73,33 @@ void main() {
       expect(stickers.any((s) => s.id == 'sticker_pulse'), isTrue);
       for (final s in stickers) {
         expect(s.builder, isNotNull);
+      }
+      final set = refractionStarterStickerSet();
+      expect(
+        (set.id, set.label, set.icon),
+        ('refraction-starter', 'Refraction', '⭐'),
+      );
+      expect(set.stickers.map((s) => s.id), stickers.map((s) => s.id));
+    });
+
+    testWidgets('the sticker that moves holds still with less motion', (
+      tester,
+    ) async {
+      late BuildContext context;
+      for (final still in [false, true]) {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(disableAnimations: still),
+            child: Builder(
+              builder: (inside) {
+                context = inside;
+                return const SizedBox();
+              },
+            ),
+          ),
+        );
+        final pulse = refractionStarterStickers().last.builder!(context, 48);
+        expect((pulse as LottieBuilder).animate, !still);
       }
     });
   });

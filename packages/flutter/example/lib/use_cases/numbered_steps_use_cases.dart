@@ -21,3 +21,45 @@ Widget numberedStepsDefaultUseCase(BuildContext context) {
     ],
   );
 }
+
+const _four = [
+  RefractionNumberedStepItem(
+    title: Text('Pick a course'),
+    body: Text('Choose what you want to learn first.'),
+  ),
+  RefractionNumberedStepItem(
+    title: Text('Set a time'),
+    body: Text('Ten minutes a day are enough.'),
+  ),
+  RefractionNumberedStepItem(
+    title: Text('Learn'),
+    body: Text('Do the lesson when we remind you.'),
+  ),
+  RefractionNumberedStepItem(
+    title: Text('Repeat'),
+    body: Text('Old words come back before you forget them.'),
+  ),
+];
+
+@widgetbook.UseCase(name: 'Four in little room', type: RefractionNumberedSteps)
+Widget numberedStepsNarrowUseCase(BuildContext context) => const SizedBox(
+  width: 640,
+  child: RefractionNumberedSteps(items: _four, headingLevel: 3),
+);
+
+@widgetbook.UseCase(name: 'Branded', type: RefractionNumberedSteps)
+Widget numberedStepsBrandedUseCase(BuildContext context) {
+  final colors = context.refractionColors;
+  return RefractionNumberedSteps(
+    items: _four,
+    style: RefractionNumberedStepsStyle(
+      background: colors.muted,
+      borderWidth: 0,
+      borderRadius: BorderRadius.zero,
+      gap: 2,
+      ordinalColor: colors.foreground,
+      ordinalStyle: const TextStyle(fontSize: 28, fontWeight: FontWeight.w300),
+      bodyColor: colors.foreground,
+    ),
+  );
+}

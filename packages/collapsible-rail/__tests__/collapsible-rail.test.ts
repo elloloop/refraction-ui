@@ -135,8 +135,9 @@ describe('class variants', () => {
     expect(railEdgeToggleVariants({ open: 'true' })).not.toContain('hidden')
     expect(railEdgeToggleVariants()).toContain('bg-[var(--rfr-collapsible-rail-toggle-bg,hsl(var(--card)))]')
     expect(railEdgeToggleVariants({ tone: 'tertiary' })).toContain('bg-[var(--rfr-collapsible-rail-toggle-tertiary-bg')
-    expect(railEdgeToggleVariants()).toContain('-end-3')
-    expect(railEdgeToggleVariants()).toContain('focus-visible:[outline:2px_solid_var(--rfr-collapsible-rail-toggle-ring,hsl(var(--ring)))]')
+    // Half of it hangs over the edge, whatever its size.
+    expect(railEdgeToggleVariants()).toContain('end-[calc(var(--rfr-collapsible-rail-toggle-size,1.5rem)/-2)]')
+    expect(railEdgeToggleVariants()).toContain('focus-visible:[outline:var(--rfr-collapsible-rail-toggle-ring-width,2px)_solid_var(--rfr-collapsible-rail-toggle-ring,hsl(var(--ring)))]')
   })
 
   it('mirrors the chevron in right-to-left text and never shows the backdrop on a wide viewport', () => {

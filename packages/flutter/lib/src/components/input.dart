@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/field_frame.dart';
+import '../internal/field_size.dart';
 import '../internal/field_status.dart';
 import '../internal/field_text.dart';
 import '../internal/field_text_state.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'field.dart';
@@ -21,6 +26,19 @@ enum RefractionInputValidationState {
   invalid,
 }
 
+/// How large a [RefractionInput] is, and every other field that is typed into.
+/// Give it the size of the buttons beside it.
+enum RefractionInputSize {
+  /// 32 high, with small text, for filter bars.
+  sm,
+
+  /// 40 high.
+  defaultSize,
+
+  /// 44 high, with larger text.
+  lg,
+}
+
 /// The look of a [RefractionInput], and of the fields built on it, down to the
 /// pixel. What a field leaves out comes from the theme's tokens.
 class RefractionInputStyle
@@ -36,6 +54,10 @@ class RefractionInputStyle
 
   /// The hint while the field is empty.
   final Color? placeholderColor;
+
+  /// The hint while the field is empty and can only be read. Defaults to
+  /// [placeholderColor].
+  final Color? readOnlyPlaceholderColor;
 
   /// The icons before and after the text.
   final Color? iconColor;
@@ -61,7 +83,8 @@ class RefractionInputStyle
   /// The corners.
   final BorderRadius? borderRadius;
 
-  /// The least height. Text that is scaled up may need more.
+  /// The least height, in place of the one of the size. Text that is scaled up
+  /// may need more.
   final double? height;
 
   /// The room around the content.
@@ -71,8 +94,15 @@ class RefractionInputStyle
   /// [foreground] and [placeholderColor].
   final TextStyle? textStyle;
 
-  /// The shadows under the fill.
+  /// The shadows under the fill. One whose text can only be read has none by
+  /// default.
   final List<BoxShadow>? shadow;
+
+  /// How visible a disabled field is, from 0 to 1.
+  final double? disabledOpacity;
+
+  /// Corrections for single sizes. They win over the fields beside them.
+  final Map<RefractionInputSize, RefractionInputStyle> sizes;
 
   /// Creates a style. Everything is optional.
   const RefractionInputStyle({
@@ -80,6 +110,7 @@ class RefractionInputStyle
     this.readOnlyBackground,
     this.foreground,
     this.placeholderColor,
+    this.readOnlyPlaceholderColor,
     this.iconColor,
     this.borderColor,
     this.hoverBorderColor,
@@ -92,6 +123,8 @@ class RefractionInputStyle
     this.padding,
     this.textStyle,
     this.shadow,
+    this.disabledOpacity,
+    this.sizes = const {},
   });
 
   @override
@@ -102,6 +135,10 @@ class RefractionInputStyle
       readOnlyBackground: readOnlyBackground ?? other.readOnlyBackground,
       foreground: foreground ?? other.foreground,
       placeholderColor: placeholderColor ?? other.placeholderColor,
+      readOnlyPlaceholderColor:
+          readOnlyPlaceholderColor ??
+          placeholderColor ??
+          other.readOnlyPlaceholderColor,
       iconColor: iconColor ?? other.iconColor,
       borderColor: borderColor ?? other.borderColor,
       hoverBorderColor:
@@ -115,16 +152,36 @@ class RefractionInputStyle
       padding: padding ?? other.padding,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       shadow: shadow ?? other.shadow,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+      sizes: sizes.isEmpty ? other.sizes : sizes,
     );
+  }
+
+  /// The style of a field in one size: the corrections for it, then the fields
+  /// that hold for every size.
+  RefractionInputStyle of(RefractionInputSize size) =>
+      sizes[size]?.merge(this) ?? this;
+
+  /// The style of a field in [context], with [own] before the theme's.
+  static RefractionInputStyle? resolve(
+    BuildContext context,
+    RefractionInputStyle? own,
+    RefractionInputSize size,
+  ) {
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionInputStyle>()
+        ?.of(size);
+    return own?.of(size).merge(themed) ?? themed;
   }
 }
 
 /// A single-line (or, with [maxLines] > 1, multi-line) text input field.
 ///
 /// The outline is [RefractionColors.input], and a ring in
-/// [RefractionColors.ring] lies over it while the field has the focus; setting
-/// [disabled] dims the field and renders it read-only. Use [prefix] and [suffix] to embed icons
-/// or affordances on either side of the text.
+/// [RefractionColors.ring] lies over it while the field has the focus. One that is
+/// [disabled] is dimmed, and one that is [readOnly] is filled. [leadingIcon] and
+/// [trailingIcon] put an icon on either side of the text; [prefix] and [suffix] are
+/// for words and buttons there.
 ///
 /// Say what the text is, so that a phone shows the right keyboard and a password
 /// manager can fill it in: [keyboardType], [autofillHints], [textInputAction].
@@ -158,25 +215,35 @@ class RefractionInput extends StatefulWidget {
   /// When true, the entered text is masked (e.g. for passwords).
   final bool obscureText;
 
-  /// When true, the field is rendered with the muted palette and is
-  /// read-only.
+  /// When true, the field is dimmed and takes neither the focus nor text.
   final bool disabled;
 
   /// When true, the text can be read, selected and copied, but not changed. The
   /// field is filled, and not dimmed as a [disabled] one is.
   final bool readOnly;
 
-  /// Optional widget placed before the text — typically a small icon.
+  /// Whether the field must have a value: a screen reader says so. A
+  /// [RefractionField] around it says it by itself, with an asterisk too.
+  final bool required;
+
+  /// The height and the text size.
+  final RefractionInputSize size;
+
+  /// Optional widget placed before the text, such as a unit.
   final Widget? prefix;
 
   /// Optional leading icon rendered before [prefix] and the text, tinted with
   /// the muted foreground color. Mirrors the React/Astro `Input.leadingIcon`.
   final Widget? leadingIcon;
 
+  /// Optional icon at the end of the field, after the text and before [suffix],
+  /// tinted as [leadingIcon] is. Mirrors the React/Astro `Input.trailingIcon`.
+  final Widget? trailingIcon;
+
   /// Optional validation affordance that tints the border (and, when
   /// [RefractionInputValidationState.valid], appends a trailing check icon).
-  /// Without one, the field is invalid while the [RefractionField] around it has
-  /// an error.
+  /// The field is invalid anyway while the [RefractionField] around it has an
+  /// error.
   final RefractionInputValidationState? validationState;
 
   /// Optional widget placed after the text — typically a clear button or
@@ -230,8 +297,11 @@ class RefractionInput extends StatefulWidget {
     this.obscureText = false,
     this.disabled = false,
     this.readOnly = false,
+    this.required = false,
+    this.size = RefractionInputSize.defaultSize,
     this.prefix,
     this.leadingIcon,
+    this.trailingIcon,
     this.validationState,
     this.suffix,
     this.onChanged,
@@ -262,20 +332,21 @@ class _RefractionInputState extends State<RefractionInput> with FieldTextState {
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final colors = data.colors;
-    final style = RefractionComponentStyle.resolve(context, widget.style);
-    final multiline = widget.maxLines > 1;
-    final text = fieldText(
-      data.resolvedTypography.body.merge(style?.textStyle),
+    final style = RefractionInputStyle.resolve(
+      context,
+      widget.style,
+      widget.size,
     );
+    final multiline = widget.maxLines > 1;
+    final text = fieldText(widget.size.textIn(data).merge(style?.textStyle));
     final iconColor = style?.iconColor ?? colors.mutedForeground;
-    final validationState =
-        widget.validationState ??
-        (FieldStatus.invalidOf(context)
-            ? RefractionInputValidationState.invalid
-            : null);
+    final validationState = FieldStatus.invalidOf(context)
+        ? RefractionInputValidationState.invalid
+        : widget.validationState;
     final valid = validationState == RefractionInputValidationState.valid;
     final validColor = style?.validColor ?? colors.successText;
     final gap = SizedBox(width: data.spacingSm);
+    final borderWidth = style?.borderWidth ?? data.lineWidth;
 
     // An icon or a few words beside the text.
     Widget affix(Widget child) => DefaultTextStyle.merge(
@@ -289,6 +360,7 @@ class _RefractionInputState extends State<RefractionInput> with FieldTextState {
     return FieldFrame(
       focused: focusNode.hasFocus,
       disabled: widget.disabled,
+      disabledOpacity: style?.disabledOpacity,
       readOnly: widget.readOnly,
       onTap: focusNode.requestFocus,
       stateColor: switch (validationState) {
@@ -297,22 +369,27 @@ class _RefractionInputState extends State<RefractionInput> with FieldTextState {
         RefractionInputValidationState.valid => validColor,
         null => null,
       },
+      valid: valid,
       background: widget.readOnly
           ? style?.readOnlyBackground ?? style?.background
           : style?.background,
       borderColor: style?.borderColor,
       hoverBorderColor: style?.hoverBorderColor,
       focusRingColor: style?.focusRingColor,
-      borderWidth: style?.borderWidth,
+      borderWidth: borderWidth,
       borderRadius: style?.borderRadius,
-      minHeight: style?.height ?? data.controlHeightMd,
+      minHeight: style?.height ?? widget.size.heightIn(data),
       padding:
           style?.padding ??
           EdgeInsets.symmetric(
             horizontal: data.spacingMd,
-            vertical: multiline ? data.spacingSm : data.spacingXs,
+            // The outline is part of it on one line, so that a button at the end
+            // fits into the smallest field.
+            vertical: multiline
+                ? data.spacingSm
+                : math.max(0, data.spacingXs - borderWidth),
           ),
-      shadow: style?.shadow,
+      shadow: style?.shadow ?? fieldShadow(data, readOnly: widget.readOnly),
       child: Row(
         crossAxisAlignment: multiline
             ? CrossAxisAlignment.start
@@ -330,6 +407,7 @@ class _RefractionInputState extends State<RefractionInput> with FieldTextState {
               child: RefractionFieldControl(
                 invalid:
                     validationState == RefractionInputValidationState.invalid,
+                required: widget.required,
                 child: TextField(
                   controller: controller,
                   focusNode: focusNode,
@@ -353,7 +431,11 @@ class _RefractionInputState extends State<RefractionInput> with FieldTextState {
                   decoration: InputDecoration.collapsed(
                     hintText: widget.placeholder,
                     hintStyle: text.copyWith(
-                      color: style?.placeholderColor ?? colors.placeholder,
+                      color: widget.readOnly
+                          ? style?.readOnlyPlaceholderColor ??
+                                style?.placeholderColor ??
+                                colors.mutedForeground
+                          : style?.placeholderColor ?? colors.placeholder,
                     ),
                     // Or it says it is 48 high to who asks before the layout.
                   ).copyWith(isDense: true),
@@ -364,6 +446,10 @@ class _RefractionInputState extends State<RefractionInput> with FieldTextState {
           if (valid) ...[
             gap,
             Icon(Icons.check, size: _iconSize, color: validColor),
+          ],
+          if (widget.trailingIcon != null) ...[
+            gap,
+            affix(widget.trailingIcon!),
           ],
           if (widget.suffix != null) ...[gap, affix(widget.suffix!)],
         ],

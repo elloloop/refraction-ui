@@ -16,6 +16,7 @@ export const fileCardTokens = {
     gap: { variable: '--rfr-file-card-gap', fallback: '0.75rem', description: 'Room between icon, text and buttons' },
     maxWidth: { variable: '--rfr-file-card-max-width', fallback: '24rem', description: 'Greatest width of a card that is given none' },
     ring: { variable: '--rfr-file-card-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring, around the whole card' },
+    'ring-width': { variable: '--rfr-file-card-ring-width', fallback: '2px', description: 'Width of that ring' },
     duration: { variable: '--rfr-file-card-duration', fallback: 'var(--transition-duration,150ms)', description: 'Hover changes' },
     iconBg: { variable: '--rfr-file-card-icon-bg', fallback: 'hsl(var(--muted))', description: 'Tile behind the icon' },
     iconFg: { variable: '--rfr-file-card-icon-fg', fallback: 'hsl(var(--muted-foreground))', description: 'The icon' },
@@ -40,7 +41,7 @@ export const fileCardTokens = {
  */
 export const fileCardVariants = cva({
   base: [
-    'relative isolate flex w-full items-center gap-[var(--rfr-file-card-gap,0.75rem)] [:where(&)]:max-w-[var(--rfr-file-card-max-width,24rem)]',
+    'relative isolate flex w-full flex-wrap items-center gap-[var(--rfr-file-card-gap,0.75rem)] [:where(&)]:max-w-[var(--rfr-file-card-max-width,24rem)]',
     'rounded-[var(--rfr-file-card-radius,var(--radius))] border-[length:var(--rfr-file-card-border-width,max(1px,var(--border-width,1px)))] border-solid',
     'bg-[var(--rfr-file-card-bg,hsl(var(--card)))] p-[var(--rfr-file-card-padding,0.75rem)] [box-shadow:var(--rfr-file-card-shadow,none)]',
     'transition-colors duration-[var(--rfr-file-card-duration,var(--transition-duration,150ms))] motion-reduce:transition-none',
@@ -85,7 +86,7 @@ export const fileCardIconVariants = cva({
 export const fileCardBodyClass = 'flex min-w-0 flex-1 flex-col gap-0.5'
 
 const name =
-  'block min-w-0 max-w-full truncate text-start text-[length:var(--rfr-file-card-name-font-size,var(--font-size-sm,0.875rem))] leading-snug [font-weight:var(--rfr-file-card-name-font-weight,500)] text-[color:var(--rfr-file-card-name-fg,hsl(var(--card-foreground)))]'
+  'block min-w-0 max-w-full text-start text-[length:var(--rfr-file-card-name-font-size,var(--font-size-sm,0.875rem))] leading-snug [font-weight:var(--rfr-file-card-name-font-weight,500)] text-[color:var(--rfr-file-card-name-fg,hsl(var(--card-foreground)))]'
 
 /**
  * The element that opens the file (`<button>` or `<a>`). Its `::after`
@@ -96,18 +97,24 @@ export const fileCardOpenControlClass = [
   name,
   'cursor-pointer outline-none',
   "after:absolute after:inset-[calc(-1*var(--rfr-file-card-border-width,max(1px,var(--border-width,1px))))] after:rounded-[var(--rfr-file-card-radius,var(--radius))] after:content-['']",
-  'focus-visible:after:[outline:2px_solid_var(--rfr-file-card-ring,hsl(var(--ring)))] focus-visible:after:[outline-offset:2px]',
+  'focus-visible:after:[outline:var(--rfr-file-card-ring-width,2px)_solid_var(--rfr-file-card-ring,hsl(var(--ring)))] focus-visible:after:[outline-offset:2px]',
 ].join(' ')
 
 /** The name when the card can't be opened. */
 export const fileCardNameClass = name
+
+/**
+ * The text of the name. It goes on to a second line, so that a narrow card
+ * does not cut off the extension.
+ */
+export const fileCardNameTextClass = 'line-clamp-2 [overflow-wrap:anywhere]'
 
 /** Holds the facts and, beside them while there is room, how far the upload is. */
 export const fileCardDetailsClass =
   'flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-0.5 text-[length:var(--rfr-file-card-meta-font-size,var(--font-size-xs,0.75rem))] leading-normal text-[color:var(--rfr-file-card-meta-fg,hsl(var(--muted-foreground)))]'
 
 /** Kind · size · duration/pixel size. */
-export const fileCardMetaClass = 'min-w-0 max-w-full truncate tabular-nums'
+export const fileCardMetaClass = 'min-w-0 max-w-full tabular-nums'
 
 /**
  * Uploading / failed text. Failure also has an icon, so it never relies on
@@ -130,8 +137,9 @@ export const fileCardStatusVariants = cva({
 /** As tall as a line of the text it stands before. */
 export const fileCardStatusIconClass = 'flex h-[1lh] shrink-0 items-center [&>svg]:size-3.5'
 
+/** A line of its own across the card, below the name and the buttons. */
 export const fileCardProgressTrackClass =
-  'mt-1.5 h-[var(--rfr-file-card-progress-height,0.25rem)] w-full overflow-hidden rounded-full bg-[var(--rfr-file-card-progress-bg,hsl(var(--muted-foreground)/0.2))]'
+  'h-[var(--rfr-file-card-progress-height,0.25rem)] w-full overflow-hidden rounded-full bg-[var(--rfr-file-card-progress-bg,hsl(var(--muted-foreground)/0.2))]'
 
 /**
  * Progress fill. Width changes glide. A bar without a figure is a soft light

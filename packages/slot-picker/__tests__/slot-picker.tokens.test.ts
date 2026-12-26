@@ -52,6 +52,10 @@ describe('slotPickerSlotVariants', () => {
     }
   })
 
+  it('is high enough for a finger, whatever its height is', () => {
+    expect(slotPickerSlotVariants()).toContain('[@media(pointer:coarse)]:h-[max(2.75rem,var(--rfr-slot-picker-slot-height,')
+  })
+
   it('keeps its size when chosen', () => {
     for (const variants of [slotPickerDayVariants, slotPickerSlotVariants]) {
       expect(variants({ selected: 'true' })).toContain('border-transparent')

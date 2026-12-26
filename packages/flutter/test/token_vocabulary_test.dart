@@ -248,11 +248,11 @@ void main() {
         colors: RefractionColors.light,
         borderRadius: 6,
       );
-      expect(theme.radiusSm, 6);
+      expect(theme.radiusSm, 4);
       expect(theme.radiusMd, 6);
       expect(theme.radiusLg, 6);
       expect(theme.radiusPill, 999);
-      expect(theme.radiusSheet, 6 * 3.5);
+      expect(theme.radiusSheet, 6 * 3);
     });
 
     test('spacing and control-height scales expose sensible defaults', () {
@@ -269,7 +269,7 @@ void main() {
         [4, 8, 12, 16, 24, 16],
       );
       expect(theme.controlHeightSm, 32);
-      expect(theme.controlHeightMd, 36);
+      expect(theme.controlHeightMd, 40);
       expect(theme.controlHeightLg, 44);
     });
 
@@ -318,7 +318,7 @@ void main() {
     test('default instance exposes a complete role scale', () {
       const typography = RefractionTypography();
       expect(typography.textScale, 1.0);
-      expect(typography.display.fontSize, 32);
+      expect(typography.display.fontSize, 36);
       expect(typography.title.fontSize, 20);
       expect(typography.body.fontSize, 14);
       expect(typography.caption.fontSize, 12);

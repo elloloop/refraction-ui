@@ -27,6 +27,28 @@ const locationSelectorProps = [
     description: 'Called with the new language code whenever the language selection changes.',
   },
   {
+    name: 'countries',
+    type: '{ code: string; name: string }[]',
+    description: 'The countries to choose from. Without it there is a list of 56.',
+  },
+  {
+    name: 'languages',
+    type: '{ code: string; name: string }[]',
+    description: 'The languages to choose from. Without it there is a list of 48.',
+  },
+  {
+    name: 'labels',
+    type: '{ country?: string; language?: string }',
+    default: "{ country: 'Country', language: 'Language' }",
+    description: 'The words over the two fields, for another language.',
+  },
+  {
+    name: 'disabled',
+    type: 'boolean',
+    default: 'false',
+    description: 'Dims both fields, which cannot be used then.',
+  },
+  {
     name: 'className',
     type: 'string',
     description: 'Additional CSS classes applied to the wrapper.',
@@ -60,8 +82,24 @@ import { LocationSelector } from '@refraction-ui/astro'
   <button type="submit">Save</button>
 </form>`
 
+const listsCode = `<LocationSelector
+  labels={{ country: 'Land', language: 'Sprache' }}
+  countries={[
+    { code: 'DE', name: 'Deutschland' },
+    { code: 'AT', name: 'Österreich' },
+    { code: 'CH', name: 'Schweiz' },
+  ]}
+  languages={[
+    { code: 'de', name: 'Deutsch' },
+    { code: 'fr', name: 'Französisch' },
+  ]}
+  defaultCountry="AT"
+  defaultLanguage="de"
+/>`
+
 const brandCode = `/* Once for the whole app, or on any element around it. */
 :root {
+  --rfr-location-selector-gap: 1.5rem;
   --rfr-location-selector-radius: 0;
   --rfr-location-selector-height: 3rem;
   --rfr-location-selector-padding-x: 1rem;
@@ -88,7 +126,7 @@ export default function LocationSelectorPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
-          The two sit side by side, and on a phone one above the other.
+          The two sit side by side where each has room for a name, and one above the other in a narrow column or on a phone.
         </p>
         <LocationSelectorExamples section="basic" />
       </section>
@@ -117,9 +155,18 @@ export default function LocationSelectorPage() {
       </section>
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Your own lists and words</h2>
+        <p className="text-sm text-muted-foreground">
+          Give it the countries and languages you serve, in the order and the language people should read them.
+        </p>
+        <LocationSelectorExamples section="lists" />
+        <CodeBlock code={listsCode} />
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
-          Fill, outline, corners, height, type and shadow of both fields are custom properties. Each one left out follows the theme;{' '}
+          The room between the fields and their fill, outline, corners, height, type and shadow are custom properties. Each one left out follows the theme;{' '}
           <code className="text-xs bg-muted px-1 rounded">locationSelectorTokens</code> lists them all.
         </p>
         <CodeBlock code={brandCode} language="css" />

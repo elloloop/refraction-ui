@@ -27,7 +27,7 @@ export const reactionBarTokens: TokenContract = {
     'border-add': { variable: '--rfr-reaction-bar-border-add', fallback: 'transparent', description: 'Outline of the button that adds a reaction' },
     'border-width': { variable: '--rfr-reaction-bar-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Width of the outline' },
     ring: { variable: '--rfr-reaction-bar-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring' },
-    'emoji-size': { variable: '--rfr-reaction-bar-emoji-size', fallback: '0.9375rem', description: 'Size of the emoji' },
+    'emoji-size': { variable: '--rfr-reaction-bar-emoji-size', fallback: '1rem', description: 'Size of the emoji' },
     'font-size': { variable: '--rfr-reaction-bar-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Size of the count' },
     'font-weight': { variable: '--rfr-reaction-bar-font-weight', fallback: '500', description: 'Weight of the count' },
     'tooltip-width': { variable: '--rfr-tooltip-width', fallback: '20rem', description: 'Most the tooltip is wide before the names wrap' },
@@ -39,7 +39,7 @@ export const reactionBarStyles =
 
 /** What every button in the bar shares: one height, one outline, one focus ring. */
 const reactionButtonStyles =
-  'inline-flex h-[var(--rfr-reaction-bar-height,1.75rem)] min-w-[var(--rfr-reaction-bar-height,1.75rem)] shrink-0 cursor-pointer select-none items-center justify-center rounded-[var(--rfr-reaction-bar-radius,var(--radius-pill,9999px))] border-[length:var(--rfr-reaction-bar-border-width,max(1px,var(--border-width,1px)))] border-solid text-[length:var(--rfr-reaction-bar-font-size,var(--font-size-xs,0.75rem))] leading-none [font-weight:var(--rfr-reaction-bar-font-weight,500)] transition-colors motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-reaction-bar-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]'
+  'inline-flex h-[var(--rfr-reaction-bar-height,1.75rem)] min-w-[var(--rfr-reaction-bar-height,1.75rem)] shrink-0 select-none items-center justify-center rounded-[var(--rfr-reaction-bar-radius,var(--radius-pill,9999px))] border-[length:var(--rfr-reaction-bar-border-width,max(1px,var(--border-width,1px)))] border-solid text-[length:var(--rfr-reaction-bar-font-size,var(--font-size-xs,0.75rem))] leading-none [font-weight:var(--rfr-reaction-bar-font-weight,500)] transition-colors motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-reaction-bar-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]'
 
 export const reactionPillVariants = cva({
   base: `${reactionButtonStyles} gap-1 px-[var(--rfr-reaction-bar-padding-x,0.5rem)]`,
@@ -48,24 +48,42 @@ export const reactionPillVariants = cva({
       // The tint lies on the usual fill, not on the page: over a grey message
       // the count would be too faint to read.
       active:
-        'border-[color:var(--rfr-reaction-bar-border-active,hsl(var(--primary)))] [background:var(--rfr-reaction-bar-bg-active,linear-gradient(hsl(var(--primary)/0.08)_0_0)_var(--rfr-reaction-bar-bg,hsl(var(--background))))] text-[color:var(--rfr-reaction-bar-fg-active,hsl(var(--primary-text,var(--primary))))] hover:[background:var(--rfr-reaction-bar-bg-active-hover,linear-gradient(hsl(var(--primary)/0.14)_0_0)_var(--rfr-reaction-bar-bg,hsl(var(--background))))]',
+        'border-[color:var(--rfr-reaction-bar-border-active,hsl(var(--primary)))] [background:var(--rfr-reaction-bar-bg-active,linear-gradient(hsl(var(--primary)/0.08)_0_0)_var(--rfr-reaction-bar-bg,hsl(var(--background))))] text-[color:var(--rfr-reaction-bar-fg-active,hsl(var(--primary-text,var(--primary))))]',
       inactive:
-        'border-[color:var(--rfr-reaction-bar-border,hsl(var(--border)))] bg-[var(--rfr-reaction-bar-bg,hsl(var(--background)))] text-[color:var(--rfr-reaction-bar-fg,hsl(var(--foreground)))] hover:bg-[var(--rfr-reaction-bar-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-reaction-bar-fg-hover,hsl(var(--accent-foreground)))]',
+        'border-[color:var(--rfr-reaction-bar-border,hsl(var(--border)))] bg-[var(--rfr-reaction-bar-bg,hsl(var(--background)))] text-[color:var(--rfr-reaction-bar-fg,hsl(var(--foreground)))]',
+    },
+    /** `false` for a reaction that nobody can press here. */
+    interactive: {
+      true: 'cursor-pointer',
+      false: 'cursor-default',
     },
   },
+  compoundVariants: [
+    {
+      state: 'active',
+      interactive: 'true',
+      class: 'hover:[background:var(--rfr-reaction-bar-bg-active-hover,linear-gradient(hsl(var(--primary)/0.14)_0_0)_var(--rfr-reaction-bar-bg,hsl(var(--background))))]',
+    },
+    {
+      state: 'inactive',
+      interactive: 'true',
+      class: 'hover:bg-[var(--rfr-reaction-bar-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-reaction-bar-fg-hover,hsl(var(--accent-foreground)))]',
+    },
+  ],
   defaultVariants: {
     state: 'inactive',
+    interactive: 'true',
   },
 })
 
 /** The button that adds a reaction: quiet, so that the reactions come first. */
-export const reactionAddButtonStyles = `${reactionButtonStyles} border-[color:var(--rfr-reaction-bar-border-add,transparent)] text-[color:var(--rfr-reaction-bar-fg-muted,hsl(var(--muted-foreground)))] hover:bg-[var(--rfr-reaction-bar-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-reaction-bar-fg-hover,hsl(var(--accent-foreground)))]`
+export const reactionAddButtonStyles = `${reactionButtonStyles} cursor-pointer border-[color:var(--rfr-reaction-bar-border-add,transparent)] text-[color:var(--rfr-reaction-bar-fg-muted,hsl(var(--muted-foreground)))] hover:bg-[var(--rfr-reaction-bar-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-reaction-bar-fg-hover,hsl(var(--accent-foreground)))]`
 
 /** The icon of that button. */
 export const reactionAddIconStyles = 'size-4'
 
 /** The "+N" / "Show less" button of an overflowing bar. */
-export const reactionOverflowButtonStyles = `${reactionButtonStyles} border-[color:var(--rfr-reaction-bar-border,hsl(var(--border)))] bg-[var(--rfr-reaction-bar-bg,hsl(var(--background)))] px-[var(--rfr-reaction-bar-padding-x,0.5rem)] tabular-nums text-[color:var(--rfr-reaction-bar-fg-muted,hsl(var(--muted-foreground)))] hover:bg-[var(--rfr-reaction-bar-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-reaction-bar-fg-hover,hsl(var(--accent-foreground)))]`
+export const reactionOverflowButtonStyles = `${reactionButtonStyles} cursor-pointer border-[color:var(--rfr-reaction-bar-border,hsl(var(--border)))] bg-[var(--rfr-reaction-bar-bg,hsl(var(--background)))] px-[var(--rfr-reaction-bar-padding-x,0.5rem)] tabular-nums text-[color:var(--rfr-reaction-bar-fg-muted,hsl(var(--muted-foreground)))] hover:bg-[var(--rfr-reaction-bar-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-reaction-bar-fg-hover,hsl(var(--accent-foreground)))]`
 
 /** Positions a reaction's who-reacted tooltip against its pill. */
 export const reactionChipStyles = 'relative inline-flex'
@@ -82,5 +100,5 @@ export const reactionTooltipStyles =
 /** The look every tooltip has. */
 export const reactionTooltipContentStyles = `block ${tooltipSurfaceClass}`
 
-export const reactionEmojiStyles = 'text-[length:var(--rfr-reaction-bar-emoji-size,0.9375rem)] leading-none'
+export const reactionEmojiStyles = 'text-[length:var(--rfr-reaction-bar-emoji-size,1rem)] leading-none'
 export const reactionCountStyles = 'tabular-nums'

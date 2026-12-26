@@ -47,4 +47,12 @@ describe('Input (React) - the field stays the same element', () => {
     expect(draw({ leadingIcon: undefined })).toBe(field)
     expect(document.activeElement).toBe(field)
   })
+
+  it('keeps the focus when the icon at its end comes and goes', () => {
+    const field = draw({ trailingIcon: undefined })
+    field.focus()
+    expect(draw({ trailingIcon: <svg /> })).toBe(field)
+    expect(draw({ trailingIcon: undefined })).toBe(field)
+    expect(document.activeElement).toBe(field)
+  })
 })

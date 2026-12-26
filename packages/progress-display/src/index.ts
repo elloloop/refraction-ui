@@ -25,4 +25,9 @@ export {
   badgeStatusClass,
   progressBarVariants,
   progressBarFillClass,
+  progressRootVariants,
+  progressLabelClass,
+  progressCircleVariants,
+  progressCircleTrackClass,
+  progressCircleFillClass,
 } from './progress-display.styles.js'

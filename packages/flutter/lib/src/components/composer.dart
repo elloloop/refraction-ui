@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:super_clipboard/super_clipboard.dart';
 
 import '../core/composer_core.dart';
 import '../core/composer_types.dart';
@@ -15,6 +14,7 @@ import '../internal/field_text.dart';
 import '../internal/focus_ring.dart';
 import '../internal/menu_look.dart';
 import '../internal/pressable.dart';
+import '../internal/theme_measures.dart';
 import '../theme/hsl_color.dart';
 import '../theme/refraction_colors.dart';
 import '../theme/refraction_component_style.dart';
@@ -24,8 +24,8 @@ import '../theme/refraction_typography.dart';
 
 import 'button.dart';
 import 'composer_clipboard.dart';
-import 'composer_clipboard_selection_stub.dart'
-    if (dart.library.js_interop) 'composer_clipboard_selection_web.dart';
+import 'composer_clipboard_browser_stub.dart'
+    if (dart.library.js_interop) 'composer_clipboard_browser_web.dart';
 import 'dropdown_menu.dart';
 import 'emoji_picker.dart' show EmojiData;
 import 'editable_emoji_artwork.dart';
@@ -168,7 +168,7 @@ class ComposerDensityTokens {
 /// ```dart
 /// RefractionComposerStyle(
 ///   borderRadius: BorderRadius.circular(12),
-///   sendColor: const Color(0xFF0B6E4F),
+///   sendBackground: const Color(0xFF0B6E4F),
 /// )
 /// ```
 class RefractionComposerStyle
@@ -176,8 +176,20 @@ class RefractionComposerStyle
   /// The fill of the pill.
   final Color? background;
 
+  /// The fill of a [ComposerSurface.filled] pill. Defaults to [background].
+  final Color? filledBackground;
+
+  /// The fill while the text can only be read. Defaults to [background].
+  final Color? readOnlyBackground;
+
   /// The outline of the pill.
   final Color? borderColor;
+
+  /// The outline under the pointer. Defaults to [borderColor].
+  final Color? hoverBorderColor;
+
+  /// The outline while there is an error. Defaults to [errorColor].
+  final Color? invalidBorderColor;
 
   /// The outline's width.
   final double? borderWidth;
@@ -201,6 +213,9 @@ class RefractionComposerStyle
   /// The hint while the field is empty.
   final Color? placeholderColor;
 
+  /// The hint while the text can only be read. Defaults to [placeholderColor].
+  final Color? readOnlyPlaceholderColor;
+
   /// The text and the hint, on top of the theme's at the size of the density.
   /// Their colors are [foreground] and [placeholderColor].
   final TextStyle? textStyle;
@@ -211,23 +226,78 @@ class RefractionComposerStyle
   /// The letters of a token. Defaults to [foreground].
   final Color? tokenForeground;
 
+  /// The attach button and every [ComposerActionSlot].
+  final Color? actionForeground;
+
+  /// The same under the pointer. Defaults to [actionForeground].
+  final Color? actionHoverForeground;
+
+  /// The disc behind them under the pointer.
+  final Color? actionHoverBackground;
+
+  /// The height and width of the send and the stop button. By default it is
+  /// that of an action slot of the density.
+  final double? sendSize;
+
+  /// The corners of the send and the stop button. By default they are round.
+  final BorderRadius? sendBorderRadius;
+
+  /// The fill of the send button while there is something to send.
+  final Color? sendBackground;
+
+  /// The same under the pointer.
+  final Color? sendHoverBackground;
+
+  /// Its fill while there is nothing to send.
+  final Color? sendDisabledBackground;
+
+  /// Its arrow. By default a color that can be seen on [sendBackground].
+  final Color? sendForeground;
+
+  /// Its arrow while there is nothing to send.
+  final Color? sendDisabledForeground;
+
+  /// The fill of the stop button. Defaults to that of the send button.
+  final Color? stopBackground;
+
+  /// The square in the stop button.
+  final Color? stopForeground;
+
   /// The attach button.
-  final Color? iconColor;
+  @Deprecated('Use actionForeground')
+  Color? get iconColor => actionForeground;
 
   /// The send button while there is something to send.
-  final Color? sendColor;
+  @Deprecated('Use sendBackground')
+  Color? get sendColor => sendBackground;
 
   /// The stop button.
-  final Color? stopColor;
+  @Deprecated('Use stopBackground')
+  Color? get stopColor => stopBackground;
 
   /// What went wrong: the banner, a failed attachment, a counter at zero.
   final Color? errorColor;
 
+  /// Behind an error. Defaults to a tint of [errorColor].
+  final Color? errorBackground;
+
+  /// Small words around the text: the counter and the notices.
+  final Color? hintColor;
+
+  /// The line above the panel below the pill.
+  final Color? dividerColor;
+
   /// The fill of an attachment and of a notice.
   final Color? chipBackground;
 
+  /// The fill of an attachment that failed. Defaults to [errorBackground].
+  final Color? chipErrorBackground;
+
   /// The name of an attachment.
   final Color? chipForeground;
+
+  /// The sign before that name, and the cross after it.
+  final Color? chipIconColor;
 
   /// The outline of an attachment.
   final Color? chipBorderColor;
@@ -238,13 +308,20 @@ class RefractionComposerStyle
   /// The fill of the panel below the pill.
   final Color? panelBackground;
 
+  /// How much of a disabled composer shows.
+  final double? disabledOpacity;
+
   /// The list of mentions and commands, before the theme's own menu style.
   final RefractionMenuStyle? menu;
 
   /// Creates a style. Everything is optional.
   const RefractionComposerStyle({
     this.background,
+    this.filledBackground,
+    this.readOnlyBackground,
     this.borderColor,
+    this.hoverBorderColor,
+    this.invalidBorderColor,
     this.borderWidth,
     this.borderRadius,
     this.focusRingColor,
@@ -252,27 +329,56 @@ class RefractionComposerStyle
     this.padding,
     this.foreground,
     this.placeholderColor,
+    this.readOnlyPlaceholderColor,
     this.textStyle,
     this.tokenBackground,
     this.tokenForeground,
-    this.iconColor,
-    this.sendColor,
-    this.stopColor,
+    Color? actionForeground,
+    this.actionHoverForeground,
+    this.actionHoverBackground,
+    this.sendSize,
+    this.sendBorderRadius,
+    Color? sendBackground,
+    this.sendHoverBackground,
+    this.sendDisabledBackground,
+    this.sendForeground,
+    this.sendDisabledForeground,
+    Color? stopBackground,
+    this.stopForeground,
+    @Deprecated('Use actionForeground') Color? iconColor,
+    @Deprecated('Use sendBackground') Color? sendColor,
+    @Deprecated('Use stopBackground') Color? stopColor,
     this.errorColor,
+    this.errorBackground,
+    this.hintColor,
+    this.dividerColor,
     this.chipBackground,
+    this.chipErrorBackground,
     this.chipForeground,
+    this.chipIconColor,
     this.chipBorderColor,
     this.chipBorderRadius,
     this.panelBackground,
+    this.disabledOpacity,
     this.menu,
-  });
+  }) : actionForeground = actionForeground ?? iconColor,
+       sendBackground = sendBackground ?? sendColor,
+       stopBackground = stopBackground ?? stopColor;
 
   @override
   RefractionComposerStyle merge(RefractionComposerStyle? other) {
     if (other == null) return this;
     return RefractionComposerStyle(
       background: background ?? other.background,
+      filledBackground:
+          filledBackground ?? background ?? other.filledBackground,
+      readOnlyBackground:
+          readOnlyBackground ?? background ?? other.readOnlyBackground,
       borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor:
+          hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
+      invalidBorderColor:
+          invalidBorderColor ?? errorColor ?? other.invalidBorderColor,
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
       focusRingColor: focusRingColor ?? other.focusRingColor,
@@ -280,18 +386,45 @@ class RefractionComposerStyle
       padding: padding ?? other.padding,
       foreground: foreground ?? other.foreground,
       placeholderColor: placeholderColor ?? other.placeholderColor,
+      readOnlyPlaceholderColor:
+          readOnlyPlaceholderColor ??
+          placeholderColor ??
+          other.readOnlyPlaceholderColor,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       tokenBackground: tokenBackground ?? other.tokenBackground,
       tokenForeground: tokenForeground ?? foreground ?? other.tokenForeground,
-      iconColor: iconColor ?? other.iconColor,
-      sendColor: sendColor ?? other.sendColor,
-      stopColor: stopColor ?? other.stopColor,
+      actionForeground: actionForeground ?? other.actionForeground,
+      actionHoverForeground:
+          actionHoverForeground ??
+          actionForeground ??
+          other.actionHoverForeground,
+      actionHoverBackground:
+          actionHoverBackground ?? other.actionHoverBackground,
+      sendSize: sendSize ?? other.sendSize,
+      sendBorderRadius: sendBorderRadius ?? other.sendBorderRadius,
+      sendBackground: sendBackground ?? other.sendBackground,
+      sendHoverBackground:
+          sendHoverBackground ?? sendBackground ?? other.sendHoverBackground,
+      sendDisabledBackground:
+          sendDisabledBackground ?? other.sendDisabledBackground,
+      sendForeground: sendForeground ?? other.sendForeground,
+      sendDisabledForeground:
+          sendDisabledForeground ?? other.sendDisabledForeground,
+      stopBackground: stopBackground ?? sendBackground ?? other.stopBackground,
+      stopForeground: stopForeground ?? sendForeground ?? other.stopForeground,
       errorColor: errorColor ?? other.errorColor,
+      errorBackground: errorBackground ?? other.errorBackground,
+      hintColor: hintColor ?? other.hintColor,
+      dividerColor: dividerColor ?? other.dividerColor,
       chipBackground: chipBackground ?? other.chipBackground,
+      chipErrorBackground:
+          chipErrorBackground ?? errorBackground ?? other.chipErrorBackground,
       chipForeground: chipForeground ?? other.chipForeground,
+      chipIconColor: chipIconColor ?? other.chipIconColor,
       chipBorderColor: chipBorderColor ?? other.chipBorderColor,
       chipBorderRadius: chipBorderRadius ?? other.chipBorderRadius,
       panelBackground: panelBackground ?? other.panelBackground,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
       menu: menu?.merge(other.menu) ?? other.menu,
     );
   }
@@ -354,13 +487,59 @@ class _ComposerLook {
       style?.tokenBackground ?? colors.primary.withValues(alpha: 0.16);
   Color get tokenForeground => style?.tokenForeground ?? foreground;
 
-  Color get icon => style?.iconColor ?? colors.mutedForeground;
-  Color get send =>
-      style?.sendColor ??
-      ColorMath.readableOn(colors.primaryText, [fill], minimum: _visible);
-  Color get stop =>
-      style?.stopColor ??
-      ColorMath.readableOn(colors.destructiveText, [fill], minimum: _visible);
+  Color get action =>
+      style?.actionForeground ??
+      ColorMath.readableOn(colors.mutedForeground, [fill], minimum: _visible);
+  Color get actionHover =>
+      style?.actionHoverForeground ?? style?.actionForeground ?? foreground;
+  Color get actionTint =>
+      style?.actionHoverBackground ?? colors.foreground.withValues(alpha: 0.08);
+
+  double get sendSize => style?.sendSize ?? density.iconSlotSize;
+  BorderRadius get sendRadius =>
+      style?.sendBorderRadius ?? BorderRadius.circular(theme.radiusPill);
+
+  /// The fill of the send button, or of the stop button in its place.
+  Color sendFill({bool stop = false, bool hovered = false}) {
+    if (stop) {
+      if (style?.stopBackground case final own?) return own;
+    }
+    final fill = style?.sendBackground ?? colors.primary;
+    if (!hovered) return fill;
+    return style?.sendHoverBackground ??
+        style?.sendBackground ??
+        fill.withValues(alpha: 0.9);
+  }
+
+  /// What is drawn on [sendFill].
+  Color sendInk({bool stop = false}) {
+    if (stop) {
+      if (style?.stopForeground case final own?) return own;
+      if (style?.stopBackground case final fill?) {
+        return ColorMath.onColor(fill);
+      }
+    }
+    if (style?.sendForeground case final own?) return own;
+    final fill = style?.sendBackground;
+    return fill == null ? colors.primaryForeground : ColorMath.onColor(fill);
+  }
+
+  /// With nothing to send. The pill itself may have the fill of muted things,
+  /// so it is a shade darker there.
+  Color get sendOffFill =>
+      style?.sendDisabledBackground ??
+      (fill == colors.muted
+          ? ColorMath.mix(colors.muted, colors.foreground, 0.08)
+          : colors.muted);
+  Color get sendOffInk =>
+      style?.sendDisabledForeground ??
+      ColorMath.readableOn(colors.mutedForeground, [
+        sendOffFill,
+      ], minimum: _visible);
+
+  /// Small words around the text.
+  Color get hint => style?.hintColor ?? colors.mutedForeground;
+  Color get divider => style?.dividerColor ?? colors.border;
 
   /// What went wrong, to be read on the page and on [errorTint].
   Color get error =>
@@ -370,18 +549,25 @@ class _ComposerLook {
         Color.alphaBlend(errorTint, colors.background),
       ], minimum: _readable);
   Color get errorTint =>
-      (style?.errorColor ?? colors.destructiveText).withValues(alpha: 0.1);
+      style?.errorBackground ??
+      (style?.errorColor ?? colors.destructiveText).withValues(alpha: 0.06);
 
   Color get chipBackground => style?.chipBackground ?? colors.muted;
+  Color get chipErrorTint =>
+      style?.chipErrorBackground ??
+      style?.errorBackground ??
+      (style?.errorColor ?? colors.destructiveText).withValues(alpha: 0.12);
   Color get chipForeground => style?.chipForeground ?? colors.foreground;
   Color get chipBorder => style?.chipBorderColor ?? colors.border;
   BorderRadius get chipRadius =>
       style?.chipBorderRadius ?? BorderRadius.circular(theme.radiusSm);
 
   /// Second in rank, on the fill of a chip.
-  Color get chipMuted => ColorMath.readableOn(colors.mutedForeground, [
-    chipBackground,
-  ], minimum: _readable);
+  Color get chipMuted =>
+      style?.chipIconColor ??
+      ColorMath.readableOn(colors.mutedForeground, [
+        chipBackground,
+      ], minimum: _readable);
 }
 
 /// Hands the look of a composer to what is in it.
@@ -480,8 +666,15 @@ class RefractionComposerStrings {
   /// Failed suggestion state.
   final String suggestionsError;
 
-  /// Retry button in the failed suggestion state.
+  /// Retry button in the failed suggestion state, and in the error banner
+  /// with [RefractionComposer.onRetry].
   final String retryLabel;
+
+  /// The banner while a sent message is being edited.
+  final String editingLabel;
+
+  /// The button in that banner, which leaves the message as it was.
+  final String cancelEditLabel;
 
   /// Transient banner after a clamped paste.
   final String trimmedNotice;
@@ -499,7 +692,9 @@ class RefractionComposerStrings {
     this.suggestionsEmpty = 'No matches',
     this.suggestionsError = "Couldn't load suggestions",
     this.retryLabel = 'Retry',
-    this.trimmedNotice = 'Pasted text was trimmed to fit',
+    this.editingLabel = 'Editing message',
+    this.cancelEditLabel = 'Cancel edit',
+    this.trimmedNotice = 'Pasted text was trimmed to fit the length limit',
     this.pasteFailedNotice =
         'Could not paste the clipboard. Try again or attach a file.',
   });
@@ -536,28 +731,28 @@ class ComposerPrimaryContext {
 }
 
 /// Builds a leading/trailing action slot.
-typedef ComposerSlotBuilder =
-    Widget Function(
-      BuildContext context,
-      RefractionComposerController controller,
-    );
+typedef ComposerSlotBuilder = Widget Function(
+  BuildContext context,
+  RefractionComposerController controller,
+);
 
 /// Builds the primary action (send ⇄ stop ⇄ mic …).
-typedef ComposerPrimaryBuilder =
-    Widget Function(BuildContext context, ComposerPrimaryContext primary);
+typedef ComposerPrimaryBuilder = Widget Function(
+  BuildContext context,
+  ComposerPrimaryContext primary,
+);
 
 /// Arranges the existing editor and action widgets inside the composer surface.
 /// Mount each supplied widget once. Keep the editor in a stable location across
 /// rebuilds to retain its platform input connection. The supplied primary action
 /// retains validation and the existing submit/controller-reset behavior.
-typedef ComposerLayoutBuilder =
-    Widget Function(
-      BuildContext context, {
-      required Widget editor,
-      required Widget primary,
-      Widget? leading,
-      Widget? trailing,
-    });
+typedef ComposerLayoutBuilder = Widget Function(
+  BuildContext context, {
+  required Widget editor,
+  required Widget primary,
+  Widget? leading,
+  Widget? trailing,
+});
 
 /// Full-width editor above a compact toolbar, using composer spacing tokens.
 class RefractionComposerStackedLayout extends StatelessWidget {
@@ -614,20 +809,24 @@ class RefractionComposerToolbar extends StatelessWidget {
 }
 
 /// Builds one suggestion overlay row.
-typedef ComposerOverlayItemBuilder =
-    Widget Function(
-      BuildContext context,
-      ComposerCandidate candidate, {
-      required bool active,
-    });
+typedef ComposerOverlayItemBuilder = Widget Function(
+  BuildContext context,
+  ComposerCandidate candidate, {
+  required bool active,
+});
 
 /// Builds the empty overlay state for the current query.
-typedef ComposerOverlayEmptyBuilder =
-    Widget Function(BuildContext context, String query);
+typedef ComposerOverlayEmptyBuilder = Widget Function(
+  BuildContext context,
+  String query,
+);
 
 /// Builds the error overlay state with a retry callback.
-typedef ComposerOverlayErrorBuilder =
-    Widget Function(BuildContext context, String error, VoidCallback retry);
+typedef ComposerOverlayErrorBuilder = Widget Function(
+  BuildContext context,
+  String error,
+  VoidCallback retry,
+);
 
 /// [ChangeNotifier] facade over the pure [ComposerCore] — the public
 /// imperative API of [RefractionComposer].
@@ -1047,7 +1246,7 @@ class RefractionComposer extends StatefulWidget {
 
   /// Soft line cap: the field stops growing at
   /// `min(lineHeight × maxLines × textScale, 0.4 × viewport)` and scrolls
-  /// internally. Defaults to 5.
+  /// internally. Defaults to 6.
   final int maxLines;
 
   /// Maximum length in grapheme clusters (internal controller only).
@@ -1155,9 +1354,17 @@ class RefractionComposer extends StatefulWidget {
   /// Fired when the primary slot's stop affordance is tapped while busy.
   final VoidCallback? onStop;
 
+  /// Fired by the Retry button of the error banner. Without it the banner has
+  /// no button.
+  final VoidCallback? onRetry;
+
   /// Fired by ArrowUp on an empty field (desktop/web modality) — wire to
   /// "edit my last message".
   final VoidCallback? onEditLastRequested;
+
+  /// Fired when editing a message ends without a change, by Escape or by the
+  /// button of the "Editing message" banner.
+  final VoidCallback? onEditCancel;
 
   /// Throttled typing signal (default: leading edge, max once per 3s).
   final VoidCallback? onTypingActivity;
@@ -1171,12 +1378,18 @@ class RefractionComposer extends StatefulWidget {
   final VoidCallback? onAttachRequested;
 
   /// Opt-in clipboard images. The host stages/uploads them; never sends here.
+  ///
+  /// A browser hands them over. On a phone or a desktop they need a
+  /// [RefractionRichClipboard], such as the one in the package
+  /// `refraction_ui_clipboard`; without one only text is pasted there.
   final ValueChanged<List<ComposerClipboardImage>>? onImagesPasted;
 
   /// Receives clipboard read/size/permission failures.
   final ValueChanged<Object>? onPasteError;
 
   /// Optional platform reader override, useful for deterministic integration tests.
+  /// It comes before [RefractionRichClipboard.instance], and is not used in a
+  /// browser.
   final ComposerClipboardReader? clipboardReader;
 
   /// The look of this one composer, before the theme's own composer style.
@@ -1190,7 +1403,7 @@ class RefractionComposer extends StatefulWidget {
     this.placeholder = 'Message',
     this.disabledPlaceholder,
     this.minLines = 1,
-    this.maxLines = 5,
+    this.maxLines = 6,
     this.maxLength,
     this.disabled = false,
     this.readOnly = false,
@@ -1219,7 +1432,9 @@ class RefractionComposer extends StatefulWidget {
     this.onChanged,
     this.onSubmit,
     this.onStop,
+    this.onRetry,
     this.onEditLastRequested,
+    this.onEditCancel,
     this.onTypingActivity,
     this.onAttachmentRejected,
     this.onAttachRequested,
@@ -1272,6 +1487,8 @@ class _RefractionComposerState extends State<RefractionComposer>
   bool _noticeVisible = false;
   bool _pasteFailed = false;
   Timer? _noticeTimer;
+  late final VoidCallback _stopBrowserPaste;
+  bool _toldImagesNeedReader = false;
 
   @override
   void initState() {
@@ -1295,9 +1512,7 @@ class _RefractionComposerState extends State<RefractionComposer>
     _panelWasOpen = _resolveAccessoryPanelOpen();
     _overlayAnimation = AnimationController(vsync: this);
     _lastValue = _controller.state.value;
-    if (kIsWeb) {
-      ClipboardEvents.instance?.registerPasteEventListener(_browserPaste);
-    }
+    _stopBrowserPaste = listenToBrowserPaste(_browserPaste);
   }
 
   @override
@@ -1372,9 +1587,7 @@ class _RefractionComposerState extends State<RefractionComposer>
 
   @override
   void dispose() {
-    if (kIsWeb) {
-      ClipboardEvents.instance?.unregisterPasteEventListener(_browserPaste);
-    }
+    _stopBrowserPaste();
     _removeOverlay();
     _noticeTimer?.cancel();
     _unwire(_controller);
@@ -1394,7 +1607,26 @@ class _RefractionComposerState extends State<RefractionComposer>
       !widget.readOnly &&
       !_controller.state.isBusy;
 
-  void _browserPaste(ClipboardReadEvent event) {
+  /// Whether this app can read an image from the clipboard. Where it cannot,
+  /// Paste is offered as in any other field: when there is text.
+  bool get _readsImages =>
+      kIsWeb ||
+      widget.clipboardReader != null ||
+      RefractionRichClipboard.instance != null;
+
+  /// Tells a developer, once, why pasting an image does nothing.
+  void _tellImagesNeedReader() {
+    if (!kDebugMode || _readsImages || _toldImagesNeedReader) return;
+    _toldImagesNeedReader = true;
+    debugPrint(
+      'RefractionComposer: there is no text on the clipboard to paste. If it '
+      'holds an image, this app cannot read it yet: add the package '
+      'refraction_ui_clipboard and call RefractionSuperClipboard.register() '
+      'before runApp.',
+    );
+  }
+
+  void _browserPaste(ComposerClipboardReader read) {
     if (!_focusNode.hasFocus || !_acceptsImagePaste) return;
     // The DOM selection can precede Flutter's asynchronous selectionchange
     // notification (notably after framework undo/redo). Capture it at the
@@ -1408,15 +1640,10 @@ class _RefractionComposerState extends State<RefractionComposer>
         SelectionChangedCause.keyboard,
       );
     }
-    // Requesting the event reader synchronously cancels default browser paste.
-    // Text and images then share exactly one paste transaction.
-    final reader = event.getClipboardReader();
-    unawaited(
-      _paste(
-        () async => readComposerClipboard(reader: await reader),
-        SelectionChangedCause.keyboard,
-      ),
-    );
+    // _paste reads before its first await, so while the event still has its
+    // data, and that cancels the default browser paste. Text and images then
+    // share exactly one paste transaction.
+    unawaited(_paste(read, SelectionChangedCause.keyboard));
   }
 
   Future<void> _paste(
@@ -1431,6 +1658,7 @@ class _RefractionComposerState extends State<RefractionComposer>
         ?.findAncestorStateOfType<EditableTextState>();
     try {
       final pasted = await read();
+      if (pasted.text == null && pasted.images.isEmpty) _tellImagesNeedReader();
       // A late read must not land in a different conversation or over newer edits.
       if (!mounted ||
           controller != _controller ||
@@ -1618,7 +1846,7 @@ class _RefractionComposerState extends State<RefractionComposer>
     }
 
     if (key == LogicalKeyboardKey.escape && state.editingMessageId != null) {
-      _controller.cancelEdit();
+      _cancelEdit();
       return KeyEventResult.handled;
     }
 
@@ -1797,9 +2025,8 @@ class _RefractionComposerState extends State<RefractionComposer>
   /// one can be brought into view before it is laid out.
   double _rowExtent(BuildContext context, MenuLook look) {
     final text = look.itemTextStyle;
-    final line = MediaQuery.textScalerOf(
-      context,
-    ).scale(text.fontSize! * (text.height ?? 1.5));
+    final line = MediaQuery.textScalerOf(context)
+        .scale(text.fontSize! * (text.height ?? 1.5));
     return math.max(look.itemHeight, line + look.itemPadding.vertical);
   }
 
@@ -2012,13 +2239,14 @@ class _RefractionComposerState extends State<RefractionComposer>
       theme,
       style,
       tokens,
-      fill:
-          style?.background ??
-          (filled || widget.disabled
-              ? colors.muted
-              : widget.readOnly
-              ? colors.surfaceSubtle
-              : colors.background),
+      fill: filled
+          ? style?.filledBackground ?? style?.background ?? colors.muted
+          : widget.readOnly && !widget.disabled
+          ? style?.readOnlyBackground ??
+                style?.background ??
+                colors.surfaceSubtle
+          : style?.background ??
+                (widget.disabled ? colors.muted : colors.background),
     );
 
     // Remember the tallest soft-keyboard inset seen so the accessory panel
@@ -2034,9 +2262,8 @@ class _RefractionComposerState extends State<RefractionComposer>
             ? _lastKeyboardHeight
             : defaultAccessoryPanelHeight);
 
-    final scaledLineHeight = MediaQuery.textScalerOf(
-      context,
-    ).scale(look.lineHeight);
+    final scaledLineHeight = MediaQuery.textScalerOf(context)
+        .scale(look.lineHeight);
     final growCeiling = math.max(
       scaledLineHeight,
       math.min(
@@ -2066,16 +2293,23 @@ class _RefractionComposerState extends State<RefractionComposer>
       contextMenuBuilder: (context, editor) {
         final items = editor.contextMenuButtonItems;
         if (!kIsWeb && _acceptsImagePaste) {
-          items.removeWhere((item) => item.type == ContextMenuButtonType.paste);
-          items.add(
-            ContextMenuButtonItem(
-              type: ContextMenuButtonType.paste,
-              onPressed: () => _paste(
-                widget.clipboardReader ?? readComposerClipboard,
-                SelectionChangedCause.toolbar,
+          if (_readsImages) {
+            items.removeWhere(
+              (item) => item.type == ContextMenuButtonType.paste,
+            );
+            items.add(
+              ContextMenuButtonItem(
+                type: ContextMenuButtonType.paste,
+                onPressed: () => _paste(
+                  widget.clipboardReader ?? readComposerClipboard,
+                  SelectionChangedCause.toolbar,
+                ),
               ),
-            ),
-          );
+            );
+          } else if (editor.clipboardStatus.value ==
+              ClipboardStatus.notPasteable) {
+            _tellImagesNeedReader();
+          }
         }
         return TapRegion(
           groupId: _tapRegionGroupId,
@@ -2091,7 +2325,11 @@ class _RefractionComposerState extends State<RefractionComposer>
         hintText: widget.disabled
             ? (widget.disabledPlaceholder ?? widget.placeholder)
             : widget.placeholder,
-        hintStyle: textStyle.copyWith(color: look.placeholder),
+        hintStyle: textStyle.copyWith(
+          color: widget.readOnly && !widget.disabled
+              ? style?.readOnlyPlaceholderColor ?? look.placeholder
+              : look.placeholder,
+        ),
         isDense: true,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
@@ -2186,7 +2424,7 @@ class _RefractionComposerState extends State<RefractionComposer>
                 semanticLabel: strings.attachLabel,
                 sortKey: const OrdinalSortKey(0),
                 onPressed: widget.disabled ? null : widget.onAttachRequested,
-                icon: Icon(Icons.attach_file, color: look.icon),
+                icon: const Icon(Icons.attach_file),
               )
             : null);
     final trailing = widget.trailingBuilder?.call(context, _controller);
@@ -2233,11 +2471,16 @@ class _RefractionComposerState extends State<RefractionComposer>
       key: _pillKey,
       focused: style?.focusRingColor != null && _focusNode.hasFocus,
       disabled: widget.disabled,
+      disabledOpacity: style?.disabledOpacity,
       onTap: _focusNode.requestFocus,
-      stateColor: state.error == null ? null : look.error,
+      stateColor: state.error == null
+          ? null
+          : style?.invalidBorderColor ?? look.error,
       background: look.fill,
       borderColor: outline,
-      hoverBorderColor: outline,
+      hoverBorderColor: highContrast
+          ? outline
+          : style?.hoverBorderColor ?? outline,
       focusRingColor: style?.focusRingColor,
       borderWidth: style?.borderWidth,
       borderRadius:
@@ -2310,8 +2553,21 @@ class _RefractionComposerState extends State<RefractionComposer>
           bottomGap: tokens.gutter,
           onRemove: widget.disabled ? null : _controller.removeAttachment,
         ),
+        if (state.editingMessageId != null) ...[
+          _ComposerBanner(
+            text: strings.editingLabel,
+            action: strings.cancelEditLabel,
+            onPressed: _cancelEdit,
+          ),
+          SizedBox(height: tokens.gutter),
+        ],
         if (state.error case final error?) ...[
-          _ComposerBanner(text: error, isError: true),
+          _ComposerBanner(
+            text: error,
+            isError: true,
+            action: strings.retryLabel,
+            onPressed: widget.onRetry,
+          ),
           SizedBox(height: tokens.gutter),
         ],
         if (_pasteFailed) ...[
@@ -2347,9 +2603,7 @@ class _RefractionComposerState extends State<RefractionComposer>
                 child: Text(
                   '${counter.remaining}',
                   style: look.caption.copyWith(
-                    color: counter.isAtLimit
-                        ? look.error
-                        : colors.mutedForeground,
+                    color: counter.isAtLimit ? look.error : look.hint,
                     // It counts down in place.
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -2403,7 +2657,8 @@ class _RefractionComposerState extends State<RefractionComposer>
         tokens: tokens,
         semanticLabel: widget.strings.stopLabel,
         onPressed: widget.onStop,
-        icon: Icon(Icons.stop_rounded, color: look.stop),
+        primary: _PrimaryLook.stop,
+        icon: const Icon(Icons.stop_rounded),
       );
     }
     return _ComposerActionSlot(
@@ -2411,12 +2666,14 @@ class _RefractionComposerState extends State<RefractionComposer>
       tokens: tokens,
       semanticLabel: widget.strings.sendLabel,
       onPressed: primary.canSend ? _handleSubmit : null,
-      // Directional glyph: mirrors under RTL (attach/emoji glyphs do not).
-      icon: Icon(
-        Icons.send_rounded,
-        color: primary.canSend ? look.send : look.icon,
-      ),
+      primary: _PrimaryLook.send,
+      icon: const Icon(Icons.arrow_upward_rounded),
     );
+  }
+
+  void _cancelEdit() {
+    _controller.cancelEdit();
+    widget.onEditCancel?.call();
   }
 }
 
@@ -2486,6 +2743,10 @@ class _ComposerActionSlot extends StatelessWidget {
   final String? semanticLabel;
   final SemanticsSortKey? sortKey;
 
+  /// The filled look of the send and the stop button; without it the slot is an
+  /// icon.
+  final _PrimaryLook? primary;
+
   const _ComposerActionSlot({
     super.key,
     required this.tokens,
@@ -2493,18 +2754,26 @@ class _ComposerActionSlot extends StatelessWidget {
     required this.onPressed,
     this.semanticLabel,
     this.sortKey,
+    this.primary,
   });
+
+  double _sizeIn(_ComposerLook? look) =>
+      primary == null || look == null ? tokens.iconSlotSize : look.sendSize;
 
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final look = _ComposerScope.maybeOf(context);
+    final size = _sizeIn(look);
+    final hitSize = math.max(size, tokens.hitTargetSize);
+    final line = MediaQuery.textScalerOf(context)
+        .scale(look?.lineHeight ?? tokens.lineHeight);
     return _OversizedHitBox(
-      slotWidth: tokens.iconSlotSize,
-      slotHeight: MediaQuery.textScalerOf(
-        context,
-      ).scale(look?.lineHeight ?? tokens.lineHeight),
-      hitSize: tokens.hitTargetSize,
+      slotWidth: size,
+      // Only a button that a style makes larger than an action takes more
+      // height than a line of text.
+      slotHeight: size > tokens.iconSlotSize ? math.max(size, line) : line,
+      hitSize: hitSize,
       // The name and the focus of the button inside are said of one thing.
       child: MergeSemantics(
         child: Semantics(
@@ -2515,14 +2784,15 @@ class _ComposerActionSlot extends StatelessWidget {
           child: IconButton(
             padding: EdgeInsets.zero,
             constraints: BoxConstraints.tightFor(
-              width: tokens.hitTargetSize,
-              height: tokens.hitTargetSize,
+              width: hitSize,
+              height: hitSize,
             ),
-            iconSize: tokens.iconSlotSize * 0.72,
+            // In a disc of its own a glyph is as large as in every icon button.
+            iconSize: primary == null ? size * 0.72 : math.max(16, size / 2),
             onPressed: onPressed,
             style: ButtonStyle(
-              foregroundColor: WidgetStatePropertyAll(
-                look?.icon ?? data.colors.mutedForeground,
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) => _ink(look, states) ?? data.colors.mutedForeground,
               ),
               overlayColor: const WidgetStatePropertyAll(Colors.transparent),
               splashFactory: NoSplash.splashFactory,
@@ -2538,25 +2808,59 @@ class _ComposerActionSlot extends StatelessWidget {
     );
   }
 
+  Color? _ink(_ComposerLook? look, Set<WidgetState> states) {
+    if (look == null) return null;
+    final off = states.contains(WidgetState.disabled);
+    return switch (primary) {
+      null =>
+        !off && states.contains(WidgetState.hovered)
+            ? look.actionHover
+            : look.action,
+      _PrimaryLook.send => off ? look.sendOffInk : look.sendInk(),
+      _PrimaryLook.stop => look.sendInk(stop: true),
+    };
+  }
+
+  Color _fill(
+    BuildContext context,
+    _ComposerLook? look,
+    Set<WidgetState> states,
+  ) {
+    final ink = RefractionTheme.of(context).data.colors.foreground;
+    final off = states.contains(WidgetState.disabled);
+    final pressed = states.contains(WidgetState.pressed);
+    final hovered = pressed || states.contains(WidgetState.hovered);
+    if (look != null && primary != null) {
+      if (off && primary == _PrimaryLook.send) return look.sendOffFill;
+      return look.sendFill(
+        stop: primary == _PrimaryLook.stop,
+        hovered: hovered && !off,
+      );
+    }
+    final tint = look?.actionTint ?? ink.withValues(alpha: 0.08);
+    if (off || !hovered) return tint.withValues(alpha: 0);
+    return pressed && look?.style?.actionHoverBackground == null
+        ? ink.withValues(alpha: 0.16)
+        : tint;
+  }
+
   /// What shows the pointer, a press and the focus: as large as the slot, for
   /// the target reaches over the edge of the pill.
   Widget _disc(BuildContext context, Set<WidgetState> states) {
     final data = RefractionTheme.of(context).data;
-    final tint = states.contains(WidgetState.disabled)
-        ? 0.0
-        : states.contains(WidgetState.pressed)
-        ? 0.16
-        : states.contains(WidgetState.hovered)
-        ? 0.08
-        : 0.0;
+    final look = _ComposerScope.maybeOf(context);
+    final size = _sizeIn(look);
+    final corners = primary == null || look == null
+        ? BorderRadius.circular(size / 2)
+        : look.sendRadius;
     return AnimatedContainer(
       duration: motionOf(context),
       curve: data.motionCurve,
-      width: tokens.iconSlotSize,
-      height: tokens.iconSlotSize,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: data.colors.foreground.withValues(alpha: tint),
+        borderRadius: corners,
+        color: _fill(context, look, states),
       ),
       foregroundDecoration: focusRing(
         shown:
@@ -2565,12 +2869,15 @@ class _ComposerActionSlot extends StatelessWidget {
                 FocusHighlightMode.traditional,
         color: data.colors.ring,
         width: data.focusRingWidth,
-        shape: BoxShape.circle,
-        gap: 0,
+        borderRadius: corners,
+        gap: primary == null ? 0 : 2,
       ),
     );
   }
 }
+
+/// Which of the two filled buttons an action slot is.
+enum _PrimaryLook { send, stop }
 
 /// Lays out as a tight [slotWidth] × [slotHeight] box while its child (the
 /// tap target) is laid out at [hitSize], centered, painting and hit-testing
@@ -2801,12 +3108,12 @@ class _AttachmentChipState extends State<_AttachmentChip>
       ),
       decoration: BoxDecoration(
         color: isError
-            ? Color.alphaBlend(look.errorTint, data.colors.background)
+            ? Color.alphaBlend(look.chipErrorTint, data.colors.background)
             : look.chipBackground,
         borderRadius: look.chipRadius,
         border: Border.all(
           color: isError ? look.error : look.chipBorder,
-          width: data.borderWidth,
+          width: data.lineWidth,
         ),
       ),
       child: Row(
@@ -2832,7 +3139,7 @@ class _AttachmentChipState extends State<_AttachmentChip>
               onPressed: () => onRemove(attachment.id),
               builder: (context, hovered, focused) => Container(
                 width: 28,
-                height: _height - 2 * data.borderWidth,
+                height: _height - 2 * data.lineWidth,
                 alignment: Alignment.center,
                 child: Container(
                   foregroundDecoration: focusRing(
@@ -2868,16 +3175,28 @@ class _AttachmentChipState extends State<_AttachmentChip>
   }
 }
 
-/// A line above the pill: what went wrong, or what was done to the text.
+/// A line above the pill: what went wrong, what was done to the text, or that
+/// a message is being edited. With [onPressed] it ends in the words [action],
+/// which do something about it.
 class _ComposerBanner extends StatelessWidget {
   final String text;
   final bool isError;
+  final String? action;
+  final VoidCallback? onPressed;
 
-  const _ComposerBanner({required this.text, this.isError = false});
+  const _ComposerBanner({
+    required this.text,
+    this.isError = false,
+    this.action,
+    this.onPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
     final look = _ComposerScope.maybeOf(context)!;
+    final ink = isError ? look.error : look.style?.hintColor ?? look.chipMuted;
+    final words = Text(text, style: look.caption.copyWith(color: ink));
+    final action = this.action;
     return Container(
       // Its text starts where that of the pill's edge does.
       padding: EdgeInsets.symmetric(
@@ -2888,10 +3207,52 @@ class _ComposerBanner extends StatelessWidget {
         color: isError ? look.errorTint : look.chipBackground,
         borderRadius: look.chipRadius,
       ),
-      child: Text(
-        text,
-        style: look.caption.copyWith(
-          color: isError ? look.error : look.chipMuted,
+      child: action == null || onPressed == null
+          ? words
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: look.theme.spacingMd,
+              children: [
+                Expanded(child: words),
+                _BannerAction(action, color: ink, onPressed: onPressed!),
+              ],
+            ),
+    );
+  }
+}
+
+/// The few words at the end of a banner that do something about it.
+class _BannerAction extends StatelessWidget {
+  final String label;
+  final Color color;
+  final VoidCallback onPressed;
+
+  const _BannerAction(
+    this.label, {
+    required this.color,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _ComposerScope.maybeOf(context)!;
+    return Pressable(
+      onPressed: onPressed,
+      builder: (context, hovered, focused) => Container(
+        foregroundDecoration: focusRing(
+          shown: focused,
+          color: look.colors.ring,
+          width: look.theme.focusRingWidth,
+          borderRadius: BorderRadius.circular(look.theme.radiusSm),
+        ),
+        child: Text(
+          label,
+          style: look.caption.copyWith(
+            color: color,
+            fontWeight: FontWeight.w500,
+            decoration: TextDecoration.underline,
+            decorationColor: color,
+          ),
         ),
       ),
     );
@@ -2929,8 +3290,8 @@ class _AccessoryPanel extends StatelessWidget {
                 color: look.style?.panelBackground ?? look.colors.background,
                 border: Border(
                   top: BorderSide(
-                    color: look.colors.border,
-                    width: look.theme.borderWidth,
+                    color: look.divider,
+                    width: look.theme.lineWidth,
                   ),
                 ),
               ),

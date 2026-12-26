@@ -13,7 +13,7 @@ const _ada = RefractionCommandDialogItem(
   id: 'ada',
   label: 'Ada Lovelace',
   description: 'Mathematician',
-  leading: Icon(Icons.person),
+  icon: Icon(Icons.person),
 );
 const _alan = RefractionCommandDialogItem(id: 'alan', label: 'Alan Turing');
 const _grace = RefractionCommandDialogItem(
@@ -89,7 +89,12 @@ void main() {
       RefractionCommandDialogFilter(id: 'people', label: 'People only'),
       RefractionCommandDialogFilter(id: 'pages', label: 'Pages only'),
     ],
-    List<RefractionCommandDialogItem> recentItems = const [],
+    String initialActiveFilter = RefractionCommandDialog.allFilter,
+    ValueChanged<String>? onActiveFilterChanged,
+    List<RefractionCommandDialogItem>? recentItems = const [],
+    List<RefractionCommandDialogItem> initialRecentItems = const [],
+    int maxRecentItems = 2,
+    RefractionCommandStyle? style,
     bool openShortcut = true,
     ShortcutActivator? shortcut,
     RefractionKeyPlatform platform = RefractionKeyPlatform.other,
@@ -98,11 +103,15 @@ void main() {
     onSelected: (item) => chosen.add(item.id),
     onRecentItemsChanged: (items) => recent = items,
     recentItems: recentItems,
+    initialRecentItems: initialRecentItems,
+    initialActiveFilter: initialActiveFilter,
+    onActiveFilterChanged: onActiveFilterChanged,
+    style: style,
     filters: filters,
     openShortcut: openShortcut,
     shortcut: shortcut,
     platform: platform,
-    maxRecentItems: 2,
+    maxRecentItems: maxRecentItems,
     child: const Focus(autofocus: true, child: Text('canvas')),
   );
 
@@ -370,6 +379,234 @@ void main() {
     await mouse.up();
     await tester.pumpAndSettle();
     expect(result('Notes'), findsOneWidget);
+  });
+
+  testWidgets('the chips are one stop of Tab, with arrows, Home and End', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      final filters = <String>[];
+      await tester.pumpWidget(
+        app(
+          KeyedSubtree(
+            key: UniqueKey(),
+            child: screen(onActiveFilterChanged: filters.add),
+          ),
+          direction: direction,
+        ),
+      );
+      await tester.pump();
+      await key(
+        tester,
+        LogicalKeyboardKey.keyK,
+        LogicalKeyboardKey.controlLeft,
+      );
+      final next = direction == TextDirection.ltr
+          ? LogicalKeyboardKey.arrowRight
+          : LogicalKeyboardKey.arrowLeft;
+      await key(tester, LogicalKeyboardKey.tab);
+      await key(tester, next);
+      expect(result('Notes'), findsNothing);
+      await key(tester, LogicalKeyboardKey.end);
+      expect(result('Notes'), findsOneWidget);
+      expect(result('Ada Lovelace'), findsNothing);
+      // Around the end.
+      await key(tester, next);
+      expect(result('Ada Lovelace'), findsOneWidget);
+      await key(tester, next);
+      await key(tester, LogicalKeyboardKey.home);
+      expect(filters, ['people', 'pages', 'all', 'people', 'all']);
+      // The next stop is past the chips.
+      await key(tester, LogicalKeyboardKey.tab);
+      await key(tester, next);
+      expect(filters, hasLength(5));
+      expect(find.byType(Dialog), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.escape);
+    }
+  });
+
+  testWidgets('a chip stays chosen until the next time; one may be first', (
+    tester,
+  ) async {
+    await open(tester, screen(initialActiveFilter: 'pages'));
+    expect(result('Ada Lovelace'), findsNothing);
+    await tester.tap(find.text('People only'));
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.escape);
+    await key(tester, LogicalKeyboardKey.keyK, LogicalKeyboardKey.controlLeft);
+    expect(result('Ada Lovelace'), findsOneWidget);
+    expect(result('Notes'), findsNothing);
+  });
+
+  testWidgets('a filter for everything takes the place of "All"', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      screen(
+        initialActiveFilter: 'unknown',
+        filters: const [
+          RefractionCommandDialogFilter(id: 'people', label: 'People only'),
+          RefractionCommandDialogFilter(
+            id: RefractionCommandDialog.allFilter,
+            label: 'Everything',
+          ),
+          RefractionCommandDialogFilter(id: 'people', label: 'People again'),
+        ],
+      ),
+    );
+    expect(find.text('All'), findsNothing);
+    expect(find.text('People again'), findsNothing);
+    expect(
+      tester.getSemantics(find.text('Everything')),
+      isSemantics(isChecked: true),
+    );
+    expect(
+      tester.getTopLeft(find.text('Everything')).dx,
+      lessThan(tester.getTopLeft(find.text('People only')).dx),
+    );
+    expect(result('Notes'), findsOneWidget);
+  });
+
+  testWidgets('chips go on in a second row where there is no room', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(
+      tester,
+      screen(
+        filters: [
+          for (final id in ['people', 'pages', 'files', 'messages'])
+            RefractionCommandDialogFilter(id: id, label: 'In all the $id'),
+        ],
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final last = tester.getRect(find.text('In all the messages'));
+    expect(last.top, greaterThan(tester.getRect(find.text('All')).bottom));
+    expect(last.right, lessThan(320));
+  });
+
+  testWidgets('it remembers what was chosen, with the scope of its group', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      screen(recentItems: null, initialRecentItems: const [_notes, _notes]),
+    );
+    expect(find.text('Recent'), findsOneWidget);
+    expect(result('Notes'), findsOneWidget);
+    await tester.tap(result('Ada Lovelace'));
+    await tester.pumpAndSettle();
+    expect(recent.map((item) => (item.id, item.scope)), [
+      ('ada', 'people'),
+      ('notes', 'pages'),
+    ]);
+    await key(tester, LogicalKeyboardKey.keyK, LogicalKeyboardKey.controlLeft);
+    // Without a scope, the chip of its group would hide it.
+    await tester.tap(find.text('People only'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent'), findsOneWidget);
+    expectActive(tester, 'Ada Lovelace');
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, screen(recentItems: null, maxRecentItems: 0));
+    await tester.tap(result('Ada Lovelace'));
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.keyK, LogicalKeyboardKey.controlLeft);
+    expect(find.text('Recent'), findsNothing);
+  });
+
+  testWidgets('the marked result is said, as the focus stays in the field', (
+    tester,
+  ) async {
+    await open(tester);
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(tester.takeAnnouncements().single.message, 'Alan Turing');
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(
+      tester.takeAnnouncements().single.message,
+      'Ada Lovelace, Mathematician',
+    );
+  });
+
+  testWidgets('the list is at most 300 high, or as its style says', (
+    tester,
+  ) async {
+    Future<double> list([RefractionCommandStyle? style]) async {
+      await tester.pumpWidget(const SizedBox());
+      await open(
+        tester,
+        screen(
+          style: style,
+          onSearch: (_) => [
+            RefractionCommandDialogGroup(
+              heading: 'Many',
+              items: [
+                for (var i = 0; i < 50; i++)
+                  RefractionCommandDialogItem(id: '$i', label: 'Item $i'),
+              ],
+            ),
+          ],
+        ),
+      );
+      return tester.getSize(find.byType(ListView)).height;
+    }
+
+    // Half of a window of 600.
+    expect(await list(), 300);
+    expect(await list(const RefractionCommandStyle(listHeight: 120)), 120);
+    final whole = await list(const RefractionCommandStyle(dialogHeight: 260));
+    expect(whole, inExclusiveRange(120, 260));
+  });
+
+  testWidgets('its own colours of the empty text and of the chosen chip', (
+    tester,
+  ) async {
+    const ink = Color(0xFF884400);
+    const edge = Color(0xFF004488);
+    await open(
+      tester,
+      screen(
+        onSearch: (_) => const [],
+        style: const RefractionCommandStyle(
+          emptyForeground: ink,
+          chipSelectedBorderColor: edge,
+        ),
+      ),
+    );
+    final empty = tester.widget<RichText>(
+      find.descendant(
+        of: find.text('No results found.'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(empty.text.style?.color, ink);
+    final chip = tester.widget<AnimatedContainer>(
+      find
+          .ancestor(
+            of: find.text('All'),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first,
+    );
+    final box = chip.decoration! as BoxDecoration;
+    expect((box.border! as Border).top.color, edge);
+  });
+
+  test('leading is the older word for icon', () {
+    const picture = Icon(Icons.person);
+    const item = RefractionCommandDialogItem(
+      id: 'ada',
+      label: 'Ada Lovelace',
+      // ignore: deprecated_member_use_from_same_package
+      leading: picture,
+    );
+    expect(item.icon, picture);
+    // ignore: deprecated_member_use_from_same_package
+    expect(item.leading, picture);
   });
 
   testWidgets('late answers: loading, then the latest search only', (

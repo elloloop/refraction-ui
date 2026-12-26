@@ -20,6 +20,8 @@ export const radioTokens: TokenContract = {
     fg: { variable: '--rfr-radio-fg', fallback: 'hsl(var(--foreground))', description: 'Text of an option' },
     'font-size': { variable: '--rfr-radio-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of an option' },
     'font-weight': { variable: '--rfr-radio-font-weight', fallback: '400', description: 'Weight of the text' },
+    'description-fg': { variable: '--rfr-radio-description-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Text of a description' },
+    'description-font-size': { variable: '--rfr-radio-description-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of a description' },
     gap: { variable: '--rfr-radio-gap', fallback: '0.5rem', description: 'Room between circle and text' },
     'group-gap': { variable: '--rfr-radio-group-gap', fallback: '0.75rem', description: 'Room between options, one below the other' },
     'group-gap-horizontal': { variable: '--rfr-radio-group-gap-horizontal', fallback: '1.25rem', description: 'Room between options, side by side' },
@@ -40,8 +42,12 @@ export const radioGroupVariants = cva({
   defaultVariants: { orientation: 'vertical' },
 })
 
+// A finger that comes down between two options takes the nearer one: each
+// reaches over half the room to the next, and the first and the last reach to
+// what makes one of them 44px high. The two areas lie above and below the row,
+// so a link in the text is still pressed.
 export const radioItemVariants = cva({
-  base: 'flex items-start gap-[var(--rfr-radio-gap,0.5rem)] text-[length:var(--rfr-radio-font-size,var(--font-size-sm,0.875rem))] leading-5 [font-weight:var(--rfr-radio-font-weight,400)] text-[color:var(--rfr-radio-fg,hsl(var(--foreground)))]',
+  base: '[:where(&)]:relative [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:inset-x-0 [@media(pointer:coarse)]:before:bottom-full [@media(pointer:coarse)]:before:h-[calc(var(--rfr-radio-group-gap,0.75rem)/2)] [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-x-0 [@media(pointer:coarse)]:after:top-full [@media(pointer:coarse)]:after:h-[calc(var(--rfr-radio-group-gap,0.75rem)/2)] [@media(pointer:coarse)]:first-of-type:before:h-[0.75rem] [@media(pointer:coarse)]:last-of-type:after:h-[0.75rem] flex items-start gap-[var(--rfr-radio-gap,0.5rem)] text-[length:var(--rfr-radio-font-size,var(--font-size-sm,0.875rem))] leading-5 [font-weight:var(--rfr-radio-font-weight,400)] text-[color:var(--rfr-radio-fg,hsl(var(--foreground)))]',
   variants: {
     disabled: {
       true: 'cursor-not-allowed opacity-[var(--rfr-radio-disabled-opacity,var(--disabled-opacity,0.5))]',
@@ -64,6 +70,17 @@ export const radioCircleVariants = cva({
   },
   defaultVariants: { checked: 'false' },
 })
+
+/**
+ * A circle without text has no row to press. It is drawn as small as it is, but
+ * a finger finds 44px.
+ */
+export const radioAloneClass =
+  'relative [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:size-full [@media(pointer:coarse)]:after:min-h-[max(44px,2.75rem)] [@media(pointer:coarse)]:after:min-w-[max(44px,2.75rem)] [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2'
+
+/** The words under the text of an option. */
+export const radioDescriptionClass =
+  'block font-normal text-[length:var(--rfr-radio-description-font-size,var(--font-size-sm,0.875rem))] text-[color:var(--rfr-radio-description-fg,hsl(var(--muted-foreground)))]'
 
 /** The dot in the chosen circle. */
 export const radioDotClass =

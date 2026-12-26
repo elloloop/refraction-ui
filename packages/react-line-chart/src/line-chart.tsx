@@ -2,8 +2,10 @@ import * as React from 'react'
 import {
   computeLineChart,
   describeLineChart,
-  formatLineChartValue,
   lineChartClasses as c,
+  lineChartIndexAt,
+  lineChartMarkers,
+  lineChartValueText,
   nextLineChartIndex,
   tooltipRoom,
   DEFAULT_LINE_CHART_WIDTH,
@@ -37,6 +39,8 @@ export interface LineChartProps extends Omit<React.HTMLAttributes<HTMLDivElement
   area?: boolean
   /** Show the series legend under the chart. Defaults to true. */
   showLegend?: boolean
+  /** Stands for a value that is missing, in the tooltip and for a screen reader. Defaults to a dash. */
+  noValueLabel?: string
 }
 
 const MARKER_RADIUS = 4
@@ -69,7 +73,8 @@ function useMeasuredWidth(ref: React.RefObject<HTMLElement | null>): number | nu
  * gridlines, category x-labels, a hover/keyboard crosshair + tooltip and a
  * legend. It measures its container and draws at that width (1:1 viewBox), so
  * axis text keeps its authored size in narrow panels.
- * Keyboard: focus the chart, then ←/→/Home/End move between categories.
+ * Keyboard: focus the chart, then ←/→/Home/End move between categories and Escape
+ * puts the values away.
  */
 export const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(function LineChart(
   {
@@ -78,10 +83,11 @@ export const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(functi
     ariaLabel,
     height = DEFAULT_LINE_CHART_HEIGHT,
     width: fallbackWidth = DEFAULT_LINE_CHART_WIDTH,
-    formatValue: customFormatValue,
-    formatTick = customFormatValue,
+    formatValue,
+    formatTick = formatValue,
     area,
     showLegend = true,
+    noValueLabel,
     className,
     ...rest
   },
@@ -99,17 +105,38 @@ export const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(functi
   // Draw at the container's real width: a fixed viewBox stretched to a narrow
   // panel would shrink the axis text and the chart height with it.
   const width = useMeasuredWidth(rootRef) ?? fallbackWidth
-  const [active, setActive] = React.useState<number | null>(null)
+  const [chosen, setActive] = React.useState<number | null>(null)
+  // The labels may have become fewer since.
+  const active = chosen !== null && chosen < labels.length ? chosen : null
   const gradientBase = React.useId().replace(/:/g, '')
   const geo = React.useMemo(
     () => computeLineChart({ series, labels, width, height, formatTick }),
     [series, labels, width, height, formatTick],
   )
   const fillArea = area ?? series.length === 1
-  const formatValue = customFormatValue ?? formatLineChartValue
   const descriptionId = React.useId()
 
+  // A finger does not leave the chart as a mouse does: it touches something else.
+  const isOpen = active !== null
+  React.useEffect(() => {
+    if (!isOpen) return
+    const close = (event: Event) => {
+      if (!rootRef.current?.contains(event.target as Node)) setActive(null)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [isOpen])
+
+  const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    // A mouse is over one of the columns, and a finger stays with the one it came down on.
+    if (event.pointerType === 'mouse') return
+    const box = event.currentTarget.getBoundingClientRect()
+    setActive(lineChartIndexAt(geo, (event.clientX - box.left) * (box.width ? width / box.width : 1)))
+  }
+
   const handleKeyDown = (event: React.KeyboardEvent<SVGSVGElement>) => {
+    // With one of these a key is the browser's: Alt and an arrow go back a page.
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const next = nextLineChartIndex(active, event.key, labels.length)
     if (next === active) return
     event.preventDefault()
@@ -127,10 +154,11 @@ export const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(functi
         aria-describedby={descriptionId}
         tabIndex={0}
         onKeyDown={handleKeyDown}
+        onPointerMove={handlePointerMove}
         onBlur={() => setActive(null)}
         onMouseLeave={() => setActive(null)}
       >
-        <desc id={descriptionId}>{describeLineChart(series, labels, formatValue)}</desc>
+        <desc id={descriptionId}>{describeLineChart(series, labels, formatValue, noValueLabel)}</desc>
         {geo.ticks.map((t, i) => (
           <g key={i}>
             <line
@@ -167,8 +195,15 @@ export const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(functi
                 <>
                   <defs>
                     <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-                      <stop className={c.areaStart} offset="0%" stopColor={p.color} />
-                      <stop offset="100%" stopColor={p.color} stopOpacity="0" />
+                      {p.fade.map(({ offset, solid }) => (
+                        <stop
+                          key={offset}
+                          className={solid ? c.areaStart : undefined}
+                          offset={offset}
+                          stopColor={p.color}
+                          stopOpacity={solid ? undefined : 0}
+                        />
+                      ))}
                     </linearGradient>
                   </defs>
                   <path d={p.area} fill={`url(#${gid})`} />
@@ -185,11 +220,11 @@ export const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(functi
             </g>
           )
         })}
-        {geo.paths.map((p, si) => {
-          const value = active != null ? series[si].data[active] : undefined
-          const point = active != null && value != null ? { x: geo.x(active), y: geo.y(value) } : p.dot
-          return point && <circle key={p.id} className={c.marker} cx={point.x} cy={point.y} r={MARKER_RADIUS} fill={p.color} />
-        })}
+        {geo.paths.map((p) =>
+          lineChartMarkers(p, active).map(({ x, y }) => (
+            <circle key={`${p.id} ${x}`} className={c.marker} cx={x} cy={y} r={MARKER_RADIUS} fill={p.color} />
+          )),
+        )}
         {geo.columns.map((col) => (
           <rect
             key={col.index}
@@ -211,7 +246,7 @@ export const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(functi
               <div key={s.id} className={c.tooltipRow}>
                 <i className={c.legendSwatch} style={{ background: geo.paths[si].color }} aria-hidden="true" />
                 <span className={c.tooltipName}>{s.name}</span>
-                <span className={c.tooltipValue}>{s.data[active] != null ? formatValue(s.data[active]) : '—'}</span>
+                <span className={c.tooltipValue}>{lineChartValueText(s, active, formatValue, noValueLabel)}</span>
               </div>
             ))}
           </div>

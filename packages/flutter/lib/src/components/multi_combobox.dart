@@ -3,15 +3,19 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/anchored_panel.dart';
 import '../internal/field_frame.dart';
+import '../internal/field_status.dart';
 import '../internal/field_text.dart';
 import '../internal/focus_ring.dart';
+import '../internal/grouped_wrap.dart';
 import '../internal/menu_look.dart';
 import '../internal/multi_combobox_logic.dart';
 import '../internal/picker_surface.dart';
 import '../internal/pressable.dart';
 import '../internal/select_field.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'dropdown_menu.dart';
@@ -129,6 +133,9 @@ class RefractionMultiComboboxStyle
   @override
   final Color? hoverBorderColor;
 
+  /// The outline and ring of an invalid field.
+  final Color? invalidColor;
+
   /// The ring while the field has the focus.
   @override
   final Color? focusRingColor;
@@ -170,6 +177,13 @@ class RefractionMultiComboboxStyle
   @override
   final RefractionMenuStyle? menu;
 
+  /// The lines about the list: that nothing matches, that choices are on their
+  /// way, and that no more can be chosen.
+  final Color? emptyColor;
+
+  /// How much shows of a field that is disabled, from 0 to 1.
+  final double? disabledOpacity;
+
   /// Creates a style. Everything is optional.
   const RefractionMultiComboboxStyle({
     this.background,
@@ -178,6 +192,7 @@ class RefractionMultiComboboxStyle
     this.iconColor,
     this.borderColor,
     this.hoverBorderColor,
+    this.invalidColor,
     this.focusRingColor,
     this.borderWidth,
     this.borderRadius,
@@ -189,6 +204,8 @@ class RefractionMultiComboboxStyle
     this.chipForeground,
     this.chipBorderRadius,
     this.menu,
+    this.emptyColor,
+    this.disabledOpacity,
   });
 
   @override
@@ -202,6 +219,7 @@ class RefractionMultiComboboxStyle
       borderColor: borderColor ?? other.borderColor,
       hoverBorderColor:
           hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
+      invalidColor: invalidColor ?? other.invalidColor,
       focusRingColor: focusRingColor ?? other.focusRingColor,
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
@@ -213,6 +231,8 @@ class RefractionMultiComboboxStyle
       chipForeground: chipForeground ?? other.chipForeground,
       chipBorderRadius: chipBorderRadius ?? other.chipBorderRadius,
       menu: menu?.merge(other.menu) ?? other.menu,
+      emptyColor: emptyColor ?? other.emptyColor,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
     );
   }
 }
@@ -235,7 +255,8 @@ class RefractionMultiComboboxStyle
 /// )
 /// ```
 ///
-/// Give [value] to hold the selection yourself. For a search on a server,
+/// Give [value] to hold the selection yourself, or [initialValue] for what is
+/// chosen at first. For a search on a server,
 /// follow [onQueryChanged], pass the results as [options] with [loading], and
 /// set [filtersOptions] to false.
 ///
@@ -250,6 +271,10 @@ class RefractionMultiCombobox extends StatefulWidget {
   final List<RefractionMultiComboboxOption>? value;
 
   /// The chosen ones at the start, when [value] is not given.
+  final List<RefractionMultiComboboxOption>? initialValue;
+
+  /// The old name of [initialValue].
+  @Deprecated('Use initialValue')
   final List<RefractionMultiComboboxOption> defaultValue;
 
   /// Called with the chosen ones after each change.
@@ -288,6 +313,11 @@ class RefractionMultiCombobox extends StatefulWidget {
   /// Turns the whole field off.
   final bool enabled;
 
+  /// Whether the choice is wrong, or missing: the outline and the ring say so,
+  /// and so does a screen reader. It is also while the [RefractionField] around it
+  /// has an error.
+  final bool invalid;
+
   /// The focus of the text field.
   final FocusNode? focusNode;
 
@@ -302,7 +332,8 @@ class RefractionMultiCombobox extends StatefulWidget {
     super.key,
     required this.options,
     this.value,
-    this.defaultValue = const [],
+    this.initialValue,
+    @Deprecated('Use initialValue') this.defaultValue = const [],
     this.onChanged,
     this.query,
     this.onQueryChanged,
@@ -314,6 +345,7 @@ class RefractionMultiCombobox extends StatefulWidget {
     this.placeholder,
     this.semanticLabel,
     this.enabled = true,
+    this.invalid = false,
     this.focusNode,
     this.messages = const RefractionMultiComboboxMessages(),
     this.style,
@@ -334,19 +366,25 @@ class _Item {
 }
 
 class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
-  static const _maxPanelHeight = 288.0;
+  static const _maxPanelHeight = 384.0;
+
+  /// The least width of the panel, beside a narrow field.
+  static const _minPanelWidth = 160.0;
 
   /// The least height of a chip.
   static const _chipHeight = 24.0;
 
-  /// The room beside and between the chips.
+  /// The room beside and between the chips, and between their lines.
   static const _chipGap = 6.0;
 
   final _panel = OverlayPortalController();
   final _scroll = ScrollController();
   late final _text = TextEditingController(text: widget.query);
   FocusNode? _ownFocus;
-  late List<RefractionMultiComboboxOption> _ownValue = widget.defaultValue;
+  late List<RefractionMultiComboboxOption> _ownValue =
+      widget.initialValue ??
+      // ignore: deprecated_member_use_from_same_package
+      widget.defaultValue;
 
   /// The row last moved to, kept while the choices change under it.
   RefractionMultiComboboxOption? _active;
@@ -545,7 +583,8 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
         (keyboard.isShiftPressed ||
             keyboard.isControlPressed ||
             keyboard.isMetaPressed ||
-            keyboard.isAltPressed)) {
+            // Alt and an arrow open a list everywhere.
+            _open && keyboard.isAltPressed)) {
       return KeyEventResult.ignored;
     }
     final items = _items();
@@ -569,7 +608,8 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
         active >= 0 &&
         (key == LogicalKeyboardKey.enter ||
             key == LogicalKeyboardKey.numpadEnter)) {
-      _choose(items[active]);
+      // Not again and again while the key is held.
+      if (event is KeyDownEvent) _choose(items[active]);
     } else if (key == LogicalKeyboardKey.escape &&
         (_open || _text.text.isNotEmpty)) {
       _open ? _close() : _setQuery('');
@@ -606,9 +646,7 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
           bottom: inset,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color:
-                  style?.chipBackground ??
-                  (widget.enabled ? colors.muted : colors.background),
+              color: style?.chipBackground ?? colors.muted,
               borderRadius: radius,
             ),
           ),
@@ -677,7 +715,7 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
     final textStyle = fieldText(
       data.resolvedTypography.body.merge(style?.textStyle),
     ).copyWith(color: style?.foreground ?? colors.foreground);
-    final outline = style?.borderWidth ?? data.borderWidth;
+    final outline = style?.borderWidth ?? data.lineWidth;
     final height = style?.height ?? data.controlHeightMd;
     final chip = math.max(
       _chipHeight,
@@ -686,17 +724,20 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
           2,
     );
     final touch = MenuLook.of(context).touch && _value.isNotEmpty;
-    // One line of chips leaves the field as high as an input. For a finger the
-    // lines are higher.
-    final line = math.max(
-      touch ? data.controlHeightLg : height - outline * 2,
-      chip + data.spacingXs,
-    );
+    // For a finger the lines are higher.
+    final line = math.max(touch ? data.controlHeightLg : 0.0, chip + _chipGap);
+    // Above the first line and below the last the room is that between them, as
+    // far as one line of chips leaves the field as high as an input.
+    final around = ((height - outline * 2 - line) / 2).clamp(0.0, _chipGap / 2);
     return ListenableBuilder(
       listenable: _focus,
       builder: (context, child) => FieldFrame(
         focused: _focus.hasFocus,
         disabled: !widget.enabled,
+        disabledOpacity: style?.disabledOpacity,
+        stateColor: widget.invalid || FieldStatus.invalidOf(context)
+            ? style?.invalidColor ?? colors.destructiveText
+            : null,
         onTap: () {
           _focus.requestFocus();
           _show();
@@ -711,46 +752,43 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
         // With the room inside a chip, all text starts where an input's does.
         padding:
             style?.padding ??
-            EdgeInsets.symmetric(horizontal: data.spacingMd - _chipGap),
-        shadow: style?.shadow,
+            EdgeInsets.symmetric(
+              horizontal: data.spacingMd - _chipGap,
+              vertical: around,
+            ),
+        shadow: style?.shadow ?? fieldShadow(data),
         child: child!,
       ),
-      child: Wrap(
+      child: GroupedWrap(
+        label: widget.messages.selectedListLabel,
         spacing: _chipGap,
+        // In the middle of a field that is higher than its lines.
+        runAlignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (_value.isNotEmpty)
-            Semantics(
-              container: true,
-              explicitChildNodes: true,
-              label: widget.messages.selectedListLabel,
-              child: Wrap(
-                spacing: _chipGap,
-                children: [
-                  for (final option in _value)
-                    _chip(
-                      option,
-                      style,
-                      textStyle: textStyle,
-                      height: chip,
-                      line: line,
-                    ),
-                ],
-              ),
+        grouped: [
+          for (final option in _value)
+            _chip(
+              option,
+              style,
+              textStyle: textStyle,
+              height: chip,
+              line: line,
             ),
-          ConstrainedBox(
-            constraints: BoxConstraints(minWidth: 96, minHeight: line),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: _chipGap),
-                child: IntrinsicWidth(child: _input(style, textStyle)),
-              ),
+        ],
+        // As wide as its text, so that it stays beside the chips while there is
+        // room.
+        last: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: 32, minHeight: line),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _chipGap),
+              child: IntrinsicWidth(child: _input(style, textStyle)),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -759,6 +797,7 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
     final colors = context.refractionTheme.colors;
     return RefractionFieldControl(
       label: widget.semanticLabel,
+      invalid: widget.invalid,
       child: Semantics(
         expanded: _open,
         child: TextField(
@@ -792,41 +831,8 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
     );
   }
 
-  /// A line about the list, such as that no more can be chosen.
-  Widget _status(BuildContext context, String text, {Widget? leading}) {
-    final look = MenuLook.of(context);
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: look.theme.spacingLg,
-        vertical: look.theme.spacingMd,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: look.itemGap,
-        children: [
-          ?leading,
-          Flexible(
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              style: look.itemTextStyle.copyWith(
-                color: look.theme.colors.mutedForeground,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _row(BuildContext context, _Item item, bool active) {
+  Widget _row(_Item item, bool active) {
     final option = item.option;
-    final leading = option == null ? const Icon(Icons.add) : option.leading;
-    final label = ChoiceLabel(
-      option?.label ?? widget.messages.create(_text.text.trim()),
-      chosen: item.selected,
-      oneLine: true,
-    );
     return ChoiceRow(
       chosen: item.selected,
       active: active,
@@ -835,21 +841,19 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
       onPointed: () {
         if (!active) setState(() => _setActive(item));
       },
-      child: leading == null
-          ? label
-          : Row(
-              spacing: MenuLook.of(context).itemGap,
-              children: [
-                ExcludeSemantics(child: leading),
-                Expanded(child: label),
-              ],
-            ),
+      child: ChoiceLabel(
+        option?.label ?? widget.messages.create(_text.text.trim()),
+        chosen: item.selected,
+        oneLine: true,
+        leading: option == null ? const Icon(Icons.add) : option.leading,
+      ),
     );
   }
 
-  Widget _buildPanel(BuildContext context) {
+  Widget _buildPanel(BuildContext context, Color? emptyColor) {
     final look = MenuLook.of(context);
     final items = _items();
+    final rows = items.isNotEmpty;
     final active = _activeIndex(items);
     final messages = widget.messages;
     // Rows are one height, so that the active one can be scrolled to.
@@ -860,12 +864,14 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_full) ...[
-            _status(context, messages.maxReached(widget.max!)),
-            if (items.isNotEmpty)
-              Divider(height: 1, thickness: 1, color: look.separatorColor),
-          ],
-          if (items.isNotEmpty)
+          if (_full)
+            MenuEmpty(
+              messages.maxReached(widget.max!),
+              color: emptyColor,
+              top: rows ? 10 : null,
+              bottom: rows ? 4 : null,
+            ),
+          if (rows)
             Flexible(
               child: ListView.builder(
                 controller: _scroll,
@@ -874,25 +880,27 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
                 itemExtent: _rowExtent,
                 itemCount: items.length,
                 itemBuilder: (context, index) =>
-                    _row(context, items[index], index == active),
+                    _row(items[index], index == active),
               ),
             ),
           if (widget.loading)
-            _status(
-              context,
+            MenuEmpty(
               messages.loading,
+              color: emptyColor,
+              top: rows ? 4 : null,
+              bottom: rows ? 10 : null,
               leading: SizedBox.square(
                 dimension: look.iconSize,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: look.iconColor,
+                  color: emptyColor ?? look.iconColor,
                   // Holds still when motion is turned off.
                   value: MediaQuery.disableAnimationsOf(context) ? 0.75 : null,
                 ),
               ),
             )
-          else if (items.isEmpty)
-            MenuEmpty(messages.empty),
+          else if (!rows)
+            MenuEmpty(messages.empty, color: emptyColor),
         ],
       ),
     );
@@ -916,12 +924,16 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
           child: AnchoredPanel(
             controller: _panel,
             maxHeight: _maxPanelHeight,
+            minWidth: _minPanelWidth,
             panelBuilder: (_) => TextFieldTapRegion(
               child: TapRegion(
                 groupId: this,
                 child: MenuStyleScope(
                   style: style?.menu,
-                  child: Builder(builder: _buildPanel),
+                  child: Builder(
+                    builder: (context) =>
+                        _buildPanel(context, style?.emptyColor),
+                  ),
                 ),
               ),
             ),

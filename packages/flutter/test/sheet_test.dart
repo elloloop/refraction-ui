@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -586,6 +587,157 @@ void main() {
       drawn.borderRadius,
       const BorderRadius.vertical(top: Radius.circular(5)),
     );
+  });
+
+  Future<void> open(
+    WidgetTester tester, {
+    required RefractionSheetSide side,
+    required Widget content,
+    bool showDragHandle = false,
+    bool? closeOnEscape,
+    RefractionSheetStyle? style,
+    Size size = const Size(800, 600),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        builder: (context, app) =>
+            RefractionTheme(data: RefractionThemeData.light(), child: app!),
+        home: Scaffold(
+          body: Opened(
+            (context) => RefractionSheet.show<void>(
+              context: context,
+              side: side,
+              showDragHandle: showDragHandle,
+              closeOnEscape: closeOnEscape,
+              style: style,
+              title: const Text('Title'),
+              content: content,
+              actions: [
+                RefractionButton(onPressed: () {}, child: const Text('Cancel')),
+                RefractionButton(onPressed: () {}, child: const Text('Save')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  final sheet = find.byType(Container).first;
+  final bar = find.byWidgetPredicate(
+    (widget) => widget is Container && widget.constraints?.maxWidth == 32,
+  );
+
+  testWidgets('from the top or the bottom it is as high as what is in it', (
+    tester,
+  ) async {
+    for (final side in [RefractionSheetSide.top, RefractionSheetSide.bottom]) {
+      double space(Finder above, Finder below) =>
+          tester.getTopLeft(below).dy - tester.getBottomLeft(above).dy;
+      const content = SizedBox(key: Key('content'), height: 100);
+      await open(tester, side: side, content: content);
+      expect(space(find.text('Title'), find.byKey(const Key('content'))), 20);
+      expect(
+        space(
+          find.byKey(const Key('content')),
+          find.widgetWithText(RefractionButton, 'Save'),
+        ),
+        20,
+      );
+      expect(tester.getSize(sheet).height, inInclusiveRange(200, 260));
+
+      // The page stays in view, and so do the buttons.
+      await open(tester, side: side, content: const SizedBox(height: 2000));
+      expect(tester.getSize(sheet).height, 600 - 64);
+      expect(find.text('Save').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('its handle is on the free edge', (tester) async {
+    for (final side in RefractionSheetSide.values) {
+      await open(
+        tester,
+        side: side,
+        content: const Text('Content'),
+        showDragHandle: true,
+      );
+      final (panel, handle) = (tester.getRect(sheet), tester.getRect(bar));
+      if (side == RefractionSheetSide.top) {
+        expect(panel.bottom - handle.bottom, inInclusiveRange(12, 13));
+        expect(
+          handle.top -
+              tester
+                  .getBottomLeft(find.widgetWithText(RefractionButton, 'Save'))
+                  .dy,
+          16,
+        );
+      } else {
+        expect(handle.top - panel.top, inInclusiveRange(12, 13));
+        expect(tester.getTopLeft(find.text('Title')).dy - handle.bottom, 16);
+      }
+    }
+  });
+
+  testWidgets('Escape closes it, unless it is told not to', (tester) async {
+    for (final closes in [null, false]) {
+      await open(
+        tester,
+        side: RefractionSheetSide.right,
+        content: const Text('Content'),
+        closeOnEscape: closes,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Title'),
+        closes == null ? findsNothing : findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('its style sets corners of the side and the room in it', (
+    tester,
+  ) async {
+    const style = RefractionSheetStyle(
+      radius: 9,
+      radiusSide: 3,
+      gap: 40,
+      footerGap: 30,
+    );
+    for (final (side, corner) in [
+      (RefractionSheetSide.right, 3.0),
+      (RefractionSheetSide.bottom, 9.0),
+    ]) {
+      await open(
+        tester,
+        side: side,
+        content: const Text('Content'),
+        style: style,
+      );
+      final box = tester.widget<Container>(sheet).decoration! as BoxDecoration;
+      expect(
+        (box.borderRadius! as BorderRadius).topLeft,
+        Radius.circular(corner),
+      );
+      expect(
+        tester.getTopLeft(find.text('Content')).dy -
+            tester.getBottomLeft(find.text('Title')).dy,
+        40,
+      );
+      expect(
+        tester.getTopLeft(find.widgetWithText(RefractionButton, 'Save')).dx -
+            tester
+                .getTopRight(find.widgetWithText(RefractionButton, 'Cancel'))
+                .dx,
+        30,
+      );
+    }
   });
 
   testWidgets('on a narrow screen a strip of the page stays in view', (

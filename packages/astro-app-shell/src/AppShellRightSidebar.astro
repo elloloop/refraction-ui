@@ -1,0 +1,24 @@
+---
+/**
+ * AppShellRightSidebar — the second sidebar, for example with details of what
+ * the page shows. It stands across from AppShellSidebar, and on a phone it is a
+ * drawer. A button with `data-rfr-shell-toggle="right"` opens it there.
+ */
+import { appShellRightSidebarStyles, appShellSidebarVariants } from '@refraction-ui/app-shell'
+import { cn, generateId } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The side it stands on: across from the `sidebarPosition` given to the shell (default 'right') */
+  position?: 'left' | 'right'
+}
+
+const { position = 'right', class: className, ...props } = Astro.props
+---
+
+<aside
+  class={cn(appShellSidebarVariants({ position }), appShellRightSidebarStyles, className)}
+  data-rfr-shell-right-sidebar
+  {...{ id: generateId('rfr-shell-right-sidebar'), 'aria-label': 'Secondary', ...props }}
+>
+  <slot />
+</aside>

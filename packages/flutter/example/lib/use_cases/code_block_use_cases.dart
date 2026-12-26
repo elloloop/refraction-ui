@@ -38,3 +38,19 @@ Widget noCopyCodeBlock(BuildContext context) {
     ),
   );
 }
+
+@widgetbook.UseCase(name: 'With a File Name', type: RefractionCodeBlock)
+Widget fileCodeBlock(BuildContext context) {
+  return const Padding(
+    padding: EdgeInsets.all(16.0),
+    child: RefractionCodeBlock(
+      language: 'sql',
+      header: Text('orders.sql'),
+      code: '''-- Orders of this year
+SELECT city, count(*)
+FROM orders
+WHERE placed_at > '2026-01-01'
+LIMIT 10''',
+    ),
+  );
+}

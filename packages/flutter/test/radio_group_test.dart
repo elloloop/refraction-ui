@@ -167,9 +167,8 @@ void main() {
         themed(
           Builder(
             builder: (context) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: TextScaler.linear(scale)),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
               child: group(),
             ),
           ),
@@ -267,5 +266,138 @@ void main() {
 
     await tester.tapAt(Offset(first.left + 4, first.top - 40));
     expect(chosen, hasLength(4));
+  });
+
+  testWidgets('keeps the choice by itself with an initial value', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final chosen = <String?>[];
+    Widget own({ValueChanged<String?>? onChanged, bool disabled = false}) =>
+        themed(
+          RefractionRadioGroup<String>(
+            initialValue: 'day',
+            items: plans,
+            onChanged: onChanged,
+            disabled: disabled,
+          ),
+        );
+    Matcher checked(bool value) => isSemantics(isChecked: value);
+
+    // Nobody has to listen.
+    await tester.pumpWidget(own());
+    expect(tester.getSemantics(find.text('Daily')), checked(true));
+    await tester.tap(find.text('Monthly'));
+    await tester.pump();
+    expect(tester.getSemantics(find.text('Monthly')), checked(true));
+    expect(tester.getSemantics(find.text('Daily')), checked(false));
+
+    await tester.pumpWidget(own(onChanged: chosen.add));
+    await tester.tap(find.text('Daily'));
+    await tester.pump();
+    expect(chosen, ['day']);
+
+    await tester.pumpWidget(own(onChanged: chosen.add, disabled: true));
+    await tester.tap(find.text('Monthly'));
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(chosen, ['day']);
+    expect(
+      tester.getSemantics(find.text('Monthly')),
+      isSemantics(hasEnabledState: true, isEnabled: false, isChecked: false),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('has the name, the hint and the error of its field', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final colors = RefractionThemeData.minimalLight().colors;
+    Widget asked({String? error}) => themed(
+      RefractionField(label: 'Repeat', error: error, child: group()),
+      width: 300,
+    );
+    SemanticsNode node() =>
+        tester.getSemantics(find.byType(RefractionFieldControl));
+
+    await tester.pumpWidget(asked());
+    expect(node().label, 'Repeat');
+    expect(node().role, SemanticsRole.radioGroup);
+    expect(
+      node().getSemanticsData().validationResult,
+      SemanticsValidationResult.none,
+    );
+    // An option keeps its own name.
+    expect(tester.getSemantics(find.text('Daily')).label, 'Daily');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(asked(error: 'Choose one.'));
+    expect(
+      node().getSemanticsData().validationResult,
+      SemanticsValidationResult.invalid,
+    );
+    for (final circle in drawnBoxes(tester)) {
+      expect(outline(circle).color, colors.destructiveText);
+    }
+    handle.dispose();
+  });
+
+  testWidgets('says its own name and that its choice is wrong', (tester) async {
+    final handle = tester.ensureSemantics();
+    const own = Color(0xFF123456);
+    await tester.pumpWidget(
+      themed(
+        const RefractionRadioGroup<String>(
+          items: plans,
+          semanticLabel: 'Repeat',
+          invalid: true,
+          style: RefractionRadioGroupStyle(
+            radio: RefractionRadioStyle(invalidColor: own),
+          ),
+        ),
+      ),
+    );
+    final node = tester.getSemantics(find.byType(RefractionFieldControl));
+    expect(node.label, 'Repeat');
+    expect(
+      node.getSemanticsData().validationResult,
+      SemanticsValidationResult.invalid,
+    );
+    expect(outline(drawnBoxes(tester).first).color, own);
+    handle.dispose();
+  });
+
+  testWidgets('stands side by side, and goes on in the next line', (
+    tester,
+  ) async {
+    Widget row({double? width, RefractionRadioGroupStyle? style}) => themed(
+      RefractionRadioGroup<String>(
+        orientation: Axis.horizontal,
+        items: const [
+          RefractionRadioItem(value: 'low', label: 'Low'),
+          RefractionRadioItem(value: 'high', label: 'High'),
+        ],
+        onChanged: (_) {},
+        style: style,
+      ),
+      width: width,
+    );
+    Rect circle(int index) =>
+        tester.getRect(find.byType(AnimatedContainer).at(index));
+    double room() => circle(1).left - tester.getRect(find.text('Low')).right;
+
+    await tester.pumpWidget(row());
+    expect(circle(1).top, circle(0).top);
+    expect(room(), closeTo(20, 0.01));
+
+    await tester.pumpWidget(
+      row(style: const RefractionRadioGroupStyle(horizontalItemGap: 32)),
+    );
+    expect(room(), closeTo(32, 0.01));
+
+    await tester.pumpWidget(row(width: 90));
+    expect(circle(1).left, circle(0).left);
+    expect(circle(1).top, greaterThan(circle(0).bottom));
   });
 }

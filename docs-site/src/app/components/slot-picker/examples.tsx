@@ -23,7 +23,7 @@ const SLOTS_BY_DAY: Record<string, string[]> = {
 const longDay = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
 
 interface SlotPickerExamplesProps {
-  section: 'basic' | 'timezone' | 'disabled-slots'
+  section: 'basic' | 'timezone' | 'day' | 'disabled-slots'
 }
 
 export function SlotPickerExamples({ section }: SlotPickerExamplesProps) {
@@ -33,6 +33,10 @@ export function SlotPickerExamples({ section }: SlotPickerExamplesProps) {
 
   if (section === 'timezone') {
     return <TimezoneExample />
+  }
+
+  if (section === 'day') {
+    return <DayExample />
   }
 
   if (section === 'disabled-slots') {
@@ -78,6 +82,21 @@ function TimezoneExample() {
         defaultValue={{ dayId: '2026-06-18', slot: '3:00 PM' }}
         timezoneLabel="Eastern Time"
         aria-label="Choose a time for a call"
+      />
+    </div>
+  )
+}
+
+function DayExample() {
+  return (
+    <div className={box}>
+      <SlotPicker
+        className="mx-auto max-w-md"
+        days={DAYS}
+        slotsByDay={SLOTS_BY_DAY}
+        defaultSelectedDayId="2026-06-15"
+        labels={{ day: 'Tag wählen', time: 'Uhrzeit wählen', empty: 'Keine Zeiten an diesem Tag.' }}
+        lang="de"
       />
     </div>
   )

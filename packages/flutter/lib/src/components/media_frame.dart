@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+
 import '../internal/code_text.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -47,6 +49,9 @@ class RefractionMediaFrameStyle
   /// The room between the caption and the edge of the frame.
   final double? labelInset;
 
+  /// Corrections for single tones.
+  final Map<RefractionMediaFrameTone, RefractionMediaFrameStyle> tones;
+
   /// Creates a style. Everything is optional.
   const RefractionMediaFrameStyle({
     this.background,
@@ -58,6 +63,7 @@ class RefractionMediaFrameStyle
     this.labelRadius,
     this.labelPadding,
     this.labelInset,
+    this.tones = const {},
   });
 
   @override
@@ -73,8 +79,13 @@ class RefractionMediaFrameStyle
       labelRadius: labelRadius ?? other.labelRadius,
       labelPadding: labelPadding ?? other.labelPadding,
       labelInset: labelInset ?? other.labelInset,
+      tones: tones.isEmpty ? other.tones : tones,
     );
   }
+
+  /// This style with what it says for [tone] on top.
+  RefractionMediaFrameStyle of(RefractionMediaFrameTone tone) =>
+      tones[tone]?.merge(this) ?? this;
 }
 
 /// A box of a fixed shape for an image, a video or a live preview, with an
@@ -126,16 +137,16 @@ class RefractionMediaFrame extends StatelessWidget {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final type = theme.resolvedTypography;
-    final look = RefractionComponentStyle.resolve<RefractionMediaFrameStyle>(
-      context,
-      style,
-    );
+    final themed = theme.componentStyle<RefractionMediaFrameStyle>()?.of(tone);
+    final look = style?.of(tone).merge(themed) ?? themed;
     final tertiary = tone == RefractionMediaFrameTone.tertiary;
-    final radius = look?.radius ?? theme.radiusMd;
-    final edge = look?.borderWidth ?? theme.borderWidth;
+    final radius = look?.radius ?? theme.radiusSm;
+    final edge = look?.borderWidth ?? theme.lineWidth;
     final labelStyle = codeText(theme, type.kicker)
         .copyWith(
           fontWeight: FontWeight.w500,
+          height: 1.25,
+          fontFeatures: const [FontFeature.tabularFigures()],
           color: tertiary ? colors.tertiaryForeground : colors.foreground,
         )
         .merge(look?.labelStyle);
@@ -170,7 +181,7 @@ class RefractionMediaFrame extends StatelessWidget {
                           look?.labelPadding ??
                           const EdgeInsets.symmetric(
                             horizontal: 6,
-                            vertical: 1,
+                            vertical: 2,
                           ),
                       decoration: BoxDecoration(
                         color:
@@ -178,7 +189,7 @@ class RefractionMediaFrame extends StatelessWidget {
                             (tertiary ? colors.tertiary : colors.background)
                                 .withValues(alpha: 0.85),
                         borderRadius: BorderRadius.circular(
-                          look?.labelRadius ?? theme.radiusSm / 2,
+                          look?.labelRadius ?? math.max(0, theme.radiusSm - 2),
                         ),
                       ),
                       child: DefaultTextStyle(

@@ -164,11 +164,75 @@ describe('createFileTree (keyboard)', () => {
     expect(api.getState().selectedId).toBe('README.md')
   })
 
+  it('does with Enter and Space on a folder what a press does', () => {
+    const api = createFileTree({ nodes: NODES })
+    api.focus('src')
+    api.handleKey('Enter')
+    expect(api.getState()).toMatchObject({ selectedId: 'src', expandedIds: ['src'] })
+    api.handleKey(' ')
+    expect(api.getState()).toMatchObject({ selectedId: 'src', expandedIds: [] })
+  })
+
+  it('opens with the left arrow key and closes with the right one from right to left', () => {
+    const api = createFileTree({ nodes: NODES })
+    api.focus('src')
+    api.handleKey('ArrowLeft', { rtl: true })
+    expect(api.isExpanded('src')).toBe(true)
+    api.handleKey('ArrowLeft', { rtl: true })
+    expect(api.getState().focusedId).toBe('src/index.ts')
+    api.handleKey('ArrowRight', { rtl: true })
+    expect(api.getState().focusedId).toBe('src')
+    api.handleKey('ArrowRight', { rtl: true })
+    expect(api.isExpanded('src')).toBe(false)
+    api.handleKey('ArrowDown', { rtl: true })
+    expect(api.getState().focusedId).toBe('package.json')
+  })
+
+  it('leaves a disabled folder as it is', () => {
+    const api = createFileTree({
+      nodes: [{ id: 'gen', label: 'generated', disabled: true, children: [{ id: 'a', label: 'a.ts' }] }],
+      defaultExpandedIds: ['gen'],
+    })
+    api.focus('gen')
+    for (const key of ['ArrowLeft', 'Enter', ' ']) api.handleKey(key)
+    expect(api.getState()).toMatchObject({ selectedId: null, expandedIds: ['gen'] })
+  })
+
+  it('Tab stops at the row left last, else at the selected one, else at the first', () => {
+    const api = createFileTree({ nodes: NODES })
+    expect(createFileTree().getTabStopId()).toBeUndefined()
+    expect(api.getTabStopId()).toBe('src')
+    api.select('README.md')
+    expect(api.getTabStopId()).toBe('README.md')
+    api.focus('package.json')
+    expect(api.getTabStopId()).toBe('package.json')
+    api.setNodes([NODES[0]!])
+    expect(api.getTabStopId()).toBe('src')
+  })
+
   it('ignores unhandled keys', () => {
     const api = createFileTree({ nodes: NODES })
     api.focus('src')
     api.handleKey('Tab')
     expect(api.getState().focusedId).toBe('src')
+  })
+})
+
+describe('createFileTree (an empty folder)', () => {
+  it('opens and closes, so that its content can be fetched, and has no child to go to', () => {
+    const onExpandedChange = vi.fn()
+    const api = createFileTree({
+      nodes: [{ id: 'empty', label: 'empty', children: [] }, { id: 'next', label: 'next.ts' }],
+      onExpandedChange,
+    })
+    expect(api.getItemAria(api.getVisibleItems()[0]!)['aria-expanded']).toBe(false)
+    api.focus('empty')
+    api.handleKey('ArrowRight')
+    expect(onExpandedChange).toHaveBeenLastCalledWith(['empty'])
+    api.handleKey('ArrowRight')
+    expect(api.getState().focusedId).toBe('empty')
+    api.handleKey('ArrowLeft')
+    expect(onExpandedChange).toHaveBeenLastCalledWith([])
   })
 })
 
@@ -223,6 +287,12 @@ describe('styles', () => {
   it('indents a row by the padding and one step for each level above it', () => {
     expect(fileTreeIndent(1)).toBe('calc(var(--rfr-file-tree-padding-x, 0.5rem) + 0 * var(--rfr-file-tree-indent, 1rem))')
     expect(fileTreeIndent(3)).toContain('2 * var(--rfr-file-tree-indent, 1rem)')
+  })
+
+  it('makes a row large enough for a finger', () => {
+    expect(fileTreeItemVariants()).toContain(
+      '[@media(pointer:coarse)]:min-h-[max(2.75rem,var(--rfr-file-tree-height,1.75rem))]',
+    )
   })
 
   it('gives the selected row its own colours and no hover fill', () => {

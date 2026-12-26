@@ -15,7 +15,7 @@ describe('TimePicker (SSR)', () => {
   })
 
   it('renders a closed combobox input wired to a hidden listbox', () => {
-    const html = render({ hourCycle: 24 })
+    const html = render({ use24HourClock: true })
     expect(html).toContain('role="combobox"')
     expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('aria-autocomplete="list"')
@@ -30,21 +30,24 @@ describe('TimePicker (SSR)', () => {
   })
 
   it('renders one option per step (96 for the default 15 minutes)', () => {
-    const html = render({ hourCycle: 24 })
+    const html = render({ use24HourClock: true })
     expect((html.match(/role="option"/g) ?? []).length).toBe(96)
   })
 
   it('honours step, min and max', () => {
-    const html = render({ hourCycle: 24, step: 30, min: t(9), max: t(11) })
+    const html = render({ use24HourClock: true, step: 30, min: t(9), max: t(11) })
     expect((html.match(/role="option"/g) ?? []).length).toBe(5)
     expect(html).toContain('>09:00<')
     expect(html).toContain('>11:00<')
   })
 
   it('formats the value on the chosen hour cycle', () => {
-    expect(render({ value: t(21, 30), hourCycle: 24 })).toContain('value="21:30"')
+    expect(render({ value: t(21, 30), use24HourClock: true })).toContain('value="21:30"')
+    expect(render({ value: t(21, 30), use24HourClock: false })).toContain('value="9:30 PM"')
+    expect(render({ defaultValue: t(9), use24HourClock: false })).toContain('value="9:00 AM"')
+    // The old name still works, and the new one goes before it.
     expect(render({ value: t(21, 30), hourCycle: 12 })).toContain('value="9:30 PM"')
-    expect(render({ defaultValue: t(9), hourCycle: 12 })).toContain('value="9:00 AM"')
+    expect(render({ value: t(21, 30), hourCycle: 12, use24HourClock: true })).toContain('value="21:30"')
   })
 
   it('takes the hour cycle from the locale when not forced', () => {
@@ -69,7 +72,7 @@ describe('TimePicker (SSR)', () => {
   })
 
   it('uses custom day-period labels', () => {
-    const html = render({ value: t(21), hourCycle: 12, meridiemLabels: { am: 'a. m.', pm: 'p. m.' } })
+    const html = render({ value: t(21), use24HourClock: false, meridiemLabels: { am: 'a. m.', pm: 'p. m.' } })
     expect(html).toContain('value="9:00 p. m."')
   })
 
@@ -78,13 +81,13 @@ describe('TimePicker (SSR)', () => {
   })
 
   it('marks the committed option selected with a check, not colour alone', () => {
-    const html = render({ value: t(10), hourCycle: 24, step: 60, min: t(9), max: t(11) })
+    const html = render({ value: t(10), use24HourClock: true, step: 60, min: t(9), max: t(11) })
     expect((html.match(/aria-selected="true"/g) ?? []).length).toBe(1)
     expect(html).toMatch(/aria-selected="true" data-state="checked"[^>]*font-medium[^>]*><span>10:00<\/span><span[^>]*aria-hidden="true"[^>]*><svg/)
   })
 
   it('shows durations after a start time as one contiguous label', () => {
-    const html = render({ hourCycle: 24, start: t(10), step: 30, max: t(11, 30) })
+    const html = render({ use24HourClock: true, start: t(10), step: 30, max: t(11, 30) })
     expect(html).toContain('>10:30<')
     expect(html).toContain('(30 min)')
     expect(html).toContain('(1 h 30 min)')
@@ -100,7 +103,7 @@ describe('TimePicker (SSR)', () => {
   })
 
   it('submits a 24-hour HH:mm value through a hidden input when named', () => {
-    const html = render({ name: 'start', value: t(21, 30), hourCycle: 12 })
+    const html = render({ name: 'start', value: t(21, 30), use24HourClock: false })
     expect(html).toContain('type="hidden" name="start" value="21:30"')
     expect(render({ value: t(9) })).not.toContain('type="hidden"')
   })

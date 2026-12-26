@@ -2,6 +2,11 @@
 import {
   createButton,
   buttonVariants,
+  buttonLoadingClass,
+  buttonSpinnerClass,
+  buttonSpinnerIconClass,
+  buttonStackVariants,
+  buttonStackPartVariants,
   getButtonType,
   type ButtonVariant,
   type ButtonSize,
@@ -11,8 +16,16 @@ import { cn } from '@refraction-ui/shared'
 interface Props extends astroHTML.JSX.HTMLAttributes {
   variant?: ButtonVariant
   size?: ButtonSize
-  /** Shows a spinner. The button keeps the focus meanwhile; a press does nothing and sends no form. */
+  /**
+   * Shows a spinner in the place of the content. The button keeps its width, its
+   * name and the focus meanwhile; a press does nothing and sends no form.
+   */
   loading?: boolean
+  /**
+   * Words beside the spinner while the button loads, such as `Saving…`. They are
+   * its name meanwhile. A square button shows the spinner alone.
+   */
+  loadingLabel?: string
   disabled?: boolean
   /**
    * Extend the hit area to at least 44×44 CSS px without changing the
@@ -22,9 +35,20 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   touchTarget?: boolean
 }
 
-const { variant, size, loading, disabled, touchTarget = false, class: className, ...props } = Astro.props
-const api = createButton({ variant, size, disabled, loading, type: props.type as string, touchTarget })
-const classes = cn(buttonVariants({ variant, size, touchTarget: touchTarget ? 'true' : 'false' }), className, 'relative')
+const { variant, size, loading = false, loadingLabel, disabled, touchTarget = false, class: className, ...props } = Astro.props
+const api = createButton({ variant, size, disabled, loading, loadingLabel, type: props.type as string, touchTarget })
+const words = api.loadingWords
+const state = loading ? 'true' : 'false'
+const classes = cn(
+  buttonVariants({ variant, size, touchTarget: touchTarget ? 'true' : 'false' }),
+  loading && words === undefined && buttonLoadingClass,
+  className,
+  'relative',
+)
+// The words for the time it loads are its name then, whatever name it has at rest.
+const nameWhileLoading = loading && loadingLabel ? { 'aria-label': loadingLabel } : {}
+// Drawn in one of two places below.
+const spinner = `<svg class="${buttonSpinnerIconClass}" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>`
 ---
 
 <button
@@ -35,32 +59,28 @@ const classes = cn(buttonVariants({ variant, size, touchTarget: touchTarget ? 't
     ...api.ariaProps,
     ...api.dataAttributes,
     ...props,
+    ...nameWhileLoading,
   }}
 >
-  {loading && (
-    <svg
-      class="animate-spin motion-reduce:animate-none h-4 w-4"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-    >
-      <circle
-        class="opacity-25"
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        stroke-width="4"
-      />
-      <path
-        class="opacity-75"
-        fill="currentColor"
-        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-      />
-    </svg>
+  {words === undefined ? (
+    <Fragment>
+      <slot />
+      {loading && (
+        <span data-button-spinner="" class={buttonSpinnerClass}>
+          <Fragment set:html={spinner} />
+        </span>
+      )}
+    </Fragment>
+  ) : (
+    <span class={buttonStackVariants({ loading: state })}>
+      <span class={buttonStackPartVariants({ loading: state })}><slot /></span>
+      {loading && (
+        <span class={buttonStackPartVariants({ part: 'words', loading: state })}>
+          <Fragment set:html={spinner} />{words}
+        </span>
+      )}
+    </span>
   )}
-  <slot />
 </button>
 
 <script>

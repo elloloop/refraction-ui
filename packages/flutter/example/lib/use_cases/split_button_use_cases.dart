@@ -24,7 +24,7 @@ Widget splitButtonVariants(BuildContext context) => Wrap(
   ],
 );
 
-@widgetbook.UseCase(name: 'Disabled parts', type: RefractionSplitButton)
+@widgetbook.UseCase(name: 'Disabled and loading', type: RefractionSplitButton)
 Widget splitButtonDisabled(BuildContext context) => Wrap(
   spacing: 12,
   runSpacing: 12,
@@ -40,5 +40,22 @@ Widget splitButtonDisabled(BuildContext context) => Wrap(
       items: _items,
       child: const Text('No main action'),
     ),
+    RefractionSplitButton(
+      onPressed: () {},
+      items: _items,
+      isLoading: true,
+      loadingLabel: 'Saving…',
+      child: const Text('Save the changes'),
+    ),
   ],
+);
+
+@widgetbook.UseCase(name: 'With a shortcut', type: RefractionSplitButton)
+Widget splitButtonShortcut(BuildContext context) => RefractionShortcutProvider(
+  child: RefractionSplitButton(
+    onPressed: () {},
+    items: _items,
+    shortcut: 'Alt+S',
+    child: const Text('Save'),
+  ),
 );

@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   createSlideViewer,
+  getSlideViewerKey,
   slideViewerVariants,
   progressBarVariants,
   slideTypeBadgeVariants,
@@ -100,9 +101,11 @@ export const SlideViewer = React.forwardRef<HTMLDivElement, SlideViewerProps>(
     // The core's keyboard handlers mutate state in place; re-render after a
     // handled key so the counter, progress bar, and buttons stay in sync.
     function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-      if (event.altKey || event.ctrlKey || event.metaKey || takesArrowKeys(event.target)) return
-      const handler =
-        api.keyboardHandlers[event.key as keyof typeof api.keyboardHandlers]
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (takesArrowKeys(event.target)) return
+      const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+      const key = getSlideViewerKey(event.key, rtl)
+      const handler = api.keyboardHandlers[key as keyof typeof api.keyboardHandlers]
       if (!handler) return
       handler(event as unknown as KeyboardEvent)
       rerender()
@@ -144,7 +147,7 @@ export const SlideViewer = React.forwardRef<HTMLDivElement, SlideViewerProps>(
         </div>
 
         <div className={slideViewerHeaderClass}>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {currentSlide && (
               <span className={slideTypeBadgeVariants({ type: currentSlide.type })}>
                 {currentSlide.type}

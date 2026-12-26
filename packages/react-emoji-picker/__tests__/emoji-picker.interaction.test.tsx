@@ -33,7 +33,7 @@ const names = (list: HTMLElement[]) => list.map((tab) => tab.getAttribute('aria-
 
 describe('the tabs of EmojiPicker', () => {
   it('are one stop of the Tab key and are walked with the arrow keys', () => {
-    act(() => root.render(<EmojiPicker />))
+    act(() => root.render(<EmojiPicker onStickerSelect={() => {}} />))
     const all = names(tabs())
     const stops = () => tabs().filter((tab) => tab.tabIndex === 0)
     expect(stops()).toEqual([tabs()[0]])
@@ -109,26 +109,49 @@ describe('the emoji of EmojiPicker', () => {
     expect(press('a')).toBe(false)
   }, 20_000)
 
-  it('keep the focus and the stop as one is picked and moves', () => {
-    act(() => root.render(<EmojiPicker recentEmojis={recent} />))
+  it('stay where they are as one is picked, which is first on the next tab', () => {
+    const onSelect = vi.fn()
+    act(() => root.render(<EmojiPicker recentEmojis={recent} maxRecent={3} onSelect={onSelect} />))
+    const before = names(cells())
     focus(cells()[8])
     const picked = label()
     pick()
-    expect(cells()[0].getAttribute('aria-label')).toBe(picked)
-    expect(document.activeElement).toBe(cells()[9])
-    expect(stops()).toEqual([cells()[9]])
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ name: picked }))
+    expect(names(cells())).toEqual(before)
+    expect(document.activeElement).toBe(cells()[8])
+    expect(stops()).toEqual([cells()[8]])
 
-    // One of those used last goes to the front, and the focus with it.
-    focus(cells()[3])
-    const again = label()
-    pick()
-    expect(document.activeElement).toBe(cells()[0])
-    expect(label()).toBe(again)
-    expect(stops()).toEqual([cells()[0]])
+    act(() => tabs()[1].click())
+    expect(names(cells()).slice(0, 3)).toEqual([picked, ...before.slice(0, 2)])
+  }, 20_000)
+
+  it('are those of the search it is given, until something else is typed or given', () => {
+    const show = (search: string) => act(() => root.render(<EmojiPicker recentEmojis={recent} search={search} />))
+    const field = () => host.querySelector('input')!
+    show('fire engine')
+    expect(field().value).toBe('fire engine')
+    expect(names(cells())).toContain('fire engine')
+    expect(tabs()).toEqual([])
+
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field(), 'no such emoji')
+      field().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(cells()).toEqual([])
+    show('fire engine')
+    expect(field().value).toBe('no such emoji')
+    show('')
+    expect(field().value).toBe('')
+    expect(names(cells()).slice(0, 3)).toEqual(recent.map(({ name }) => name))
+
+    // The colon that begins a shortcode asks for nothing yet.
+    show(':')
+    expect(tabs()).not.toEqual([])
+    expect(names(cells()).slice(0, 3)).toEqual(recent.map(({ name }) => name))
   }, 20_000)
 
   it('start from the first again on another tab, stickers too', () => {
-    act(() => root.render(<EmojiPicker />))
+    act(() => root.render(<EmojiPicker onStickerSelect={() => {}} />))
     focus(cells()[5])
     act(() => tabs()[1].click())
     expect(stops()).toEqual([cells()[0]])

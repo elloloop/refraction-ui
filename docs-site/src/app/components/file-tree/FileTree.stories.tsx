@@ -82,12 +82,21 @@ const PROJECT: FileTreeNode[] = [
     ],
   },
   { id: 'public', label: 'public', children: [{ id: 'logo', label: 'logo.svg' }] },
+  { id: 'drafts', label: 'drafts', children: [] },
   { id: 'env', label: '.env.local', disabled: true },
-  { id: 'readme', label: 'README.md' },
+  {
+    id: 'readme',
+    label: 'README.md',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14" />
+      </svg>
+    ),
+  },
 ]
 const OPEN = ['app', 'app/checkout', 'app/checkout/steps']
 
-/** Four levels, a file and a folder selected, a long name, disabled rows, one name wide, and no files. */
+/** Four levels, a file and a folder selected, a long name, an empty folder, an icon of one's own, disabled rows, and no files. */
 export const Everything: Story = {
   render: () => (
     <div className="flex flex-wrap items-start gap-6">

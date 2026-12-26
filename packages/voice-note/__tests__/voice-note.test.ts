@@ -26,6 +26,7 @@ import {
   voiceNoteStatusVariants,
   voiceNoteTrackVariants,
   voiceNoteVariants,
+  voiceNoteWaveformClass,
   type VoiceNoteMediaEvent,
   type VoiceNoteState,
 } from '../src/index.js'
@@ -60,6 +61,7 @@ describe('formatVoiceNoteTime', () => {
 describe('value text and clock', () => {
   it('reads "0:12 of 0:45"', () => {
     expect(getVoiceNoteValueText(12, 45)).toBe('0:12 of 0:45')
+    expect(getVoiceNoteValueText(12, 45, (now, all) => `${now} von ${all}`)).toBe('0:12 von 0:45')
   })
 
   it('shows "elapsed / total" and clamps elapsed to the duration', () => {
@@ -121,6 +123,13 @@ describe('getVoiceNoteSeekTarget', () => {
     expect(getVoiceNoteSeekTarget(10, 'ArrowDown', 45)).toBe(5)
   })
 
+  it('swaps left and right where the note runs from right to left', () => {
+    expect(getVoiceNoteSeekTarget(10, 'ArrowLeft', 45, undefined, true)).toBe(15)
+    expect(getVoiceNoteSeekTarget(10, 'ArrowRight', 45, undefined, true)).toBe(5)
+    expect(getVoiceNoteSeekTarget(10, 'ArrowUp', 45, undefined, true)).toBe(15)
+    expect(getVoiceNoteSeekTarget(10, 'ArrowDown', 45, undefined, true)).toBe(5)
+  })
+
   it('clamps at both ends', () => {
     expect(getVoiceNoteSeekTarget(43, 'ArrowRight', 45)).toBe(45)
     expect(getVoiceNoteSeekTarget(2, 'ArrowLeft', 45)).toBe(0)
@@ -153,6 +162,12 @@ describe('getVoiceNoteTimeFromPointer', () => {
     expect(getVoiceNoteTimeFromPointer(100, rect, 40)).toBe(0)
     expect(getVoiceNoteTimeFromPointer(150, rect, 40)).toBe(10)
     expect(getVoiceNoteTimeFromPointer(300, rect, 40)).toBe(40)
+  })
+
+  it('starts at the right end where the note runs from right to left', () => {
+    expect(getVoiceNoteTimeFromPointer(300, rect, 40, true)).toBe(0)
+    expect(getVoiceNoteTimeFromPointer(150, rect, 40, true)).toBe(30)
+    expect(getVoiceNoteTimeFromPointer(50, rect, 40, true)).toBe(40)
   })
 
   it('clamps pointers outside the track', () => {
@@ -358,7 +373,17 @@ describe('styles', () => {
   })
 
   it('writes the speed in the color of the text on the surface', () => {
-    expect(voiceNoteSpeedClass).toContain('var(--rfr-voice-note-fg,var(--rfr-button-ghost-fg,')
+    expect(voiceNoteSpeedClass).toContain(
+      'var(--rfr-voice-note-speed-fg,var(--rfr-voice-note-fg,var(--rfr-button-ghost-fg,',
+    )
+  })
+
+  it('stops growing at a width a brand can set', () => {
+    expect(voiceNoteVariants()).toContain('max-w-[var(--rfr-voice-note-max-width,24rem)]')
+  })
+
+  it('runs the waveform the way the text does', () => {
+    expect(voiceNoteWaveformClass).toContain('rtl:-scale-x-100')
   })
 
   it('writes an error in the colour made for text, not in the fill', () => {

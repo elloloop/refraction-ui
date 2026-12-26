@@ -36,6 +36,15 @@ describe('InfiniteCanvas (SSR)', () => {
     expect(html).toContain('aria-label="Fit to content"')
   })
 
+  it('names the zoom buttons in the words it is given', () => {
+    const labels = { zoomControls: 'Zoom', zoomOut: 'Verkleinern', zoomIn: 'Vergrößern', fit: 'Alles zeigen' }
+    const html = render({ showControls: true, labels })
+    for (const word of Object.values(labels)) expect(html).toContain(`aria-label="${word}"`)
+    // A sign without words also says what it does to a pointer that rests on it.
+    for (const word of [labels.zoomOut, labels.zoomIn, labels.fit]) expect(html).toContain(`title="${word}"`)
+    expect(html).not.toMatch(/Zoom controls|Zoom in|Zoom out|Fit to content/)
+  })
+
   it('does not render zoom controls by default', () => {
     const html = render({})
     expect(html).not.toContain('aria-label="Zoom in"')

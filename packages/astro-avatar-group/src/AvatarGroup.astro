@@ -23,6 +23,8 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
    * label, not a button.
    */
   overflowButton?: boolean
+  /** What a screen reader calls the "+N", e.g. in another language. Default: "2 more users". */
+  overflowLabel?: string
 }
 
 const {
@@ -30,10 +32,17 @@ const {
   max,
   size = 'md',
   overflowButton = false,
+  overflowLabel,
   class: className,
   ...props
 } = Astro.props
-const api = createAvatarGroup({ users, max, size, overflowInteractive: overflowButton })
+const api = createAvatarGroup({
+  users,
+  max,
+  size,
+  overflowInteractive: overflowButton,
+  overflowLabel,
+})
 const badgeClass = cn(
   avatarOverflowBadgeVariants({ size }),
   overflowButton && avatarOverflowButtonStyles,
@@ -42,7 +51,7 @@ const badgeClass = cn(
 
 <div class={cn(avatarGroupVariants({ size }), className)} {...{ ...api.ariaProps, ...props }}>
   {api.visibleUsers.map((user) => (
-    <div class={avatarVariants({ size })} {...api.getAvatarAriaProps(user)}>
+    <div class={avatarVariants({ size, shape: user.shape })} {...api.getAvatarAriaProps(user)}>
       <span class={avatarInitialsStyles} data-rfr-avatar-group-initials>
         {api.getInitials(user.name)}
       </span>
@@ -50,7 +59,7 @@ const badgeClass = cn(
         <img src={user.src} alt="" class={avatarImageStyles} data-rfr-avatar-group-image />
       )}
       {user.status && (
-        <span class={avatarPresenceDotVariants({ size, status: user.status })} />
+        <span class={avatarPresenceDotVariants({ size, shape: user.shape, status: user.status })} />
       )}
     </div>
   ))}

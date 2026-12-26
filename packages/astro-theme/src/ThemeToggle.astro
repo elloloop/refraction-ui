@@ -2,9 +2,11 @@
 import {
   themeModes,
   type ThemeMode,
+  type ThemeToggleLabels,
   themeToggleCheckClass,
   themeToggleGroupClass,
   themeToggleItemVariants,
+  themeToggleLabels,
   themeToggleMenuClass,
   themeToggleMenuItemClass,
   themeToggleRootClass,
@@ -15,6 +17,8 @@ import { cn } from '@refraction-ui/shared'
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** 'dropdown' shows a menu, 'segmented' shows inline buttons */
   variant?: 'dropdown' | 'segmented'
+  /** Translated strings. */
+  labels?: Partial<ThemeToggleLabels>
   /** localStorage key for theme persistence. Default: 'rfr-theme' */
   storageKey?: string
   /** Attribute to set on <html>. Default: 'class' */
@@ -28,9 +32,12 @@ const {
   storageKey = 'rfr-theme',
   attribute = 'class',
   defaultMode = 'system',
+  labels,
   class: className,
   ...props
 } = Astro.props
+
+const words = { ...themeToggleLabels, ...labels }
 
 const line = {
   xmlns: 'http://www.w3.org/2000/svg',
@@ -62,14 +69,14 @@ const paths = {
     data-rfr-theme-attribute={attribute}
     data-rfr-theme-default={defaultMode}
     class={cn(themeToggleGroupClass, className)}
-    {...{ role: 'radiogroup', 'aria-label': 'Theme', ...props }}
+    {...{ role: 'radiogroup', 'aria-label': words.theme, ...props }}
   >
-    {themeModes.map(({ value, label, icon }) => (
+    {themeModes.map(({ value, icon }) => (
       <button
         type="button"
         role="radio"
         aria-checked={value === defaultMode ? 'true' : 'false'}
-        aria-label={label}
+        aria-label={words[value]}
         tabindex={value === defaultMode ? 0 : -1}
         data-rfr-theme-mode={value}
         class={themeToggleItemVariants({ checked: value === defaultMode ? 'true' : 'false' })}
@@ -90,7 +97,7 @@ const paths = {
   >
     <button
       type="button"
-      aria-label="Toggle theme"
+      aria-label={words.toggle}
       aria-haspopup="menu"
       aria-expanded="false"
       data-rfr-theme-dropdown-trigger
@@ -100,8 +107,8 @@ const paths = {
         <svg {...line} data-rfr-theme-icon={icon} style={value === defaultMode ? undefined : 'display:none'} set:html={paths[icon]} />
       ))}
     </button>
-    <div data-rfr-theme-dropdown-menu class={themeToggleMenuClass} role="menu" aria-label="Theme" hidden>
-      {themeModes.map(({ value, label, icon }) => (
+    <div data-rfr-theme-dropdown-menu class={themeToggleMenuClass} role="menu" aria-label={words.theme} hidden>
+      {themeModes.map(({ value, icon }) => (
         <button
           type="button"
           role="menuitemradio"
@@ -111,7 +118,7 @@ const paths = {
           class={themeToggleMenuItemClass}
         >
           <svg {...line} set:html={paths[icon]} />
-          {label}
+          {words[value]}
           <svg {...line} class={themeToggleCheckClass}><path d="M20 6 9 17l-5-5" /></svg>
         </button>
       ))}
@@ -120,6 +127,7 @@ const paths = {
 )}
 
 <script>
+  import { directionOf } from '@refraction-ui/shared'
   import { applyThemeToDOM, openThemeMenu, themeModeForKey, themeModes, themeToggleItemVariants, type ThemeMode } from '@refraction-ui/theme'
 
   const TOGGLE = '[data-rfr-theme-toggle]'
@@ -206,7 +214,7 @@ const paths = {
       if (!menu) {
         root.addEventListener('keydown', (event) => {
           const from = (event.target as HTMLElement).closest('[data-rfr-theme-mode]')?.getAttribute('data-rfr-theme-mode')
-          const next = from && themeModeForKey(from as ThemeMode, event.key)
+          const next = from && themeModeForKey(from as ThemeMode, event.key, { rtl: directionOf(root) === 'rtl' })
           if (!next) return
           event.preventDefault()
           setMode(next)

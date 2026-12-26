@@ -4,15 +4,16 @@ import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
 const props = [
-  { name: 'series', type: '{ id: string; name: string; color?: string; data: number[] }[]', description: 'The lines. Without a `color` they take `--chart-1` to `--chart-5` in turn.' },
+  { name: 'series', type: '{ id: string; name: string; color?: string; data: (number | null)[] }[]', description: 'The lines, with one value for each label; `null` leaves a gap. Without a `color` they take `--chart-1` to `--chart-5` in turn.' },
   { name: 'labels', type: 'string[]', description: 'The words along the bottom, one for each value.' },
   { name: 'ariaLabel', type: 'string', description: 'Says what the chart shows, for screen readers. Always give one.' },
   { name: 'height', type: 'number', default: '230', description: 'Height of the plot in pixels, without the legend.' },
   { name: 'width', type: 'number', default: '760', description: 'Width of the first drawing, on the server. In the browser the chart is as wide as the room it has.' },
-  { name: 'formatValue', type: '(value: number) => string', default: 'whole numbers', description: 'Writes a value in the tooltip.' },
+  { name: 'formatValue', type: '(value: number) => string', default: 'two decimals at most', description: 'Writes a value in the tooltip and for a screen reader.' },
   { name: 'formatTick', type: '(value: number) => string', default: 'formatValue', description: 'Writes a number along the side.' },
   { name: 'area', type: 'boolean', default: 'true for one line', description: 'Fills the area under each line.' },
   { name: 'showLegend', type: 'boolean', default: 'true', description: 'Shows the names of the lines under the chart.' },
+  { name: 'noValueLabel', type: 'string', default: "'—'", description: 'Stands for a value that is missing, in the tooltip and for a screen reader.' },
   { name: 'className', type: 'string', description: 'Classes for the element around the chart.' },
 ]
 
@@ -69,7 +70,7 @@ export default function LineChartPage() {
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Line Chart</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
           Shows how numbers change over time, one line for each thing you count. Point at the chart to read the values
-          of a month, or focus it and use the arrow keys.
+          of a month, or focus it and use the arrow keys. Escape puts them away.
         </p>
       </div>
 
@@ -106,6 +107,15 @@ export default function LineChartPage() {
           <code className={code}>formatTick</code> the numbers along the side.
         </p>
         <LineChartExamples section="formatted" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Missing values</h2>
+        <p className="text-sm text-muted-foreground">
+          A <code className={code}>null</code> leaves a gap in the line, and{' '}
+          <code className={code}>noValueLabel</code> says so in the tooltip.
+        </p>
+        <LineChartExamples section="missing" />
       </section>
 
       <section className="space-y-4">

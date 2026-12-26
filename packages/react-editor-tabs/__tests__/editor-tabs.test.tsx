@@ -51,8 +51,16 @@ describe('EditorTabs (SSR)', () => {
       { id: 'a', label: 'a.py', closable: true },
       { id: 'b', label: 'b.py' },
     ]
-    const html = render({ tabs, activeId: 'a' })
+    const html = render({ tabs, activeId: 'a', onClose: vi.fn() })
     expect(html).toContain('aria-label="Close a.py"')
+    expect(html).not.toContain('aria-label="Close b.py"')
+  })
+
+  it('draws no close button that would do nothing', () => {
+    const html = render({ tabs: [{ id: 'a', label: 'a.py', closable: true }], activeId: 'a' })
+    expect(html).not.toContain('Close a.py')
+    expect(html).not.toContain('aria-keyshortcuts')
+    expect(html).toContain('data-closable="false"')
   })
 
   it('does not render dirty dot when dirty is false', () => {

@@ -19,6 +19,7 @@ export {
 export {
   voicePillAvatarStyles,
   voicePillAvatarWrapStyles,
+  voicePillDelayedPulseRingStyles,
   voicePillLabelStyles,
   voicePillMuteButtonStyles,
   voicePillPositionVariants,

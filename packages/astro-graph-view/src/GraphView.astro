@@ -28,7 +28,7 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   edges: GraphEdge[]
   /** Show a legend summarising mastery-state counts. */
   showLegend?: boolean
-  /** Your own words for the states and the legend, or another language. */
+  /** Your own words for the states, the legend and the zoom buttons, or another language. */
   labels?: Partial<GraphViewLabels>
   /**
    * Makes the nodes buttons. Pressing one sends an `rfr-graph-node-click`
@@ -55,7 +55,7 @@ const nodeMap = new Map<string, GraphNode>(nodes.map((n) => [n.id, n]))
   data-rfr-graph-view
   {...{ ...api.ariaProps, ...api.dataAttributes, ...rest }}
 >
-  <InfiniteCanvas showGrid showControls class={graphCanvasClass}>
+  <InfiniteCanvas showGrid showControls labels={labels} class={graphCanvasClass}>
     <!-- The lines lie behind the nodes, and reach as far as those do. -->
     <svg
       width="1"

@@ -89,6 +89,12 @@ describe('videoGridVariants', () => {
     expect(videoGridVariants({ layout: 'auto' })).toContain('content-start')
   })
 
+  it('scrolls the tiles that a parent with a height has no room for', () => {
+    expect(videoGridVariants({ layout: 'grid' })).toContain('overflow-y-auto')
+    expect(videoGridVariants({ layout: 'auto' })).toContain('overflow-y-auto')
+    expect(videoGridVariants({ layout: 'speaker' })).not.toContain('overflow-y-auto')
+  })
+
   it('stacks the spotlight over the filmstrip in speaker view', () => {
     expect(videoGridVariants({ layout: 'speaker' })).toContain('flex-col')
   })

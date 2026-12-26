@@ -22,6 +22,13 @@ describe('cookie consent classes', () => {
     expect(consent.cookieConsentBadgeClass).toContain('bg-[var(--rfr-badge-secondary-bg,hsl(var(--secondary)))]')
   })
 
+  it('keep one gap beside the text everywhere, and the cookie half as large as its chip', () => {
+    for (const each of [consent.cookieConsentPromptClass, consent.cookieConsentHeaderClass, consent.cookieConsentCategoryClass]) {
+      expect(each).toContain('gap-[var(--rfr-cookie-consent-gap,1rem)]')
+    }
+    expect(consent.cookieConsentIconClass).toContain('text-[length:calc(var(--rfr-cookie-consent-icon-size,2.5rem)/2)]')
+  })
+
   it('keep the banner and its views away while they carry hidden', () => {
     for (const each of [consent.cookieConsentClass, consent.cookieConsentPromptClass, consent.cookieConsentSettingsClass]) {
       expect(each).toContain('[&[hidden]]:hidden')

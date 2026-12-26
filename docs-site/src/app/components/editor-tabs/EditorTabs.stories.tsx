@@ -16,9 +16,18 @@ const files: EditorTabItem[] = [
 ]
 
 function Files({ open }: { open: string }) {
+  const [left, setLeft] = React.useState(files)
   const [activeId, setActiveId] = React.useState(open)
+  const close = (id: string) => {
+    setLeft((all) => all.filter((each) => each.id !== id))
+    // The last one cannot be closed, so there is always one to go on with.
+    if (id === activeId) setActiveId('readme')
+  }
   return (
-    <EditorWindow open={activeId} tabs={<EditorTabs aria-label="Open files" tabs={files} activeId={activeId} onSelect={setActiveId} />}>
+    <EditorWindow
+      open={activeId}
+      tabs={<EditorTabs aria-label="Open files" tabs={left} activeId={activeId} onSelect={setActiveId} onClose={close} />}
+    >
       <pre className="font-mono text-sm text-muted-foreground">{'def solve(items):\n    return sorted(items)'}</pre>
     </EditorWindow>
   )
@@ -42,7 +51,7 @@ function Plain() {
   )
 }
 
-/** The open tab at the start and in the middle, saved and with changes, with and without a close button, and in a narrow place. */
+/** The open tab at the start and in the middle, saved and with changes, with and without a close button, in a narrow place and on a page from right to left. */
 export const Everything = {
   render: () => (
     <div className="grid gap-8">
@@ -52,6 +61,9 @@ export const Everything = {
       <Plain />
       <div className="w-72">
         <Files open="tests" />
+      </div>
+      <div dir="rtl">
+        <Files open="solution" />
       </div>
     </div>
   ),

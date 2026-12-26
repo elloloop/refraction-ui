@@ -9,12 +9,14 @@ import {
   PaymentDescription,
   PaymentFooter,
   PaymentHeader,
+  PaymentMethods,
+  PaymentSummary,
   PaymentTitle,
   type PaymentProps,
 } from '@refraction-ui/react-payment'
 
 interface PaymentExamplesProps {
-  section: 'basic' | 'disabled' | 'declined'
+  section: 'basic' | 'order' | 'disabled' | 'declined'
 }
 
 function Field({ label, error, ...props }: InputProps & { label: string; error?: string }) {
@@ -73,10 +75,50 @@ export function Checkout({
   )
 }
 
+const cardIcon = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <rect width="20" height="14" x="2" y="5" rx="2" />
+    <path d="M2 10h20" />
+  </svg>
+)
+
+const bankIcon = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 10l9-6 9 6M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18" />
+  </svg>
+)
+
+/** What is bought, and how to pay for it. */
+export function Order(props: PaymentProps) {
+  return (
+    <Payment {...props}>
+      <PaymentContent>
+        <PaymentSummary
+          items={[
+            { id: 'plan', name: 'Team plan', description: 'Billed every month', price: 12, quantity: 3 },
+            { id: 'setup', name: 'Setup', price: 5 },
+          ]}
+          taxAmount={3.28}
+        />
+        <PaymentMethods
+          methods={[
+            { id: 'card', title: 'Card', description: 'Ending in 4242', icon: cardIcon },
+            { id: 'bank', title: 'Bank transfer', icon: bankIcon },
+          ]}
+        />
+      </PaymentContent>
+      <PaymentFooter>
+        <PaymentButton type="button">Pay $44.28</PaymentButton>
+      </PaymentFooter>
+    </Payment>
+  )
+}
+
 export function PaymentExamples({ section }: PaymentExamplesProps) {
   return (
     <div className="rounded-xl border border-border bg-background p-4 sm:p-8">
       {section === 'basic' && <Checkout note="You can cancel at any time." />}
+      {section === 'order' && <Order />}
       {section === 'declined' && <Checkout filled error="Your card was declined. Try another one." />}
       {section === 'disabled' && <Checkout filled disabled aria-busy action="Paying…" />}
     </div>

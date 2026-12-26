@@ -20,6 +20,7 @@ import {
   taskGroupHeaderClass,
   taskGroupTriggerClass,
   taskGroupChevronClass,
+  taskGroupWordsClass,
   taskGroupTitleVariants,
   taskGroupSummaryClass,
   taskGroupBodyClass,
@@ -27,7 +28,9 @@ import {
   taskRowVariants,
   taskRowSelectClass,
   taskRowCheckClass,
+  taskRowContentClass,
   taskRowTitleVariants,
+  taskRowMetaClass,
   taskRowUnseenDotClass,
   taskRowDueChipVariants,
   taskRowSlotClass,
@@ -61,6 +64,8 @@ const DEFAULT_SELECT_ALL_LABEL = 'Select all'
 const DEFAULT_BULK_BAR_LABEL = 'Bulk actions'
 const DEFAULT_CLEAR_LABEL = 'Clear selection'
 
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect
+
 /** `matchMedia` is missing in some non-browser hosts; treat that as "motion ok". */
 function readReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
@@ -84,7 +89,8 @@ interface TaskListContextValue {
   selectionMode: boolean
   isSelected: (taskId: string) => boolean
   toggleSelection: (taskId: string, range: boolean) => void
-  registerRow: (taskId: string) => () => void
+  /** Counts a row in, until the function it returns is called. */
+  registerRow: (taskId: string, row: HTMLElement | null) => () => void
 }
 
 const TaskListContext = React.createContext<TaskListContextValue | null>(null)
@@ -146,6 +152,8 @@ export const TaskList = React.forwardRef<HTMLDivElement, TaskListProps>(function
   const [internalIds, setInternalIds] = React.useState<string[]>(defaultSelectedIds ?? [])
   const selectedIds = isControlled ? selectedIdsProp : internalIds
   const anchorRef = React.useRef<string | null>(null)
+  // Where the focus may go when the row that has it leaves, nearest first.
+  const heirsRef = React.useRef<HTMLElement[]>([])
   const [mountedIds, setMountedIds] = React.useState<string[]>([])
   const selectAllId = React.useId()
 
@@ -169,10 +177,35 @@ export const TaskList = React.forwardRef<HTMLDivElement, TaskListProps>(function
     [selectedIds, isControlled, onSelectedIdsChange],
   )
 
-  const registerRow = React.useCallback((taskId: string) => {
-    setMountedIds((prev) => (prev.includes(taskId) ? prev : [...prev, taskId]))
-    return () => setMountedIds((prev) => prev.filter((id) => id !== taskId))
-  }, [])
+  const readStops = React.useCallback(
+    () => Array.from(rootRef.current?.querySelectorAll<HTMLElement>(NAV_SELECTOR) ?? []),
+    [],
+  )
+
+  const registerRow = React.useCallback(
+    (taskId: string, row: HTMLElement | null) => {
+      setMountedIds((prev) => (prev.includes(taskId) ? prev : [...prev, taskId]))
+      return () => {
+        // The row is about to leave the page, and the focus would go with it.
+        if (row?.contains(document.activeElement)) {
+          const stops = readStops()
+          const index = stops.indexOf(row)
+          heirsRef.current = [...stops.slice(index + 1), ...stops.slice(0, index).reverse()]
+        }
+        setMountedIds((prev) => prev.filter((id) => id !== taskId))
+      }
+    },
+    [readStops],
+  )
+
+  // Such as a task that was completed and is now in a folded group: the keys go
+  // on from the one that took its place.
+  React.useEffect(() => {
+    const heir = heirsRef.current.find((stop) => stop.isConnected)
+    heirsRef.current = []
+    if (document.activeElement !== null && document.activeElement !== document.body) return
+    heir?.focus({ preventScroll: true })
+  }, [mountedIds])
 
   const ctx = React.useMemo<TaskListContextValue>(
     () => ({
@@ -190,6 +223,8 @@ export const TaskList = React.forwardRef<HTMLDivElement, TaskListProps>(function
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(event)
     if (event.defaultPrevented) return
+    // With one of these an arrow key is the browser's or the system's.
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const move = getTaskNavMove(event.key)
     const root = rootRef.current
     const target = event.target as HTMLElement
@@ -197,7 +232,7 @@ export const TaskList = React.forwardRef<HTMLDivElement, TaskListProps>(function
     const current = target.closest<HTMLElement>(NAV_SELECTOR)
     if (!current || !root.contains(current)) return
 
-    const stops = Array.from(root.querySelectorAll<HTMLElement>(NAV_SELECTOR))
+    const stops = readStops()
     const next = stops[getNextTaskNavIndex(stops.indexOf(current), move, stops.length)]
     event.preventDefault()
     next?.focus()
@@ -326,9 +361,11 @@ export const TaskGroup = React.forwardRef<HTMLDivElement, TaskGroupProps>(functi
             >
               <path d="M9 18l6-6-6-6" />
             </svg>
-            <span className={taskGroupTitleVariants({ bucket: bucket ?? 'none' })}>{title}</span>
-            <span className={taskSrOnlyClass}>, </span>
-            <span className={taskGroupSummaryClass}>{summary}</span>
+            <span className={taskGroupWordsClass}>
+              <span className={taskGroupTitleVariants({ bucket: bucket ?? 'none' })}>{title}</span>
+              <span className={taskSrOnlyClass}>, </span>
+              <span className={taskGroupSummaryClass}>{summary}</span>
+            </span>
           </CollapsibleTrigger>
           {trailing}
         </div>
@@ -417,7 +454,17 @@ export const TaskRow = React.forwardRef<HTMLLIElement, TaskRowProps>(function Ta
 ) {
   const ctx = React.useContext(TaskListContext)
   const registerRow = ctx?.registerRow
-  React.useEffect(() => registerRow?.(taskId), [registerRow, taskId])
+  const rowRef = React.useRef<HTMLLIElement | null>(null)
+  const setRowRef = React.useCallback(
+    (node: HTMLLIElement | null) => {
+      rowRef.current = node
+      if (typeof ref === 'function') ref(node)
+      else if (ref) ref.current = node
+    },
+    [ref],
+  )
+  // A layout effect ends while the row is still on the page.
+  useIsomorphicLayoutEffect(() => registerRow?.(taskId, rowRef.current), [registerRow, taskId])
 
   const words = { ...TASK_ROW_DEFAULT_LABELS, ...labels }
   const selectionMode = ctx?.selectionMode ?? false
@@ -430,6 +477,12 @@ export const TaskRow = React.forwardRef<HTMLLIElement, TaskRowProps>(function Ta
     if (timerRef.current !== null) clearTimeout(timerRef.current)
     timerRef.current = null
   }
+  // What waits is told to the callback of then: another task may have been
+  // completed in the meantime.
+  const onCompletedChangedRef = React.useRef(onCompletedChanged)
+  React.useEffect(() => {
+    onCompletedChangedRef.current = onCompletedChanged
+  })
   // Never report a completion after the row has gone.
   React.useEffect(
     () => () => {
@@ -457,7 +510,7 @@ export const TaskRow = React.forwardRef<HTMLLIElement, TaskRowProps>(function Ta
     timerRef.current = setTimeout(() => {
       timerRef.current = null
       setPending(null)
-      onCompletedChanged?.(next)
+      onCompletedChangedRef.current?.(next)
     }, delay)
   }
 
@@ -468,6 +521,8 @@ export const TaskRow = React.forwardRef<HTMLLIElement, TaskRowProps>(function Ta
     const action = getTaskRowKeyAction(event.key, { selectionMode, shiftKey: event.shiftKey })
     if (!action) return
     event.preventDefault()
+    // A key held down repeats; the row does it once.
+    if (event.repeat) return
     if (action === 'open') onTap?.()
     else if (action === 'toggleCompletion') requestCompletion(!shownCompleted)
     else ctx?.toggleSelection(taskId, action === 'selectRange')
@@ -489,7 +544,7 @@ export const TaskRow = React.forwardRef<HTMLLIElement, TaskRowProps>(function Ta
 
   return (
     <li
-      ref={ref}
+      ref={setRowRef}
       tabIndex={0}
       aria-label={semanticLabel}
       aria-labelledby={semanticLabel ? undefined : titleId}
@@ -531,31 +586,37 @@ export const TaskRow = React.forwardRef<HTMLLIElement, TaskRowProps>(function Ta
         onCheckedChange={completable ? () => requestCompletion(!shownCompleted) : undefined}
       />
       {unseen && <span aria-hidden="true" className={taskRowUnseenDotClass} />}
-      <span
-        id={titleId}
-        className={taskRowTitleVariants({
-          completed: shownCompleted ? 'true' : 'false',
-          unseen: unseen ? 'true' : 'false',
-          selected: selected ? 'true' : 'false',
-        })}
-      >
-        {title}
-      </span>
-      <span id={stateId} className={taskSrOnlyClass}>
-        {describeTaskRowState({ completed: shownCompleted, unseen, selected }, labels)}
-      </span>
-      {!completable && (
-        <span id={reasonId} className={taskSrOnlyClass}>
-          {reason}
+      <span className={taskRowContentClass}>
+        <span
+          id={titleId}
+          className={taskRowTitleVariants({
+            completed: shownCompleted ? 'true' : 'false',
+            unseen: unseen ? 'true' : 'false',
+            selected: selected ? 'true' : 'false',
+          })}
+        >
+          {title}
         </span>
-      )}
-      {dueLabel !== undefined && (
-        <span id={dueId} className={taskRowDueChipVariants({ tone: shownCompleted ? 'normal' : dueTone, selected: selected ? 'true' : 'false' })}>
-          {dueLabel}
+        <span id={stateId} className={taskSrOnlyClass}>
+          {describeTaskRowState({ completed: shownCompleted, unseen, selected }, labels)}
         </span>
-      )}
-      {status != null && <span className={taskRowSlotClass}>{status}</span>}
-      {owner != null && <span className={taskRowSlotClass}>{owner}</span>}
+        {!completable && (
+          <span id={reasonId} className={taskSrOnlyClass}>
+            {reason}
+          </span>
+        )}
+        {(dueLabel !== undefined || status != null || owner != null) && (
+          <span className={taskRowMetaClass}>
+            {dueLabel !== undefined && (
+              <span id={dueId} className={taskRowDueChipVariants({ tone: shownCompleted ? 'normal' : dueTone, selected: selected ? 'true' : 'false' })}>
+                {dueLabel}
+              </span>
+            )}
+            {status != null && <span className={taskRowSlotClass}>{status}</span>}
+            {owner != null && <span className={taskRowSlotClass}>{owner}</span>}
+          </span>
+        )}
+      </span>
     </li>
   )
 })

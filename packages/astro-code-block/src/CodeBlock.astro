@@ -1,16 +1,81 @@
 ---
-import { createCodeBlock, codeBlockVariants } from '@refraction-ui/code-block'
-import { cn } from '@refraction-ui/shared'
+import {
+  codeBlockCopyButtonClass,
+  codeBlockCopyIconClass,
+  codeBlockCopyIconPaths,
+  codeBlockCopyLabels,
+  codeBlockLabel,
+  codeBlockLanguageClass,
+  codeBlockVariants,
+  createCodeBlock,
+} from '@refraction-ui/code-block'
+import { cn, codeTokenClass, highlightCode } from '@refraction-ui/shared'
+import CodeBlockContent from './CodeBlockContent.astro'
+import CodeBlockHeader from './CodeBlockHeader.astro'
 
-interface Props extends astroHTML.JSX.HTMLAttributes {}
+/** The slot `header` stands in the header in place of the language, such as the name of a file. */
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /**
+   * The code. The block draws it with its header and its syntax colours. Leave
+   * it out to put the parts together yourself.
+   */
+  code?: string
+  /** Colours the `code`, and stands at the start of the header. */
+  language?: string
+  /** Whether a button in the header copies the `code`. */
+  showCopyButton?: boolean
+  /**
+   * What a screen reader calls the `code` when it takes the focus, to be
+   * scrolled with the arrow keys. The language by default, else "Code".
+   * Without `code` it names the block itself.
+   */
+  'aria-label'?: string
+}
 
-const { class: className, ...props } = Astro.props
+const { class: className, code, language, showCopyButton = true, 'aria-label': label, ...props } = Astro.props
 const api = createCodeBlock()
+const ownHeader = Astro.slots.has('header')
 ---
 
 <div
   class={cn(codeBlockVariants(), className)}
+  aria-label={code === undefined ? label : undefined}
   {...{ ...api.dataAttributes, ...props }}
 >
+  {code !== undefined && (ownHeader || language || showCopyButton) && (
+    <CodeBlockHeader>
+      {ownHeader ? <slot name="header" /> : language && <span class={codeBlockLanguageClass}>{language}</span>}
+      {showCopyButton && (
+        <button
+          type="button"
+          class={codeBlockCopyButtonClass}
+          data-rfr-code-copy={code}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            class={codeBlockCopyIconClass}
+          >
+            <path d={codeBlockCopyIconPaths.copy}></path>
+          </svg>
+          <span aria-live="polite">{codeBlockCopyLabels.copy}</span>
+        </button>
+      )}
+    </CodeBlockHeader>
+  )}
+  {code !== undefined && (
+    <CodeBlockContent role="group" aria-label={codeBlockLabel(label, language)}>{highlightCode(code, language).map(({ text, kind }) => kind ? <span class={codeTokenClass(kind)}>{text}</span> : text)}</CodeBlockContent>
+  )}
   <slot />
 </div>
+
+<script>
+  import { initCodeBlocks } from './code-block-client.js'
+
+  initCodeBlocks()
+</script>

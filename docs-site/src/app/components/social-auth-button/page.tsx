@@ -19,7 +19,19 @@ const socialAuthButtonProps = [
     name: 'loading',
     type: 'boolean',
     default: 'false',
-    description: 'Shows a spinner and disables interaction.',
+    description: 'Shows a spinner in place of the mark. A press does nothing meanwhile, and the button keeps the focus.',
+  },
+  {
+    name: 'loadingLabel',
+    type: 'string',
+    default: 'the label',
+    description: 'Words beside that spinner, such as "Opening Google…". They are the name of the button meanwhile.',
+  },
+  {
+    name: 'size',
+    type: "'xs' | 'sm' | 'default' | 'lg'",
+    default: "'default'",
+    description: 'Height, padding and text size, as of any Button. The mark keeps its size.',
   },
   {
     name: 'disabled',
@@ -132,7 +144,8 @@ export default function SocialAuthButtonPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">States</h2>
         <p className="text-sm text-muted-foreground">
-          Loading swaps the brand icon for a spinner of the same size, so the label stays where it is, and disables interaction. Disabled fades the button.
+          Loading swaps the brand icon for a spinner of the same size, so the label stays where it is, and a press does nothing.{' '}
+          <code className="text-xs bg-muted px-1 rounded">loadingLabel</code> puts other words there meanwhile. Disabled fades the button.
         </p>
         <SocialAuthButtonExamples section="states" />
       </section>

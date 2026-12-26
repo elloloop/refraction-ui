@@ -46,6 +46,17 @@ export interface SlideViewerAPI {
 }
 
 /**
+ * The key to look up in `keyboardHandlers`. The arrow keys follow the reading
+ * direction: in a right-to-left page the left one goes on, and the right one back.
+ */
+export function getSlideViewerKey(key: string, rtl: boolean): string {
+  if (!rtl) return key
+  if (key === Keys.ArrowLeft) return Keys.ArrowRight
+  if (key === Keys.ArrowRight) return Keys.ArrowLeft
+  return key
+}
+
+/**
  * Create a headless slide viewer.
  *
  * Manages slide navigation state, bookmarks, progress tracking,
@@ -122,9 +133,8 @@ export function createSlideViewer(props: SlideViewerProps): SlideViewerAPI {
       e.preventDefault()
       prev()
     },
-    [Keys.Escape]: (e) => {
-      e.preventDefault()
-    },
+    // Escape belongs to what the viewer is in, such as a dialog that it closes.
+    [Keys.Escape]: () => {},
   }
 
   function getSlideAriaProps(): Partial<AccessibilityProps> & { 'aria-roledescription'?: string } {

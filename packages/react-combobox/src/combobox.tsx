@@ -33,10 +33,9 @@ export interface ComboboxOption {
 
 export type ComboboxFilter = (option: ComboboxOption, query: string) => boolean
 
-const defaultFilter: ComboboxFilter = (option, query) => {
-  if (!query) return true
-  return option.label.toLowerCase().includes(query.toLowerCase())
-}
+/** A space typed before or after a word is not part of what is looked for. */
+const defaultFilter: ComboboxFilter = (option, query) =>
+  option.label.toLowerCase().includes(query.trim().toLowerCase())
 
 /* ─── Context ──────────────────────────────────────────────────── */
 
@@ -413,7 +412,8 @@ export const ComboboxTrigger = React.forwardRef<
     if (disabled) return
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      setOpen(!open)
+      // The key that chose an option may still be held: it must not open the list again.
+      if (!e.repeat) setOpen(!open)
     } else if (e.key === 'Escape') {
       if (open) {
         e.preventDefault()
@@ -783,6 +783,11 @@ function useOptionKeys(): (e: React.KeyboardEvent<HTMLInputElement>) => void {
     // Keys pressed while an input method composes a word belong to it.
     if (e.nativeEvent.isComposing) return
 
+    // With a modifier the keys of the list select, or move, in what is typed. Alt
+    // and an arrow open a list everywhere.
+    const edits = e.shiftKey || e.ctrlKey || e.metaKey || (open && e.altKey)
+    if (edits && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+
     if (!open) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
@@ -811,7 +816,8 @@ function useOptionKeys(): (e: React.KeyboardEvent<HTMLInputElement>) => void {
       case 'Enter':
         // Also with nothing to choose: an open list must not submit a form.
         e.preventDefault()
-        if (highlightedValue !== undefined) choose(highlightedValue)
+        // Once, however long the key is held.
+        if (!e.repeat && highlightedValue !== undefined) choose(highlightedValue)
         break
       case 'Escape':
         e.preventDefault()

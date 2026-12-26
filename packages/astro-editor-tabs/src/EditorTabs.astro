@@ -173,7 +173,8 @@ const { ariaProps, dataAttributes } = createEditorTabs({ activeId })
           event.preventDefault()
           return close(all[index])
         }
-        const next = getNextTabIndex(index, event.key, all.length)
+        const direction = getComputedStyle(root).direction === 'rtl' ? 'rtl' : 'ltr'
+        const next = getNextTabIndex(index, event.key, all.length, direction)
         if (next === index) return
         event.preventDefault()
         open(all[next])

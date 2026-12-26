@@ -68,8 +68,6 @@
   --warning: 38 92% 50%;
   --warning-foreground: 240 10% 10%;
   --warning-text: 38 92% 30%;
-  /* #3B82F6 (Tailwind blue-500). The Flutter package's info token is #2196F3
-     (Material blue) — a deliberate small cross-framework delta. */
   --info: 217 91% 53%;
   --info-foreground: 0 0% 100%;
   --info-text: 217 91% 46%;
@@ -102,6 +100,8 @@
   --placeholder: 240 4% 47%;
   --surface-subtle: 240 5% 97%;
   --border-subtle: 240 6% 95%;
+  /* The shade over the page behind a dialog or a sheet, with --overlay-opacity */
+  --overlay: 240 10% 10%;
   /* Extended status: resting/positive, caution, done */
   --positive: 142 71% 31%;
   --positive-foreground: 0 0% 100%;
@@ -354,7 +354,7 @@
   --pending-foreground: 240 10% 10%;
   --pending-text: 25 95% 53%;
   --neutral: 220 9% 64%;
-  --neutral-foreground: 240 10% 10%;
+  --neutral-foreground: 240 10% 4%;
 
   --border: 240 5% 16%;
   --input: 240 5% 16%;
@@ -373,6 +373,8 @@
   --placeholder: 240 5% 51%;
   --surface-subtle: 240 10% 6%;
   --border-subtle: 240 5% 13%;
+  --overlay: 240 10% 4%;
+  --overlay-opacity: 0.65;
   --positive: 142 71% 45%;
   --positive-foreground: 240 10% 10%;
   --caution: 38 92% 50%;

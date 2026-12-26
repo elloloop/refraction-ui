@@ -5,5 +5,8 @@ export {
   radioGroupVariants,
   radioItemVariants,
   radioCircleVariants,
+  radioAloneClass,
+  radioDescriptionClass,
+  radioDotClass,
   radioTokens,
 } from '@refraction-ui/radio'

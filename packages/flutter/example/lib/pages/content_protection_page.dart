@@ -9,6 +9,7 @@ class ContentProtectionPage extends StatefulWidget {
 }
 
 class _ContentProtectionPageState extends State<ContentProtectionPage> {
+  bool _enabled = true;
   bool _isLocked = true;
   bool _showWatermark = false;
 
@@ -52,6 +53,17 @@ class _ContentProtectionPageState extends State<ContentProtectionPage> {
                 Row(
                   children: [
                     RefractionCheckbox(
+                      value: _enabled,
+                      onChanged: (val) => setState(() => _enabled = val == true),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('Protected', style: TextStyle(color: theme.colors.foreground)),
+                  ],
+                ),
+                const SizedBox(width: 24),
+                Row(
+                  children: [
+                    RefractionCheckbox(
                       value: _isLocked,
                       onChanged: (val) => setState(() => _isLocked = val == true),
                     ),
@@ -85,6 +97,7 @@ class _ContentProtectionPageState extends State<ContentProtectionPage> {
               ),
               clipBehavior: Clip.antiAlias,
               child: RefractionContentProtection(
+                enabled: _enabled,
                 isLocked: _isLocked,
                 watermarkText: _showWatermark ? 'john.doe@example.com' : null,
                 overlay: Column(
@@ -149,6 +162,30 @@ class _ContentProtectionPageState extends State<ContentProtectionPage> {
                     ],
                   ),
                 ),
+              ),
+            ),
+            const SizedBox(height: 32),
+
+            // Example 2: what may be read, and not be copied
+            _buildSectionTitle('No Copying'),
+            const SizedBox(height: 16),
+            SelectionArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'This line can be selected.',
+                    style: TextStyle(fontSize: 16, color: theme.colors.foreground),
+                  ),
+                  RefractionContentProtection(
+                    enabled: _enabled,
+                    isLocked: false,
+                    child: Text(
+                      'This one cannot, while the protection is on.',
+                      style: TextStyle(fontSize: 16, color: theme.colors.foreground),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

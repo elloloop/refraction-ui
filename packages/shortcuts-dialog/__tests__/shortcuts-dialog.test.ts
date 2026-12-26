@@ -133,7 +133,7 @@ describe('collecting', () => {
   it('lists every SANE_DEFAULTS action', () => {
     const defaults = shortcutsDialogFromSaneDefaults()
     expect(defaults).toHaveLength(Object.keys(SANE_DEFAULTS).length)
-    expect(defaults).toContainEqual({ keys: ['Meta', 's'], description: 'Save', group: 'General' })
+    expect(defaults).toContainEqual({ keys: ['Mod', 's'], description: 'Save', group: 'General' })
     expect(defaults).toContainEqual({ keys: ['?'], description: 'Show keyboard shortcuts', group: 'General' })
   })
 
@@ -311,6 +311,11 @@ describe('createShortcutsDialog', () => {
     expect(api.matchCount).toBe(5)
     expect(api.isEmpty).toBe(false)
     expect(api.sections).toHaveLength(3)
+  })
+
+  it('lists the shortcuts without a group first, under the heading it is given', () => {
+    const api = createShortcutsDialog({ shortcuts: FIXTURE, platform: 'mac', generalGroup: 'Zentral' })
+    expect(api.sections.map((section) => section.group)).toEqual(['Zentral', 'Editing', 'Navigation'])
   })
 
   it('filters and reports an empty result', () => {

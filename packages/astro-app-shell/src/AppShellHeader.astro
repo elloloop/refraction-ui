@@ -9,9 +9,11 @@ import { cn } from '@refraction-ui/shared'
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Leaves out the button that opens the sidebar on a phone. Without an `AppShellSidebar` there is none. */
   hideToggle?: boolean
+  /** The name of that button (default 'Toggle sidebar') */
+  toggleLabel?: string
 }
 
-const { hideToggle, class: className, ...props } = Astro.props
+const { hideToggle, toggleLabel = 'Toggle sidebar', class: className, ...props } = Astro.props
 ---
 
 <header
@@ -22,7 +24,7 @@ const { hideToggle, class: className, ...props } = Astro.props
   {!hideToggle && (
     <button
       type="button"
-      aria-label="Toggle sidebar"
+      aria-label={toggleLabel}
       aria-expanded="false"
       class={appShellSidebarToggleStyles}
       style="display:none"

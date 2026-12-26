@@ -7,6 +7,7 @@ import {
   emojiPickerSectionLabelStyles,
   emojiPickerStickerButtonStyles,
   emojiPickerStickerGridStyles,
+  hasEmojiQuery,
   searchEmojis,
   unicodeEmojiHtml,
   type EmojiCategory,
@@ -29,7 +30,7 @@ export const drawEmoji = (emoji: string, baseUrl?: string): string =>
 const tabindex = (index: number) => `tabindex="${index === 0 ? 0 : -1}"`
 
 const drawButton = ({ emoji, name, category }: EmojiEntry, index: number, baseUrl?: string) =>
-  `<button type="button" role="button" ${tabindex(index)} class="${escape(emojiPickerEmojiButtonStyles)}" aria-label="${escape(`${name} ${emoji}`)}" title="${escape(name)}" data-rfr-emoji-btn data-emoji="${escape(emoji)}" data-name="${escape(name)}" data-emoji-category="${escape(category)}">${drawEmoji(emoji, baseUrl)}</button>`
+  `<button type="button" role="button" ${tabindex(index)} class="${escape(emojiPickerEmojiButtonStyles)}" aria-label="${escape(name)}" title="${escape(name)}" data-rfr-emoji-btn data-emoji="${escape(emoji)}" data-name="${escape(name)}" data-emoji-category="${escape(category)}">${drawEmoji(emoji, baseUrl)}</button>`
 
 const drawLabel = (text: string) => `<div class="${escape(emojiPickerSectionLabelStyles)}">${escape(text)}</div>`
 
@@ -45,8 +46,9 @@ export function drawEmojiPanel({
   recent: EmojiEntry[]
   baseUrl?: string
 }): string {
-  const found = search.trim() ? searchEmojis(search) : EMOJI_DATA[category]
-  const before = search ? [] : recent
+  const searching = hasEmojiQuery(search)
+  const found = searching ? searchEmojis(search) : EMOJI_DATA[category]
+  const before = searching ? [] : recent
   const buttons = (emojis: EmojiEntry[], first: number) =>
     emojis.map((emoji, index) => drawButton(emoji, first + index, baseUrl)).join('')
   const recents =
@@ -57,7 +59,7 @@ export function drawEmojiPanel({
     found.length === 0
       ? `<div class="${escape(emojiPickerEmptyStyles)}">No emojis found</div>`
       : `<div class="${escape(emojiPickerGridStyles)}" role="grid">${buttons(found, before.length)}</div>`
-  return `${recents}<div>${search ? '' : drawLabel(CATEGORY_LABELS[category])}${grid}</div>`
+  return `${recents}<div>${searching ? '' : drawLabel(CATEGORY_LABELS[category])}${grid}</div>`
 }
 
 function drawSticker({ kind, label, source }: StickerItem): string {

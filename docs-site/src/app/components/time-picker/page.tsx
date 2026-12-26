@@ -50,12 +50,13 @@ const timePickerProps = [
     name: 'locale',
     type: 'string',
     description:
-      "BCP 47 locale whose preferred 12- or 24-hour clock is used. Defaults to the runtime locale: the server render and hydration use en-US's clock so the markup matches, then the runtime locale's clock takes over. Pass it (or `hourCycle`) to render the final clock on the server.",
+      "BCP 47 locale whose preferred 12- or 24-hour clock is used. Defaults to the runtime locale: the server render and hydration use en-US's clock so the markup matches, then the runtime locale's clock takes over. Pass it (or `use24HourClock`) to render the final clock on the server.",
   },
   {
-    name: 'hourCycle',
-    type: '12 | 24',
-    description: "Force a 12- or 24-hour clock instead of the locale's.",
+    name: 'use24HourClock',
+    type: 'boolean',
+    description:
+      "Forces the 24-hour or, with `false`, the 12-hour clock, whatever the locale's is. `hourCycle` (12 or 24) still works and is deprecated.",
   },
   {
     name: 'meridiemLabels',
@@ -227,7 +228,7 @@ export default function TimePickerPage() {
         <p className="text-sm text-muted-foreground">
           The clock follows the locale&apos;s preference from{' '}
           <code className={code}>Intl.DateTimeFormat</code>. Typed entries are understood in
-          either form. Pass <code className={code}>hourCycle</code> to force one, and{' '}
+          either form. Pass <code className={code}>use24HourClock</code> to force one, and{' '}
           <code className={code}>meridiemLabels</code> to localise AM/PM. Without{' '}
           <code className={code}>locale</code>, the server renders en-US&apos;s 12-hour clock
           and the browser switches to its own locale&apos;s clock right after hydration, with no

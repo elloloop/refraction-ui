@@ -24,4 +24,5 @@ export {
   toPlainText,
   richEditorTokens,
   richEditorVariants,
+  richEditorLinkButtonVariants,
 } from '@refraction-ui/rich-editor'

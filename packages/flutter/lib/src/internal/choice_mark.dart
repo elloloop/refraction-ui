@@ -6,6 +6,7 @@ import '../components/checkbox.dart';
 import '../components/radio.dart';
 import '../theme/refraction_theme.dart';
 import 'focus_ring.dart';
+import 'theme_measures.dart';
 
 /// The box of a checkbox. It only draws; its owner takes the input.
 class CheckMark extends StatelessWidget {
@@ -20,6 +21,10 @@ class CheckMark extends StatelessWidget {
   final bool hovered;
   final bool focused;
   final bool pressed;
+
+  /// The width and height, where the [style] gives none.
+  final double dimension;
+
   final RefractionCheckboxStyle? style;
 
   const CheckMark({
@@ -30,6 +35,7 @@ class CheckMark extends StatelessWidget {
     required this.hovered,
     this.focused = false,
     this.pressed = false,
+    this.dimension = 16,
     this.style,
   });
 
@@ -42,7 +48,7 @@ class CheckMark extends StatelessWidget {
       hovered: hovered,
       focused: focused,
       pressed: pressed,
-      size: style?.size,
+      size: style?.size ?? dimension,
       borderRadius:
           style?.borderRadius ??
           // A theme with round corners would make a small box a circle, which
@@ -57,8 +63,9 @@ class CheckMark extends StatelessWidget {
       hoverCheckedBackground: style?.hoverCheckedBackground,
       focusRingColor: style?.focusRingColor,
       shadow: style?.shadow,
+      duration: style?.duration,
       child: CustomPaint(
-        painter: _TickPainter(
+        painter: TickPainter(
           style?.foreground ?? data.colors.primaryForeground,
           dash: mixed,
         ),
@@ -70,6 +77,10 @@ class CheckMark extends StatelessWidget {
 /// The circle of a radio button. It only draws; its owner takes the input.
 class RadioMark extends StatelessWidget {
   final bool chosen;
+
+  /// The outline of a state such as "invalid", over the usual one.
+  final Color? stateColor;
+
   final bool hovered;
   final bool focused;
   final bool pressed;
@@ -78,6 +89,7 @@ class RadioMark extends StatelessWidget {
   const RadioMark({
     super.key,
     required this.chosen,
+    this.stateColor,
     required this.hovered,
     required this.focused,
     this.pressed = false,
@@ -89,10 +101,11 @@ class RadioMark extends StatelessWidget {
     final colors = RefractionTheme.of(context).colors;
     return _Mark(
       chosen: chosen,
+      stateColor: stateColor,
       hovered: hovered,
       focused: focused,
       pressed: pressed,
-      size: style?.size,
+      size: style?.size ?? 16,
       borderWidth: style?.borderWidth,
       background: style?.background,
       pressedBackground: style?.pressedBackground,
@@ -101,6 +114,7 @@ class RadioMark extends StatelessWidget {
       checkedBackground: style?.checkedBackground,
       hoverCheckedBackground: style?.hoverCheckedBackground,
       focusRingColor: style?.focusRingColor,
+      duration: style?.duration,
       child: Center(
         child: SizedBox.square(
           dimension: style?.dotSize ?? 6,
@@ -123,7 +137,7 @@ class _Mark extends StatelessWidget {
   final bool hovered;
   final bool focused;
   final bool pressed;
-  final double? size;
+  final double size;
   final BorderRadius? borderRadius;
   final double? borderWidth;
   final Color? background;
@@ -135,6 +149,7 @@ class _Mark extends StatelessWidget {
   final Color? hoverCheckedBackground;
   final Color? focusRingColor;
   final List<BoxShadow>? shadow;
+  final Duration? duration;
 
   /// What it holds while it is chosen.
   final Widget child;
@@ -145,7 +160,7 @@ class _Mark extends StatelessWidget {
     required this.focused,
     required this.pressed,
     required this.child,
-    this.size,
+    required this.size,
     this.borderRadius,
     this.borderWidth,
     this.background,
@@ -157,6 +172,7 @@ class _Mark extends StatelessWidget {
     this.hoverCheckedBackground,
     this.focusRingColor,
     this.shadow,
+    this.duration,
   });
 
   @override
@@ -164,7 +180,6 @@ class _Mark extends StatelessWidget {
     final data = RefractionTheme.of(context).data;
     final colors = data.colors;
     final shape = borderRadius == null ? BoxShape.circle : BoxShape.rectangle;
-    final dimension = size ?? 16;
 
     final checkedFill = hovered
         ? hoverCheckedBackground ??
@@ -184,17 +199,17 @@ class _Mark extends StatelessWidget {
         : borderColor ?? colors.mutedForeground.withValues(alpha: 0.8);
 
     return AnimatedContainer(
-      duration: motionOf(context),
+      duration: motionOf(context, duration),
       curve: data.motionCurve,
-      width: dimension,
-      height: dimension,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         shape: shape,
         color: chosen ? checkedFill : emptyFill,
         border: Border.all(
           color: stateColor ?? (chosen ? checkedFill : outline),
           // Also in a theme that draws no outlines the box must be there.
-          width: borderWidth ?? math.max(1, data.borderWidth),
+          width: borderWidth ?? data.lineWidth,
         ),
         borderRadius: borderRadius,
         boxShadow: shadow,
@@ -212,37 +227,38 @@ class _Mark extends StatelessWidget {
 }
 
 /// A tick, or a [dash], with a line as strong as the box around it.
-class _TickPainter extends CustomPainter {
+/// The tick of a choice, or the dash of one that is half made.
+class TickPainter extends CustomPainter {
   final Color color;
   final bool dash;
 
-  const _TickPainter(this.color, {required this.dash});
+  const TickPainter(this.color, {this.dash = false});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final unit = size.shortestSide / 14;
+    // The paths of the web's checkbox, which are drawn in a square of 24.
+    final unit = size.shortestSide / 24;
     final line = dash
         ? (Path()
-            ..moveTo(3.5 * unit, 7 * unit)
-            ..lineTo(10.5 * unit, 7 * unit))
+            ..moveTo(5 * unit, 12 * unit)
+            ..lineTo(19 * unit, 12 * unit))
         : (Path()
-            ..moveTo(3 * unit, 7.25 * unit)
-            ..lineTo(5.9 * unit, 10.1 * unit)
-            ..lineTo(11 * unit, 4.25 * unit));
+            ..moveTo(4 * unit, 12 * unit)
+            ..lineTo(9 * unit, 17 * unit)
+            ..lineTo(20 * unit, 6 * unit));
     canvas.drawPath(
       line,
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.75 * unit
+        ..strokeWidth = 3 * unit
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
   }
 
   @override
-  bool shouldRepaint(_TickPainter old) =>
-      old.color != color || old.dash != dash;
+  bool shouldRepaint(TickPainter old) => old.color != color || old.dash != dash;
 }
 
 /// Centers a mark on the first line of the text beside it, whatever the size

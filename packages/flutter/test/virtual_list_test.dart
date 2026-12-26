@@ -272,6 +272,85 @@ void main() {
     }
   });
 
+  testWidgets('animates to an end that is near, and follows it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(list(numbers(0, 40), anchor: atEnd));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('item 39'), const Offset(0, 120));
+    await tester.pumpAndSettle();
+    expect(controller.isAtEnd, isFalse);
+    final before = top(tester, 36);
+    controller.scrollToEnd(duration: const Duration(milliseconds: 200));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(top(tester, 36), inExclusiveRange(40, before));
+    await tester.pumpAndSettle();
+    expect(top(tester, 39), 160);
+    await tester.pumpWidget(list(numbers(0, 41), anchor: atEnd));
+    await tester.pumpAndSettle();
+    expect(top(tester, 40), 160);
+
+    // One that is far away is shown at once.
+    controller.scrollToIndex(0);
+    await tester.pumpAndSettle();
+    controller.scrollToEnd(duration: const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump();
+    expect(top(tester, 40), 160);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('its ring takes its own style, then the theme\'s, then the '
+      'theme\'s ring', (tester) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final theme = RefractionThemeData.minimalLight();
+    final styled = theme.copyWith(
+      componentStyles: const [
+        RefractionVirtualListStyle(focusRingColor: themed),
+      ],
+    );
+    for (final (data, style, expected) in [
+      (theme, null, theme.colors.ring),
+      (styled, null, themed),
+      (styled, const RefractionVirtualListStyle(focusRingColor: own), own),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: RefractionTheme(
+            data: data,
+            child: SizedBox(
+              height: 200,
+              child: RefractionVirtualList<int>(
+                items: numbers(0, 100),
+                itemKey: (i) => i,
+                style: style,
+                itemBuilder: (context, item, index) =>
+                    const SizedBox(height: 40),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final rings = [
+        for (final box in tester.widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(RefractionVirtualList<int>),
+            matching: find.byType(DecoratedBox),
+          ),
+        ))
+          if (box.decoration case BoxDecoration(:final Border border))
+            border.top.color,
+      ];
+      expect(rings, contains(expected));
+    }
+  });
+
   testWidgets('scrolls with the keyboard', (tester) async {
     await tester.pumpWidget(list(numbers(0, 100)));
     await tester.pumpAndSettle();

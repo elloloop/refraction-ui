@@ -16,6 +16,9 @@ import { navEntryClass, navEntryCurrentClass, navEntryIdleClass, navTokens } fro
 import { segmentedControlItemVariants, segmentedControlVariants } from '@refraction-ui/segmented-control'
 import { textareaVariants } from '@refraction-ui/textarea'
 
+// An entry of the list has no icon.
+const { 'nav-icon-size': _iconSize, ...entryTokens } = navTokens
+
 /**
  * Every custom property a chat reads for itself, and those of every navigation
  * entry (`--rfr-nav-*`), which its list of conversations reads. The menu of the
@@ -23,7 +26,8 @@ import { textareaVariants } from '@refraction-ui/textarea'
  * `@refraction-ui/dropdown-menu`). The parts of a message (avatar, name, time,
  * reactions, attachments) follow ThreadView, its text MarkdownRenderer, buttons
  * Button and IconButton, the choice of threading SegmentedControl, and the field
- * a message is edited in Textarea.
+ * a message is edited in Textarea. The bubbles of MessageList are those of
+ * ChatBubble.
  */
 export const conversationTokens: TokenContract = {
   name: 'conversation',
@@ -51,6 +55,13 @@ export const conversationTokens: TokenContract = {
     'line-height': { variable: '--rfr-conversation-line-height', fallback: '1.5', description: 'Height of a line of a message' },
     'media-radius': { variable: '--rfr-conversation-media-radius', fallback: 'calc(var(--radius) - 2px)', description: 'Corners of pictures' },
     'typing-fg': { variable: '--rfr-conversation-typing-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Dots while an answer is on its way' },
+    'typing-dot-size': { variable: '--rfr-conversation-typing-dot-size', fallback: '0.375rem', description: 'Size of those dots' },
+    gap: { variable: '--rfr-conversation-gap', fallback: '1rem', description: 'Room between two messages of a MessageList' },
+    'bubble-max-width': { variable: '--rfr-conversation-bubble-max-width', fallback: '40rem', description: 'The widest a bubble of a MessageList gets, so that its lines stay easy to read. Content of your own is not held to it' },
+    'notice-bg': { variable: '--rfr-conversation-notice-bg', fallback: 'hsl(var(--muted))', description: 'Fill of a message from the system in a MessageList' },
+    'notice-fg': { variable: '--rfr-conversation-notice-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Its text' },
+    'notice-radius': { variable: '--rfr-conversation-notice-radius', fallback: 'min(1rem,calc(var(--radius) * 2))', description: 'Its corners' },
+    'notice-font-size': { variable: '--rfr-conversation-notice-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Its text size' },
     'action-bg': { variable: '--rfr-conversation-action-bg', fallback: 'hsl(var(--background))', description: 'Fill behind Reply, React, Edit and Delete' },
     'action-fg': { variable: '--rfr-conversation-action-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Reply, React, Edit, Delete and the icons' },
     'action-fg-hover': { variable: '--rfr-conversation-action-fg-hover', fallback: 'hsl(var(--foreground))', description: 'The same under the pointer' },
@@ -78,7 +89,7 @@ export const conversationTokens: TokenContract = {
     'send-radius': { variable: '--rfr-conversation-send-radius', fallback: 'var(--radius-pill,9999px)', description: 'Its corners' },
     'send-bg-disabled': { variable: '--rfr-conversation-send-bg-disabled', fallback: 'hsl(var(--muted))', description: 'Its fill while there is nothing to send' },
     'send-fg-disabled': { variable: '--rfr-conversation-send-fg-disabled', fallback: 'hsl(var(--muted-foreground))', description: 'Its arrow while there is nothing to send' },
-    ...navTokens,
+    ...entryTokens,
     'menu-item-height': { variable: '--rfr-menu-item-height', fallback: '2rem', description: 'Least height of a row' },
     'menu-item-bg-active': { variable: '--rfr-menu-item-bg-active', fallback: 'hsl(var(--accent))', description: 'Fill of the row under the pointer or the keyboard' },
     'menu-icon-fg': { variable: '--rfr-menu-icon-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Icon of a row' },
@@ -270,7 +281,56 @@ export const conversationAttachmentLinkStyles =
 export const conversationTypingStyles = 'flex h-6 items-center gap-1'
 
 export const conversationTypingDotStyles =
-  'size-1.5 animate-bounce rounded-full bg-[var(--rfr-conversation-typing-fg,hsl(var(--muted-foreground)))] motion-reduce:animate-none'
+  'size-[var(--rfr-conversation-typing-dot-size,0.375rem)] animate-bounce rounded-full bg-[var(--rfr-conversation-typing-fg,hsl(var(--muted-foreground)))] motion-reduce:animate-none'
+
+// ── a list of messages on its own ───────────────────────────────────────────
+
+export const conversationLinesStyles =
+  'm-0 flex list-none flex-col gap-[var(--rfr-conversation-gap,1rem)] [:where(&)]:p-4'
+
+/**
+ * One message with its picture, name and time: the picture level with the bubble,
+ * the name above it and the time below. A long one leaves the other side of the
+ * line free, so that it still shows whose it is.
+ */
+export const conversationLineVariants = cva({
+  base: 'grid min-w-0',
+  variants: {
+    own: { true: 'justify-end justify-items-end', false: 'justify-start justify-items-start' },
+    custom: { true: '', false: '' },
+  },
+  compoundVariants: [
+    { own: 'true', custom: 'false', class: 'ps-12 grid-cols-[minmax(0,var(--rfr-conversation-bubble-max-width,40rem))_auto]' },
+    { own: 'false', custom: 'false', class: 'pe-12 grid-cols-[auto_minmax(0,var(--rfr-conversation-bubble-max-width,40rem))]' },
+    { own: 'true', custom: 'true', class: 'grid-cols-[minmax(0,1fr)_auto]' },
+    { own: 'false', custom: 'true', class: 'grid-cols-[auto_minmax(0,1fr)]' },
+  ],
+  defaultVariants: { own: 'false', custom: 'false' },
+})
+
+/** The picture of who wrote it, on the outer side of the bubble. */
+export const conversationLineAvatarVariants = cva({
+  base: 'row-start-2 self-end',
+  variants: { own: { true: 'col-start-2 ms-2', false: 'col-start-1 me-2' } },
+  defaultVariants: { own: 'false' },
+})
+
+/** The name, the bubble and the time, below each other. */
+export const conversationLinePartVariants = cva({
+  base: 'min-w-0 max-w-full',
+  variants: {
+    own: { true: 'col-start-1', false: 'col-start-2' },
+    part: { name: 'row-start-1 mb-1 px-1', bubble: 'row-start-2', time: 'row-start-3 mt-1 px-1' },
+  },
+  defaultVariants: { own: 'false', part: 'bubble' },
+})
+
+/** What the system says, in the middle of the talk. */
+export const conversationNoticeStyles =
+  'max-w-full self-center rounded-[var(--rfr-conversation-notice-radius,min(1rem,calc(var(--radius)_*_2)))] bg-[var(--rfr-conversation-notice-bg,hsl(var(--muted)))] px-3 py-1 text-center text-[length:var(--rfr-conversation-notice-font-size,var(--font-size-xs,0.75rem))] leading-4 [overflow-wrap:anywhere] text-[color:var(--rfr-conversation-notice-fg,hsl(var(--muted-foreground)))]'
+
+/** The dots in a bubble, as high as a line of text, so that the answer takes the same place. */
+export const conversationTypingLineStyles = 'flex h-[1lh] items-center gap-1'
 
 export const conversationErrorStyles =
   'mt-1 break-words text-xs text-[color:var(--rfr-conversation-error-fg,hsl(var(--destructive-text,var(--destructive))))]'

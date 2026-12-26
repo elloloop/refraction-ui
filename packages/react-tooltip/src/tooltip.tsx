@@ -250,6 +250,7 @@ function triggerBox(trigger: HTMLElement) {
 function usePlacement(
   open: boolean,
   side: Side,
+  sideOffset: number,
   triggerRef: React.RefObject<HTMLElement | null>,
   contentRef: React.RefObject<HTMLElement | null>,
 ): { side: Side; style: React.CSSProperties } {
@@ -266,6 +267,7 @@ function usePlacement(
         content: { width: content.offsetWidth, height: content.offsetHeight },
         viewport: { width: window.innerWidth, height: window.innerHeight },
         side,
+        offset: sideOffset,
       }))
     }
     update()
@@ -275,7 +277,7 @@ function usePlacement(
       window.removeEventListener('resize', update)
       window.removeEventListener('scroll', update, true)
     }
-  }, [open, side, triggerRef, contentRef])
+  }, [open, side, sideOffset, triggerRef, contentRef])
 
   if (typeof document === 'undefined' || placed === 'free') return { side, style: {} }
   if (!placed) return { side, style: MEASURING_STYLE }
@@ -288,14 +290,16 @@ function usePlacement(
 
 export interface TooltipContentProps extends React.HTMLAttributes<HTMLDivElement> {
   side?: Side
+  /** Gap to the trigger, in px. Defaults to 6. */
+  sideOffset?: number
 }
 
 export const TooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps>(
-  function TooltipContent({ side, className, style, children, ...props }, forwardedRef) {
+  function TooltipContent({ side, sideOffset = 6, className, style, children, ...props }, forwardedRef) {
     const { api, open, triggerRef } = useTooltipContext()
     const contentRef = React.useRef<HTMLDivElement | null>(null)
     const ref = useMergedRef(contentRef, forwardedRef)
-    const placement = usePlacement(open, side ?? api.placement, triggerRef, contentRef)
+    const placement = usePlacement(open, side ?? api.placement, sideOffset, triggerRef, contentRef)
 
     if (!open) return null
 

@@ -42,6 +42,18 @@ class RefractionTypography {
   /// the whole scale on a variable face.
   final double? variableWeight;
 
+  /// The weight of [display], [headline] and [title]. Defaults to
+  /// [FontWeight.w600].
+  final FontWeight headingWeight;
+
+  /// The space between the letters of [display], [headline] and [title], as a
+  /// share of their font size (an `em` on the web). Defaults to `-0.02`.
+  final double headingLetterSpacing;
+
+  /// The line height of [display], [headline] and [title], as a multiple of
+  /// their font size. Defaults to `1.2`.
+  final double headingLineHeight;
+
   final TextStyle? _display;
   final TextStyle? _headline;
   final TextStyle? _title;
@@ -59,6 +71,9 @@ class RefractionTypography {
     this.fontSerif,
     this.textScale = 1.0,
     this.variableWeight,
+    this.headingWeight = FontWeight.w600,
+    this.headingLetterSpacing = -0.02,
+    this.headingLineHeight = 1.2,
     TextStyle? display,
     TextStyle? headline,
     TextStyle? title,
@@ -74,44 +89,26 @@ class RefractionTypography {
        _caption = caption,
        _kicker = kicker;
 
-  // Default role scale (family/weight/text-scale are layered on at read time).
-  static const TextStyle _displayBase = TextStyle(
-    fontSize: 32,
-    fontWeight: FontWeight.w700,
-    height: 1.15,
-    leadingDistribution: TextLeadingDistribution.even,
-    letterSpacing: -0.5,
-  );
-  static const TextStyle _headlineBase = TextStyle(
-    fontSize: 28,
-    fontWeight: FontWeight.w700,
-    height: 1.2,
-    leadingDistribution: TextLeadingDistribution.even,
-    letterSpacing: -0.4,
-  );
-  static const TextStyle _titleBase = TextStyle(
-    fontSize: 20,
-    fontWeight: FontWeight.w600,
-    height: 1.3,
-    leadingDistribution: TextLeadingDistribution.even,
-    letterSpacing: -0.2,
-  );
+  // The roles that are not headings (family/weight/text-scale are layered on at read time).
   static const TextStyle _bodyBase = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.5,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle _labelBase = TextStyle(
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: FontWeight.w500,
-    height: 1.4,
+    height: 20 / 14,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle _captionBase = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w400,
     height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle _kickerBase = TextStyle(
@@ -122,28 +119,40 @@ class RefractionTypography {
     letterSpacing: 0.8,
   );
 
-  /// Largest role — hero/marketing headlines.
-  TextStyle get display => _resolve(_display ?? _displayBase, _displayFont);
+  /// Largest role — hero/marketing headlines. 36 pixels.
+  TextStyle get display => _heading(_display, 36);
 
-  /// Section headline.
-  TextStyle get headline => _resolve(_headline ?? _headlineBase, _displayFont);
+  /// Section headline. 30 pixels.
+  TextStyle get headline => _heading(_headline, 30);
 
-  /// Card/panel title.
-  TextStyle get title => _resolve(_title ?? _titleBase, _displayFont);
+  /// Card/panel title. 20 pixels.
+  TextStyle get title => _heading(_title, 20);
 
-  /// Default body copy.
+  /// Default body copy. 14 pixels.
   TextStyle get body => _resolve(_body ?? _bodyBase, fontBody);
 
-  /// Form labels and small emphasis.
+  /// Form labels and small emphasis. 14 pixels.
   TextStyle get label => _resolve(_label ?? _labelBase, fontBody);
 
-  /// Secondary/caption copy.
+  /// Secondary/caption copy. 12 pixels.
   TextStyle get caption => _resolve(_caption ?? _captionBase, fontBody);
 
-  /// Uppercase eyebrow/kicker above a heading.
+  /// Uppercase eyebrow/kicker above a heading. 11 pixels.
   TextStyle get kicker => _resolve(_kicker ?? _kickerBase, fontBody);
 
   String? get _displayFont => fontDisplay ?? fontBody;
+
+  TextStyle _heading(TextStyle? own, double size) => _resolve(
+    own ??
+        TextStyle(
+          fontSize: size,
+          fontWeight: headingWeight,
+          height: headingLineHeight,
+          leadingDistribution: TextLeadingDistribution.even,
+          letterSpacing: headingLetterSpacing * size * textScale,
+        ),
+    _displayFont,
+  );
 
   TextStyle _resolve(TextStyle base, String? family) {
     var style = base;
@@ -184,6 +193,9 @@ class RefractionTypography {
     String? fontSerif,
     double? textScale,
     double? variableWeight,
+    FontWeight? headingWeight,
+    double? headingLetterSpacing,
+    double? headingLineHeight,
     TextStyle? display,
     TextStyle? headline,
     TextStyle? title,
@@ -199,6 +211,9 @@ class RefractionTypography {
       fontSerif: fontSerif ?? this.fontSerif,
       textScale: textScale ?? this.textScale,
       variableWeight: variableWeight ?? this.variableWeight,
+      headingWeight: headingWeight ?? this.headingWeight,
+      headingLetterSpacing: headingLetterSpacing ?? this.headingLetterSpacing,
+      headingLineHeight: headingLineHeight ?? this.headingLineHeight,
       display: display ?? _display,
       headline: headline ?? _headline,
       title: title ?? _title,

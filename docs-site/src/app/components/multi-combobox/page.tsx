@@ -265,7 +265,8 @@ export default function MultiComboboxPage() {
             Keys: ArrowDown / ArrowUp open the list and move (wrapping), Home / End
             jump to the first / last option, Enter toggles the active option, Escape
             closes the list (or clears the query when it is closed), Backspace on an
-            empty query removes the last chip.
+            empty query removes the last chip. With Shift, Control or Command, the
+            arrows, Home and End select and move in the text.
           </li>
           <li>
             Each chip has a remove button named “Remove &lt;label&gt;” with a 44px

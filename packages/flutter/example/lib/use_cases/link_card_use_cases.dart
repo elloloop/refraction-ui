@@ -28,3 +28,16 @@ Widget disabledLinkCard(BuildContext context) {
     onTap: null,
   );
 }
+
+@widgetbook.UseCase(name: 'With your own content', type: RefractionLinkCard)
+Widget linkCardWithOwnContent(BuildContext context) {
+  return RefractionLinkCard(
+    onTap: () {},
+    child: const Row(
+      children: [
+        Expanded(child: Text('What changed this month')),
+        Icon(Icons.chevron_right),
+      ],
+    ),
+  );
+}

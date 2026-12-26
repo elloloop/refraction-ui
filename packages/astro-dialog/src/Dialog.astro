@@ -7,13 +7,31 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   defaultOpen?: boolean
   /** Whether the dialog is modal (default: true) */
   modal?: boolean
+  /** Whether a press on the shade closes it (default: true) */
+  closeOnPressOutside?: boolean
+  /** Whether Escape closes it (default: true) */
+  closeOnEscape?: boolean
 }
 
-const { defaultOpen = false, modal = true, class: className, ...props } = Astro.props
+const {
+  defaultOpen = false,
+  modal = true,
+  closeOnPressOutside = true,
+  closeOnEscape = true,
+  class: className,
+  ...props
+} = Astro.props
 const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultOpen, modal)
 ---
 
-<div data-rfr-dialog data-state={defaultOpen ? 'open' : 'closed'} class={cn('contents', className)} {...props}>
+<div
+  data-rfr-dialog
+  data-state={defaultOpen ? 'open' : 'closed'}
+  data-close-on-press-outside={closeOnPressOutside ? undefined : 'false'}
+  data-close-on-escape={closeOnEscape ? undefined : 'false'}
+  class={cn('contents', className)}
+  {...props}
+>
   <Fragment set:html={parts} />
 </div>
 

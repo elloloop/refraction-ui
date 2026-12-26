@@ -1,7 +1,7 @@
 ---
 import {
   createLiveCursors,
-  assignCursorColor,
+  assignCursorColors,
   getCursorLabelStyle,
   CURSOR_ARROW_PATH,
   liveCursorsVariants,
@@ -20,12 +20,13 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 const { cursors, class: className, ...rest } = Astro.props
 
 const { ariaProps, dataAttributes } = createLiveCursors()
+const colors = assignCursorColors(cursors)
 ---
 
 <div class={cn(liveCursorsVariants(), className)} {...{ ...ariaProps, ...dataAttributes, ...rest }}>
   {
     cursors.map((cursor, index) => {
-      const color = cursor.color ?? assignCursorColor(cursor.id, index)
+      const color = colors[index]
       return (
         <div
           class={cursorWrapperClass}
@@ -43,7 +44,7 @@ const { ariaProps, dataAttributes } = createLiveCursors()
           >
             <path d={CURSOR_ARROW_PATH} stroke-width="3" stroke-linejoin="round" />
           </svg>
-          <span class={cursorLabelClass} style={getCursorLabelStyle(color)}>
+          <span class={cursorLabelClass} dir="auto" style={getCursorLabelStyle(color)}>
             {cursor.name}
           </span>
         </div>

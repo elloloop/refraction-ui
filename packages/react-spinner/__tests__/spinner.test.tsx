@@ -42,6 +42,14 @@ describe('Spinner (React)', () => {
     expect(render({ size: 'lg', className: 'my-spinner' })).toMatch(/--rfr-spinner-size-lg[^"]* my-spinner"/)
   })
 
+  it('draws a third of the ring over the whole of it, both as thick as a brand says', () => {
+    const [track, arc] = render().match(/<circle[^>]*>/g)!
+    expect(track).toContain('var(--rfr-spinner-track,')
+    expect(track).not.toContain('stroke-dasharray')
+    expect(arc).toMatch(/pathLength="100" stroke-dasharray="36.5 63.5"/)
+    for (const ring of [track, arc]) expect(ring).toContain('--rfr-spinner-stroke-width')
+  })
+
   it('stands still under reduced motion', () => {
     expect(render()).toContain('motion-reduce:animate-none')
   })

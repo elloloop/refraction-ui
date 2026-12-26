@@ -3,10 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+
+import '../internal/choice_area.dart';
+import '../internal/press_look.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import 'button.dart';
+import 'icon_button.dart';
 
 /// What the rows of a [RefractionListItemGroup] are for.
 enum RefractionListKind {
@@ -43,8 +48,15 @@ class RefractionListItemStyle
   /// The fill of the row under the pointer. Defaults to [background].
   final Color? hoverBackground;
 
+  /// The fill of a row while it is held down.
+  final Color? pressedBackground;
+
   /// The fill of the selected row.
   final Color? selectedBackground;
+
+  /// The title of a row, and every line of an emphasized one, before the
+  /// colours of the text styles.
+  final Color? foreground;
 
   /// The text of the selected row, before the colours of the text styles.
   final Color? selectedForeground;
@@ -79,11 +91,24 @@ class RefractionListItemStyle
   /// The second line, on top of the theme's text.
   final TextStyle? subtitleTextStyle;
 
+  /// What the selected row adds to [subtitleTextStyle].
+  final TextStyle? selectedSubtitleTextStyle;
+
   /// The time at the end of the first line, on top of the theme's text.
   final TextStyle? metaTextStyle;
 
+  /// What an emphasized row adds to [metaTextStyle].
+  final TextStyle? emphasizedMetaTextStyle;
+
+  /// What the selected row adds to [metaTextStyle] and [trailingTextStyle].
+  final TextStyle? selectedMetaTextStyle;
+
   /// The trailing slot, on top of the theme's text.
   final TextStyle? trailingTextStyle;
+
+  /// The [RefractionListItemAction] of a row. What it leaves out comes from
+  /// the theme's own icon button style.
+  final RefractionIconButtonStyle? actionStyle;
 
   /// Corrections for single densities.
   final Map<RefractionListItemDensity, RefractionListItemStyle> densities;
@@ -93,7 +118,9 @@ class RefractionListItemStyle
     this.spacing,
     this.background,
     this.hoverBackground,
+    this.pressedBackground,
     this.selectedBackground,
+    this.foreground,
     this.selectedForeground,
     this.borderRadius,
     this.focusRingColor,
@@ -105,8 +132,12 @@ class RefractionListItemStyle
     this.titleTextStyle,
     this.emphasizedTitleTextStyle,
     this.subtitleTextStyle,
+    this.selectedSubtitleTextStyle,
     this.metaTextStyle,
+    this.emphasizedMetaTextStyle,
+    this.selectedMetaTextStyle,
     this.trailingTextStyle,
+    this.actionStyle,
     this.densities = const {},
   });
 
@@ -117,7 +148,9 @@ class RefractionListItemStyle
       spacing: spacing ?? other.spacing,
       background: background ?? other.background,
       hoverBackground: hoverBackground ?? background ?? other.hoverBackground,
+      pressedBackground: pressedBackground ?? other.pressedBackground,
       selectedBackground: selectedBackground ?? other.selectedBackground,
+      foreground: foreground ?? other.foreground,
       selectedForeground: selectedForeground ?? other.selectedForeground,
       borderRadius: borderRadius ?? other.borderRadius,
       focusRingColor: focusRingColor ?? other.focusRingColor,
@@ -134,10 +167,20 @@ class RefractionListItemStyle
       subtitleTextStyle:
           other.subtitleTextStyle?.merge(subtitleTextStyle) ??
           subtitleTextStyle,
+      selectedSubtitleTextStyle:
+          other.selectedSubtitleTextStyle?.merge(selectedSubtitleTextStyle) ??
+          selectedSubtitleTextStyle,
       metaTextStyle: other.metaTextStyle?.merge(metaTextStyle) ?? metaTextStyle,
+      emphasizedMetaTextStyle:
+          other.emphasizedMetaTextStyle?.merge(emphasizedMetaTextStyle) ??
+          emphasizedMetaTextStyle,
+      selectedMetaTextStyle:
+          other.selectedMetaTextStyle?.merge(selectedMetaTextStyle) ??
+          selectedMetaTextStyle,
       trailingTextStyle:
           other.trailingTextStyle?.merge(trailingTextStyle) ??
           trailingTextStyle,
+      actionStyle: actionStyle?.merge(other.actionStyle) ?? other.actionStyle,
       densities: densities.isEmpty ? other.densities : densities,
     );
   }
@@ -166,6 +209,13 @@ class RefractionListItemGroup extends StatefulWidget {
   /// What the rows are for.
   final RefractionListKind kind;
 
+  /// Whether more than one row of a [RefractionListKind.choice] group may be
+  /// selected. A screen reader then hears of a box to tick in each row.
+  final bool multiselectable;
+
+  /// What a screen reader calls the list.
+  final String? semanticLabel;
+
   /// The rows.
   final List<Widget> children;
 
@@ -175,8 +225,10 @@ class RefractionListItemGroup extends StatefulWidget {
   /// Creates a column of rows.
   const RefractionListItemGroup({
     super.key,
-    required this.kind,
+    this.kind = RefractionListKind.navigation,
     required this.children,
+    this.multiselectable = false,
+    this.semanticLabel,
     this.style,
   });
 
@@ -287,6 +339,7 @@ class _RefractionListItemGroupState extends State<RefractionListItemGroup> {
   Widget build(BuildContext context) => _GroupScope(
     group: this,
     kind: widget.kind,
+    multiselectable: widget.multiselectable,
     style: widget.style,
     child: Focus(
       canRequestFocus: false,
@@ -295,6 +348,7 @@ class _RefractionListItemGroupState extends State<RefractionListItemGroup> {
       onKeyEvent: _onKeyEvent,
       child: Semantics(
         role: SemanticsRole.list,
+        label: widget.semanticLabel,
         explicitChildNodes: true,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -315,18 +369,92 @@ class _RefractionListItemGroupState extends State<RefractionListItemGroup> {
 class _GroupScope extends InheritedWidget {
   final _RefractionListItemGroupState group;
   final RefractionListKind kind;
+  final bool multiselectable;
   final RefractionListItemStyle? style;
 
   const _GroupScope({
     required this.group,
     required this.kind,
+    required this.multiselectable,
     required this.style,
     required super.child,
   });
 
   @override
   bool updateShouldNotify(_GroupScope oldWidget) =>
-      kind != oldWidget.kind || style != oldWidget.style;
+      kind != oldWidget.kind ||
+      multiselectable != oldWidget.multiselectable ||
+      style != oldWidget.style;
+}
+
+/// Hands the style of a row to the action at its end.
+class _ActionStyle extends InheritedWidget {
+  final RefractionIconButtonStyle? style;
+
+  const _ActionStyle({required this.style, required super.child});
+
+  @override
+  bool updateShouldNotify(_ActionStyle oldWidget) => style != oldWidget.style;
+}
+
+/// A button of its own at the end of a [RefractionListItem], as its
+/// [RefractionListItem.action]: only an icon, 44 pixels wide and high, and its
+/// fill under the pointer is seen on that of the row.
+///
+/// ```dart
+/// RefractionListItemAction(
+///   icon: const Icon(Icons.done_all),
+///   label: 'Mark as read',
+///   onPressed: markAsRead,
+/// )
+/// ```
+class RefractionListItemAction extends StatelessWidget {
+  /// The icon. An [Icon] takes its size and colour from the button.
+  final Widget icon;
+
+  /// The button's name: what a screen reader says, and the tooltip.
+  final String label;
+
+  /// What a press does. Without it the button is disabled.
+  final VoidCallback? onPressed;
+
+  /// The look of this one button, before [RefractionListItemStyle.actionStyle]
+  /// and the theme's own icon button style.
+  final RefractionIconButtonStyle? style;
+
+  /// Creates a button for the end of a row.
+  const RefractionListItemAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.refractionTheme;
+    final colors = theme.colors;
+    final row = context
+        .dependOnInheritedWidgetOfExactType<_ActionStyle>()
+        ?.style;
+    final own = style?.merge(row) ?? row;
+    final tokens = RefractionIconButtonStyle(
+      button: RefractionButtonStyle(
+        foreground: colors.mutedForeground,
+        hoverForeground: colors.foreground,
+        hoverBackground: colors.foreground.withValues(alpha: 0.08),
+      ),
+      dimension: theme.controlHeightLg,
+      iconSize: 20,
+    );
+    return RefractionIconButton(
+      icon: icon,
+      label: label,
+      onPressed: onPressed,
+      style: own?.merge(tokens) ?? tokens,
+    );
+  }
 }
 
 /// A row that can be opened or chosen: a [title] with a [meta] at its end, a
@@ -367,8 +495,8 @@ class RefractionListItem extends StatefulWidget {
   final Widget? trailing;
 
   /// A control of its own at the end of the row, such as a
-  /// [RefractionIconButton]. Not in a [RefractionListKind.choice] group, whose
-  /// rows are one choice each.
+  /// [RefractionListItemAction]. Not in a [RefractionListKind.choice] group,
+  /// whose rows are one choice each.
   final Widget? action;
 
   /// Whether this is the chosen row, or the one that is open.
@@ -379,6 +507,10 @@ class RefractionListItem extends StatefulWidget {
 
   /// What a press does. Without it the row is only text.
   final VoidCallback? onTap;
+
+  /// Whether [onTap] opens another place: a screen reader then says "link",
+  /// not "button". Not in a [RefractionListKind.choice] group.
+  final bool isLink;
 
   /// Replaces what a screen reader says for the row, other than its [action].
   final String? semanticLabel;
@@ -401,6 +533,7 @@ class RefractionListItem extends StatefulWidget {
     this.selected = false,
     this.emphasized = false,
     this.onTap,
+    this.isLink = false,
     this.semanticLabel,
     this.density = RefractionListItemDensity.comfortable,
     this.style,
@@ -414,6 +547,9 @@ class _RefractionListItemState extends State<RefractionListItem> {
   late final _focusNode = FocusNode()..addListener(_onFocusChange);
   _RefractionListItemGroupState? _group;
   RefractionListItemStyle? _groupStyle;
+
+  /// Whether the row is one of several that may be selected together.
+  bool _isTicked = false;
   bool _hovered = false;
   bool _pressed = false;
 
@@ -426,6 +562,10 @@ class _RefractionListItemState extends State<RefractionListItem> {
     super.didChangeDependencies();
     final scope = context.dependOnInheritedWidgetOfExactType<_GroupScope>();
     _groupStyle = scope?.style;
+    _isTicked =
+        scope != null &&
+        scope.multiselectable &&
+        scope.kind == RefractionListKind.choice;
     final group = scope?.group;
     if (group == _group) return;
     _group?._remove(this);
@@ -456,11 +596,12 @@ class _RefractionListItemState extends State<RefractionListItem> {
     final colors = theme.colors;
     final type = theme.resolvedTypography;
     final emphasized = widget.emphasized;
-    final strong = widget.selected
+    final selected = widget.selected;
+    final strong = selected
         ? style?.selectedForeground ?? colors.accentForeground
-        : colors.foreground;
+        : style?.foreground ?? colors.foreground;
     // A quieter colour is hard to read on the fill of the selected row.
-    final soft = widget.selected ? strong : colors.mutedForeground;
+    final soft = selected ? strong : colors.mutedForeground;
     final quiet = emphasized ? strong : soft;
     const figures = [FontFeature.tabularFigures()];
 
@@ -473,7 +614,8 @@ class _RefractionListItemState extends State<RefractionListItem> {
 
     return Semantics(
       label: widget.semanticLabel,
-      selected: widget.selected,
+      selected: _isTicked ? null : selected,
+      checked: _isTicked ? selected : null,
       excludeSemantics: widget.semanticLabel != null,
       child: Container(
         constraints: BoxConstraints(
@@ -544,7 +686,15 @@ class _RefractionListItemState extends State<RefractionListItem> {
                                 fontWeight: emphasized ? FontWeight.w600 : null,
                                 fontFeatures: figures,
                               )
-                              .merge(style?.metaTextStyle),
+                              .merge(style?.metaTextStyle)
+                              .merge(
+                                emphasized
+                                    ? style?.emphasizedMetaTextStyle
+                                    : null,
+                              )
+                              .merge(
+                                selected ? style?.selectedMetaTextStyle : null,
+                              ),
                         ),
                     ],
                   ),
@@ -553,7 +703,10 @@ class _RefractionListItemState extends State<RefractionListItem> {
                       widget.subtitle!,
                       type.body
                           .copyWith(color: quiet)
-                          .merge(style?.subtitleTextStyle),
+                          .merge(style?.subtitleTextStyle)
+                          .merge(
+                            selected ? style?.selectedSubtitleTextStyle : null,
+                          ),
                     ),
                 ],
               ),
@@ -562,7 +715,8 @@ class _RefractionListItemState extends State<RefractionListItem> {
               DefaultTextStyle(
                 style: type.caption
                     .copyWith(color: soft, fontFeatures: figures)
-                    .merge(style?.trailingTextStyle),
+                    .merge(style?.trailingTextStyle)
+                    .merge(selected ? style?.selectedMetaTextStyle : null),
                 child: widget.trailing!,
               ),
           ],
@@ -574,13 +728,37 @@ class _RefractionListItemState extends State<RefractionListItem> {
   BorderRadius _borderRadius(
     RefractionThemeData theme,
     RefractionListItemStyle? style,
-  ) => style?.borderRadius ?? BorderRadius.circular(theme.radiusMd);
+  ) => style?.borderRadius ?? BorderRadius.circular(theme.radiusSm);
+
+  /// The part of the row that takes the press.
+  Widget _control(
+    VoidCallback onTap,
+    Widget Function(BuildContext context, bool hovered, bool focused) builder,
+  ) => _isTicked
+      ? MergeSemantics(
+          child: Semantics(
+            enabled: true,
+            child: ChoiceArea(
+              focusNode: _focusNode,
+              onPressed: onTap,
+              builder: builder,
+            ),
+          ),
+        )
+      : Pressable(
+          focusNode: _focusNode,
+          link: widget.isLink,
+          onPressed: onTap,
+          builder: builder,
+        );
 
   @override
   Widget build(BuildContext context) {
     assert(
-      widget.action == null || !(_group?._isChoice ?? false),
-      'a row of a choice group is one choice, so it cannot hold an action',
+      !(_group?._isChoice ?? false) ||
+          (widget.action == null && !widget.isLink),
+      'a row of a choice group is one choice, so it cannot hold an action and '
+      'cannot be a link',
     );
     final theme = context.refractionTheme;
     final colors = theme.colors;
@@ -607,7 +785,8 @@ class _RefractionListItemState extends State<RefractionListItem> {
             color: widget.selected
                 ? style?.selectedBackground ?? colors.accent
                 : onTap != null && _pressed
-                ? Color.lerp(hoverBackground, colors.foreground, 0.06)
+                ? style?.pressedBackground ??
+                      PressLook.fill(hoverBackground, colors.foreground)
                 : onTap != null && _hovered
                 ? hoverBackground
                 : style?.background,
@@ -629,10 +808,9 @@ class _RefractionListItemState extends State<RefractionListItem> {
                                 setState(() => _pressed = false),
                             onPointerCancel: (_) =>
                                 setState(() => _pressed = false),
-                            child: Pressable(
-                              focusNode: _focusNode,
-                              onPressed: onTap,
-                              builder: (context, _, focused) =>
+                            child: _control(
+                              onTap,
+                              (context, _, focused) =>
                                   _content(theme, style, focused: focused),
                             ),
                           ),
@@ -640,7 +818,10 @@ class _RefractionListItemState extends State<RefractionListItem> {
                   if (widget.action != null)
                     Padding(
                       padding: EdgeInsetsDirectional.only(end: theme.spacingXs),
-                      child: widget.action,
+                      child: _ActionStyle(
+                        style: style?.actionStyle,
+                        child: widget.action!,
+                      ),
                     ),
                 ],
               ),

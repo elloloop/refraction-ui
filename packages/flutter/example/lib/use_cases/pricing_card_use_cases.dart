@@ -39,3 +39,13 @@ Widget pricingCardFeaturedUseCase(BuildContext context) {
     onCtaPressed: () {},
   );
 }
+
+@widgetbook.UseCase(name: 'Current Plan', type: RefractionPricingCard)
+Widget pricingCardCurrentUseCase(BuildContext context) {
+  return const RefractionPricingCard(
+    badge: 'Your plan',
+    name: 'Starter',
+    price: 'Free',
+    features: ['3 active projects', 'Community support'],
+  );
+}

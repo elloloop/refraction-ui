@@ -54,7 +54,11 @@ export type {
   PlacementInput,
 } from './placement.js'
 
-export type { ListPlacement } from './list.js'
+export type { ListPlacement, OpenListOptions } from './list.js'
+
+export type { ChoiceMoveOptions } from './choice.js'
+
+export type { CodeToken, CodeTokenKind } from './highlight-code.js'
 
 export type {
   DevFeedbackRecord,
@@ -73,14 +77,16 @@ export { mergeAriaProps, generateId, resetIdCounter } from './aria.js'
 export { Keys, createKeyboardHandler } from './keyboard.js'
 export { createMachine } from './state-machine.js'
 export { cn } from './cn.js'
+export { formatBytes } from './format-bytes.js'
 export { cva } from './cva.js'
 export { FOCUSABLE_SELECTOR, getFocusableElements, createFocusTrap } from './focus-trap.js'
 export { createLiveRegion } from './live-region.js'
 export { prefersReducedMotion, getAnimationDuration } from './motion.js'
 export { createSkipLink } from './skip-link.js'
 export { touchTextClass } from './touch-text.js'
-export { placeBeside } from './placement.js'
+export { directionOf, placeBeside, type Direction } from './placement.js'
 export { computeListPlacement, openList } from './list.js'
+export { nextChoice } from './choice.js'
 export {
   devWarn,
   devError,
@@ -103,3 +109,17 @@ export { returnMenuFocus } from './menu-focus.js'
 export { lockScroll } from './scroll-lock.js'
 
 export { keepInVisibleArea } from './visible-area.js'
+
+export { highlightCode, codeTokenClass } from './highlight-code.js'
+
+export { copyText } from './copy-text.js'
+
+export { headingTag, type HeadingTag } from './heading.js'
+
+export { getInitials } from './initials.js'
+
+export { formatClockTime } from './clock-time.js'
+
+export { axisTextWidth, fittingLabels } from './axis-labels.js'
+
+export { areaFade, type AreaFadeStop } from './area-fade.js'

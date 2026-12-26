@@ -12,8 +12,10 @@ const navbarProps = [
   { name: 'variant', type: "'solid' | 'blur' | 'gradient' | 'transparent'", default: "'blur'", description: 'How much of the page shows through the bar.' },
   { name: 'logo', type: 'ReactNode', description: 'Before the links. A slot of the same name in Astro.' },
   { name: 'actions', type: 'ReactNode', description: 'After the links, such as buttons. A slot of the same name in Astro.' },
+  { name: 'forceMobileLayout', type: 'boolean', default: 'false', description: 'Draws the bar as on a phone however wide the window is, for one inside a narrow part of a page.' },
   { name: 'hideMenu', type: 'boolean', default: 'false', description: 'Leaves out the menu that holds the links on a phone, for a page with a Mobile Nav of its own.' },
   { name: 'menuLabel', type: 'string', default: "'Menu'", description: 'Name of the button that opens that menu, for a screen reader.' },
+  { name: 'aria-label', type: 'string', default: "'Main navigation'", description: 'Name of the navigation in the bar, for a screen reader.' },
   { name: 'renderLink', type: '(props) => ReactElement', description: 'Draws a link in place of `<a>`, such as the one of your router. It gets all the props of the link, its content among them. React only.' },
   { name: 'className', type: 'string', description: 'Classes for the `<header>`. `class` in Astro.' },
 ]
@@ -128,7 +130,8 @@ export default function NavbarPage() {
           In a window narrower than 768 px the links move into a menu below the bar, and a button at its end opens it.
           Escape, a press beside it and a chosen link close it. A page with a{' '}
           <Link href="/components/mobile-nav" className="font-medium text-foreground underline underline-offset-4">Mobile Nav</Link>{' '}
-          of its own sets <code className={code}>hideMenu</code>.
+          of its own sets <code className={code}>hideMenu</code>. A bar inside a narrow part of a page looks the same in
+          every window with <code className={code}>forceMobileLayout</code>.
         </p>
       </section>
 

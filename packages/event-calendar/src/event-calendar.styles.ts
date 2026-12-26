@@ -10,28 +10,31 @@ export const eventCalendarTokens: TokenContract = {
   tokens: {
     bg: { variable: '--rfr-event-calendar-bg', fallback: 'hsl(var(--background))', description: 'Background, also the hairline that keeps two events apart' },
     fg: { variable: '--rfr-event-calendar-fg', fallback: 'hsl(var(--foreground))', description: 'Text of the calendar' },
-    border: { variable: '--rfr-event-calendar-border', fallback: 'hsl(var(--border))', description: 'Edge and the lines between days and hours' },
+    border: { variable: '--rfr-event-calendar-border', fallback: 'hsl(var(--border))', description: 'The edge and the line below the header' },
+    line: { variable: '--rfr-event-calendar-line', fallback: 'var(--rfr-event-calendar-border,hsl(var(--border)))', description: 'The lines between days and hours' },
     'border-width': { variable: '--rfr-event-calendar-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Width of the edge' },
     radius: { variable: '--rfr-event-calendar-radius', fallback: 'var(--card-radius,var(--radius))', description: 'Corner radius' },
     shadow: { variable: '--rfr-event-calendar-shadow', fallback: 'none', description: 'Shadow of the calendar' },
     ring: { variable: '--rfr-event-calendar-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of a day, a slot and an event' },
     'muted-fg': { variable: '--rfr-event-calendar-muted-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Weekdays, hours and "+2 more"' },
     'title-font-size': { variable: '--rfr-event-calendar-title-font-size', fallback: 'var(--font-size-base,1rem)', description: 'Size of the title of the period' },
-    'grid-max-height': { variable: '--rfr-event-calendar-grid-max-height', fallback: '40rem', description: 'Height at which days and weeks start to scroll' },
+    'grid-max-height': { variable: '--rfr-event-calendar-grid-max-height', fallback: '35rem', description: 'Height at which days and weeks start to scroll' },
     'gutter-width': { variable: '--rfr-event-calendar-gutter-width', fallback: '4.5rem', description: 'Width of the column of hours' },
+    'day-width': { variable: '--rfr-event-calendar-day-width', fallback: '4.5rem', description: 'Least width of a day in a week. A narrow calendar scrolls sideways' },
     'hour-height': { variable: '--rfr-event-calendar-hour-height', fallback: '4rem', description: 'Height of one hour' },
     'half-hour-border': { variable: '--rfr-event-calendar-half-hour-border', fallback: 'hsl(var(--border)/0.5)', description: 'The dashed lines between the hours' },
     'slot-bg-hover': { variable: '--rfr-event-calendar-slot-bg-hover', fallback: 'hsl(var(--muted)/0.5)', description: 'An empty day or slot under the pointer' },
     'slot-bg-chosen': { variable: '--rfr-event-calendar-slot-bg-chosen', fallback: 'hsl(var(--accent))', description: 'The days a drag goes over' },
     'today-bg': { variable: '--rfr-event-calendar-today-bg', fallback: 'hsl(var(--primary))', description: 'The circle around today' },
     'today-fg': { variable: '--rfr-event-calendar-today-fg', fallback: 'hsl(var(--primary-foreground))', description: 'The number in it' },
-    'day-height': { variable: '--rfr-event-calendar-day-height', fallback: '7rem', description: 'Least height of a day in a month' },
+    'day-height': { variable: '--rfr-event-calendar-day-height', fallback: 'calc(2.25rem+1px+1.625rem*var(--day-events,3))', description: 'Least height of a day in a month. It has room for all its rows of events unless set' },
     'outside-bg': { variable: '--rfr-event-calendar-outside-bg', fallback: 'hsl(var(--muted)/0.4)', description: 'Days of the month before and after' },
     'outside-fg': { variable: '--rfr-event-calendar-outside-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Their numbers' },
-    'event-radius': { variable: '--rfr-event-calendar-event-radius', fallback: 'calc(var(--radius)-4px)', description: 'Corner radius of an event' },
+    'event-radius': { variable: '--rfr-event-calendar-event-radius', fallback: 'min(calc(var(--radius)-4px),8px)', description: 'Corner radius of an event' },
     'event-font-size': { variable: '--rfr-event-calendar-event-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text of an event' },
     'event-bar': { variable: '--rfr-event-calendar-event-bar', fallback: 'color-mix(in srgb,currentColor 45%,transparent)', description: 'The bar at the start of an event' },
-    'event-filter-hover': { variable: '--rfr-event-calendar-event-filter-hover', fallback: 'brightness(0.95)', description: 'What an event does under the pointer' },
+    'event-filter-hover': { variable: '--rfr-event-calendar-event-filter-hover', fallback: 'none', description: 'A filter over an event under the pointer' },
+    'event-tint-hover': { variable: '--rfr-event-calendar-event-tint-hover', fallback: 'hsl(var(--foreground)/0.08)', description: 'What lies over the fill of an event under the pointer' },
     'preview-border': { variable: '--rfr-event-calendar-preview-border', fallback: 'hsl(var(--primary))', description: 'Outline of the event being drawn' },
     'preview-bg': { variable: '--rfr-event-calendar-preview-bg', fallback: 'hsl(var(--primary)/0.1)', description: 'Its fill' },
     'loading-bg': { variable: '--rfr-event-calendar-loading-bg', fallback: 'hsl(var(--muted-foreground)/0.14)', description: 'The blocks that stand for the events while they load' },
@@ -61,6 +64,9 @@ const FOCUS_OUTLINE = 'focus-visible:[outline:2px_solid_var(--rfr-event-calendar
 
 /** The ring of a day or slot lies inside it, or its neighbours would cover it. */
 const FOCUS_RING_INSET = `${FOCUS_OUTLINE} focus-visible:[outline-offset:-2px]`
+
+/** Empty time under the pointer, where a press asks for a new event. */
+const CREATE_HOVER = 'hover:bg-[var(--rfr-event-calendar-slot-bg-hover,hsl(var(--muted)/0.5))]'
 
 /** The ring of an event leaves a hairline, so that it shows on a fill of its own colour. */
 const FOCUS_RING = `${FOCUS_OUTLINE} focus-visible:[outline-offset:1px]`
@@ -96,13 +102,16 @@ export const eventCalendarTitleClass =
 
 /** The time-grid (`role="grid"`) scroll container. The room at its end is for the ring of the last day's events. */
 export const eventCalendarTimeGridClass =
-  'relative max-h-[var(--rfr-event-calendar-grid-max-height,40rem)] overflow-y-auto pr-px'
+  'relative max-h-[var(--rfr-event-calendar-grid-max-height,35rem)] overflow-auto pe-px'
 
 /** Sticky header rowgroup holding the day headers and the all-day row. */
 export const eventCalendarTimeGridHeadClass =
-  'sticky top-0 z-30 border-b border-[color:var(--rfr-event-calendar-border,hsl(var(--border)))] bg-[var(--rfr-event-calendar-bg,hsl(var(--background)))]'
+  'sticky top-0 z-30 min-w-min border-b border-[color:var(--rfr-event-calendar-border,hsl(var(--border)))] bg-[var(--rfr-event-calendar-bg,hsl(var(--background)))]'
 
-/** A flex row of the time grid. */
+/** The rowgroup of the hours. It is as wide as its days, also where the calendar is not. */
+export const eventCalendarTimeGridBodyClass = 'min-w-min'
+
+/** A row of days: of the time grid, or a week of a month. */
 export const eventCalendarRowClass = 'flex'
 
 /** The row of one slot. `--slot-hours` says how much of an hour it is. */
@@ -111,17 +120,18 @@ export const eventCalendarSlotRowClass =
 
 /** The fixed-width gutter column holding hour labels. */
 export const eventCalendarGutterClass =
-  'w-[var(--rfr-event-calendar-gutter-width,4.5rem)] shrink-0 pr-2 text-right text-[length:var(--font-size-xs,0.75rem)] tabular-nums text-[color:var(--rfr-event-calendar-muted-fg,hsl(var(--muted-foreground)))]'
+  'w-[var(--rfr-event-calendar-gutter-width,4.5rem)] shrink-0 pe-2 text-end text-[length:var(--font-size-xs,0.75rem)] tabular-nums text-[color:var(--rfr-event-calendar-muted-fg,hsl(var(--muted-foreground)))]'
 
 /** The label of an hour, level with its line. */
 export const eventCalendarHourLabelClass = 'block -translate-y-1/2 leading-none'
 
 /** The room above the first line, which half of its label needs. One per day, so that the lines between days go through. */
-export const eventCalendarGridStartClass = 'h-2.5 flex-1 border-l border-[color:var(--rfr-event-calendar-border,hsl(var(--border)))]'
+export const eventCalendarGridStartClass =
+  'h-2.5 min-w-[var(--rfr-event-calendar-day-width,4.5rem)] flex-1 border-s border-[color:var(--rfr-event-calendar-line,var(--rfr-event-calendar-border,hsl(var(--border))))]'
 
 /** A day column header in the time grid. */
 export const eventCalendarColumnHeaderVariants = cva({
-  base: 'flex min-w-0 flex-1 items-center py-2 text-[length:var(--font-size-xs,0.75rem)]',
+  base: 'flex min-w-[var(--rfr-event-calendar-day-width,4.5rem)] flex-1 items-center py-2 text-[length:var(--font-size-xs,0.75rem)]',
   variants: {
     today: {
       true: 'font-semibold text-[color:var(--rfr-event-calendar-fg,hsl(var(--foreground)))]',
@@ -161,29 +171,36 @@ export const eventCalendarDayNumberVariants = cva({
 
 /** All-day cell (one per day) in the time-grid head. */
 export const eventCalendarAllDayCellVariants = cva({
-  base: `relative min-w-0 flex-1 cursor-pointer border-l border-[color:var(--rfr-event-calendar-border,hsl(var(--border)))] ${FOCUS_RING_INSET}`,
+  base: `relative min-w-[var(--rfr-event-calendar-day-width,4.5rem)] flex-1 border-s border-[color:var(--rfr-event-calendar-line,var(--rfr-event-calendar-border,hsl(var(--border))))] ${FOCUS_RING_INSET}`,
   variants: {
     preview: {
       true: 'bg-[var(--rfr-event-calendar-slot-bg-chosen,hsl(var(--accent)))]',
       false: '',
     },
+    /** Whether a press asks for a new event. */
+    creates: { true: 'cursor-pointer', false: '' },
   },
+  compoundVariants: [{ preview: 'false', creates: 'true', class: CREATE_HOVER }],
   defaultVariants: {
     preview: 'false',
+    creates: 'true',
   },
 })
 
 /** A slot cell of the time grid. */
 export const eventCalendarSlotVariants = cva({
-  base: `relative min-w-0 flex-1 cursor-pointer border-l border-t border-l-[color:var(--rfr-event-calendar-border,hsl(var(--border)))] hover:bg-[var(--rfr-event-calendar-slot-bg-hover,hsl(var(--muted)/0.5))] ${FOCUS_RING_INSET}`,
+  base: `relative min-w-[var(--rfr-event-calendar-day-width,4.5rem)] flex-1 border-s border-t border-s-[color:var(--rfr-event-calendar-line,var(--rfr-event-calendar-border,hsl(var(--border))))] ${FOCUS_RING_INSET}`,
   variants: {
     hour: {
-      true: 'border-t-[color:var(--rfr-event-calendar-border,hsl(var(--border)))]',
+      true: 'border-t-[color:var(--rfr-event-calendar-line,var(--rfr-event-calendar-border,hsl(var(--border))))]',
       false: '[border-top-style:dashed] border-t-[color:var(--rfr-event-calendar-half-hour-border,hsl(var(--border)/0.5))]',
     },
+    /** Whether a press asks for a new event. */
+    creates: { true: `cursor-pointer ${CREATE_HOVER}`, false: '' },
   },
   defaultVariants: {
     hour: 'false',
+    creates: 'true',
   },
 })
 
@@ -193,9 +210,9 @@ export const eventCalendarSlotVariants = cva({
  */
 export const eventCalendarEventVariants = cva({
   base: [
-    'flex min-w-0 overflow-hidden rounded-[var(--rfr-event-calendar-event-radius,calc(var(--radius)-4px))] text-left text-[length:var(--rfr-event-calendar-event-font-size,var(--font-size-xs,0.75rem))] leading-tight [box-shadow:0_0_0_1px_var(--rfr-event-calendar-bg,hsl(var(--background)))]',
-    'before:absolute before:inset-y-[3px] before:left-[3px] before:w-[3px] before:rounded-full before:bg-[var(--rfr-event-calendar-event-bar,color-mix(in_srgb,currentColor_45%,transparent))]',
-    'transition-[filter] motion-reduce:transition-none hover:[filter:var(--rfr-event-calendar-event-filter-hover,brightness(0.95))] focus-visible:z-20',
+    'flex min-w-0 overflow-hidden rounded-[var(--rfr-event-calendar-event-radius,min(calc(var(--radius)-4px),8px))] text-start text-[length:var(--rfr-event-calendar-event-font-size,var(--font-size-xs,0.75rem))] leading-tight [box-shadow:0_0_0_1px_var(--rfr-event-calendar-bg,hsl(var(--background)))]',
+    'before:absolute before:inset-y-[3px] before:start-[3px] before:w-[3px] before:rounded-full before:bg-[var(--rfr-event-calendar-event-bar,color-mix(in_srgb,currentColor_45%,transparent))]',
+    'focus-visible:z-20',
     FOCUS_RING,
   ].join(' '),
   variants: {
@@ -212,14 +229,20 @@ export const eventCalendarEventVariants = cva({
     },
     layout: {
       timed:
-        'absolute z-10 py-[3px] pl-2.5 pr-1.5 [container-type:size] data-[continues-before]:rounded-t-none data-[continues-after]:rounded-b-none',
-      bar: 'absolute z-10 h-6 items-center gap-1.5 pl-2.5 pr-1.5 data-[continues-before]:rounded-l-none data-[continues-after]:rounded-r-none',
-      chip: 'relative w-full shrink-0 items-center gap-1.5 py-0.5 pl-2.5 pr-1.5 data-[continues-before]:rounded-l-none data-[continues-after]:rounded-r-none',
+        'absolute z-10 py-[3px] ps-2.5 pe-1.5 [container-type:size] data-[continues-before]:rounded-t-none data-[continues-after]:rounded-b-none',
+      bar: 'absolute z-10 h-6 items-center gap-1.5 ps-2.5 pe-1.5 data-[continues-before]:rounded-s-none data-[continues-after]:rounded-e-none',
+      chip: 'relative h-6 w-full shrink-0 items-center gap-1.5 ps-2.5 pe-1.5 data-[continues-before]:rounded-s-none data-[continues-after]:rounded-e-none',
+    },
+    /** Whether a press opens it. */
+    opens: {
+      true: 'transition-[filter] motion-reduce:transition-none hover:[background-image:linear-gradient(var(--rfr-event-calendar-event-tint-hover,hsl(var(--foreground)/0.08)),var(--rfr-event-calendar-event-tint-hover,hsl(var(--foreground)/0.08)))] hover:[filter:var(--rfr-event-calendar-event-filter-hover,none)]',
+      false: 'cursor-default',
     },
   },
   defaultVariants: {
     color: 'primary',
     layout: 'timed',
+    opens: 'true',
   },
 })
 
@@ -247,21 +270,21 @@ export const eventCalendarEventLeadClass =
 
 /** The current-time line (decorative; today's header carries `aria-current`). */
 export const eventCalendarNowLineClass =
-  'pointer-events-none absolute inset-x-0 z-20 h-0.5 -translate-y-1/2 bg-[var(--rfr-event-calendar-now-color,hsl(var(--destructive-text,var(--destructive))))] before:absolute before:-left-1 before:-top-1 before:size-2.5 before:rounded-full before:bg-[var(--rfr-event-calendar-now-color,hsl(var(--destructive-text,var(--destructive))))]'
+  'pointer-events-none absolute inset-x-0 z-20 h-0.5 -translate-y-1/2 bg-[var(--rfr-event-calendar-now-color,hsl(var(--destructive-text,var(--destructive))))] before:absolute before:-start-1 before:-top-1 before:size-2.5 before:rounded-full before:bg-[var(--rfr-event-calendar-now-color,hsl(var(--destructive-text,var(--destructive))))]'
 
 /** Drag / click create preview block. */
 export const eventCalendarPreviewClass =
-  'pointer-events-none absolute inset-x-0.5 z-20 rounded-[var(--rfr-event-calendar-event-radius,calc(var(--radius)-4px))] border-2 border-dashed border-[color:var(--rfr-event-calendar-preview-border,hsl(var(--primary)))] bg-[var(--rfr-event-calendar-preview-bg,hsl(var(--primary)/0.1))]'
+  'pointer-events-none absolute inset-x-0.5 z-20 rounded-[var(--rfr-event-calendar-event-radius,min(calc(var(--radius)-4px),8px))] border-2 border-dashed border-[color:var(--rfr-event-calendar-preview-border,hsl(var(--primary)))] bg-[var(--rfr-event-calendar-preview-bg,hsl(var(--primary)/0.1))]'
 
 /** What a block that stands for an event looks like while the events load. */
 const PLACEHOLDER =
-  'pointer-events-none rounded-[var(--rfr-event-calendar-event-radius,calc(var(--radius)-4px))] bg-[var(--rfr-event-calendar-loading-bg,hsl(var(--muted-foreground)/0.14))] motion-safe:animate-pulse'
+  'pointer-events-none rounded-[var(--rfr-event-calendar-event-radius,min(calc(var(--radius)-4px),8px))] bg-[var(--rfr-event-calendar-loading-bg,hsl(var(--muted-foreground)/0.14))] motion-safe:animate-pulse'
 
 /** Such a block between the hours. */
 export const eventCalendarTimedPlaceholderClass = `${PLACEHOLDER} absolute inset-x-0.5 z-10`
 
 /** Such a block in a day of a month, as high as an event there. */
-export const eventCalendarChipPlaceholderClass = `${PLACEHOLDER} h-5 w-full shrink-0`
+export const eventCalendarChipPlaceholderClass = `${PLACEHOLDER} h-6 w-full shrink-0`
 
 /** Month grid (`role="grid"`). */
 export const eventCalendarMonthGridClass = 'flex flex-col'
@@ -275,7 +298,7 @@ export const eventCalendarMonthColumnHeaderClass =
 
 /** A month day cell. */
 export const eventCalendarMonthCellVariants = cva({
-  base: `flex min-h-[var(--rfr-event-calendar-day-height,7rem)] min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-l border-t border-[color:var(--rfr-event-calendar-border,hsl(var(--border)))] p-1 [container-type:inline-size] first:border-l-0 ${FOCUS_RING_INSET}`,
+  base: `flex min-h-[var(--rfr-event-calendar-day-height,calc(2.25rem+1px+1.625rem*var(--day-events,3)))] min-w-0 flex-1 flex-col gap-0.5 border-s border-t border-[color:var(--rfr-event-calendar-line,var(--rfr-event-calendar-border,hsl(var(--border))))] p-1 [container-type:inline-size] first:border-s-0 ${FOCUS_RING_INSET}`,
   variants: {
     outside: {
       true: 'bg-[var(--rfr-event-calendar-outside-bg,hsl(var(--muted)/0.4))] text-[color:var(--rfr-event-calendar-outside-fg,hsl(var(--muted-foreground)))]',
@@ -283,18 +306,22 @@ export const eventCalendarMonthCellVariants = cva({
     },
     preview: {
       true: 'bg-[var(--rfr-event-calendar-slot-bg-chosen,hsl(var(--accent)))]',
-      false: 'hover:bg-[var(--rfr-event-calendar-slot-bg-hover,hsl(var(--muted)/0.5))]',
+      false: '',
     },
+    /** Whether a press asks for a new event. */
+    creates: { true: 'cursor-pointer', false: '' },
   },
+  compoundVariants: [{ preview: 'false', creates: 'true', class: CREATE_HOVER }],
   defaultVariants: {
     outside: 'false',
     preview: 'false',
+    creates: 'true',
   },
 })
 
 /** "+N more" overflow control in a month cell. */
 export const eventCalendarMoreClass = [
-  'w-full rounded-[var(--rfr-event-calendar-event-radius,calc(var(--radius)-4px))] py-0.5 pl-2.5 pr-1.5 text-left text-[length:var(--rfr-event-calendar-event-font-size,var(--font-size-xs,0.75rem))] font-medium text-[color:var(--rfr-event-calendar-muted-fg,hsl(var(--muted-foreground)))]',
+  'h-6 w-full shrink-0 truncate rounded-[var(--rfr-event-calendar-event-radius,min(calc(var(--radius)-4px),8px))] ps-2.5 pe-1.5 text-start text-[length:var(--rfr-event-calendar-event-font-size,var(--font-size-xs,0.75rem))] font-medium text-[color:var(--rfr-event-calendar-muted-fg,hsl(var(--muted-foreground)))]',
   'hover:bg-[hsl(var(--accent))] hover:text-[color:hsl(var(--accent-foreground))]',
   FOCUS_RING,
 ].join(' ')

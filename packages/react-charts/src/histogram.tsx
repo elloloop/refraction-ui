@@ -35,7 +35,7 @@ function HistogramPlot({ data, bins: binCount, fill }: HistogramPlotProps) {
 
   return (
     <PlotAxes xTicks={xTicks} yTicks={yTicks} {...plot}>
-      <BarRects bars={bars} marks={marks} fill={fill} />
+      <BarRects bars={bars} marks={marks} fillOf={() => fill} />
     </PlotAxes>
   )
 }

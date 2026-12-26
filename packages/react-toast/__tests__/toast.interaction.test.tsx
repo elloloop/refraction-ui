@@ -191,13 +191,13 @@ describe('useToast – dismiss', () => {
 })
 
 describe('auto-dismiss timing', () => {
-  it('auto-dismisses after the default duration of 3000ms', () => {
+  it('auto-dismisses after the default duration of 4000ms', () => {
     vi.useFakeTimers()
     renderToaster()
     showToast('Default duration')
 
     act(() => {
-      vi.advanceTimersByTime(2999)
+      vi.advanceTimersByTime(3999)
     })
     expect(toastEls()).toHaveLength(1)
 

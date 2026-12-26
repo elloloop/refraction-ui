@@ -1,6 +1,7 @@
 export {
   MediaFrame,
   type MediaFrameProps,
+  type MediaFrameLabelAlignment,
   type MediaFrameLabelPosition,
   type MediaFrameRatio,
   type MediaFrameTone,

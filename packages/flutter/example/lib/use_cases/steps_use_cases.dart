@@ -41,3 +41,81 @@ Widget horizontalSteps(BuildContext context) {
     ),
   );
 }
+
+@widgetbook.UseCase(name: 'Back to finished steps', type: RefractionSteps)
+Widget pressableSteps(BuildContext context) => const _PressableSteps();
+
+/// Goes back to a finished step on a press; the ones ahead stay closed.
+class _PressableSteps extends StatefulWidget {
+  const _PressableSteps();
+
+  @override
+  State<_PressableSteps> createState() => _PressableStepsState();
+}
+
+class _PressableStepsState extends State<_PressableSteps> {
+  int _current = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    const titles = ['Account', 'Shipping', 'Payment', 'Review'];
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: RefractionSteps(
+        currentStep: _current,
+        onStepTap: (index) => setState(() => _current = index),
+        steps: [
+          for (final (index, title) in titles.indexed)
+            RefractionStepItem(
+              title: Text(title),
+              indicator: index < _current ? const Icon(Icons.check) : null,
+              enabled: index <= _current,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+@widgetbook.UseCase(name: 'Branded', type: RefractionSteps)
+Widget brandedSteps(BuildContext context) {
+  final colors = context.refractionColors;
+  return Padding(
+    padding: const EdgeInsets.all(24),
+    child: RefractionSteps(
+      currentStep: 1,
+      style: RefractionStepsStyle(
+        indicatorSize: 28,
+        indicatorRadius: BorderRadius.circular(6),
+        indicatorBorderWidth: 0,
+        indicatorBackground: colors.muted,
+        connectorWidth: 1,
+        stepGap: 20,
+        states: {
+          RefractionStepState.completed: RefractionStepsStyle(
+            indicatorForeground: colors.successText,
+            connectorColor: colors.successText,
+          ),
+          RefractionStepState.current: RefractionStepsStyle(
+            indicatorBackground: colors.foreground,
+            indicatorForeground: colors.background,
+          ),
+        },
+      ),
+      steps: const [
+        RefractionStepItem(
+          title: Text('Account'),
+          description: Text('Sign in or create an account.'),
+        ),
+        RefractionStepItem(
+          title: Text('Shipping'),
+          description: Text('Where should we deliver?'),
+        ),
+        RefractionStepItem(
+          title: Text('Payment'),
+          description: Text('Pay by card or bank transfer.'),
+        ),
+      ],
+    ),
+  );
+}

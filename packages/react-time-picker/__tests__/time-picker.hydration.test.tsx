@@ -81,7 +81,7 @@ describe('TimePicker (hydration, jsdom)', () => {
 
   it.each([
     ['locale', { locale: 'en-GB' }, '21:30', '00:00'],
-    ['hourCycle', { hourCycle: 12 as const }, '9:30 PM', '12:00 AM'],
+    ['use24HourClock', { use24HourClock: false }, '9:30 PM', '12:00 AM'],
   ])('an explicit %s renders the same on server and client, with no switch', (_, props, value, option) => {
     const { serverValue, serverOption, onRecoverableError } = serverRenderThenHydrate(
       { defaultValue: NINE_THIRTY_PM, ...props },

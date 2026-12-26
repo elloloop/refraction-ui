@@ -84,6 +84,10 @@ export const PROPS: Record<string, Record<string, unknown>> = {
   'astro-live-transcript': {
     entries: [{ id: '1', speaker: 'Alice', text: 'Hi' }],
   },
+  'astro-keyboard-shortcut': { keys: ['Mod', 'K'] },
+  'astro-log-viewer': {
+    logs: [{ id: '1', level: 'info', message: 'Ready', timestamp: '2026-01-05T10:00:00Z' }],
+  },
   'astro-markdown-renderer': { content: '# Hello' },
   'astro-marquee-strip': { items: ['One', 'Two'] },
   'astro-mini-map': { items: [{ id: '1', x: 0, y: 0 }] },
@@ -145,6 +149,7 @@ export const EXPECT_SLOT_CONTENT = new Set([
   'astro-composer',
   'astro-content-protection',
   'astro-dialog',
+  'astro-sheet',
   'astro-dropdown-menu',
   'astro-field',
   'astro-file-upload',

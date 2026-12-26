@@ -436,6 +436,8 @@ export function clampGifIndex(index: number, count: number): number {
 }
 
 export interface GifGridKeyModifiers {
+  /** The text runs from right to left, and the next GIF is on the left. */
+  rtl?: boolean
   /** Ctrl (or ⌘) held: Home/End jump to the whole grid's ends. */
   ctrlKey?: boolean
   metaKey?: boolean
@@ -445,9 +447,10 @@ export interface GifGridKeyModifiers {
  * Roving-focus target for a key press in the GIF grid (WAI-ARIA grid
  * conventions over a row-major layout of `columns` columns).
  *
- * - ArrowRight / ArrowLeft → next / previous item, clamped at the ends
- * - ArrowDown / ArrowUp    → same column in the next / previous row; stays put
- *                            when that row has no item in this column
+ * - ArrowRight / ArrowLeft → next / previous item, clamped at the ends; the
+ *                            other way round with `rtl`
+ * - ArrowDown / ArrowUp    → same column in the next / previous row, or the
+ *                            last item when a short last row ends before it
  * - Home / End             → first / last item of the current row
  * - Ctrl+Home / Ctrl+End   → first / last item of the grid
  *
@@ -469,12 +472,12 @@ export function getNextGifIndex(
   const toGridEnd = Boolean(modifiers.ctrlKey || modifiers.metaKey)
 
   switch (key) {
-    case 'ArrowRight':
+    case modifiers.rtl ? 'ArrowLeft' : 'ArrowRight':
       return Math.min(index + 1, count - 1)
-    case 'ArrowLeft':
+    case modifiers.rtl ? 'ArrowRight' : 'ArrowLeft':
       return Math.max(index - 1, 0)
     case 'ArrowDown':
-      return index + cols < count ? index + cols : index
+      return rowStart + cols < count ? Math.min(index + cols, count - 1) : index
     case 'ArrowUp':
       return index - cols >= 0 ? index - cols : index
     case 'Home':

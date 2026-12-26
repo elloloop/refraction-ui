@@ -10,6 +10,8 @@ import {
   computeExtent,
   computeHistogram,
   computeHistogramBins,
+  computeLine,
+  computeLineArea,
   computePie,
   computeScatter,
   niceDomain,
@@ -99,9 +101,71 @@ describe('computeBars', () => {
     expect(bars.map((b) => b.height)).toEqual([37.5, 75])
   })
 
+  it('keeps the room it is given between bars, with up to 40px for each', () => {
+    const { bars } = computeBars([1, 1, 1, 1], 124, 100, undefined, undefined, 8)
+    expect(bars.map((b) => [b.x, b.width])).toEqual([[0, 25], [33, 25], [66, 25], [99, 25]])
+    const [first, second] = computeBars([1, 1], 408, 100, undefined, undefined, 8).bars
+    expect([first.x, first.width, second.x]).toEqual([80, 40, 288])
+  })
+
+  it('has no gap wider than a bar where many stand in little room', () => {
+    const { bars } = computeBars([1, 1, 1, 1, 1], 90, 100, undefined, undefined, 40)
+    bars.forEach((bar, i) => {
+      expect(bar.width).toBeCloseTo(10)
+      expect(bar.x).toBeCloseTo(i * 20)
+    })
+  })
+
+  it('goes by the room between bars rather than by their padding', () => {
+    const spaced = (values: number[], spacing: number, padding?: number) => computeBars(values, 60, 100, padding, undefined, spacing)
+    expect(spaced([1, 1], 4, 0.5)).toEqual(spaced([1, 1], 4))
+    expect(spaced([1, 1], -4).bars.map((b) => b.x)).toEqual([0, 30])
+    expect(spaced([1], 4).bars[0]).toMatchObject({ x: 10, width: 40 })
+    expect(spaced([], 4).bars).toEqual([])
+  })
+
   it('has flat bars when every value is zero', () => {
     const { bars } = computeBars([0, 0], 200, 100)
     expect(bars.every((b) => b.height === 0)).toBe(true)
+  })
+})
+
+describe('computeLine', () => {
+  const xs = [10, 20]
+  const ys = [5, 15]
+
+  it('goes from edge to edge of the plot, or as far as its domains say', () => {
+    expect(computeLine(xs, ys, 100, 50).points).toEqual([{ x: 0, y: 50 }, { x: 100, y: 0 }])
+    expect(computeLine(xs, ys, 100, 50, { xDomain: [0, 40], yDomain: [0, 20] }).points).toEqual([
+      { x: 25, y: 37.5 },
+      { x: 50, y: 12.5 },
+    ])
+  })
+
+  it('stands on zero, or on the end of the plot that is nearest to it', () => {
+    const base = (yDomain: [number, number]) => computeLine(xs, ys, 100, 50, { yDomain }).base
+    expect(base([0, 20])).toBe(50)
+    expect(base([-20, 20])).toBe(25)
+    expect(base([5, 15])).toBe(50)
+    expect(base([-20, -10])).toBe(0)
+  })
+})
+
+describe('computeLineArea', () => {
+  it('is closed along the base, and clear there', () => {
+    const { path, fade } = computeLineArea({ points: [{ x: 0, y: 10 }, { x: 40, y: 20 }], base: 50 })
+    expect(path).toBe('M0,10L40,20L40,50L0,50Z')
+    expect(fade).toEqual([{ offset: '0%', solid: true }, { offset: '100%', solid: false }])
+  })
+
+  it('fades towards zero from both sides', () => {
+    const { fade } = computeLineArea({ points: [{ x: 0, y: 0 }, { x: 40, y: 100 }], base: 25 })
+    expect(fade.map(({ offset, solid }) => [offset, solid])).toEqual([['0%', true], ['25%', false], ['100%', true]])
+  })
+
+  it('is nothing under one point, or none', () => {
+    expect(computeLineArea({ points: [{ x: 0, y: 10 }], base: 50 }).path).toBe('')
+    expect(computeLineArea({ points: [], base: 50 }).path).toBe('')
   })
 })
 
@@ -260,6 +324,35 @@ describe('computePie', () => {
     expect(computePie([0, 0], 220, 220)).toMatchObject({ slices: ['', ''], empty: true })
   })
 
+  it('is a ring with a hole, whose slices have their middle in the ring', () => {
+    const { slices, centers, whole } = computePie([1, 1], 220, 220, 50)
+    expect(slices[0]).toBe(arcPath(110, 110, 100, -Math.PI / 2, Math.PI / 2, 2, 50))
+    expect(centers[0].x).toBeCloseTo(185)
+    expect(centers[1].x).toBeCloseTo(35)
+    expect(whole).toBe(arcPath(110, 110, 100, 0, Math.PI * 2, 0, 50))
+    expect(computePie([5], 220, 220, 50).slices[0].match(/A/g)).toHaveLength(4)
+  })
+
+  it('has a whole disc or ring to show when it is empty', () => {
+    expect(computePie([], 220, 220).whole.match(/A/g)).toHaveLength(2)
+    expect(computePie([], 220, 220, 50).whole.match(/A/g)).toHaveLength(4)
+  })
+
+  it('draws nothing around a hole that is as big as the pie', () => {
+    expect(computePie([1, 2], 220, 220, 100)).toMatchObject({ slices: ['', ''], whole: '' })
+    expect(computePie([1, 2], 220, 220, 99).slices[0]).not.toBe('')
+  })
+
+  it('is a whole pie with a hole of nothing or less', () => {
+    expect(computePie([1, 2], 220, 220, 0)).toEqual(computePie([1, 2], 220, 220))
+    expect(computePie([1, 2], 220, 220, -5)).toEqual(computePie([1, 2], 220, 220))
+  })
+
+  it('keeps the shape of a ring that is drawn smaller than it was meant to be', () => {
+    const small = computePie([1, 1], 120, 120, 90, { width: 220, height: 220 })
+    expect(small.slices[0]).toBe(arcPath(60, 60, 50, -Math.PI / 2, Math.PI / 2, 2, 45))
+  })
+
   it('never repeats a colour among the first fifteen', () => {
     const looks = Array.from({ length: 15 }, (_, i) => `${SERIES_COLORS[i % 5]} ${seriesOpacity(i)}`)
     expect(new Set(looks).size).toBe(15)
@@ -274,6 +367,21 @@ describe('arcPath with a gap', () => {
     expect(y).toBeCloseTo(1)
     expect(Math.hypot(x, y)).toBeCloseTo(100)
     expect(arcPath(0, 0, 100, 0, Math.PI / 2, 2)).toContain('L1,1Z')
+  })
+
+  it('is as wide between the slices of a ring at the hole as at the rim', () => {
+    const drawn = numbers(arcPath(0, 0, 100, 0, Math.PI, 2, 50))
+    // The point it starts from, the arc of seven numbers, and the point on the hole.
+    const [x, y] = drawn.slice(9, 11)
+    expect(drawn[1]).toBeCloseTo(1)
+    expect(y).toBeCloseTo(1)
+    expect(Math.hypot(x, y)).toBeCloseTo(50)
+  })
+
+  it('has no hole in a slice whose sides meet farther out', () => {
+    const slice = (hole?: number) => arcPath(0, 0, 100, 0, 0.1, 2, hole)
+    expect(slice(10)).toBe(slice())
+    expect(slice(30)).not.toBe(slice())
   })
 
   it('does not take from a slice that is hardly there', () => {

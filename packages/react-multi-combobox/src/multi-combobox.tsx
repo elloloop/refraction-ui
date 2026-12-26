@@ -318,9 +318,13 @@ function MultiComboboxInner<T extends MultiComboboxOption>(
       query,
       hasActive: activeIndex >= 0,
       hasSelection: value.length > 0,
+      // Alt and an arrow open a list everywhere, so only an open one lets it pass.
+      modified: event.shiftKey || event.ctrlKey || event.metaKey || (open && event.altKey),
     })
     if (intent === 'none') return
     event.preventDefault()
+    // Not again and again while Enter is held.
+    if (intent === 'commit' && event.repeat) return
     intentHandlers[intent]()
   }
 

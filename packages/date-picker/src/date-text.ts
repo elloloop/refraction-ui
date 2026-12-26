@@ -19,6 +19,8 @@ export interface DateTextOptions {
   locale?: string
   /** Your own form of the date, such as `DD/MM/YYYY`, in place of the locale's. */
   format?: string
+  /** Writes a date in place of `format`, such as "18 juin 2026": `format`, or else the locale, then only says how it is typed. */
+  formatDate?: (date: Date) => string
   /** Whether a time follows the date. */
   showTime?: boolean
 }
@@ -168,7 +170,12 @@ function readCompact(digits: string, order: Field[], today: Date): Date | undefi
  * of two digits or none, no separators at all, or the name of the month; ISO
  * 8601 is understood everywhere.
  */
-export function createDateText({ locale = DATE_PICKER_DEFAULT_LOCALE, format, showTime = false }: DateTextOptions = {}): DateText {
+export function createDateText({
+  locale = DATE_PICKER_DEFAULT_LOCALE,
+  format,
+  formatDate: writeDate,
+  showTime = false,
+}: DateTextOptions = {}): DateText {
   const local = localePattern(locale)
   const pattern = format ?? local
   const written = fieldOrder(pattern)
@@ -237,6 +244,7 @@ export function createDateText({ locale = DATE_PICKER_DEFAULT_LOCALE, format, sh
   }
 
   const write = (date: Date): string => {
+    if (writeDate) return writeDate(date)
     if (format || !showTime) return formatDate(date, pattern, showTime)
     return `${formatDate(date, pattern, false)} ${time.format(date)}`
   }
@@ -263,7 +271,7 @@ export function createDateText({ locale = DATE_PICKER_DEFAULT_LOCALE, format, sh
     invalidMessage(reason, { today, minDate, maxDate }) {
       // No day can be taken for a month in the example.
       if (reason === 'unparseable') return `Enter a date like ${write(new Date(today.getFullYear(), 11, 31, 9, 30))}.`
-      const day = (date: Date) => formatDate(date, format ?? local, false)
+      const day = (date: Date) => (writeDate && !showTime ? writeDate(date) : formatDate(date, format ?? local, false))
       if (minDate && maxDate) return `Choose a date between ${day(minDate)} and ${day(maxDate)}.`
       return minDate ? `Choose a date from ${day(minDate)} on.` : `Choose a date up to ${day(maxDate as Date)}.`
     },

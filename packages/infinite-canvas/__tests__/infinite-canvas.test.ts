@@ -9,6 +9,9 @@ import {
   transformToCss,
   createInfiniteCanvas,
   measureCanvasContent,
+  canvasControlsClass,
+  canvasZoomButtonVariants,
+  resolveInfiniteCanvasLabels,
   type CanvasPinch,
 } from '../src/index.js'
 
@@ -152,6 +155,29 @@ describe('createInfiniteCanvas', () => {
 
   it('defaults data-zoom to 1', () => {
     expect(createInfiniteCanvas().dataAttributes['data-zoom']).toBe(1)
+  })
+})
+
+describe('zoom buttons', () => {
+  it('keep the words that are not given', () => {
+    expect(resolveInfiniteCanvasLabels({ zoomIn: 'Vergrößern' })).toEqual({
+      zoomControls: 'Zoom controls',
+      zoomOut: 'Zoom out',
+      zoomIn: 'Vergrößern',
+      fit: 'Fit to content',
+    })
+  })
+
+  it('are in the corner where a line ends, also on a page read from the right', () => {
+    expect(canvasControlsClass).toMatch(/\bend-3\b/)
+    expect(canvasControlsClass).not.toMatch(/\b(left|right)-3\b/)
+  })
+
+  it('are 44px to a finger, and do not reach into each other', () => {
+    // 28px and 8px around it, with 16px between two of them.
+    expect(canvasZoomButtonVariants()).toContain('--rfr-infinite-canvas-button-size,1.75rem')
+    expect(canvasZoomButtonVariants()).toContain('[@media(pointer:coarse)]:after:-inset-2')
+    expect(canvasControlsClass).toContain('[@media(pointer:coarse)]:gap-4')
   })
 })
 

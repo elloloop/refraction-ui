@@ -1,9 +1,11 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 final _light = RefractionThemeData.light();
 
@@ -70,6 +72,23 @@ void main() {
           children: [
             const RefractionInput(placeholder: 'you@example.com'),
             RefractionButton(onPressed: () {}, child: const Text('Subscribe')),
+          ],
+        ),
+        RefractionInputGroup(
+          children: [
+            const RefractionInputGroupText(child: Text('https://')),
+            const RefractionInput(placeholder: 'example.com'),
+            const RefractionInputGroupText(child: Text('/about')),
+            RefractionInputGroupButton(
+              onPressed: () {},
+              child: const Text('Check'),
+            ),
+          ],
+        ),
+        const RefractionInputGroup(
+          children: [
+            RefractionInputGroupText(child: Text('Only read')),
+            RefractionInput(placeholder: 'Nothing yet', readOnly: true),
           ],
         ),
         const RefractionInputGroup(
@@ -221,7 +240,323 @@ void main() {
     expect(_fill(tester, RefractionInputGroupAddon), Colors.pink);
     expect(_frame(tester), paints..drrect(color: Colors.teal));
   });
+
+  testWidgets('words read on into the input, with no line between', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const RefractionInputGroup(
+        children: [
+          RefractionInputGroupText(child: Text('https://')),
+          RefractionInput(placeholder: 'name'),
+          RefractionInputGroupText(child: Text('.com')),
+        ],
+      ),
+    );
+    final group = tester.getRect(find.byType(RefractionInputGroup));
+    final before = tester.getRect(find.text('https://'));
+    final after = tester.getRect(find.text('.com'));
+    final typed = tester.getRect(find.byType(EditableText));
+    expect(before.left - group.left, _light.spacingMd);
+    // The frame of the input takes the width of its outline.
+    expect(typed.left - before.right, _light.spacingSm + _light.borderWidth);
+    expect(after.left - typed.right, _light.spacingSm + _light.borderWidth);
+    expect(group.right - after.right, _light.spacingMd);
+    expect(_lines(tester), 0);
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('https://'))).style.color,
+      _light.colors.mutedForeground,
+    );
+  });
+
+  testWidgets('words read on into the input from the right too', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionInputGroup(
+          children: [
+            RefractionInputGroupText(child: Text('kg')),
+            RefractionInput(),
+          ],
+        ),
+        direction: TextDirection.rtl,
+        width: 320,
+      ),
+    );
+    final data = RefractionThemeData.minimalLight();
+    expect(
+      tester.getRect(find.text('kg')).left -
+          tester.getRect(find.byType(EditableText)).right,
+      data.spacingSm + data.borderWidth,
+    );
+  });
+
+  testWidgets('a line stands beside every addon and button, and between two '
+      'inputs', (tester) async {
+    await _pump(
+      tester,
+      RefractionInputGroup(
+        children: [
+          const RefractionInputGroupText(child: Text('From')),
+          const RefractionInput(),
+          const RefractionInput(),
+          const RefractionInputGroupAddon(child: Text('kg')),
+          RefractionInputGroupButton(onPressed: () {}, child: const Text('Go')),
+        ],
+      ),
+    );
+    expect(_lines(tester), 3);
+
+    await _pump(
+      tester,
+      const RefractionInputGroup(
+        orientation: RefractionInputGroupOrientation.vertical,
+        children: [
+          RefractionInputGroupText(child: Text('Name')),
+          RefractionInput(),
+          RefractionInput(),
+        ],
+      ),
+    );
+    expect(_lines(tester), 2);
+  });
+
+  testWidgets('its button is pressed by a tap and by the keyboard, and rings '
+      'itself alone', (tester) async {
+    var presses = 0;
+    await _pump(
+      tester,
+      RefractionInputGroup(
+        children: [
+          const RefractionInput(),
+          RefractionInputGroupButton(
+            onPressed: () => presses++,
+            child: const Text('Copy'),
+          ),
+        ],
+      ),
+    );
+    await tester.tap(find.text('Copy'));
+    expect(presses, 1);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(presses, 2);
+    expect(_frame(tester), isNot(paints..something(_isRing)));
+    final button = tester.widget<AnimatedContainer>(_buttonBox);
+    final ring = button.foregroundDecoration! as BoxDecoration;
+    expect((ring.border! as Border).top.color, _light.colors.ring);
+  });
+
+  testWidgets('its button answers to the pointer, and not when disabled', (
+    tester,
+  ) async {
+    Widget group(VoidCallback? onPressed) => RefractionInputGroup(
+      style: const RefractionInputGroupStyle(
+        buttonHoverBackground: Colors.teal,
+        disabledOpacity: 0.3,
+      ),
+      children: [
+        const RefractionInput(),
+        RefractionInputGroupButton(
+          onPressed: onPressed,
+          semanticLabel: 'Copy',
+          child: const Icon(Icons.copy),
+        ),
+      ],
+    );
+    Color? fill() =>
+        (tester.widget<AnimatedContainer>(_buttonBox).decoration!
+                as BoxDecoration)
+            .color;
+    double opacity() => tester
+        .widget<Opacity>(
+          find.descendant(
+            of: find.byType(RefractionInputGroupButton),
+            matching: find.byType(Opacity),
+          ),
+        )
+        .opacity;
+
+    await _pump(tester, group(() {}));
+    expect(fill()!.a, 0);
+    expect(opacity(), 1);
+    await hover(tester, find.byType(RefractionInputGroupButton));
+    expect(fill(), Colors.teal);
+
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, group(null));
+    expect(fill()!.a, 0);
+    expect(opacity(), 0.3);
+    expect(
+      tester.getSemantics(find.byType(RefractionInputGroupButton)),
+      isSemantics(
+        label: 'Copy',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: false,
+      ),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('is as high as an input of any size, with a button in it', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      RefractionInputGroup(
+        children: [
+          const RefractionInputGroupAddon(child: Text('@')),
+          const RefractionInput(size: RefractionInputSize.sm),
+          RefractionInputGroupButton(onPressed: () {}, child: const Text('Go')),
+          RefractionButton(onPressed: () {}, child: const Text('Claim')),
+        ],
+      ),
+    );
+    for (final part in [
+      RefractionInputGroup,
+      RefractionInputGroupAddon,
+      RefractionInputGroupButton,
+      RefractionButton,
+    ]) {
+      expect(tester.getSize(find.byType(part)).height, _light.controlHeightSm);
+    }
+  });
+
+  testWidgets('a row whose text can only be read is filled as a whole', (
+    tester,
+  ) async {
+    Widget group({required bool readOnly}) => RefractionInputGroup(
+      children: [
+        const RefractionInputGroupText(child: Text('https://')),
+        RefractionInput(readOnly: readOnly),
+      ],
+    );
+    await _pump(tester, group(readOnly: false));
+    expect(_frame(tester), _filledWith(_light.colors.background));
+
+    await _pump(tester, group(readOnly: true));
+    await tester.pumpAndSettle();
+    expect(_frame(tester), _filledWith(_light.colors.muted));
+    expect(_frame(tester), isNot(_filledWith(_light.elevationSm!.first.color)));
+    expect(_fieldFill(tester), isNull);
+    // It does not answer to the pointer.
+    await hover(tester, find.byType(RefractionInputGroup));
+    expect(_frame(tester), paints..drrect(color: _light.colors.input));
+  });
+
+  testWidgets('in a column only the input that is read is filled', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const RefractionInputGroup(
+        orientation: RefractionInputGroupOrientation.vertical,
+        children: [RefractionInput(readOnly: true), Text('Second')],
+      ),
+    );
+    expect(_frame(tester), _filledWith(_light.colors.background));
+    expect(_fieldFill(tester), _light.colors.muted);
+  });
+
+  testWidgets('has the soft shadow of a field', (tester) async {
+    await _pump(tester, _address);
+    expect(_frame(tester), _filledWith(_light.elevationSm!.first.color));
+  });
+
+  testWidgets('shows what is wrong before what is right, in its own colors', (
+    tester,
+  ) async {
+    const style = RefractionInputGroupStyle(
+      validColor: Colors.teal,
+      invalidColor: Colors.pink,
+    );
+    const valid = RefractionInput(
+      validationState: RefractionInputValidationState.valid,
+    );
+    await _pump(
+      tester,
+      const RefractionInputGroup(style: style, children: [valid]),
+    );
+    expect(_frame(tester), paints..drrect(color: Colors.teal));
+
+    await _pump(
+      tester,
+      const RefractionInputGroup(
+        style: style,
+        children: [
+          valid,
+          RefractionInput(
+            validationState: RefractionInputValidationState.invalid,
+          ),
+        ],
+      ),
+    );
+    expect(_frame(tester), paints..drrect(color: Colors.pink));
+  });
+
+  testWidgets('says what the whole group is', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(
+      tester,
+      const RefractionInputGroup(
+        semanticLabel: 'Price range',
+        children: [
+          RefractionInput(placeholder: 'From'),
+          Text('to'),
+        ],
+      ),
+    );
+    expect(find.bySemanticsLabel('Price range'), findsOneWidget);
+    expect(find.bySemanticsLabel('to'), findsOneWidget);
+    semantics.dispose();
+  });
 }
+
+/// How many lines the group draws between its parts.
+int _lines(WidgetTester tester) => tester
+    .widgetList<DecoratedBox>(
+      find.descendant(
+        of: find.byType(RefractionInputGroup),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.position == DecorationPosition.foreground &&
+              (widget.decoration as BoxDecoration).border != null,
+        ),
+      ),
+    )
+    .length;
+
+final _buttonBox = find.descendant(
+  of: find.byType(RefractionInputGroupButton),
+  matching: find.byType(AnimatedContainer),
+);
+
+Color? _fieldFill(WidgetTester tester) =>
+    (tester
+                .widget<AnimatedContainer>(
+                  find.descendant(
+                    of: find.byType(RefractionInput),
+                    matching: find.byType(AnimatedContainer),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration)
+        .color;
+
+/// Whether the group paints a fill or a shadow in [color].
+PaintPattern _filledWith(Color color) => paints
+  ..something(
+    (method, arguments) =>
+        method == #drawRRect &&
+        (arguments.last as Paint).color.toARGB32() == color.toARGB32(),
+  );
 
 bool _isRing(Symbol method, List<dynamic> arguments) =>
     method == #drawDRRect &&

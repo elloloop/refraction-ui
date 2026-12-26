@@ -12,6 +12,7 @@ class _MobileNavPageState extends State<MobileNavPage> {
   int _selectedValue = 1;
   int _selectedHeaderValue = 1;
   bool _showLabels = true;
+  String _page = 'Home';
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +27,39 @@ class _MobileNavPageState extends State<MobileNavPage> {
               'A mobile-specific navigation bar (often shown at the bottom or as a specialized header). '
               'It accepts navigation items with icons and labels, handles selection state, and triggers callbacks.',
               style: TextStyle(fontSize: 16),
+            ),
+            const SizedBox(height: 32),
+
+            const Text(
+              'Menu: a button and the links it opens',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            RefractionMobileNavMenu(
+              children: [
+                const Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Kiln Street Pottery'),
+                    RefractionMobileNavTrigger(),
+                  ],
+                ),
+                RefractionMobileNavContent(
+                  children: [
+                    for (final page in const [
+                      'Home',
+                      'Classes',
+                      'Shop',
+                      'Visit',
+                    ])
+                      RefractionMobileNavLink(
+                        label: page,
+                        selected: page == _page,
+                        onPressed: () => setState(() => _page = page),
+                      ),
+                  ],
+                ),
+              ],
             ),
             const SizedBox(height: 32),
 

@@ -1,9 +1,12 @@
+import { buttonVariants } from '@refraction-ui/button'
+import { inputVariants } from '@refraction-ui/input'
 import { cva, touchTextClass } from '@refraction-ui/shared'
 import type { TokenContract } from '@refraction-ui/shared'
 
 /**
  * Every custom property a rich editor reads. A brand sets any of them; each
- * falls back to the theme's tokens.
+ * falls back to the theme's tokens. Its buttons are Button's and the field for a
+ * link's address is Input's, which read what those read everywhere.
  */
 export const richEditorTokens: TokenContract = {
   name: 'rich-editor',
@@ -53,9 +56,12 @@ export const richEditorVariants = cva({
 export const richEditorToolbarClass =
   'flex flex-wrap items-center gap-0.5 border-solid border-b-[length:var(--rfr-rich-editor-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-rich-editor-divider-bg,hsl(var(--border)))] bg-[var(--rfr-rich-editor-toolbar-bg,transparent)] p-1'
 
-/** A button of the toolbar: an icon alone. `aria-pressed` marks a format that the text at the caret has. */
+/**
+ * A button of the toolbar: Button's quiet variant with an icon alone. `aria-pressed` marks a format that
+ * the text at the caret has. The frame clips, so the ring lies inside.
+ */
 export const richEditorActionClass =
-  'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--rfr-rich-editor-action-radius,calc(var(--radius)-4px))] text-[color:var(--rfr-rich-editor-action-fg,hsl(var(--muted-foreground)))] hover:bg-[var(--rfr-rich-editor-action-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-rich-editor-action-fg-hover,hsl(var(--accent-foreground)))] aria-pressed:bg-[var(--rfr-rich-editor-action-bg-active,hsl(var(--accent)))] aria-pressed:text-[color:var(--rfr-rich-editor-action-fg-active,hsl(var(--accent-foreground)))] focus-visible:[outline:2px_solid_var(--rfr-rich-editor-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px] transition-colors motion-reduce:transition-none'
+  `${buttonVariants({ variant: 'ghost', size: 'icon-sm' })} shrink-0 cursor-pointer focus-visible:[outline-offset:-2px]! [--rfr-button-radius:var(--rfr-rich-editor-action-radius,calc(var(--radius)-4px))] [--rfr-button-ghost-fg:var(--rfr-rich-editor-action-fg,hsl(var(--muted-foreground)))] [--rfr-button-ghost-bg-hover:var(--rfr-rich-editor-action-bg-hover,hsl(var(--accent)))] [--rfr-button-ghost-fg-hover:var(--rfr-rich-editor-action-fg-hover,hsl(var(--accent-foreground)))] [--rfr-button-ring:var(--rfr-rich-editor-ring,hsl(var(--ring)))] aria-pressed:bg-[var(--rfr-rich-editor-action-bg-active,hsl(var(--accent)))] aria-pressed:text-[color:var(--rfr-rich-editor-action-fg-active,hsl(var(--accent-foreground)))]`
 
 /** The icon in it, 16px, in the button's colour. */
 export const richEditorIconClass = 'size-4 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]'
@@ -66,10 +72,12 @@ export const richEditorIconPaths: Record<string, string> = {
   italic: 'M19 4h-9M14 20H5M15 4 9 20',
   strikethrough: 'M16 4H9a3 3 0 0 0-2.83 4M14 12a4 4 0 0 1 0 8H6M4 12h16',
   code: 'm16 18 6-6-6-6M8 6l-6 6 6 6',
+  link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
   heading: 'M6 12h12M6 20V4M18 20V4',
   blockquote:
     'M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2zM5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z',
   'list-item': 'M3.5 6h.01M3.5 12h.01M3.5 18h.01M8 6h13M8 12h13M8 18h13',
+  'ordered-list': 'M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1',
   undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
 }
@@ -77,6 +85,27 @@ export const richEditorIconPaths: Record<string, string> = {
 /** The line between two groups of buttons. */
 export const richEditorSeparatorClass =
   'mx-1 h-4 w-[var(--rfr-rich-editor-border-width,max(1px,var(--border-width,1px)))] bg-[var(--rfr-rich-editor-divider-bg,hsl(var(--border)))]'
+
+/** The row for a link's address, below the toolbar while there is a link to make or to change. */
+export const richEditorLinkRowClass =
+  'flex flex-wrap items-center gap-2 border-solid border-b-[length:var(--rfr-rich-editor-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-rich-editor-divider-bg,hsl(var(--border)))] p-2'
+
+/** The address in it: Input in its small size. `aria-invalid` marks one that leads nowhere safe. */
+export const richEditorLinkInputClass = `${inputVariants({ size: 'sm' })} flex-[1_1_10rem]`
+
+/** Button in its small size: `apply` makes the link, `remove` takes it away and leaves its words. */
+export const richEditorLinkButtonVariants = cva({
+  base: 'shrink-0 cursor-pointer',
+  variants: {
+    action: {
+      apply: buttonVariants({ variant: 'secondary', size: 'sm' }),
+      remove: buttonVariants({ variant: 'ghost', size: 'sm' }),
+    },
+  },
+  defaultVariants: {
+    action: 'apply',
+  },
+})
 
 // The typography plugin brings greys of its own, which a dark theme cannot be read in.
 const colours =

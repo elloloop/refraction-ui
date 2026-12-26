@@ -29,7 +29,7 @@ describe('AvatarGroup (React)', () => {
 
   it('renders each visible user with role="img" and an accessible name', () => {
     const html = renderToString(React.createElement(AvatarGroup, { users, max: 2 }))
-    expect(html).toContain('aria-label="Ada Lovelace (online)"')
+    expect(html).toContain('aria-label="Ada Lovelace (Online)"')
     expect(html).toContain('aria-label="Grace Hopper"')
     // Two avatars, then the "+2" label.
     expect(html.match(/role="img"/g)?.length).toBe(3)
@@ -37,13 +37,13 @@ describe('AvatarGroup (React)', () => {
 
   it('includes the presence status in the avatar aria-label', () => {
     const html = renderToString(React.createElement(AvatarGroup, { users }))
-    expect(html).toContain('aria-label="Edsger Dijkstra (busy)"')
+    expect(html).toContain('aria-label="Edsger Dijkstra (Busy)"')
   })
 
   it('renders the photo as decoration of the named avatar, over its initials', () => {
     const html = renderToString(React.createElement(AvatarGroup, { users, max: 1 }))
     expect(html).toContain('src="https://example.com/ada.png"')
-    // The avatar is already named "Ada Lovelace (online)"; a broken photo
+    // The avatar is already named "Ada Lovelace (Online)"; a broken photo
     // with alt text would also paint that text over the initials.
     expect(html).toMatch(/<img[^>]*alt=""/)
     expect(html).toMatch(/<span class="[^"]*rounded-\[inherit\][^"]*">AL<\/span><img/)
@@ -53,6 +53,27 @@ describe('AvatarGroup (React)', () => {
     const html = renderToString(React.createElement(AvatarGroup, { users, max: 2 }))
     // Grace Hopper has no src — falls back to initials.
     expect(html).toContain('GH')
+  })
+
+  it('draws an icon in the place of the initials', () => {
+    const team = { id: 't', name: 'Support team', icon: <svg data-icon="team" /> }
+    const html = renderToString(<AvatarGroup users={[team]} />)
+    expect(html).toContain('aria-label="Support team"')
+    expect(html).toContain('data-icon="team"')
+    expect(html).not.toContain('ST<')
+  })
+
+  it('takes a shape for each avatar, and words for a status and for the count', () => {
+    const html = renderToString(
+      <AvatarGroup
+        max={1}
+        overflowLabel="and three others"
+        users={[{ id: 't', name: 'Design', shape: 'square', status: 'away', statusLabel: 'Out' }, ...users.slice(1)]}
+      />,
+    )
+    expect(html).toContain('--rfr-avatar-square-radius')
+    expect(html).toContain('aria-label="Design (Out)"')
+    expect(html).toContain('aria-label="and three others"')
   })
 
   it('renders a presence dot with the status class when status is set', () => {
@@ -96,7 +117,7 @@ describe('AvatarGroup (React)', () => {
 
   it('does not clip an avatar, so its presence dot is whole over the edge', () => {
     const html = renderToString(React.createElement(AvatarGroup, { users, max: 1 }))
-    const avatar = html.match(/<div class="([^"]*)" role="img" aria-label="Ada Lovelace \(online\)"/)?.[1]
+    const avatar = html.match(/<div class="([^"]*)" role="img" aria-label="Ada Lovelace \(Online\)"/)?.[1]
     expect(avatar?.split(' ')).not.toContain('overflow-hidden')
     const dot = html.match(/<span class="([^"]*--rfr-presence-indicator-online-bg[^"]*)"><\/span>/)?.[1]
     expect(dot?.split(' ')).toEqual(expect.arrayContaining(['absolute', 'bottom-0', 'end-0', 'z-10']))

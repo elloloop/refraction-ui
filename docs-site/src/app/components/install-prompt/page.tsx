@@ -9,6 +9,9 @@ const installProps = [
   { name: 'dismissLabel', type: 'string', default: "'Dismiss'", description: 'Label of the button that closes the banner for good.' },
   { name: 'delay', type: 'number', default: '3000', description: 'Milliseconds to wait before the banner may show. It never shows before the browser offers to install, and with 0 it shows right then.' },
   { name: 'storageKey', type: 'string', default: "'rfr-install-dismissed'", description: 'Key in `localStorage` that remembers a dismissed banner.' },
+  { name: 'onInstall', type: '() => void', description: 'Called when the install button is pressed. Astro sends `rfr-install-prompt-install`.' },
+  { name: 'onDismiss', type: '() => void', description: 'Called when the banner is dismissed. Astro sends `rfr-install-prompt-dismiss`.' },
+  { name: 'aria-label', type: 'string', default: "'Install application'", description: 'What a screen reader calls the banner.' },
   { name: 'className', type: 'string', description: 'Classes for the banner.' },
 ]
 

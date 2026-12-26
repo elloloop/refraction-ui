@@ -18,8 +18,10 @@ Widget customColorsSlider(BuildContext context) {
       value: 0.7,
       min: 0.0,
       max: 1.0,
-      activeColor: Colors.green,
-      inactiveColor: Colors.red,
+      style: RefractionSliderStyle(
+        activeTrackColor: Colors.green,
+        inactiveTrackColor: Colors.red,
+      ),
     ),
   );
 }
@@ -33,6 +35,21 @@ Widget disabledSlider(BuildContext context) {
       min: 0.0,
       max: 1.0,
       // Leaving onChanged null disables it
+    ),
+  );
+}
+
+@widgetbook.UseCase(name: 'Steps', type: RefractionSlider)
+Widget steppedSlider(BuildContext context) {
+  return SizedBox(
+    width: 300,
+    child: RefractionSlider(
+      semanticLabel: 'Temperature',
+      semanticFormatterCallback: (value) => '$value degrees',
+      initialValue: 18.5,
+      min: 10,
+      max: 28,
+      step: 0.5,
     ),
   );
 }

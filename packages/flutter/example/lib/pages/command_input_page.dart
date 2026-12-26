@@ -1,24 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
-class CommandInputPage extends StatefulWidget {
+class CommandInputPage extends StatelessWidget {
   const CommandInputPage({super.key});
-
-  @override
-  State<CommandInputPage> createState() => _CommandInputPageState();
-}
-
-class _CommandInputPageState extends State<CommandInputPage> {
-  final TextEditingController _controller = TextEditingController();
-
-  final List<String> _users = ['alice', 'bob', 'charlie', 'david'];
-  final List<String> _commands = ['help', 'settings', 'logout', 'profile'];
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,106 +32,140 @@ class _CommandInputPageState extends State<CommandInputPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              'A text input that triggers popovers for commands or mentions.',
+              'A text field that opens a list for commands or mentions.',
               style: theme.data.textStyle.copyWith(
                 color: theme.colors.mutedForeground,
               ),
             ),
             const SizedBox(height: 32),
-            RefractionCommandInput(
-              controller: _controller,
+            const SuggestingInput(
               placeholder: 'Type @ to mention someone or / for commands...',
-              triggers: [
-                CommandTrigger(char: '@', pattern: RegExp(r'^[a-zA-Z0-9]*$')),
-                CommandTrigger(char: '/', pattern: RegExp(r'^[a-zA-Z]*$')),
-              ],
-              onCommandCommit: (trigger, search) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Committed: $trigger$search')),
-                );
-              },
-              popoverBuilder: (context, trigger, search, close) {
-                List<String> items = [];
-                if (trigger == '@') {
-                  items = _users
-                      .where(
-                        (u) => u.toLowerCase().contains(search.toLowerCase()),
-                      )
-                      .toList();
-                } else if (trigger == '/') {
-                  items = _commands
-                      .where(
-                        (c) => c.toLowerCase().contains(search.toLowerCase()),
-                      )
-                      .toList();
-                }
-
-                if (items.isEmpty) {
-                  return const SizedBox.shrink();
-                }
-
-                return Container(
-                  constraints: const BoxConstraints(maxHeight: 200),
-                  decoration: BoxDecoration(
-                    color: theme.colors.popover,
-                    borderRadius: BorderRadius.circular(theme.borderRadius),
-                    border: Border.all(color: theme.colors.border),
-                    boxShadow: theme.data.heavyShadow,
-                  ),
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(4),
-                    shrinkWrap: true,
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      return InkWell(
-                        onTap: () {
-                          // Replace the search text with the selected item
-                          final text = _controller.text;
-                          final offset = _controller.selection.baseOffset;
-                          final triggerIndex = text.lastIndexOf(
-                            trigger,
-                            offset - 1,
-                          );
-                          if (triggerIndex != -1) {
-                            final newText = text.replaceRange(
-                              triggerIndex,
-                              offset,
-                              '$trigger$item ',
-                            );
-                            _controller.value = TextEditingValue(
-                              text: newText,
-                              selection: TextSelection.collapsed(
-                                offset:
-                                    triggerIndex +
-                                    trigger.length +
-                                    item.length +
-                                    1,
-                              ),
-                            );
-                          }
-                          close();
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          child: Text(
-                            item,
-                            style: theme.data.textStyle.copyWith(
-                              color: theme.colors.popoverForeground,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+const _words = {
+  '@': ['ada', 'alan', 'grace', 'katherine'],
+  '/': ['assign', 'due', 'remind'],
+};
+
+/// A field that lists what fits the word at the caret, and puts in the one that
+/// is picked.
+class SuggestingInput extends StatelessWidget {
+  final String? placeholder;
+
+  const SuggestingInput({super.key, this.placeholder});
+
+  @override
+  Widget build(BuildContext context) => RefractionCommandInput(
+    placeholder: placeholder,
+    triggers: [for (final char in _words.keys) CommandTrigger(char: char)],
+    popoverWidth: 224,
+    popoverBuilder: (context, trigger, search, close) {
+      final words = [
+        for (final word in _words[trigger]!)
+          if (word.startsWith(search.toLowerCase())) word,
+      ];
+      if (words.isEmpty) return const SizedBox.shrink();
+      return _Suggestions(
+        words: words,
+        onPicked: (word) =>
+            RefractionCommandInput.replace(context, '$trigger$word '),
+      );
+    },
+  );
+}
+
+class _Suggestions extends StatefulWidget {
+  final List<String> words;
+  final ValueChanged<String> onPicked;
+
+  const _Suggestions({required this.words, required this.onPicked});
+
+  @override
+  State<_Suggestions> createState() => _SuggestionsState();
+}
+
+class _SuggestionsState extends State<_Suggestions> {
+  String? _chosen;
+
+  int get _active {
+    final index = widget.words.indexOf(_chosen ?? '');
+    return index < 0 ? 0 : index;
+  }
+
+  // The caret stays in the text, so the list takes its keys before it does.
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    super.dispose();
+  }
+
+  void _move(int step) => setState(
+    () => _chosen = widget.words[(_active + step) % widget.words.length],
+  );
+
+  KeyEventResult _onKey(KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.arrowDown:
+        _move(1);
+      case LogicalKeyboardKey.arrowUp:
+        _move(-1);
+      case LogicalKeyboardKey.enter:
+        widget.onPicked(widget.words[_active]);
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = RefractionTheme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: theme.colors.popover,
+        borderRadius: BorderRadius.circular(theme.data.radiusMd),
+        border: Border.all(color: theme.colors.border),
+        boxShadow: theme.data.elevationMd,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, word) in widget.words.indexed)
+            InkWell(
+              onTap: () => widget.onPicked(word),
+              borderRadius: BorderRadius.circular(theme.data.radiusSm),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: index == _active ? theme.colors.accent : null,
+                  borderRadius: BorderRadius.circular(theme.data.radiusSm),
+                ),
+                child: Text(
+                  word,
+                  style: theme.data.textStyle.copyWith(
+                    color: index == _active
+                        ? theme.colors.accentForeground
+                        : theme.colors.popoverForeground,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -129,6 +129,25 @@ Rules:
   package describe the same thing. Treat "implemented but unpublished" as
   unfinished work.
 
+### React and Flutter have the same API
+
+A component, part, option, value, default or style setting added to React is added to
+Flutter in the same PR, and the other way round. `node scripts/sync-check.mjs [name]`
+compares the two built catalogues, and the job **React and Flutter are in sync** in Test
+Matrix fails on what differs. To close a difference it reports, in this order:
+
+1. **Build it on the other side**, with the same name, values and default, and a field in
+   `Refraction<Name>Style` for each `--rfr-*` property.
+2. **Two words for one thing:** add the better word to the side that lacks it and keep the
+   old one, marked deprecated. Only a habit of the platform (`onValueChange` and
+   `onChanged`) goes into the tables of `packages/cli/src/catalog/counterparts.ts`.
+3. **Accept it**, only when the other platform cannot have it or has no use for it: an entry
+   with a reason of one sentence in `packages/cli/src/catalog/accepted-differences.json`. "Not
+   built yet" is no reason, and an entry that no longer applies fails the check.
+
+How to add an option on both sides, and what the check does not see:
+[docs/component-quality.md](docs/component-quality.md#the-same-on-both-sides).
+
 ## Component build playbook (hard-won — follow exactly)
 
 Mirror an existing, recently-shipped component as your template (e.g.
@@ -337,5 +356,5 @@ values, a test covers it, and the analyzer/formatter are clean.
 - **Repo layout:** pnpm + Turborepo monorepo. `packages/*` (~390 dirs: headless cores, `react-*`/`astro-*` adapters, `*-meta` aggregators, `tailwind-config`, Dart `flutter`); `docs-site` (docs); `e2e` + `playwright.config.ts` (Playwright); `.storybook`/`.storybook-astro`; `scripts/` (codegen/publish helpers)
 - **State management / data layer conventions:** Headless cores (`private: true`) hold logic; framework adapters (`react-*`/`astro-*`, also `private: true`) wrap them; only the per-framework `*-meta` packages plus `tailwind-config` are published, re-exporting adapters via `export *`. Consumers install only a meta or `@refraction-ui/shared`
 - **Generated files NOT to hand-edit:** Built `dist/**`, `packages/*-meta/cli/**` and `coverage/**` (Turbo outputs); packages and stories scaffolded by `scripts/generate-package.mjs`, `scripts/generate-astro-packages.mjs`, `scripts/generate-stories.mjs`, `scripts/generate-astro-stories.mjs`, `scripts/generate-docs-stories.mjs`; `pnpm-lock.yaml`. Meta `package.json` deps / `src/index.ts` exports and the docs pages are hand-maintained — the repo-root `update-meta-packages.cjs` / `update-docs.cjs` were one-off codemods (hardcoded inputs), not living generators
-- **The `refraction` command:** source in `packages/cli` (private). Building `react-meta` or `astro-meta` embeds it in that package's `cli/` folder with a catalogue generated from the built types, the docs pages (`docs-site/src/app/components/*/page.tsx`: summary, prop defaults, usage, examples) and `styles.css`. It is `cli/` and not `dist/` because apps point Tailwind at `dist`. A component with a docs page needs nothing else to appear in it. The catalogue also lists, per component, the tokens its code reads by name with no fallback (`reads`, from the component's own source folders and its headless core), which `doctor` checks against a project's theme; a `fallback:` string in a `*Tokens` contract does not count. After changing a command, update `packages/cli/skills/refraction-ui/SKILL.md`; a test checks that every command and option it names exists. It must stay deterministic: no model calls, and lists are cut short by default, because agents read the output
+- **The `refraction` command:** source in `packages/cli` (private). Building `react-meta` or `astro-meta` embeds it in that package's `cli/` folder with a catalogue generated from the built types, the docs pages (`docs-site/src/app/components/*/page.tsx`: summary, prop defaults, usage, examples) and `styles.css`. It is `cli/` and not `dist/` because apps point Tailwind at `dist`. A component with a docs page needs nothing else to appear in it. The catalogue also lists, per component, the tokens its code reads by name with no fallback (`reads`, from the component's own source folders and its headless core), which `doctor` checks against a project's theme; a `fallback:` string in a `*Tokens` contract does not count. `settings` are the `--rfr-*` properties that style it, which `scripts/sync-check.mjs` compares with Flutter's style classes; `show` names the counterpart on the other framework from the same tables. After changing a command, update `packages/cli/skills/refraction-ui/SKILL.md`; a test checks that every command and option it names exists. It must stay deterministic: no model calls, and lists are cut short by default, because agents read the output
 - **Other gotchas:** Only 3 npm packages publish (`@refraction-ui/react`, `@refraction-ui/astro`, `@refraction-ui/tailwind-config`) — everything else is `private: true` (see "Hard rules"); Flutter publishes to pub.dev via the `flutter-publish` tag workflow, not npm; releases are Changesets + OIDC trusted publishing only (never local/token publish); run `make ci` before push and use `stax` over raw `git`/`gh`

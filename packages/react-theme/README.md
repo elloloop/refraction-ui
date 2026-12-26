@@ -23,7 +23,7 @@ function App() {
 }
 ```
 
-`ThemeToggle` shows light, dark and system side by side; `variant="dropdown"` puts them in a menu behind one button. For a control of your own, `useTheme()` gives `mode`, `resolved` and `setMode`.
+`ThemeToggle` shows light, dark and system side by side; `variant="dropdown"` puts them in a menu behind one button, and `labels` gives its words in another language. For a control of your own, `useTheme()` gives `mode`, `resolved` and `setMode`.
 
 ## Make it yours
 

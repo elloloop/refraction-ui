@@ -157,6 +157,7 @@ void main() {
       await tester.pumpWidget(
         buildTestWidget(
           items: [const RefractionTocItem(id: '1', text: 'Intro', level: 2)],
+          onActiveIdChange: (_) {},
         ),
       );
 
@@ -359,6 +360,107 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(opened, ['intro', 'api']);
     semantics.dispose();
+  });
+
+  testWidgets('it has a name, and without onActiveIdChange no links to press', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      styled(const RefractionTableOfContents(items: entries)),
+    );
+    expect(find.semantics.byLabel('Table of contents'), findsOne);
+    expect(
+      tester.getSemantics(find.text('Introduction')),
+      isSemantics(label: 'Introduction', isEnabled: false, hasTapAction: false),
+    );
+    await tester.pumpWidget(
+      styled(
+        const RefractionTableOfContents(
+          items: entries,
+          semanticLabel: 'Chapters',
+        ),
+      ),
+    );
+    expect(find.semantics.byLabel('Chapters'), findsOne);
+    semantics.dispose();
+  });
+
+  testWidgets('an entry has 12 before its text, 4 after it and close lines', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      styled(const RefractionTableOfContents(items: entries)),
+    );
+    final table = tester.getRect(find.byType(RefractionTableOfContents));
+    // The longest one.
+    final text = tester.getRect(find.text('Further reading'));
+    expect(text.left - table.left, 12 + 32);
+    expect(table.right - text.right, 4);
+    expect(table.bottom - text.bottom, 4);
+    expect(styleOf(tester, 'Introduction').height, 1.375);
+  });
+
+  testWidgets('the line stays in a theme without borders, and a style sets the '
+      'corners and the time', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight().copyWith(borderWidth: 0),
+          child: Scaffold(
+            body: RefractionTableOfContents(
+              items: entries,
+              onActiveIdChange: (_) {},
+              style: const RefractionTableOfContentsStyle(
+                borderRadius: BorderRadius.all(Radius.circular(3)),
+                duration: Duration(seconds: 1),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final line = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find.byType(RefractionTableOfContents),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect(
+      ((line.decoration as BoxDecoration).border! as BorderDirectional)
+          .start
+          .width,
+      1,
+    );
+    expect(
+      tester
+          .widget<AnimatedContainer>(
+            find
+                .ancestor(
+                  of: find.text('Introduction'),
+                  matching: find.byType(AnimatedContainer),
+                )
+                .first,
+          )
+          .duration,
+      const Duration(seconds: 1),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final ring = tester.widget<DecoratedBox>(
+      find
+          .ancestor(
+            of: find.text('Introduction'),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect(
+      (ring.decoration as BoxDecoration).borderRadius,
+      BorderRadius.circular(3),
+    );
   });
 
   testWidgets('deeper entries move in from the start of the text', (

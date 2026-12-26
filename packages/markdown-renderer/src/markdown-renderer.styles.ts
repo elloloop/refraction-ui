@@ -3,8 +3,8 @@ import type { TokenContract } from '@refraction-ui/shared'
 
 /**
  * Every custom property rendered markdown reads. A brand sets any of them;
- * each falls back to the theme's tokens. The syntax colours paint what Prism
- * or highlight.js puts into a block of code.
+ * each falls back to the theme's tokens. The syntax colours paint blocks of
+ * code, and what Prism or highlight.js puts into them.
  */
 export const markdownRendererTokens: TokenContract = {
   name: 'markdown-renderer',
@@ -26,6 +26,10 @@ export const markdownRendererTokens: TokenContract = {
     'link-font-weight': { variable: '--rfr-markdown-renderer-link-font-weight', fallback: '500', description: 'Weight of links' },
     ring: { variable: '--rfr-markdown-renderer-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of links and blocks of code' },
     border: { variable: '--rfr-markdown-renderer-border', fallback: 'hsl(var(--border))', description: 'Rules, and the lines of tables' },
+    'border-width': { variable: '--rfr-markdown-renderer-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Width of rules, and of the lines of tables' },
+    'table-head-fg': { variable: '--rfr-markdown-renderer-table-head-fg', fallback: 'hsl(var(--foreground))', description: 'Text of the first row of a table' },
+    'table-head-font-weight': { variable: '--rfr-markdown-renderer-table-head-font-weight', fallback: '600', description: 'Weight of that text' },
+    'quote-bg': { variable: '--rfr-markdown-renderer-quote-bg', fallback: 'transparent', description: 'Fill of a quote' },
     'quote-fg': { variable: '--rfr-markdown-renderer-quote-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Text of a quote' },
     'quote-border': { variable: '--rfr-markdown-renderer-quote-border', fallback: 'hsl(var(--border))', description: 'Line beside a quote' },
     'quote-border-width': { variable: '--rfr-markdown-renderer-quote-border-width', fallback: '3px', description: 'Width of that line' },
@@ -56,30 +60,41 @@ export const markdownRendererTokens: TokenContract = {
 const colours =
   '[--tw-prose-body:var(--rfr-markdown-renderer-fg,hsl(var(--foreground)))] [--tw-prose-lead:var(--rfr-markdown-renderer-fg,hsl(var(--foreground)))] [--tw-prose-headings:var(--rfr-markdown-renderer-heading-fg,hsl(var(--foreground)))] [--tw-prose-bold:currentColor] [--tw-prose-links:var(--rfr-markdown-renderer-link,hsl(var(--primary-text,var(--primary))))] [--tw-prose-bullets:var(--rfr-markdown-renderer-marker,hsl(var(--muted-foreground)))] [--tw-prose-counters:var(--rfr-markdown-renderer-marker,hsl(var(--muted-foreground)))] [--tw-prose-captions:var(--rfr-markdown-renderer-quote-fg,hsl(var(--muted-foreground)))] [--tw-prose-quotes:var(--rfr-markdown-renderer-quote-fg,hsl(var(--muted-foreground)))] [--tw-prose-quote-borders:var(--rfr-markdown-renderer-quote-border,hsl(var(--border)))] [--tw-prose-hr:var(--rfr-markdown-renderer-border,hsl(var(--border)))] [--tw-prose-th-borders:var(--rfr-markdown-renderer-border,hsl(var(--border)))] [--tw-prose-td-borders:var(--rfr-markdown-renderer-border,hsl(var(--border)))] [--tw-prose-code:var(--rfr-markdown-renderer-code-fg,hsl(var(--foreground)))] [--tw-prose-kbd:var(--rfr-markdown-renderer-code-fg,hsl(var(--foreground)))] [--tw-prose-pre-code:var(--rfr-markdown-renderer-code-block-fg,hsl(var(--foreground)))] [--tw-prose-pre-bg:var(--rfr-markdown-renderer-code-block-bg,hsl(var(--surface-subtle,var(--muted))))]'
 
-// The plugin leaves the fifth and sixth level looking like plain text. The last
-// three are no larger than the text, so in a theme of light headings they get some weight.
+// The plugin leaves the fifth and sixth level looking like plain text, and far
+// from the text under them. The last three are no larger than the text, so in a
+// theme of light headings they get some weight.
 const headings =
-  'prose-headings:[font-family:var(--rfr-markdown-renderer-heading-font-family,var(--font-heading,inherit))] prose-headings:[font-weight:var(--rfr-markdown-renderer-heading-font-weight,var(--heading-weight,600))] prose-headings:[letter-spacing:var(--rfr-markdown-renderer-heading-letter-spacing,-0.015em)] prose-headings:text-balance [&_:where(h4,h5,h6)]:[font-weight:var(--rfr-markdown-renderer-heading-font-weight,max(500,var(--heading-weight,600)))] prose-h5:mt-[1.5em] prose-h5:mb-[0.5em] prose-h5:text-[length:0.875em] prose-h5:text-[color:var(--tw-prose-headings)] prose-h6:mt-[1.5em] prose-h6:mb-[0.5em] prose-h6:text-[length:0.875em] prose-h6:text-[color:var(--tw-prose-captions)]'
+  'prose-headings:[font-family:var(--rfr-markdown-renderer-heading-font-family,var(--font-heading,inherit))] prose-headings:[font-weight:var(--rfr-markdown-renderer-heading-font-weight,var(--heading-weight,600))] prose-headings:[letter-spacing:var(--rfr-markdown-renderer-heading-letter-spacing,-0.015em)] prose-headings:text-balance [&_:where(h4,h5,h6)]:[font-weight:var(--rfr-markdown-renderer-heading-font-weight,max(500,var(--heading-weight,600)))] prose-h5:mt-[1.5em] prose-h5:mb-[0.5em] prose-h5:text-[length:0.875em] prose-h5:text-[color:var(--tw-prose-headings)] prose-h6:mt-[1.5em] prose-h6:mb-[0.5em] prose-h6:text-[length:0.875em] prose-h6:text-[color:var(--tw-prose-captions)] [&_:is(h5,h6)+*]:mt-0'
 
 const text =
-  'prose-strong:[font-weight:var(--rfr-markdown-renderer-strong-font-weight,600)] prose-li:my-[0.375em] prose-hr:my-[2em] prose-blockquote:border-solid prose-blockquote:border-l-[length:var(--rfr-markdown-renderer-quote-border-width,3px)] prose-blockquote:font-normal prose-blockquote:not-italic [&_:where(blockquote_p)]:before:content-none [&_:where(blockquote_p)]:after:content-none'
+  'prose-strong:[font-weight:var(--rfr-markdown-renderer-strong-font-weight,600)] prose-li:my-[0.375em] prose-hr:my-[2em] prose-hr:border-t-[length:var(--rfr-markdown-renderer-border-width,max(1px,var(--border-width,1px)))] prose-blockquote:bg-[var(--rfr-markdown-renderer-quote-bg,transparent)] prose-blockquote:border-solid prose-blockquote:border-l-[length:var(--rfr-markdown-renderer-quote-border-width,3px)] prose-blockquote:font-normal prose-blockquote:not-italic [&_:where(blockquote_p)]:before:content-none [&_:where(blockquote_p)]:after:content-none'
+
+// The box of a task stands where the bullet of the others does.
+const tasks =
+  '[&_.task-list-item]:list-none [&_.task-list-item_input]:me-[0.4em] [&_.task-list-item_input]:ms-[-1.4em] [&_.task-list-item_input]:size-[1em] [&_.task-list-item_input]:align-[-0.125em] [&_.task-list-item_input]:accent-[var(--rfr-markdown-renderer-marker,hsl(var(--muted-foreground)))]'
+
+// Tables read in the size of the text, with the same room in every cell.
+const tables =
+  'prose-table:text-[length:1em] prose-table:[line-height:inherit] prose-thead:border-b-[length:var(--rfr-markdown-renderer-border-width,max(1px,var(--border-width,1px)))] prose-tr:border-b-[length:var(--rfr-markdown-renderer-border-width,max(1px,var(--border-width,1px)))] prose-tr:border-solid prose-tr:border-[color:var(--rfr-markdown-renderer-border,hsl(var(--border)))] [&_:is(th,td)]:p-2 [&_:is(th,td)]:align-middle prose-th:[font-family:inherit] prose-th:[letter-spacing:normal] prose-th:text-[color:var(--rfr-markdown-renderer-table-head-fg,hsl(var(--foreground)))] prose-th:[font-weight:var(--rfr-markdown-renderer-table-head-font-weight,600)] [&_[align=center]]:text-center [&_[align=left]]:text-left [&_[align=right]]:text-right'
+
+const pictures = 'prose-img:my-0 prose-img:inline-block prose-img:max-w-full'
 
 const links =
   'prose-a:rounded-sm prose-a:[font-weight:var(--rfr-markdown-renderer-link-font-weight,500)] prose-a:underline prose-a:decoration-current/40 prose-a:underline-offset-[0.2em] prose-a:transition-colors prose-a:hover:text-[color:var(--rfr-markdown-renderer-link-hover,hsl(var(--primary-text,var(--primary))))] prose-a:hover:decoration-current prose-a:focus-visible:[outline:2px_solid_var(--rfr-markdown-renderer-ring,hsl(var(--ring)))] prose-a:focus-visible:[outline-offset:2px] motion-reduce:prose-a:transition-none'
 
 // The plugin's sizes shrink code in a block twice: the block, and the code in it.
 const code =
-  'prose-code:[font-family:var(--rfr-markdown-renderer-code-font-family,var(--font-mono,ui-monospace,monospace))] prose-code:font-normal prose-code:before:content-none prose-code:after:content-none [&_:where(:not(pre)>code)]:rounded-[var(--rfr-markdown-renderer-code-radius,min(var(--radius),0.375em))] [&_:where(:not(pre)>code)]:bg-[var(--rfr-markdown-renderer-code-bg,hsl(var(--foreground)/0.07))] [&_:where(:not(pre)>code)]:px-[var(--rfr-markdown-renderer-code-padding-x,0.375em)] [&_:where(:not(pre)>code)]:py-[0.125em] [&_:where(:not(pre)>code)]:text-[length:var(--rfr-markdown-renderer-code-font-size,0.875em)] [&_:where(:not(pre)>code)]:[box-decoration-break:clone] [&_:where(pre>code)]:[font-size:inherit]'
+  'prose-code:[font-family:var(--rfr-markdown-renderer-code-font-family,var(--font-mono,ui-monospace,monospace))] prose-code:font-normal prose-code:before:content-none prose-code:after:content-none [&_:where(:not(pre)>code)]:rounded-[var(--rfr-markdown-renderer-code-radius,min(var(--radius),0.375em))] [&_:where(:not(pre)>code)]:bg-[var(--rfr-markdown-renderer-code-bg,hsl(var(--foreground)/0.07))] [&_:where(:not(pre)>code)]:px-[var(--rfr-markdown-renderer-code-padding-x,0.375em)] [&_:where(:not(pre)>code)]:py-[0.125em] [&_:where(:not(pre)>code)]:text-[length:var(--rfr-markdown-renderer-code-font-size,0.875em)] [&_:where(:not(pre)>code)]:[box-decoration-break:clone] [&_:where(pre>code)]:[font-size:inherit] prose-code:[direction:ltr] prose-code:[unicode-bidi:isolate]'
 
 const codeBlocks =
-  'prose-pre:rounded-[var(--rfr-markdown-renderer-code-block-radius,var(--card-radius,var(--radius)))] prose-pre:border-solid prose-pre:border-[length:var(--rfr-markdown-renderer-code-block-border-width,max(1px,var(--border-width,1px)))] prose-pre:border-[color:var(--rfr-markdown-renderer-code-block-border,hsl(var(--border)))] prose-pre:px-[var(--rfr-markdown-renderer-code-block-padding-x,1rem)] prose-pre:py-[var(--rfr-markdown-renderer-code-block-padding-y,0.875rem)] prose-pre:text-[length:var(--rfr-markdown-renderer-code-font-size,0.875em)] prose-pre:leading-relaxed prose-pre:[tab-size:2] prose-pre:[scrollbar-width:thin] prose-pre:focus-visible:[outline:2px_solid_var(--rfr-markdown-renderer-ring,hsl(var(--ring)))] prose-pre:focus-visible:[outline-offset:-2px]'
+  'prose-pre:rounded-[var(--rfr-markdown-renderer-code-block-radius,var(--card-radius,var(--radius)))] prose-pre:border-solid prose-pre:border-[length:var(--rfr-markdown-renderer-code-block-border-width,max(1px,var(--border-width,1px)))] prose-pre:border-[color:var(--rfr-markdown-renderer-code-block-border,hsl(var(--border)))] prose-pre:px-[var(--rfr-markdown-renderer-code-block-padding-x,1rem)] prose-pre:py-[var(--rfr-markdown-renderer-code-block-padding-y,0.875rem)] prose-pre:text-[length:var(--rfr-markdown-renderer-code-font-size,0.875em)] prose-pre:leading-relaxed prose-pre:text-left prose-pre:[direction:ltr] prose-pre:[tab-size:2] prose-pre:[scrollbar-width:thin] prose-pre:focus-visible:[outline:2px_solid_var(--rfr-markdown-renderer-ring,hsl(var(--ring)))] prose-pre:focus-visible:[outline-offset:-2px]'
 
-/** What Prism and highlight.js mark up. */
+/** What `highlight`, Prism and highlight.js mark up. */
 const markedCode =
   '[&_:is(.token.punctuation,.token.operator,.hljs-punctuation,.hljs-operator)]:text-[color:var(--rfr-markdown-renderer-syntax-punctuation,hsl(var(--muted-foreground)))] [&_:is(.token.comment,.token.prolog,.token.doctype,.hljs-comment,.hljs-quote,.hljs-meta)]:text-[color:var(--rfr-markdown-renderer-syntax-comment,hsl(var(--muted-foreground)))] [&_:is(.token.keyword,.token.atrule,.token.tag,.token.selector,.hljs-keyword,.hljs-name,.hljs-selector-tag)]:text-[color:var(--rfr-markdown-renderer-syntax-keyword,hsl(var(--primary-text,var(--primary))))] [&_:is(.token.string,.token.char,.token.regex,.token.attr-value,.hljs-string,.hljs-regexp)]:text-[color:var(--rfr-markdown-renderer-syntax-string,hsl(var(--success-text,var(--success))))] [&_:is(.token.number,.token.boolean,.token.constant,.token.symbol,.hljs-number,.hljs-literal,.hljs-symbol)]:text-[color:var(--rfr-markdown-renderer-syntax-number,hsl(var(--pending-text,var(--warning))))] [&_:is(.token.class-name,.token.builtin,.token.attr-name,.token.property,.hljs-type,.hljs-attr,.hljs-attribute,[class*=hljs-built])]:text-[color:var(--rfr-markdown-renderer-syntax-type,hsl(var(--info-text,var(--info))))] [&_:is(.token.function,.hljs-title)]:text-[color:var(--rfr-markdown-renderer-syntax-function,hsl(var(--info-text,var(--info))))]'
 
 export const proseVariants = cva({
-  base: `prose max-w-none [overflow-wrap:break-word] leading-[var(--rfr-markdown-renderer-line-height,1.625)] ${colours} ${headings} ${text} ${links} ${code} ${codeBlocks} ${markedCode}`,
+  base: `prose max-w-none [overflow-wrap:break-word] leading-[var(--rfr-markdown-renderer-line-height,1.625)] ${colours} ${headings} ${text} ${tasks} ${tables} ${pictures} ${links} ${code} ${codeBlocks} ${markedCode}`,
   variants: {
     size: {
       sm: 'prose-sm text-[length:var(--rfr-markdown-renderer-font-size-sm,var(--font-size-sm,0.875rem))]',

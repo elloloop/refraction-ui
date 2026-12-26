@@ -108,8 +108,11 @@ export const taskGroupTriggerClass = [
 export const taskGroupChevronClass = [
   'size-4 shrink-0 text-[color:var(--rfr-task-list-summary-fg,hsl(var(--muted-foreground)))] transition-transform',
   MOTION,
-  'group-data-[state=open]/task-trigger:rotate-90',
+  'group-data-[state=open]/task-trigger:rotate-90 rtl:rotate-180',
 ].join(' ')
+
+/** The title and its counts, which go below it where a line has no room for both. */
+export const taskGroupWordsClass = 'flex min-w-0 flex-1 flex-wrap items-center gap-x-2'
 
 /** Group title; overdue reads in the destructive tone (its text names it too). */
 export const taskGroupTitleVariants = cva({
@@ -129,7 +132,7 @@ export const taskGroupTitleVariants = cva({
 
 /** "4 open · 1 overdue". */
 export const taskGroupSummaryClass =
-  '-ms-1 shrink-0 text-[length:var(--rfr-task-list-summary-font-size,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)] text-[color:var(--rfr-task-list-summary-fg,hsl(var(--muted-foreground)))] tabular-nums'
+  'min-w-0 text-[length:var(--rfr-task-list-summary-font-size,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)] text-[color:var(--rfr-task-list-summary-fg,hsl(var(--muted-foreground)))] tabular-nums'
 
 const ROW_LINE =
   'border-[color:var(--rfr-task-list-row-border,hsl(var(--border-subtle,var(--border))))]'
@@ -185,9 +188,18 @@ export const taskRowCheckClass = [
   'data-[readonly]:cursor-not-allowed data-[readonly]:opacity-[var(--disabled-opacity,0.5)]',
 ].join(' ')
 
+/**
+ * The title, and the due date and slots at its end. Where they would leave the
+ * title less than 8rem, as on a phone, they go below it.
+ */
+export const taskRowContentClass = 'flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1'
+
+/** The due date, the status and the owner. */
+export const taskRowMetaClass = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
+
 /** Title text. Completed strikes through; unseen is bold (plus a dot + text). */
 export const taskRowTitleVariants = cva({
-  base: `min-w-0 flex-1 truncate transition-colors ${MOTION}`,
+  base: `min-w-0 flex-[1_1_8rem] truncate transition-colors ${MOTION}`,
   variants: {
     completed: {
       true: 'line-through',

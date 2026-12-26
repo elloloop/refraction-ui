@@ -22,6 +22,9 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '')
 </div>
 
 <script>
+  import { isCommandFieldKey } from '@refraction-ui/command'
+  import { createLiveRegion } from '@refraction-ui/shared'
+
   function initCommands() {
     document.querySelectorAll<HTMLElement>('[data-rfr-command]').forEach((root) => {
       if (root.hasAttribute('data-rfr-command-init')) return
@@ -32,6 +35,10 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '')
       const emptyEl = root.querySelector<HTMLElement>('[data-rfr-command-empty]')
 
       let selectedIndex = 0
+
+      // There before it has something to say, or a screen reader may miss it.
+      const region = emptyEl && emptyEl.getAttribute('aria-live') !== 'off' ? createLiveRegion() : undefined
+      region?.announce('')
 
       function getItems(): HTMLElement[] {
         return Array.from(
@@ -85,7 +92,10 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '')
 
         // Show/hide empty state
         if (emptyEl) {
+          const wasEmpty = !emptyEl.hidden
           emptyEl.hidden = visibleCount > 0
+          if (visibleCount > 0 || query === '') region?.clear()
+          else if (!wasEmpty) region?.announce(emptyEl.textContent?.trim() ?? '')
         }
 
         root.toggleAttribute('data-searching', query !== '')
@@ -102,6 +112,7 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '')
 
       // Keyboard navigation
       root.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' ? e.isComposing : isCommandFieldKey(e)) return
         const items = getItems()
         if (items.length === 0 && e.key !== 'Escape') return
 
@@ -133,8 +144,10 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '')
             break
           }
           case 'Escape': {
-            e.preventDefault()
-            root.dispatchEvent(new CustomEvent('rfr-command-close', { bubbles: true }))
+            // Prevented by a page that puts the palette away, it goes no further. Otherwise it is
+            // for what the palette stands in, such as a dialog.
+            const close = new CustomEvent('rfr-command-close', { bubbles: true, cancelable: true })
+            if (!root.dispatchEvent(close)) e.preventDefault()
             break
           }
         }

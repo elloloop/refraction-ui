@@ -66,6 +66,11 @@ function library(): GenerateOptions {
         pick?: ((row: Row, index: number) => void) | undefined
         both?: Anything
         label?: ReactNode
+        /**
+         * Text above the rows.
+         * @deprecated Use label.
+         */
+        heading?: string
       }
       /**
        * Widget — shows rows.
@@ -181,6 +186,15 @@ describe('generateCatalog', () => {
     // Not what a comment or a token contract names, what has a fallback, or what it sets itself.
     expect(widget().reads).toEqual(['hsl(var(--primary))', 'hsl(var(--rfr-leaf))', 'var(--page-gap)'])
     expect(catalog().components[0]).not.toHaveProperty('reads')
+  })
+
+  it('lists the custom properties that style a component', () => {
+    expect(widget().settings).toEqual(['--rfr-ring'])
+    expect(catalog().components[0]).not.toHaveProperty('settings')
+  })
+
+  it('says what is deprecated, and what to use instead', () => {
+    expect(props().heading.description).toBe('Deprecated: Use label. Text above the rows.')
   })
 
   it('does not list what another library exports as a component of this one', () => {

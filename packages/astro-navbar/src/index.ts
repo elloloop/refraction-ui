@@ -1,3 +1,3 @@
 export { default as Navbar } from './Navbar.astro'
 
-export { navLinkVariants, navbarTokens, navbarVariants } from '@refraction-ui/navbar'
+export { navLinkVariants, navbarLinksCompactVariants, navbarTokens, navbarVariants } from '@refraction-ui/navbar'

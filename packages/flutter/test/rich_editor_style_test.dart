@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
 import 'theme_sweep.dart';
 
 Widget _app(Widget child, {RefractionThemeData? theme, double width = 600}) =>
@@ -42,6 +43,11 @@ void main() {
         const SizedBox(
           width: 240,
           child: RefractionRichEditor(placeholder: 'With little room'),
+        ),
+        const RefractionRichEditor(
+          initialValue: 'Only to read',
+          readOnly: true,
+          showCount: true,
         ),
       ],
     ),
@@ -96,6 +102,104 @@ void main() {
     expect(_field(tester).style!.color, pink);
     final icon = tester.element(find.byIcon(Icons.format_bold));
     expect(IconTheme.of(icon).color, pink);
+  });
+
+  testWidgets('the parts have the measures of the web', (tester) async {
+    final theme = RefractionThemeData.light();
+    await tester.pumpWidget(
+      _app(const RefractionRichEditor(showCount: true), theme: theme),
+    );
+    final frame = tester.getRect(find.byType(RefractionRichEditor));
+    final button = tester.getRect(find.byType(RefractionButton).first);
+    expect(button.size, const Size.square(32));
+    expect(button.topLeft - frame.topLeft, const Offset(5, 5));
+    expect(
+      IconTheme.of(tester.element(find.byIcon(Icons.format_bold))).color,
+      theme.colors.mutedForeground,
+    );
+
+    // Below the toolbar and its line, with 12 beside and 10 above the text.
+    final text = tester.getRect(find.byType(TextField));
+    expect(text.topLeft - frame.topLeft, const Offset(13, 1 + 40 + 1 + 10));
+    expect(_field(tester).style!.height, 1.625);
+
+    // A text of 128, a line, and the count with 6 above and below it.
+    final count = tester.getRect(find.text('0 chars'));
+    expect(count.top - frame.top, 1 + 40 + 1 + 128 + 1 + 6);
+    expect(frame.bottom - count.bottom, 6 + 1);
+    expect(frame.right - tester.getRect(find.text('0 words')).right, 13);
+  });
+
+  testWidgets('the style reaches the buttons, the height and the count', (
+    tester,
+  ) async {
+    const green = Color(0xFF14532D);
+    const mint = Color(0xFFDCFCE7);
+    await tester.pumpWidget(
+      _app(
+        const RefractionRichEditor(
+          initialValue: '- Milk',
+          showCount: true,
+          style: RefractionRichEditorStyle(
+            height: 200,
+            actionActiveForeground: green,
+            actionActiveBackground: mint,
+            actionBorderRadius: BorderRadius.zero,
+            countStyle: TextStyle(color: green),
+          ),
+        ),
+      ),
+    );
+    final list = tester.widget<RefractionButton>(
+      find.widgetWithIcon(RefractionButton, Icons.format_list_bulleted),
+    );
+    expect(list.style!.foreground, green);
+    expect(list.style!.background, mint);
+    expect(list.style!.hoverBackground, mint);
+    expect(list.style!.borderRadius, BorderRadius.zero);
+    final bold = tester.widget<RefractionButton>(
+      find.widgetWithIcon(RefractionButton, Icons.format_bold),
+    );
+    expect(bold.style!.background, isNull);
+    expect(tester.widget<Text>(find.text('6 chars')).style!.color, green);
+    expect(
+      tester.getRect(find.text('6 chars')).top -
+          tester.getRect(find.byType(RefractionRichEditor)).top,
+      1 + 40 + 1 + 200 + 1 + 6,
+    );
+  });
+
+  testWidgets('one that can only be read has a fill and no shadow', (
+    tester,
+  ) async {
+    const pale = Color(0xFFEFF6FF);
+    final theme = RefractionThemeData.light();
+    await tester.pumpWidget(
+      _app(const RefractionRichEditor(readOnly: true), theme: theme),
+    );
+    expect(_look(tester).color, theme.colors.surfaceSubtle);
+    expect(_look(tester).boxShadow, isNull);
+
+    await tester.pumpWidget(
+      _app(
+        const RefractionRichEditor(
+          readOnly: true,
+          style: RefractionRichEditorStyle(readOnlyBackground: pale),
+        ),
+        theme: theme,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_look(tester).color, pale);
+  });
+
+  test('the old name of the color of the icons still works', () {
+    const pink = Color(0xFF831843);
+    // ignore: deprecated_member_use_from_same_package
+    const style = RefractionRichEditorStyle(iconColor: pink);
+    expect(style.actionForeground, pink);
+    // ignore: deprecated_member_use_from_same_package
+    expect(style.iconColor, pink);
   });
 
   testWidgets('what is typed and the placeholder are spaced like the text '
@@ -185,7 +289,15 @@ void main() {
     expect(find.bySemanticsLabel('Numbered List'), findsOneWidget);
     expect(
       tester.getSemantics(find.byType(TextField)),
-      isSemantics(label: 'Rich text', isTextField: true),
+      isSemantics(label: 'Rich text\nStart typing...', isTextField: true),
+    );
+
+    await tester.pumpWidget(
+      _app(const RefractionRichEditor(semanticLabel: 'Description')),
+    );
+    expect(
+      tester.getSemantics(find.byType(TextField)),
+      isSemantics(label: 'Description\nStart typing...', isTextField: true),
     );
     handle.dispose();
   });

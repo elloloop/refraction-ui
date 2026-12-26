@@ -189,7 +189,6 @@ class _ComposerPageState extends State<ComposerPage> {
               width: double.infinity,
               fillHeight: true,
               recentEmojis: _recentEmojis,
-              stickers: refractionStarterStickers(),
               onSelect: _insertEmoji,
               onStickerSelect: (sticker) => RefractionToast.show(
                 context: context,

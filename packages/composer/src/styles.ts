@@ -50,6 +50,7 @@ export const composerTokens: TokenContract = {
     'chip-bg-error': { variable: '--rfr-composer-chip-bg-error', fallback: 'hsl(var(--destructive-text,var(--destructive))/0.12)', description: 'Fill of an attachment that failed' },
     'chip-fg': { variable: '--rfr-composer-chip-fg', fallback: 'hsl(var(--foreground))', description: 'Name of an attachment' },
     'chip-icon-fg': { variable: '--rfr-composer-chip-icon-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Icon, progress and remove button of an attachment' },
+    'chip-border': { variable: '--rfr-composer-chip-border', fallback: 'transparent', description: 'Outline of an attachment' },
     'chip-radius': { variable: '--rfr-composer-chip-radius', fallback: 'calc(var(--radius)-2px)', description: 'Corners of an attachment' },
     'action-fg': { variable: '--rfr-composer-action-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Icon buttons in the row below the text' },
     'action-fg-hover': { variable: '--rfr-composer-action-fg-hover', fallback: 'hsl(var(--accent-foreground))', description: 'Those buttons under the pointer or switched on' },
@@ -61,6 +62,9 @@ export const composerTokens: TokenContract = {
     'send-bg-disabled': { variable: '--rfr-composer-send-bg-disabled', fallback: 'hsl(var(--muted))', description: 'Its fill while there is nothing to send' },
     'send-fg': { variable: '--rfr-composer-send-fg', fallback: 'var(--rfr-button-fg,hsl(var(--primary-foreground)))', description: 'Icon of the send button' },
     'send-fg-disabled': { variable: '--rfr-composer-send-fg-disabled', fallback: 'hsl(var(--muted-foreground))', description: 'Its icon while there is nothing to send' },
+    'stop-bg': { variable: '--rfr-composer-stop-bg', fallback: 'var(--rfr-composer-send-bg,var(--rfr-button-bg,hsl(var(--primary))))', description: 'Fill of the button that stops an answer' },
+    'stop-fg': { variable: '--rfr-composer-stop-fg', fallback: 'var(--rfr-composer-send-fg,var(--rfr-button-fg,hsl(var(--primary-foreground))))', description: 'Icon of that button' },
+    'panel-bg': { variable: '--rfr-composer-panel-bg', fallback: 'transparent', description: 'Fill of the panel below the text, such as one with emoji' },
     'menu-width': { variable: '--rfr-menu-width', fallback: '10rem', description: 'Least width' },
     'menu-item-font-size': { variable: '--rfr-menu-item-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of a row' },
     'menu-shortcut-fg': { variable: '--rfr-menu-shortcut-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Second words of a row, and what a list without rows says' },
@@ -153,7 +157,7 @@ export const composerTrayClass = 'flex flex-wrap gap-1.5 px-[var(--rfr-composer-
  * degrade to opacity-only / instant under reduced motion.
  */
 export const composerAttachmentChipVariants = cva({
-  base: 'inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-[var(--rfr-composer-chip-radius,calc(var(--radius)-2px))] py-0.5 ps-2 pe-1 text-xs leading-4 origin-left transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none',
+  base: 'inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-[var(--rfr-composer-chip-radius,calc(var(--radius)-2px))] [box-shadow:inset_0_0_0_1px_var(--rfr-composer-chip-border,transparent)] py-0.5 ps-2 pe-1 text-xs leading-4 origin-left transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none',
   variants: {
     status: {
       pending: 'bg-[var(--rfr-composer-chip-bg,hsl(var(--muted)))] text-[color:var(--rfr-composer-chip-fg,hsl(var(--foreground)))]',
@@ -260,7 +264,7 @@ export const composerMenuMessageVariants = cva({
  * eased fade; reduced motion shows it instantly.
  */
 export const composerAccessoryPanelClass =
-  'border-solid border-[color:var(--rfr-composer-divider-bg,hsl(var(--border)))] border-t-[length:var(--rfr-composer-border-width,max(1px,var(--border-width,1px)))] motion-safe:animate-fade-in'
+  'border-solid border-[color:var(--rfr-composer-divider-bg,hsl(var(--border)))] border-t-[length:var(--rfr-composer-border-width,max(1px,var(--border-width,1px)))] bg-[var(--rfr-composer-panel-bg,transparent)] motion-safe:animate-fade-in'
 
 /** Button's quiet variant as an icon in the action row; the one of the expression panel stays filled while that is open. */
 export const composerAccessoryToggleVariants = cva({
@@ -290,13 +294,16 @@ export const composerCounterVariants = cva({
   },
 })
 
+const primaryActionClass =
+  'inline-flex size-[var(--rfr-composer-send-size,2.25rem)] shrink-0 items-center justify-center rounded-[var(--rfr-composer-send-radius,var(--radius-pill,9999px))] focus-visible:[outline:2px_solid_var(--rfr-composer-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] transition-[color,background-color,scale] duration-150 ease-out active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 motion-safe:animate-scale-in [&_svg]:pointer-events-none [&_svg]:shrink-0'
+
 /**
  * Primary action (send ⇄ stop swap driven by `{hasText, canSend, isBusy}`).
  * The colour/affordance change eases; the adapter keys the button on busy so
  * the swap pops in (scale) rather than snapping. Reduced motion keeps it calm.
  */
 export const composerPrimaryActionVariants = cva({
-  base: 'inline-flex size-[var(--rfr-composer-send-size,2.25rem)] shrink-0 items-center justify-center rounded-[var(--rfr-composer-send-radius,var(--radius-pill,9999px))] focus-visible:[outline:2px_solid_var(--rfr-composer-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] transition-[color,background-color,scale] duration-150 ease-out active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 motion-safe:animate-scale-in [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  base: primaryActionClass,
   variants: {
     enabled: {
       true: 'cursor-pointer bg-[var(--rfr-composer-send-bg,var(--rfr-button-bg,hsl(var(--primary))))] text-[color:var(--rfr-composer-send-fg,var(--rfr-button-fg,hsl(var(--primary-foreground))))] hover:bg-[var(--rfr-composer-send-bg-hover,var(--rfr-button-bg-hover,hsl(var(--primary)/0.9)))]',
@@ -307,3 +314,7 @@ export const composerPrimaryActionVariants = cva({
     enabled: 'false',
   },
 })
+
+/** The same button while an answer is on its way: it stops that. It looks like the send button until a brand says otherwise. */
+export const composerStopActionClass =
+  `${primaryActionClass} cursor-pointer bg-[var(--rfr-composer-stop-bg,var(--rfr-composer-send-bg,var(--rfr-button-bg,hsl(var(--primary)))))] text-[color:var(--rfr-composer-stop-fg,var(--rfr-composer-send-fg,var(--rfr-button-fg,hsl(var(--primary-foreground)))))] hover:bg-[var(--rfr-composer-stop-bg,var(--rfr-composer-send-bg-hover,var(--rfr-button-bg-hover,hsl(var(--primary)/0.9))))]`

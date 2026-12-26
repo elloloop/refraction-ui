@@ -1,5 +1,6 @@
 export {
   ADAPTIVE_TAB_NAV_DOCK_MEDIA_QUERY,
+  ADAPTIVE_TAB_NAV_LABEL,
   activeTabNavIndex,
   duplicateTabNavIds,
   createAdaptiveTabNav,

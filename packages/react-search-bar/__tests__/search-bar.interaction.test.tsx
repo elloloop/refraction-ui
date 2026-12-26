@@ -300,6 +300,14 @@ describe('Escape key', () => {
     })
     expect(onSearch).not.toHaveBeenCalled()
   })
+
+  it('leaves a text that can only be read', () => {
+    const onValueChange = vi.fn()
+    render(<SearchBar defaultValue="refund" readOnly onValueChange={onValueChange} />)
+    keyDown('Escape')
+    expect(input().value).toBe('refund')
+    expect(onValueChange).not.toHaveBeenCalled()
+  })
 })
 
 describe('Enter submit', () => {

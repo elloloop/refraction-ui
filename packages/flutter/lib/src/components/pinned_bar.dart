@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../internal/announce.dart';
 import '../internal/focus_ring.dart';
 import '../internal/press_look.dart';
+import '../internal/theme_measures.dart';
+import '../internal/touch_area.dart';
+import '../internal/words_and_control.dart';
 import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -108,10 +112,10 @@ class RefractionPinnedBarStyle
   final double? borderWidth;
 
   /// The stripe at the start of the bar.
-  final Color? accentColor;
+  final Color? accentBorderColor;
 
   /// The width of that stripe.
-  final double? accentWidth;
+  final double? accentBorderWidth;
 
   /// The room between the edges and what lies in the bar.
   final EdgeInsetsGeometry? padding;
@@ -125,8 +129,9 @@ class RefractionPinnedBarStyle
   /// The author, on top of the theme's caption.
   final TextStyle? authorStyle;
 
-  /// The message and the words on a small bar, on top of the theme's text.
-  final TextStyle? snippetStyle;
+  /// The message and the words on a small bar, on top of the theme's text. Its
+  /// color is also that of "2 of 5".
+  final TextStyle? textStyle;
 
   /// "2 of 5", on top of the theme's caption.
   final TextStyle? positionStyle;
@@ -149,6 +154,9 @@ class RefractionPinnedBarStyle
   /// The focus ring of the message.
   final Color? focusRingColor;
 
+  /// The time a change of color takes.
+  final Duration? duration;
+
   /// The buttons.
   final RefractionIconButtonStyle? button;
 
@@ -157,13 +165,13 @@ class RefractionPinnedBarStyle
     this.background,
     this.borderColor,
     this.borderWidth,
-    this.accentColor,
-    this.accentWidth,
+    this.accentBorderColor,
+    this.accentBorderWidth,
     this.padding,
     this.iconColor,
     this.iconSize,
     this.authorStyle,
-    this.snippetStyle,
+    this.textStyle,
     this.positionStyle,
     this.messageHeight,
     this.borderRadius,
@@ -171,6 +179,7 @@ class RefractionPinnedBarStyle
     this.pressedBackground,
     this.hoverForeground,
     this.focusRingColor,
+    this.duration,
     this.button,
   });
 
@@ -181,13 +190,13 @@ class RefractionPinnedBarStyle
       background: background ?? other.background,
       borderColor: borderColor ?? other.borderColor,
       borderWidth: borderWidth ?? other.borderWidth,
-      accentColor: accentColor ?? other.accentColor,
-      accentWidth: accentWidth ?? other.accentWidth,
+      accentBorderColor: accentBorderColor ?? other.accentBorderColor,
+      accentBorderWidth: accentBorderWidth ?? other.accentBorderWidth,
       padding: padding ?? other.padding,
       iconColor: iconColor ?? other.iconColor,
       iconSize: iconSize ?? other.iconSize,
       authorStyle: other.authorStyle?.merge(authorStyle) ?? authorStyle,
-      snippetStyle: other.snippetStyle?.merge(snippetStyle) ?? snippetStyle,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       positionStyle: other.positionStyle?.merge(positionStyle) ?? positionStyle,
       messageHeight: messageHeight ?? other.messageHeight,
       borderRadius: borderRadius ?? other.borderRadius,
@@ -195,6 +204,7 @@ class RefractionPinnedBarStyle
       pressedBackground: pressedBackground ?? other.pressedBackground,
       hoverForeground: hoverForeground ?? other.hoverForeground,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
       button: button?.merge(other.button) ?? other.button,
     );
   }
@@ -203,7 +213,8 @@ class RefractionPinnedBarStyle
 /// The pinned messages of a conversation, one at a time, in a bar above it.
 ///
 /// It keeps its place by the message, not by the number: when one above it is
-/// unpinned, the same message stays. Without [items] it draws nothing.
+/// unpinned, the same message stays. Without [items] it draws nothing. Where the
+/// buttons would leave the message too little room, they go under it.
 ///
 /// ```dart
 /// RefractionPinnedBar(
@@ -280,9 +291,12 @@ class RefractionPinnedBar extends StatefulWidget {
 }
 
 class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
-  /// Below this width the buttons go under the message, which would have no
-  /// room beside them.
-  static const double _narrow = 480;
+  /// The least room that says who and what. Where the buttons would leave the
+  /// message less, they go under it.
+  static const double _messageMinWidth = 128;
+
+  /// The least height of the message, and of what stands beside it.
+  static const double _messageHeight = 44;
 
   late bool _collapsed = widget.initiallyCollapsed;
 
@@ -354,8 +368,8 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
     final collapsed = _isCollapsed;
     final background = style?.background ?? colors.background;
     final quiet = ColorMath.readableOn(colors.mutedForeground, [background]);
-    final borderWidth = style?.borderWidth ?? theme.borderWidth;
-    final accentWidth = style?.accentWidth ?? 2;
+    final borderWidth = style?.borderWidth ?? theme.lineWidth;
+    final accentBorderWidth = style?.accentBorderWidth ?? 2;
 
     return Semantics(
       container: true,
@@ -365,10 +379,10 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
         decoration: BoxDecoration(
           color: background,
           border: BorderDirectional(
-            start: accentWidth > 0
+            start: accentBorderWidth > 0
                 ? BorderSide(
-                    color: style?.accentColor ?? colors.primary,
-                    width: accentWidth,
+                    color: style?.accentBorderColor ?? colors.primary,
+                    width: accentBorderWidth,
                   )
                 : BorderSide.none,
             bottom: borderWidth > 0
@@ -384,72 +398,107 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
         padding:
             style?.padding ??
             EdgeInsetsDirectional.fromSTEB(
-              theme.spacingLg - accentWidth,
+              theme.spacingLg - accentBorderWidth,
               theme.spacingXs,
-              theme.spacingSm,
+              TouchArea.byFinger(context) ? 2 : theme.spacingSm,
               theme.spacingXs,
             ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final narrow = constraints.maxWidth < _narrow;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  spacing: theme.spacingXs,
-                  children: [
-                    Icon(
-                      Icons.push_pin_outlined,
-                      size: style?.iconSize ?? 16,
-                      color: style?.iconColor ?? quiet,
-                    ),
-                    Expanded(
-                      child: collapsed
-                          ? Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: theme.spacingSm,
-                              ),
-                              child: Text(
-                                labels.collapsedSummary(widget.items.length),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.resolvedTypography.body
-                                    .copyWith(color: quiet)
-                                    .merge(style?.snippetStyle),
-                              ),
-                            )
-                          : _snippet(style, quiet),
-                    ),
-                    if (!collapsed && !narrow) _controls(style, quiet),
-                    MergeSemantics(
-                      key: const ValueKey('toggle'),
-                      child: Semantics(
-                        expanded: !collapsed,
-                        child: RefractionIconButton(
-                          icon: Icon(
-                            collapsed ? Icons.expand_more : Icons.expand_less,
-                          ),
-                          label: collapsed ? labels.expand : labels.collapse,
-                          size: RefractionIconButtonSize.sm,
-                          onPressed: _toggle,
-                          style: style?.button,
-                        ),
-                      ),
-                    ),
-                  ],
+        child: Row(
+          // Where the buttons are under the message, the pin and the toggle
+          // stay beside the message.
+          crossAxisAlignment: collapsed
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
+          spacing: 2,
+          children: [
+            _beside(
+              style,
+              collapsed: collapsed,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 2),
+                child: Icon(
+                  Icons.push_pin_outlined,
+                  size: style?.iconSize ?? 16,
+                  color: style?.iconColor ?? quiet,
                 ),
-                if (!collapsed && narrow)
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: _controls(style, quiet),
+              ),
+            ),
+            Expanded(
+              child: collapsed
+                  ? Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: theme.spacingSm,
+                      ),
+                      child: Text(
+                        labels.collapsedSummary(widget.items.length),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _textStyle(style, quiet),
+                      ),
+                    )
+                  : WordsAndControl(
+                      wordsMinWidth: _messageMinWidth,
+                      gap: theme.spacingXs,
+                      belowGap: 0,
+                      belowAtEnd: true,
+                      words: _snippet(style, quiet),
+                      control: _controls(style, quiet),
+                    ),
+            ),
+            _beside(
+              style,
+              collapsed: collapsed,
+              child: MergeSemantics(
+                child: Semantics(
+                  expanded: !collapsed,
+                  child: _button(
+                    style,
+                    icon: collapsed ? Icons.expand_more : Icons.expand_less,
+                    label: collapsed ? labels.expand : labels.collapse,
+                    onPressed: _toggle,
                   ),
-              ],
-            );
-          },
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  /// Puts [child] in the middle of the message's height.
+  Widget _beside(
+    RefractionPinnedBarStyle? style, {
+    required bool collapsed,
+    required Widget child,
+  }) => ConstrainedBox(
+    constraints: BoxConstraints(
+      minHeight: collapsed ? 0 : style?.messageHeight ?? _messageHeight,
+    ),
+    child: Center(widthFactor: 1, heightFactor: 1, child: child),
+  );
+
+  Widget _button(
+    RefractionPinnedBarStyle? style, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) => RefractionIconButton(
+    icon: Icon(icon),
+    label: label,
+    size: RefractionIconButtonSize.sm,
+    // A mouse needs no more room than is drawn.
+    minTapTarget: TouchArea.byFinger(context) ? 44 : 0,
+    onPressed: onPressed,
+    style: style?.button,
+  );
+
+  TextStyle _textStyle(RefractionPinnedBarStyle? style, Color quiet) => context
+      .refractionTheme
+      .resolvedTypography
+      .body
+      .copyWith(color: quiet, height: 10 / 7)
+      .merge(style?.textStyle);
 
   Widget _snippet(RefractionPinnedBarStyle? style, Color quiet) {
     final theme = context.refractionTheme;
@@ -468,7 +517,7 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
           ? style?.hoverForeground ?? colors.accentForeground
           : null;
       return AnimatedContainer(
-        duration: motionOf(context),
+        duration: motionOf(context, style?.duration),
         curve: theme.motionCurve,
         decoration: BoxDecoration(
           color: pressed
@@ -480,7 +529,9 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
           borderRadius: radius,
         ),
         child: Container(
-          constraints: BoxConstraints(minHeight: style?.messageHeight ?? 44),
+          constraints: BoxConstraints(
+            minHeight: style?.messageHeight ?? _messageHeight,
+          ),
           padding: EdgeInsets.symmetric(
             horizontal: theme.spacingSm,
             vertical: 2,
@@ -508,6 +559,7 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
                     .copyWith(
                       color: colors.foreground,
                       fontWeight: FontWeight.w600,
+                      height: 4 / 3,
                     )
                     .merge(style?.authorStyle)
                     .copyWith(color: over),
@@ -516,10 +568,7 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
                 item.snippet,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: type.body
-                    .copyWith(color: quiet)
-                    .merge(style?.snippetStyle)
-                    .copyWith(color: over),
+                style: _textStyle(style, quiet).copyWith(color: over),
               ),
             ],
           ),
@@ -546,9 +595,10 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
     final labels = widget.labels;
     final item = widget.items[_index];
     final many = widget.items.length > 1;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 2,
+    // On a narrow phone they take a second line.
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         // The place of the only message says nothing.
         if (many)
@@ -558,7 +608,8 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
               _position,
               style: theme.resolvedTypography.caption
                   .copyWith(
-                    color: quiet,
+                    color: style?.textStyle?.color ?? quiet,
+                    height: 4 / 3,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   )
                   .merge(style?.positionStyle),
@@ -574,13 +625,16 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
           if (widget.onUnpin case final unpin?)
             (Icons.close, labels.unpin, () => unpin(item)),
         ])
-          RefractionIconButton(
+          // The spacing of a wrap does not count in the width it asks for.
+          Padding(
             key: ValueKey(icon),
-            icon: Icon(icon),
-            label: label,
-            size: RefractionIconButtonSize.sm,
-            onPressed: onPressed,
-            style: style?.button,
+            padding: const EdgeInsetsDirectional.only(start: 2),
+            child: _button(
+              style,
+              icon: icon,
+              label: label,
+              onPressed: onPressed,
+            ),
           ),
       ],
     );

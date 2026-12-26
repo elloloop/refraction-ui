@@ -4,10 +4,12 @@ import {
   radioGroupVariants,
   radioItemVariants,
   radioCircleVariants,
+  radioAloneClass,
+  radioDescriptionClass,
   radioDotClass,
   type RadioGroupProps as CoreRadioGroupProps,
 } from '@refraction-ui/radio'
-import { cn, devWarn } from '@refraction-ui/shared'
+import { cn, devWarn, nextChoice } from '@refraction-ui/shared'
 
 interface RadioContextValue {
   value: string | undefined
@@ -29,7 +31,8 @@ function enabledRadios(group: HTMLElement): HTMLButtonElement[] {
 
 /**
  * Every attribute of a `div` reaches the group. `aria-labelledby` names it after the question above
- * it, `aria-describedby` adds a hint or an error, and `aria-invalid` outlines its circles.
+ * it, `aria-describedby` adds a hint or an error, and `aria-invalid` outlines its circles. A `Field`
+ * around it gives it all three.
  */
 export interface RadioGroupProps
   extends CoreRadioGroupProps,
@@ -74,16 +77,17 @@ export const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(event)
-    if (event.defaultPrevented) return
-    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]
-    if (!step) return
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
     const radios = enabledRadios(event.currentTarget)
     const from = radios.indexOf(event.target as HTMLButtonElement)
     if (from === -1) return
+    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+    const to = nextChoice(event.key, from, radios.length, { rtl })
+    if (to === undefined) return
     event.preventDefault()
-    const next = radios[(from + step + radios.length) % radios.length]
-    next.focus()
-    handleChange(next.value)
+    if (to === from) return
+    radios[to].focus()
+    handleChange(radios[to].value)
   }
 
   const ctx = React.useMemo<RadioContextValue>(
@@ -107,13 +111,16 @@ export const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
 
 export interface RadioItemProps {
   value: string
+  /** The text beside the circle. */
   children?: React.ReactNode
+  /** Muted words below the text. */
+  description?: React.ReactNode
   disabled?: boolean
   className?: string
 }
 
 export const RadioItem = React.forwardRef<HTMLLabelElement, RadioItemProps>(
-  function RadioItem({ value, children, disabled = false, className }, ref) {
+  function RadioItem({ value, children, description, disabled = false, className }, ref) {
   const ctx = React.useContext(RadioContext)
   if (!ctx) {
     devWarn(
@@ -125,6 +132,7 @@ export const RadioItem = React.forwardRef<HTMLLabelElement, RadioItemProps>(
 
   const isChecked = ctx.value === value
   const isDisabled = ctx.disabled || disabled
+  const hasWords = Boolean(children || description)
 
   return React.createElement(
     'label',
@@ -144,12 +152,18 @@ export const RadioItem = React.forwardRef<HTMLLabelElement, RadioItemProps>(
         'aria-disabled': isDisabled || undefined,
         tabIndex: isChecked || ctx.tabStop === value ? 0 : -1,
         disabled: isDisabled,
-        className: cn(radioCircleVariants({ checked: isChecked ? 'true' : 'false' })),
+        className: cn(radioCircleVariants({ checked: isChecked ? 'true' : 'false' }), !hasWords && radioAloneClass),
         onClick: () => !isDisabled && ctx.onValueChange(value),
       },
       isChecked && React.createElement('span', { className: radioDotClass }),
     ),
-    children && React.createElement('span', { className: 'min-w-0' }, children),
+    hasWords &&
+      React.createElement(
+        'span',
+        { className: 'min-w-0' },
+        children,
+        description && React.createElement('span', { className: radioDescriptionClass }, description),
+      ),
   )
   },
 )

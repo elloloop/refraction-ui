@@ -6,16 +6,74 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'composer_interaction_test.dart'
     show app, mount, text, edit, expectSession;
 
+class _RichClipboard extends RefractionRichClipboard {
+  _RichClipboard(this.paste);
+  final ComposerClipboardPaste? paste;
+  int? limit;
+
+  @override
+  Future<ComposerClipboardPaste?> read({
+    int maxImageBytes = composerClipboardMaxImageBytes,
+  }) async {
+    limit = maxImageBytes;
+    return paste;
+  }
+}
+
 void main() {
+  /// The text on the clipboard of the device. Null is a clipboard with only an
+  /// image on it, or with nothing: Flutter cannot tell the two apart.
+  void deviceText(WidgetTester tester, String? value) {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => switch (call.method) {
+        'Clipboard.getData' when value != null => {'text': value},
+        'Clipboard.hasStrings' => {'value': value != null},
+        _ => null,
+      },
+    );
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+  }
+
+  _RichClipboard register(ComposerClipboardPaste? paste) {
+    addTearDown(() => RefractionRichClipboard.instance = null);
+    final clipboard = _RichClipboard(paste);
+    RefractionRichClipboard.instance = clipboard;
+    return clipboard;
+  }
+
+  Future<List<String?>> printed(Future<void> Function() body) async {
+    final lines = <String?>[];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => lines.add(message);
+    try {
+      await body();
+    } finally {
+      debugPrint = print;
+    }
+    return lines;
+  }
+
+  Future<void> showToolbar(WidgetTester tester) async {
+    tester.state<EditableTextState>(find.byType(EditableText)).showToolbar();
+    await tester.pumpAndSettle();
+  }
+
   final image = ComposerClipboardImage(
     name: 'clipboard-1.png',
     contentType: 'image/png',
     bytes: Uint8List.fromList([1, 2, 3]),
   );
   Future<void> paste(WidgetTester tester) async {
-    final editor = tester.state<EditableTextState>(find.byType(EditableText));
+    // Where the keys go: inside the field, whose own way to paste is used by a
+    // composer that brings none.
     Actions.invoke(
-      editor.context,
+      tester.state<EditableTextState>(find.byType(EditableText)).widget
+          .focusNode
+          .context!,
       const PasteTextIntent(SelectionChangedCause.keyboard),
     );
     await tester.pump();
@@ -236,5 +294,161 @@ void main() {
     expect(staged, [image]);
     expect(text(tester).text, 'draft');
     expectSession(tester);
+  });
+
+  group('without a RefractionRichClipboard', () {
+    testWidgets('text is pasted with the keyboard and from the menu', (
+      tester,
+    ) async {
+      deviceText(tester, ' 🙂');
+      await mount(tester, RefractionComposer(onImagesPasted: (_) {}));
+      await edit(tester, 'draft');
+      final lines = await printed(() async {
+        await paste(tester);
+        await tester.pumpAndSettle();
+        expect(text(tester).text, 'draft 🙂');
+        await showToolbar(tester);
+        await tester.tap(find.text('Paste'));
+        await tester.pumpAndSettle();
+      });
+      expect(text(tester).text, 'draft 🙂 🙂');
+      expect(lines, isEmpty);
+      expectSession(tester);
+    });
+
+    testWidgets('pasting an image keeps the draft and says why, once', (
+      tester,
+    ) async {
+      deviceText(tester, null);
+      final staged = <ComposerClipboardImage>[];
+      final errors = <Object>[];
+      await mount(
+        tester,
+        RefractionComposer(
+          onImagesPasted: staged.addAll,
+          onPasteError: errors.add,
+        ),
+      );
+      await edit(
+        tester,
+        'draft',
+        selection: const TextSelection(baseOffset: 0, extentOffset: 5),
+      );
+      final value = text(tester).value;
+      final lines = await printed(() async {
+        await paste(tester);
+        await tester.pumpAndSettle();
+        await paste(tester);
+        await tester.pumpAndSettle();
+      });
+      expect(lines.single, contains('RefractionSuperClipboard.register()'));
+      expect(text(tester).value, value);
+      expect(staged, isEmpty);
+      expect(errors, isEmpty);
+      expectSession(tester);
+    });
+
+    testWidgets('the menu has no Paste for an image, and says why', (
+      tester,
+    ) async {
+      deviceText(tester, null);
+      await mount(tester, RefractionComposer(onImagesPasted: (_) {}));
+      await edit(tester, 'draft');
+      final lines = await printed(() => showToolbar(tester));
+      expect(find.text('Select all'), findsOneWidget);
+      expect(find.text('Paste'), findsNothing);
+      expect(lines.single, contains('refraction_ui_clipboard'));
+    });
+
+    testWidgets('a composer that takes no images says nothing', (tester) async {
+      deviceText(tester, null);
+      await mount(tester, const RefractionComposer());
+      await edit(tester, 'draft');
+      final lines = await printed(() async {
+        await paste(tester);
+        await showToolbar(tester);
+      });
+      expect(lines, isEmpty);
+      expect(text(tester).text, 'draft');
+    });
+  });
+
+  group('with a RefractionRichClipboard', () {
+    testWidgets('an image and its text are pasted with the keyboard', (
+      tester,
+    ) async {
+      final clipboard = register(
+        ComposerClipboardPaste(text: ' 🙂', images: [image]),
+      );
+      final staged = <ComposerClipboardImage>[];
+      await mount(tester, RefractionComposer(onImagesPasted: staged.addAll));
+      await edit(tester, 'draft');
+      final lines = await printed(() => paste(tester));
+      expect(staged, [image]);
+      expect(text(tester).text, 'draft 🙂');
+      expect(clipboard.limit, composerClipboardMaxImageBytes);
+      expect(lines, isEmpty);
+      expectSession(tester);
+    });
+
+    testWidgets('the menu has Paste for an image', (tester) async {
+      deviceText(tester, null);
+      register(ComposerClipboardPaste(images: [image]));
+      final staged = <ComposerClipboardImage>[];
+      await mount(tester, RefractionComposer(onImagesPasted: staged.addAll));
+      await edit(tester, 'draft');
+      await showToolbar(tester);
+      await tester.tap(find.text('Paste'));
+      await tester.pumpAndSettle();
+      expect(staged, [image]);
+      expect(text(tester).text, 'draft');
+      expectSession(tester);
+    });
+
+    testWidgets('text is pasted where it cannot read the clipboard', (
+      tester,
+    ) async {
+      deviceText(tester, ' plain');
+      register(null);
+      await mount(tester, RefractionComposer(onImagesPasted: (_) {}));
+      await edit(tester, 'draft');
+      await paste(tester);
+      await tester.pumpAndSettle();
+      expect(text(tester).text, 'draft plain');
+    });
+
+    testWidgets("the composer's own reader comes first", (tester) async {
+      final clipboard = register(const ComposerClipboardPaste(text: ' app'));
+      await mount(
+        tester,
+        RefractionComposer(
+          onImagesPasted: (_) {},
+          clipboardReader: () async =>
+              const ComposerClipboardPaste(text: ' own'),
+        ),
+      );
+      await edit(tester, 'draft');
+      await paste(tester);
+      expect(text(tester).text, 'draft own');
+      expect(clipboard.limit, isNull);
+    });
+
+    test('readComposerClipboard hands it the size limit', () async {
+      final clipboard = register(ComposerClipboardPaste(images: [image]));
+      final pasted = await readComposerClipboard(maxImageBytes: 2);
+      expect(pasted.images, [image]);
+      expect(clipboard.limit, 2);
+    });
+  });
+
+  test('a pasted image is named by its place and kind', () {
+    String name(int number, String contentType) =>
+        ComposerClipboardImage.pasted(
+          number: number,
+          contentType: contentType,
+          bytes: image.bytes,
+        ).name;
+    expect(name(1, 'image/png'), 'clipboard-1.png');
+    expect(name(2, 'image/jpeg'), 'clipboard-2.jpg');
   });
 }

@@ -27,6 +27,10 @@ describe('terminal look', () => {
     expect(terminalVariants()).toContain('max-h-[var(--rfr-terminal-max-height,')
   })
 
+  it('runs from left to right on every page', () => {
+    expect(terminalVariants()).toContain('[direction:ltr]')
+  })
+
   it.each(kinds)('gives a line of kind %s one display', (kind) => {
     const names = terminalLineVariants({ kind }).split(' ')
     expect(names.filter((name) => name === 'block' || name === 'flex')).toHaveLength(1)

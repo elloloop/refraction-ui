@@ -172,7 +172,7 @@ describe('the count of a tab', () => {
 
   it('can be said in other words, and stops at 99+', () => {
     const api = createBottomNav()
-    const tab = { ...inbox, count: 120, formatCountLabel: (_: number, display: string) => `${display} neue` }
+    const tab = { ...inbox, count: 120, countLabel: (_: number, display: string) => `${display} neue` }
     expect(api.countText(tab)).toBe('99+')
     expect(api.tabAttributes(tab)['aria-label']).toBe('Inbox, 99+ neue')
   })

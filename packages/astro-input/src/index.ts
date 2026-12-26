@@ -1,3 +1,10 @@
 export { default as Input } from './Input.astro'
 
-export { inputIconVariants, inputTokens, inputVariants } from '@refraction-ui/input'
+export {
+  inputIconVariants,
+  inputLeadingIconPadding,
+  inputTokens,
+  inputTrailingIconPadding,
+  inputTrailingIconsPadding,
+  inputVariants,
+} from '@refraction-ui/input'

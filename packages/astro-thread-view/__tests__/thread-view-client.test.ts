@@ -8,6 +8,8 @@ const MARKUP = `<div data-rfr-thread-view>
   <button data-rfr-thread-reply data-message-id="m1">Reply</button>
   <a data-rfr-thread-attachment="a1" data-message-id="m1" href="/files/a.pdf" target="_blank"><span>a.pdf</span></a>
   <p>Text</p>
+  <button data-rfr-thread-replies aria-expanded="false" aria-controls="answers">2 replies<svg data-rfr-thread-replies-icon class="rotate-0" data-open-class="rotate-180"></svg></button>
+  <div id="answers" hidden>Answers</div>
 </div>`
 
 const heard = vi.fn()
@@ -31,7 +33,7 @@ function click(selector: string): boolean {
     event.preventDefault()
   }
   window.addEventListener('click', settle, { once: true })
-  thread.querySelector<HTMLElement>(selector)!.click()
+  thread.querySelector(selector)!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
   return follows
 }
 
@@ -54,6 +56,17 @@ describe('initThreadViews', () => {
   it('keeps the link from opening when the page takes the click over', () => {
     thread.addEventListener('attachment', (event) => event.preventDefault())
     expect(click('a')).toBe(false)
+  })
+
+  it('shows the answers to a message, and hides them again', () => {
+    const button = thread.querySelector('[data-rfr-thread-replies]')!
+    const answers = document.getElementById('answers')!
+    const state = () => [answers.hidden, button.getAttribute('aria-expanded'), button.querySelector('svg')!.getAttribute('class')]
+    click('[data-rfr-thread-replies] svg')
+    expect(state()).toEqual([false, 'true', 'rotate-180'])
+    click('[data-rfr-thread-replies]')
+    expect(state()).toEqual([true, 'false', 'rotate-0'])
+    expect(heard).not.toHaveBeenCalled()
   })
 
   it('listens once, however often it is called', () => {

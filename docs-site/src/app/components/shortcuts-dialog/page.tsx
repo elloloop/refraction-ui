@@ -51,9 +51,9 @@ const shortcutsDialogProps = [
   },
   {
     name: 'platform',
-    type: "'mac' | 'windows'",
+    type: "'apple' | 'other'",
     description:
-      'Key legends to print and the modifier ⌘/ uses. Detected when omitted; the server renders `windows`. Inject for deterministic SSR and tests.',
+      'Whose key legends to print, and whether ⌘/ or Ctrl+/ opens it. Detected when omitted; the server renders those of `other`. Give it for the same result on the server and in tests. `mac` and `windows` are the older words.',
   },
   {
     name: 'groupOrder',
@@ -65,7 +65,7 @@ const shortcutsDialogProps = [
     name: 'labels',
     type: 'Partial<ShortcutsDialogLabels>',
     description:
-      'Visible and spoken strings: `title`, `description`, `searchLabel`, `searchPlaceholder`, `empty`, `close`, `openShortcut`, `alternative` and `resultCount(count)`.',
+      'Visible and spoken strings: `title`, `description`, `searchLabel`, `searchPlaceholder`, `empty`, `close`, `openShortcut`, `alternative`, `generalGroup` and `resultCount(count)`.',
   },
   {
     name: 'trigger',

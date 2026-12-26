@@ -4,7 +4,7 @@ import { enhanceUnicodeEmojiDisplay } from '@refraction-ui/react-emoji-picker'
 import { Button } from '@refraction-ui/react-button'
 import { MarkdownRenderer } from '@refraction-ui/react-markdown-renderer'
 import { siteFolder } from '../site-files'
-interface MarkdownRendererExamplesProps { section: 'basic' | 'sizes' | 'unicode' }
+interface MarkdownRendererExamplesProps { section: 'basic' | 'sizes' | 'message' | 'unicode' }
 const sampleMarkdown = `# The night train to Lisbon
 
 It leaves at 21:34 and arrives **after breakfast**. Between the two there are *eleven hours* with nothing to do, which is the point.
@@ -21,11 +21,22 @@ It leaves at 21:34 and arrives **after breakfast**. Between the two there are *e
 
 1. Check that your cabin has a window.
 2. Keep the code they send you, such as \`LX-2134\`.
+3. Ask for what you need:
+   - [x] a lower bed
+   - [ ] breakfast before six
+
+| Cabin | Beds | Price |
+| :--- | :---: | ---: |
+| Shared | 4 | 39 € |
+| Own | 2 | 112 € |
 
 \`\`\`sh
 trains book lisbon --cabin=window --alarm=05:50
 \`\`\`
 `
+const message = `The 21:34 is **late** again.
+They say 22:10.
+Here is the board: ![The board at platform 4](/board.png)`
 const sizes = [
   { size: 'sm', name: 'Small' },
   { size: 'default', name: 'Default' },
@@ -64,6 +75,15 @@ export function MarkdownRendererExamples({ section }: MarkdownRendererExamplesPr
       <div className="rounded-xl border border-border bg-card p-6 sm:p-10">
         <div className="mx-auto max-w-lg">
           <MarkdownRenderer content={sampleMarkdown} />
+        </div>
+      </div>
+    )
+  }
+  if (section === 'message') {
+    return (
+      <div className="rounded-xl border border-border bg-card p-6 sm:p-10">
+        <div className="mx-auto max-w-lg">
+          <MarkdownRenderer size="sm" content={message} lineBreaks images={false} />
         </div>
       </div>
     )

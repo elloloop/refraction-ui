@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/focus_ring.dart';
+import '../internal/modifier_keys.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -261,7 +263,9 @@ class _RefractionMiniMapState extends State<RefractionMiniMap> {
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent || widget.viewport == null) {
+    if (event is KeyUpEvent ||
+        widget.viewport == null ||
+        shortcutModifierHeld()) {
       return KeyEventResult.ignored;
     }
     final share = switch (event.logicalKey) {
@@ -292,6 +296,9 @@ class _RefractionMiniMapState extends State<RefractionMiniMap> {
     // The content lies in the middle of the box.
     final origin = box.center(Offset.zero) - content.center * scale;
 
+    // A theme without borders still needs one here, or nothing ends the map.
+    final lineWidth = look?.borderWidth ?? theme.lineWidth;
+
     final viewport = widget.viewport;
     final view = viewport == null
         ? null
@@ -312,10 +319,13 @@ class _RefractionMiniMapState extends State<RefractionMiniMap> {
       ),
       foregroundDecoration: BoxDecoration(
         borderRadius: radius,
-        border: Border.all(
-          color: look?.borderColor ?? colors.border,
-          width: look?.borderWidth ?? theme.borderWidth,
-        ),
+        // A line of no width is still drawn, one device pixel thin.
+        border: lineWidth > 0
+            ? Border.all(
+                color: look?.borderColor ?? colors.border,
+                width: lineWidth,
+              )
+            : null,
       ),
       child: Stack(
         children: [

@@ -15,10 +15,10 @@ const threadSummaryProps = [
     description: 'Secondary text, e.g. "Last reply 2 h ago".',
   },
   {
-    name: 'avatars',
-    type: 'ThreadSummaryAvatar[]',
+    name: 'participants',
+    type: 'ThreadSummaryParticipant[]',
     description:
-      'Repliers as data: `{ id, name, src? }`. Rendered as a stacked, decorative row with `Avatar` (image, or initials from `name`).',
+      'Who wrote in the thread, the most important first: `{ id, name, src? }`. Shown as a stack of `Avatar`s (the picture, or initials from `name`). The old name `avatars` is deprecated.',
   },
   {
     name: 'onTap',
@@ -62,7 +62,7 @@ const usageCode = `import { ThreadSummary } from '@refraction-ui/react'
 export function MessageReplies({ thread, onOpenThread }) {
   return (
     <ThreadSummary
-      avatars={thread.repliers} // [{ id, name, src? }]
+      participants={thread.repliers} // [{ id, name, src? }]
       label={\`\${thread.replyCount} replies\`}
       detail="Last reply 2 h ago"
       onTap={() => onOpenThread(thread.id)}
@@ -131,7 +131,7 @@ export default function ThreadSummaryPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Narrow rows</h2>
         <p className="text-sm text-muted-foreground">
-          In a narrow column the detail moves to a second line; nothing is cut off.
+          In a narrow column the detail moves under the count; nothing is cut off.
         </p>
         <ThreadSummaryExamples section="narrow" />
       </section>

@@ -10,6 +10,7 @@ import {
   graphViewTokens,
   graphNodeVariants,
   graphLegendChipVariants,
+  graphLegendClass,
   type GraphNode,
 } from '../src/index.js'
 
@@ -139,6 +140,11 @@ describe('look', () => {
   it('shows hover and focus only on a node that can be clicked', () => {
     expect(graphNodeVariants({ interactive: 'true' })).toMatch(/hover:.*focus-visible:/)
     expect(graphNodeVariants()).not.toMatch(/hover:|focus-visible:/)
+  })
+
+  it('puts the legend where a line of text starts', () => {
+    expect(graphLegendClass).toMatch(/\bstart-3\b/)
+    expect(graphLegendClass).not.toMatch(/\b(left|right)-3\b/)
   })
 
   it('names every property after the component', () => {

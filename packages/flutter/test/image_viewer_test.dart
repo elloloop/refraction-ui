@@ -169,12 +169,7 @@ void main() {
     expect(find.byType(RefractionImageViewer), findsNothing);
     expect(opener.hasPrimaryFocus, isTrue);
 
-    // A press outside, and the close button.
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    await tester.tapAt(const Offset(5, 5));
-    await tester.pumpAndSettle();
-    expect(find.byType(RefractionImageViewer), findsNothing);
+    // And the close button.
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     await press(tester, Icons.close);
@@ -528,7 +523,7 @@ void main() {
     }
   });
 
-  testWidgets('on a phone it fills the screen, with no corners', (
+  testWidgets('opened, it fills the window, with no edge and no corners', (
     tester,
   ) async {
     Material surface() => tester.widget<Material>(
@@ -541,10 +536,7 @@ void main() {
     );
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    for (final (size, fills) in [
-      (const Size(390, 844), true),
-      (const Size(1200, 800), false),
-    ]) {
+    for (final size in const [Size(390, 844), Size(1200, 800)]) {
       tester.view.physicalSize = size;
       await tester.pumpWidget(
         app(
@@ -560,11 +552,79 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       final shape = surface().shape! as RoundedRectangleBorder;
-      expect(shape.borderRadius == BorderRadius.zero, fills);
-      expect(shape.side == BorderSide.none, fills);
-      expect(tester.getSize(find.byType(RefractionImageViewer)) == size, fills);
+      expect(shape.borderRadius, BorderRadius.zero);
+      expect(shape.side, BorderSide.none);
+      expect(tester.getSize(find.byType(RefractionImageViewer)), size);
       await press(tester, Icons.close);
     }
+  });
+
+  testWidgets('a narrow screen has no room for the zoom in figures', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final data = RefractionThemeData.minimalLight();
+    double at(IconData icon) => tester.getCenter(find.byIcon(icon)).dx;
+    for (final (width, figures, inset) in [
+      (390.0, findsNothing, 8.0),
+      (900.0, findsOneWidget, 16.0),
+    ]) {
+      tester.view.physicalSize = Size(width, 700);
+      await tester.pumpWidget(app(viewer(index: 1)));
+      await tester.pumpAndSettle();
+      expect(find.text('100%'), figures, reason: '$width');
+      // The button itself is smaller than the room it takes for a finger.
+      final edge = inset + data.controlHeightMd / 2;
+      expect(at(Icons.chevron_left), edge);
+      expect(at(Icons.chevron_right), width - edge);
+    }
+  });
+
+  testWidgets('its words can be other ones, under the old name too', (
+    tester,
+  ) async {
+    const words = RefractionImageViewerLabels(close: 'Schließen');
+    for (final viewer in [
+      RefractionImageViewer(images: pictures(1), onClose: () {}, labels: words),
+      // ignore: deprecated_member_use_from_same_package
+      RefractionImageViewer(
+        images: pictures(1),
+        onClose: () {},
+        messages: words,
+      ),
+    ]) {
+      await tester.pumpWidget(app(viewer));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Schließen'), findsOneWidget);
+    }
+  });
+
+  testWidgets('says it in a live region where it cannot be announced', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(supportsAnnounce: false),
+            child: RefractionTheme(
+              data: RefractionThemeData.minimalLight(),
+              child: viewer(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(said(tester), isEmpty);
+    await key(tester, LogicalKeyboardKey.equal);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Zoom 150%')),
+      isSemantics(label: 'Zoom 150%', isLiveRegion: true),
+    );
+    handle.dispose();
   });
 
   testWidgets('its own style comes first, then the theme, then the tokens', (
@@ -600,9 +660,10 @@ void main() {
               .first,
         )
         .color;
-    double? caption() => DefaultTextStyle.of(
-      tester.element(find.text('The first one')),
-    ).style.fontSize;
+    double? caption() =>
+        DefaultTextStyle.of(tester.element(find.text('The first one')))
+            .style
+            .fontSize;
 
     await show(null);
     expect(bar(), data.colors.background);

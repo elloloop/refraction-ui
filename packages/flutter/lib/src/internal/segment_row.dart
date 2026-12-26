@@ -3,26 +3,27 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// A row of segments, each as wide as its content.
+/// A row of segments, each as wide as its content, with [spacing] between two.
 ///
 /// In a wider place they share the room that is left, so that no part of their
-/// track stays empty. In a narrower one the widest give way first, down to the
-/// width of the others.
+/// track stays empty. A narrower one has to scroll.
 class SegmentRow extends MultiChildRenderObjectWidget {
-  const SegmentRow({super.key, required super.children});
+  final double spacing;
+
+  const SegmentRow({super.key, this.spacing = 0, required super.children});
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderSegmentRow(Directionality.of(context));
+      _RenderSegmentRow(Directionality.of(context), spacing);
 
   @override
   void updateRenderObject(
     BuildContext context,
     covariant RenderObject renderObject,
   ) {
-    (renderObject as _RenderSegmentRow).textDirection = Directionality.of(
-      context,
-    );
+    (renderObject as _RenderSegmentRow)
+      ..textDirection = Directionality.of(context)
+      ..spacing = spacing;
   }
 }
 
@@ -32,7 +33,7 @@ class _RenderSegmentRow extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _SegmentParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _SegmentParentData> {
-  _RenderSegmentRow(this._textDirection);
+  _RenderSegmentRow(this._textDirection, this._spacing);
 
   TextDirection _textDirection;
 
@@ -42,6 +43,17 @@ class _RenderSegmentRow extends RenderBox
     markNeedsLayout();
   }
 
+  double _spacing;
+
+  set spacing(double value) {
+    if (value == _spacing) return;
+    _spacing = value;
+    markNeedsLayout();
+  }
+
+  /// What lies between the segments, together.
+  double get _spaces => _spacing * math.max(0, childCount - 1);
+
   @override
   void setupParentData(RenderBox child) {
     if (child.parentData is! _SegmentParentData) {
@@ -49,41 +61,28 @@ class _RenderSegmentRow extends RenderBox
     }
   }
 
-  /// The width of each segment when the row may be from [min] to [max] wide.
-  List<double> _widths(double min, double max) {
+  /// The width of each segment where the row is at least [min] wide.
+  List<double> _widths(double min) {
     final widths = [
       for (final child in getChildrenAsList())
         // Whole pixels, so that the edges of the segments stay sharp.
         child.getMaxIntrinsicWidth(double.infinity).ceilToDouble(),
     ];
     if (widths.isEmpty) return widths;
-    final total = widths.reduce((a, b) => a + b);
-    if (total < min) {
-      final share = (min - total) / widths.length;
-      return [for (final width in widths) width + share];
-    }
-    if (total <= max) return widths;
-    // The width that the widest are cut to, found from the narrowest up.
-    var room = max;
-    var limit = 0.0;
-    final sorted = [...widths]..sort();
-    for (final (i, width) in sorted.indexed) {
-      limit = room / (sorted.length - i);
-      if (width > limit) break;
-      room -= width;
-    }
-    return [for (final width in widths) math.min(width, limit)];
+    final left = min - _spaces - widths.reduce((a, b) => a + b);
+    final share = math.max(0, left) / widths.length;
+    return [for (final width in widths) width + share];
   }
 
   Size _place(BoxConstraints constraints, {required bool dry}) {
-    final widths = _widths(constraints.minWidth, constraints.maxWidth);
+    final widths = _widths(constraints.minWidth);
     final children = getChildrenAsList();
     var height = 0.0;
     for (final (i, child) in children.indexed) {
       height = math.max(height, child.getMaxIntrinsicHeight(widths[i]));
     }
     final size = constraints.constrain(
-      Size(widths.fold(0, (sum, width) => sum + width), height),
+      Size(widths.fold(_spaces, (sum, width) => sum + width), height),
     );
     if (dry) return size;
     var x = _textDirection == TextDirection.ltr ? 0.0 : size.width;
@@ -91,7 +90,8 @@ class _RenderSegmentRow extends RenderBox
       child.layout(BoxConstraints.tight(Size(widths[i], size.height)));
       if (_textDirection == TextDirection.rtl) x -= widths[i];
       (child.parentData! as _SegmentParentData).offset = Offset(x, 0);
-      if (_textDirection == TextDirection.ltr) x += widths[i];
+      if (_textDirection == TextDirection.ltr) x += widths[i] + _spacing;
+      if (_textDirection == TextDirection.rtl) x -= _spacing;
     }
     return size;
   }
@@ -109,7 +109,7 @@ class _RenderSegmentRow extends RenderBox
 
   @override
   double computeMaxIntrinsicWidth(double height) =>
-      _widths(0, double.infinity).fold(0, (sum, width) => sum + width);
+      _widths(0).fold(_spaces, (sum, width) => sum + width);
 
   @override
   double computeMinIntrinsicHeight(double width) =>

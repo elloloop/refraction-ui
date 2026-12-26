@@ -142,18 +142,91 @@ void main() {
     expect(opened, 2);
   });
 
-  testWidgets('the pointer tints it', (tester) async {
-    await _pump(
-      tester,
-      RefractionLinkCard(title: 'Docs', onTap: () {}),
-      RefractionThemeData.light(),
-    );
-    final resting = _box(tester).color;
+  testWidgets('the pointer lifts it', (tester) async {
+    final light = RefractionThemeData.light();
+    await _pump(tester, RefractionLinkCard(title: 'Docs', onTap: () {}), light);
+    final resting = _box(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: tester.getCenter(find.text('Docs')));
     await tester.pumpAndSettle();
-    expect(_box(tester).color, isNot(resting));
+    expect(_box(tester).color, isNot(resting.color));
+    expect(_box(tester).border!.top.color, isNot(resting.border!.top.color));
+    expect(_box(tester).boxShadow, light.elevationMd);
+
+    await _pump(
+      tester,
+      RefractionLinkCard(
+        title: 'Docs',
+        onTap: () {},
+        style: const RefractionLinkCardStyle(
+          hoverBackground: _own,
+          hoverBorderColor: _themed,
+          hoverShadow: [],
+        ),
+      ),
+      light,
+    );
+    await tester.pumpAndSettle();
+    expect(_box(tester).color, _own);
+    expect(_box(tester).border!.top.color, _themed);
+    expect(_box(tester).boxShadow, isEmpty);
+  });
+
+  testWidgets('it holds content of your own, in its own color', (tester) async {
+    await _pump(
+      tester,
+      RefractionLinkCard(
+        onTap: () {},
+        style: const RefractionLinkCardStyle(
+          foreground: _own,
+          padding: EdgeInsets.all(3),
+        ),
+        child: const Text('Anything'),
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('Anything'))).style.color,
+      _own,
+    );
+    expect(tester.getTopLeft(find.text('Anything')), const Offset(4, 4));
+  });
+
+  testWidgets('its parts stand as far from each other as told', (tester) async {
+    Future<(double, double, double)> gaps([
+      RefractionLinkCardStyle? style,
+    ]) async {
+      await _pump(
+        tester,
+        RefractionLinkCard(
+          title: 'Docs',
+          description: 'All of it',
+          url: 'docs.example.com',
+          icon: const SizedBox(key: Key('icon'), width: 20, height: 20),
+          onTap: () {},
+          style: style,
+        ),
+        RefractionThemeData.light(),
+      );
+      Rect at(Finder finder) => tester.getRect(finder);
+      final title = at(find.text('Docs'));
+      final description = at(find.text('All of it'));
+      double round(double gap) => (gap * 10).round() / 10;
+      return (
+        round(title.left - at(find.byKey(const Key('icon'))).right),
+        round(description.top - title.bottom),
+        round(at(find.text('docs.example.com')).top - description.bottom),
+      );
+    }
+
+    expect(await gaps(), (12, 4, 8));
+    expect(
+      await gaps(
+        const RefractionLinkCardStyle(gap: 20, descriptionGap: 9, urlGap: 1),
+      ),
+      (20, 9, 1),
+    );
   });
 
   testWidgets('without an action it is dimmed and does not react', (

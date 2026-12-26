@@ -36,6 +36,8 @@ export interface NavItemProps {
   /** Replaces the composed accessible name verbatim (Flutter `semanticLabel`). */
   semanticLabel?: string
   /** Wording for the count in the accessible name. Defaults to "N unread". */
+  countLabel?: NavItemCountLabelFormatter
+  /** @deprecated Use `countLabel`. */
   formatCountLabel?: NavItemCountLabelFormatter
 }
 
@@ -83,14 +85,15 @@ export function formatNavItemCount(
  * shown ("Chats, 2 unread"). `semanticLabel` wins outright, matching Flutter.
  */
 export function getNavItemAccessibleName(
-  props: Pick<NavItemProps, 'label' | 'count' | 'maxCount' | 'semanticLabel' | 'formatCountLabel'>,
+  props: Pick<NavItemProps, 'label' | 'count' | 'maxCount' | 'semanticLabel' | 'countLabel' | 'formatCountLabel'>,
 ): string {
-  const { label, count, maxCount, semanticLabel, formatCountLabel = defaultNavItemCountLabel } = props
+  const { label, count, maxCount, semanticLabel } = props
+  const countLabel = props.countLabel ?? props.formatCountLabel ?? defaultNavItemCountLabel
   if (semanticLabel !== undefined && semanticLabel !== '') return semanticLabel
 
   const display = formatNavItemCount(count, maxCount)
   if (display === null || count === undefined) return label
-  return `${label}${NAV_ITEM_NAME_SEPARATOR}${formatCountLabel(Math.floor(count), display)}`
+  return `${label}${NAV_ITEM_NAME_SEPARATOR}${countLabel(Math.floor(count), display)}`
 }
 
 /**

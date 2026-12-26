@@ -175,6 +175,13 @@ describe('MessageRow (SSR)', () => {
     expect(labelFromLabelledBy(doc)).toBe('Ana Lima 10:42 This message was deleted')
   })
 
+  it("marks a message of the reader's own, which turns the row around", () => {
+    const row = (props?: Partial<MessageRowProps>) => parse(render(props)).querySelector('[role="article"]')!
+    expect(row({ outgoing: true }).hasAttribute('data-outgoing')).toBe(true)
+    expect(row({ outgoing: true }).className).toContain('flex-row-reverse')
+    expect(row().hasAttribute('data-outgoing')).toBe(false)
+  })
+
   it('accepts custom tombstone text', () => {
     expect(render({ tombstone: true, tombstoneText: 'Removed by an admin' })).toContain('Removed by an admin')
   })

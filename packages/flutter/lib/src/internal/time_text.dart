@@ -75,6 +75,25 @@ String formatDuration(Duration duration) {
   return minutes == 0 ? '$hours h' : '$hours h $minutes min';
 }
 
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// How long ago [time] was: `just now`, `5 minutes ago`, `2 hours ago`,
+/// `3 days ago`, and after a week the date, `Mar 4, 2026`.
+String formatRelativeTime(DateTime time, {DateTime? now}) {
+  String ago(int count, String unit) =>
+      '$count $unit${count == 1 ? '' : 's'} ago';
+  final past = (now ?? DateTime.now()).difference(time);
+  if (past.inSeconds < 60) return 'just now';
+  if (past.inMinutes < 60) return ago(past.inMinutes, 'minute');
+  if (past.inHours < 24) return ago(past.inHours, 'hour');
+  if (past.inDays < 7) return ago(past.inDays, 'day');
+  final day = time.toLocal();
+  return '${_months[day.month - 1]} ${day.day}, ${day.year}';
+}
+
 /// One step later (`1`) or earlier (`-1`) on a grid of [step] minutes through
 /// [origin], kept within [min] and [max]. A time off the grid goes to the next
 /// line of it. With no [value] it starts from the matching end.

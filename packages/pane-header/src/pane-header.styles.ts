@@ -16,8 +16,9 @@ export const paneHeaderTokens: TokenContract = {
     'padding-x': { variable: '--rfr-pane-header-padding-x', fallback: '0.5rem', description: 'Room left and right of the controls; the title stands twice as far from the edge' },
     gap: { variable: '--rfr-pane-header-gap', fallback: '0.5rem', description: 'Room between back control, title and actions' },
     'avatar-gap': { variable: '--rfr-pane-header-avatar-gap', fallback: '0.75rem', description: 'Room between avatar and title' },
+    'actions-gap': { variable: '--rfr-pane-header-actions-gap', fallback: '0.25rem', description: 'Room between the actions' },
     'title-font-size': { variable: '--rfr-pane-header-title-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the title' },
-    'title-font-weight': { variable: '--rfr-pane-header-title-font-weight', fallback: '600', description: 'Weight of the title' },
+    'title-font-weight': { variable: '--rfr-pane-header-title-font-weight', fallback: 'var(--heading-weight,600)', description: 'Weight of the title' },
     'subtitle-fg': { variable: '--rfr-pane-header-subtitle-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Subtitle' },
     'subtitle-font-size': { variable: '--rfr-pane-header-subtitle-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the subtitle' },
     'title-bg-hover': { variable: '--rfr-pane-header-title-bg-hover', fallback: 'hsl(var(--muted))', description: 'Fill of a title that is a button, under the pointer' },
@@ -82,7 +83,7 @@ export const paneHeaderTextClass = 'flex min-w-0 flex-1 flex-col'
 
 /** Title text — truncates with an ellipsis on one line. */
 export const paneHeaderTitleClass =
-  'm-0 block truncate text-[length:var(--rfr-pane-header-title-font-size,var(--font-size-sm,0.875rem))] leading-5 tracking-normal text-[color:var(--rfr-pane-header-fg,hsl(var(--foreground)))] [font-family:inherit] [font-weight:var(--rfr-pane-header-title-font-weight,600)]'
+  'm-0 block truncate text-[length:var(--rfr-pane-header-title-font-size,var(--font-size-sm,0.875rem))] leading-5 tracking-normal text-[color:var(--rfr-pane-header-fg,hsl(var(--foreground)))] [font-family:inherit] [font-weight:var(--rfr-pane-header-title-font-weight,var(--heading-weight,600))]'
 
 /** Subtitle text — secondary, truncates with an ellipsis on one line. */
 export const paneHeaderSubtitleClass =
@@ -92,4 +93,4 @@ export const paneHeaderSubtitleClass =
 export const paneHeaderHintClass = 'sr-only'
 
 /** Trailing actions. `flex-none` so the actions never shrink or truncate. */
-export const paneHeaderActionsClass = 'flex flex-none items-center gap-1'
+export const paneHeaderActionsClass = 'flex flex-none items-center gap-[var(--rfr-pane-header-actions-gap,0.25rem)]'

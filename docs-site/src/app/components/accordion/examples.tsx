@@ -33,7 +33,7 @@ export function AccordionExamples({ section }: AccordionExamplesProps) {
 
   return (
     <div className={card}>
-      <Accordion type="single" collapsible defaultValue="cancel" className="max-w-lg">
+      <Accordion defaultValue="cancel" className="max-w-lg">
         <AccordionItem value="cancel">
           <AccordionTrigger>Can I cancel at any time?</AccordionTrigger>
           <AccordionContent>

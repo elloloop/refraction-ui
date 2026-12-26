@@ -1,17 +1,52 @@
 import type { AccessibilityProps } from '@refraction-ui/shared'
 import { generateId, Keys } from '@refraction-ui/shared'
 
+/** How many days a person can choose. */
+export type CalendarSelectionMode = 'none' | 'single' | 'multiple' | 'range'
+
+/** The first and the last day of a range, both in it. */
+export interface CalendarRange {
+  start: Date
+  end: Date
+}
+
 export interface CalendarProps {
-  /** Selected date (controlled) */
+  /** How many days can be chosen: one by default, none, several, or a range. */
+  selectionMode?: CalendarSelectionMode
+  /** The chosen day (controlled) */
+  selectedDate?: Date
+  /** The day chosen at first (uncontrolled) */
+  defaultSelectedDate?: Date
+  /** Called with the day that was chosen, and with nothing when it is pressed again and cleared */
+  onDateSelected?: (date: Date | undefined) => void
+  /** Whether a press on the chosen day clears it. Default true; false for a day that must not be missing. */
+  allowDeselect?: boolean
+  /** The chosen days where `selectionMode` is `multiple` (controlled) */
+  selectedDates?: Date[]
+  /** The days chosen at first where `selectionMode` is `multiple` (uncontrolled) */
+  defaultSelectedDates?: Date[]
+  /** Called with all chosen days, in the order they were chosen in */
+  onDatesSelected?: (dates: Date[]) => void
+  /** The chosen range where `selectionMode` is `range` (controlled) */
+  selectedRange?: CalendarRange
+  /** The range chosen at first where `selectionMode` is `range` (uncontrolled) */
+  defaultSelectedRange?: CalendarRange
+  /** Called with the first day as both ends, and then with the whole range */
+  onRangeSelected?: (range: CalendarRange) => void
+  /** @deprecated Use `selectedDate`. */
   value?: Date
-  /** Default selected date (uncontrolled) */
+  /** @deprecated Use `defaultSelectedDate`. */
   defaultValue?: Date
-  /** Callback when a date is selected */
+  /** @deprecated Use `onDateSelected`, which is also called when the day is cleared. With this alone a day is never cleared. */
   onSelect?: (date: Date) => void
   /** Displayed month (controlled) */
   month?: Date
+  /** The month displayed at first (uncontrolled). Without it that of the chosen day, or of today. */
+  defaultMonth?: Date
   /** Callback when the displayed month changes */
   onMonthChange?: (month: Date) => void
+  /** Whether the days of the months before and after fill the first and the last weeks. Default true. */
+  showOutsideDays?: boolean
   /** Minimum selectable date */
   minDate?: Date
   /** Maximum selectable date */
@@ -26,6 +61,10 @@ export interface CalendarProps {
   weekStartsOn?: CalendarWeekday
   /** Prefix for generated ids; an adapter passes a stable one for hydration. */
   idPrefix?: string
+  /** The first day of a range whose last day is still to come; an adapter keeps it. */
+  rangeStart?: Date
+  /** Called when a range is begun, with its first day, and when it is complete, with nothing */
+  onRangeStartChange?: (start: Date | undefined) => void
 }
 
 /** A day of the week as `Date.prototype.getDay()` numbers it: 0 is Sunday. */
@@ -59,16 +98,29 @@ export interface CalendarDay {
   isSelected: boolean
   /** Whether the date belongs to the currently displayed month */
   isCurrentMonth: boolean
+  /** Whether the date belongs to the month before or after */
+  isOutsideMonth: boolean
   /** Whether the date is disabled */
   isDisabled: boolean
+  /** Whether a range starts here */
+  isRangeStart: boolean
+  /** Whether a range ends here */
+  isRangeEnd: boolean
+  /** Whether the date is between both ends of a range */
+  isRangeMiddle: boolean
 }
 
 /** How a day looks: the first of these that is true of it. */
-export type CalendarDayState = 'selected' | 'today' | 'disabled' | 'outside' | 'default'
+export type CalendarDayState = 'selected' | 'range' | 'today' | 'disabled' | 'outside' | 'default'
+
+/** Where the band behind a range runs in a day's cell: not at all, from its middle, through it, or up to its middle. */
+export type CalendarDayBand = 'none' | 'start' | 'middle' | 'end'
 
 export interface CalendarKeyOptions {
   /** Whether Shift is held: Page Up and Page Down then move by a year */
   shiftKey?: boolean
+  /** Whether Control or Command is held: Home and End then go to the ends of the month */
+  ctrlKey?: boolean
   /** Whether the page runs from right to left: the left and right arrows change places */
   rtl?: boolean
 }
@@ -78,6 +130,10 @@ export interface CalendarState {
   currentMonth: Date
   /** The currently selected date, if any */
   selectedDate: Date | undefined
+  /** The selected dates where several can be chosen */
+  selectedDates: Date[]
+  /** The selected range where one can be chosen. While it is begun its first day is both ends. */
+  selectedRange: CalendarRange | undefined
 }
 
 export interface CalendarAPI {
@@ -93,7 +149,7 @@ export interface CalendarAPI {
   prevMonth(): void
   /** Navigate to the next month */
   nextMonth(): void
-  /** Select a date */
+  /** What a press on a date does: selects it, or clears it, or begins or ends a range */
   select(date: Date): void
   /**
    * The one day that the Tab key stops at: `focused`, the selected day, today or
@@ -102,13 +158,15 @@ export interface CalendarAPI {
   getTabStop(focused?: Date): Date | undefined
   /**
    * The day that a key moves the focus to from `date`: the arrows by a day or a
-   * week, Home and End to the ends of the week, Page Up and Page Down by a
-   * month, with Shift by a year. Disabled days are skipped, and it is `date`
-   * where no day is left. Undefined for every other key.
+   * week, Home and End to the ends of the week, with Control of the month, Page
+   * Up and Page Down by a month, with Shift by a year. Disabled days are
+   * skipped, and it is `date` where no day is left. Undefined for every other key.
    */
   getDayForKey(date: Date, key: string, options?: CalendarKeyOptions): Date | undefined
   /** ARIA attributes for the calendar grid */
   ariaProps: Partial<AccessibilityProps> & Record<string, string | number | boolean>
+  /** Where the band behind a range runs in the cell of a day */
+  getDayBand(day: CalendarDay): CalendarDayBand
   /** Get ARIA attributes for a specific day cell */
   getDayAriaProps(day: CalendarDay): Partial<AccessibilityProps> & Record<string, string | number | boolean>
   /** Generated IDs */
@@ -119,12 +177,17 @@ export interface CalendarAPI {
 }
 
 /** Check if two dates represent the same calendar day */
-function isSameDay(a: Date, b: Date): boolean {
+function isSameDay(a: Date, b: Date | undefined): boolean {
   return (
+    b !== undefined &&
     a.getFullYear() === b.getFullYear() &&
     a.getMonth() === b.getMonth() &&
     a.getDate() === b.getDate()
   )
+}
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }
 
 /** Get the first day of a month */
@@ -137,13 +200,30 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 }
 
+/** What `getDayState` reads of a day. */
+type CalendarDayLook = Pick<CalendarDay, 'isDisabled' | 'isSelected' | 'isCurrentMonth' | 'isToday'> &
+  Partial<Pick<CalendarDay, 'isRangeMiddle'>>
+
 /** How a day looks */
-export function getDayState(day: CalendarDay): CalendarDayState {
+export function getDayState(day: CalendarDayLook): CalendarDayState {
   if (day.isDisabled) return 'disabled'
+  if (day.isRangeMiddle) return 'range'
   if (day.isSelected) return 'selected'
-  if (!day.isCurrentMonth) return 'outside'
   if (day.isToday) return 'today'
+  if (!day.isCurrentMonth) return 'outside'
   return 'default'
+}
+
+/**
+ * Whether a press on the chosen day clears it. A caller that only has the older
+ * `onSelect` cannot be told that the day is gone, so there it stays.
+ */
+export function clearsChosenDay({
+  allowDeselect,
+  onSelect,
+  onDateSelected,
+}: Pick<CalendarProps, 'allowDeselect' | 'onSelect' | 'onDateSelected'>): boolean {
+  return allowDeselect ?? (onDateSelected !== undefined || onSelect === undefined)
 }
 
 const DEFAULT_LOCALE = 'en-US'
@@ -193,11 +273,25 @@ function buildColumns(locale: string, weekStartsOn: number): CalendarColumn[] {
 
 export function createCalendar(props: CalendarProps = {}): CalendarAPI {
   const {
-    value: controlledValue,
+    selectionMode = 'single',
+    value,
     defaultValue,
     onSelect,
+    selectedDate: givenDate = value,
+    defaultSelectedDate = defaultValue,
+    onDateSelected,
+    selectedDates: givenDates,
+    defaultSelectedDates = [],
+    onDatesSelected,
+    selectedRange: givenRange,
+    defaultSelectedRange,
+    onRangeSelected,
+    rangeStart,
+    onRangeStartChange,
     month: controlledMonth,
+    defaultMonth,
     onMonthChange,
+    showOutsideDays = true,
     minDate,
     maxDate,
     disabledDates = [],
@@ -209,15 +303,20 @@ export function createCalendar(props: CalendarProps = {}): CalendarAPI {
   // Injection boundary: ambient "today" is the default; inject `today` so SSR and client agree.
   const today = injectedToday ?? new Date()
 
-  // Determine selected date
-  const selectedDate = controlledValue ?? defaultValue
+  // What is chosen, in the mode that there is
+  const selectedDate = selectionMode === 'single' ? (givenDate ?? defaultSelectedDate) : undefined
+  const selectedDates = selectionMode === 'multiple' ? (givenDates ?? defaultSelectedDates) : []
+  const selectedRange =
+    selectionMode !== 'range'
+      ? undefined
+      : rangeStart
+        ? { start: rangeStart, end: rangeStart }
+        : (givenRange ?? defaultSelectedRange)
 
   // Determine current displayed month
-  const currentMonth = controlledMonth
-    ? startOfMonth(controlledMonth)
-    : selectedDate
-      ? startOfMonth(selectedDate)
-      : startOfMonth(today)
+  const currentMonth = startOfMonth(
+    controlledMonth ?? defaultMonth ?? selectedDate ?? selectedDates[0] ?? selectedRange?.start ?? today,
+  )
 
   const gridId = props.idPrefix ? `${props.idPrefix}-grid` : generateId('rfr-calendar')
   const labelId = props.idPrefix ? `${props.idPrefix}-label` : generateId('rfr-calendar-label')
@@ -236,12 +335,22 @@ export function createCalendar(props: CalendarProps = {}): CalendarAPI {
     return disabledDates.some((d) => isSameDay(d, date))
   }
 
-  function startOfDay(date: Date): Date {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  }
-
   function endOfDay(date: Date): Date {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999)
+  }
+
+  /** Where a date is in the chosen range */
+  function rangeInfo(date: Date): Pick<CalendarDay, 'isRangeStart' | 'isRangeEnd' | 'isRangeMiddle'> {
+    const isRangeStart = isSameDay(date, selectedRange?.start)
+    // A range that is only begun has no last day yet.
+    const isRangeEnd = !rangeStart && isSameDay(date, selectedRange?.end)
+    const isRangeMiddle =
+      selectedRange !== undefined &&
+      !isRangeStart &&
+      !isRangeEnd &&
+      date > startOfDay(selectedRange.start) &&
+      date < startOfDay(selectedRange.end)
+    return { isRangeStart, isRangeEnd, isRangeMiddle }
   }
 
   /** Build the 42-cell grid for the current month view */
@@ -259,12 +368,21 @@ export function createCalendar(props: CalendarProps = {}): CalendarAPI {
         gridStart.getMonth(),
         gridStart.getDate() + i,
       )
+      const range = rangeInfo(date)
+      const isCurrentMonth = date.getMonth() === month
       days.push({
         date,
         isToday: isSameDay(date, today),
-        isSelected: selectedDate ? isSameDay(date, selectedDate) : false,
-        isCurrentMonth: date.getMonth() === month,
+        isSelected:
+          isSameDay(date, selectedDate) ||
+          selectedDates.some((selected) => isSameDay(date, selected)) ||
+          range.isRangeStart ||
+          range.isRangeEnd ||
+          range.isRangeMiddle,
+        isCurrentMonth,
+        isOutsideMonth: !isCurrentMonth,
         isDisabled: isDateDisabled(date),
+        ...range,
       })
     }
     return days
@@ -280,16 +398,45 @@ export function createCalendar(props: CalendarProps = {}): CalendarAPI {
     onMonthChange?.(next)
   }
 
+  function selectInRange(date: Date): void {
+    if (rangeStart && startOfDay(date) >= startOfDay(rangeStart)) {
+      onRangeStartChange?.(undefined)
+      onRangeSelected?.({ start: rangeStart, end: date })
+    } else {
+      // The first day, or one before it, which is then the first.
+      onRangeStartChange?.(date)
+      onRangeSelected?.({ start: date, end: date })
+    }
+  }
+
   function select(date: Date): void {
-    if (!isDateDisabled(date)) {
-      onSelect?.(date)
+    if (isDateDisabled(date)) return
+    switch (selectionMode) {
+      case 'none':
+        return
+      case 'single':
+        if (clearsChosenDay(props) && isSameDay(date, selectedDate)) {
+          onDateSelected?.(undefined)
+        } else {
+          onSelect?.(date)
+          onDateSelected?.(date)
+        }
+        return
+      case 'multiple': {
+        const others = selectedDates.filter((selected) => !isSameDay(date, selected))
+        onDatesSelected?.(others.length < selectedDates.length ? others : [...selectedDates, date])
+        return
+      }
+      case 'range':
+        selectInRange(date)
     }
   }
 
   const days = buildDays()
 
   function getTabStop(focused?: Date): Date | undefined {
-    const open = days.filter((day) => !day.isDisabled)
+    if (selectionMode === 'none') return undefined
+    const open = days.filter((day) => !day.isDisabled && (showOutsideDays || day.isCurrentMonth))
     const inMonth = open.filter((day) => day.isCurrentMonth)
     const stop =
       inMonth.find((day) => focused && isSameDay(day.date, focused)) ??
@@ -310,12 +457,12 @@ export function createCalendar(props: CalendarProps = {}): CalendarAPI {
     return date
   }
 
-  /** The enabled day nearest to the same day `months` later, or `date` when that month has none */
-  function sameDayIn(date: Date, months: number): Date {
+  /** The enabled day of the month `months` later that is nearest to its day `number`, or `date` when that month has none */
+  function dayIn(date: Date, months: number, number = date.getDate()): Date {
     const year = date.getFullYear()
     const month = date.getMonth() + months
     const last = new Date(year, month + 1, 0).getDate()
-    const wanted = Math.min(date.getDate(), last)
+    const wanted = Math.min(number, last)
     for (let off = 0; off < last; off++) {
       for (const day of [wanted - off, wanted + off]) {
         const there = new Date(year, month, day)
@@ -333,9 +480,14 @@ export function createCalendar(props: CalendarProps = {}): CalendarAPI {
     return day
   }
 
-  function getDayForKey(date: Date, key: string, { shiftKey = false, rtl = false }: CalendarKeyOptions = {}): Date | undefined {
+  function getDayForKey(
+    date: Date,
+    key: string,
+    { shiftKey = false, ctrlKey = false, rtl = false }: CalendarKeyOptions = {},
+  ): Date | undefined {
     const forward = rtl ? -1 : 1
     const months = shiftKey ? 12 : 1
+    if (ctrlKey && key !== Keys.Home && key !== Keys.End) return undefined
     switch (key) {
       case Keys.ArrowLeft:
         return nextDay(date, -forward)
@@ -346,13 +498,13 @@ export function createCalendar(props: CalendarProps = {}): CalendarAPI {
       case Keys.ArrowDown:
         return nextDay(date, 7)
       case Keys.Home:
-        return endOfWeek(date, 0)
+        return ctrlKey ? dayIn(date, 0, 1) : endOfWeek(date, 0)
       case Keys.End:
-        return endOfWeek(date, 6)
+        return ctrlKey ? dayIn(date, 0, 31) : endOfWeek(date, 6)
       case Keys.PageUp:
-        return sameDayIn(date, -months)
+        return dayIn(date, -months)
       case Keys.PageDown:
-        return sameDayIn(date, months)
+        return dayIn(date, months)
       default:
         return undefined
     }
@@ -362,12 +514,20 @@ export function createCalendar(props: CalendarProps = {}): CalendarAPI {
     role: 'grid',
     'aria-labelledby': labelId,
     id: gridId,
+    ...(selectionMode === 'multiple' || selectionMode === 'range' ? { 'aria-multiselectable': true } : {}),
+  }
+
+  function getDayBand({ isRangeStart, isRangeEnd, isRangeMiddle }: CalendarDay): CalendarDayBand {
+    if (isRangeMiddle) return 'middle'
+    // One day alone has nothing to join.
+    if (isRangeStart === isRangeEnd || rangeStart) return 'none'
+    return isRangeStart ? 'start' : 'end'
   }
 
   function getDayAriaProps(day: CalendarDay): Partial<AccessibilityProps> & Record<string, string | number | boolean> {
     return {
       role: 'gridcell',
-      'aria-selected': day.isSelected,
+      ...(selectionMode === 'none' ? {} : { 'aria-selected': day.isSelected }),
       'aria-disabled': day.isDisabled,
       // Key absent (not undefined) when not today — the ARIA record type excludes undefined.
       ...(day.isToday ? { 'aria-current': 'date' as const } : {}),
@@ -379,6 +539,8 @@ export function createCalendar(props: CalendarProps = {}): CalendarAPI {
     state: {
       currentMonth,
       selectedDate,
+      selectedDates,
+      selectedRange,
     },
     days,
     title,
@@ -388,6 +550,7 @@ export function createCalendar(props: CalendarProps = {}): CalendarAPI {
     select,
     getTabStop,
     getDayForKey,
+    getDayBand,
     ariaProps,
     getDayAriaProps,
     ids: {

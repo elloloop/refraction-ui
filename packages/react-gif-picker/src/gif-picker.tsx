@@ -35,6 +35,7 @@ import {
   gifPickerSrOnlyClass,
   gifPickerTabClass,
   gifPickerTabListClass,
+  gifPickerTabsClass,
   gifPickerVariants,
   type GifPickerItem,
   type GifPickerLabelOverrides,
@@ -46,7 +47,7 @@ import {
 import { inputIconVariants, inputLeadingIconPadding, inputVariants } from '@refraction-ui/input'
 import { buttonVariants } from '@refraction-ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@refraction-ui/react-tabs'
-import { cn } from '@refraction-ui/shared'
+import { cn, directionOf } from '@refraction-ui/shared'
 
 export type {
   GifPickerItem,
@@ -87,7 +88,7 @@ export interface GifPickerProps
   defaultTab?: GifPickerTab
   /** Called when the active tab changes. */
   onTabChange?: (tab: GifPickerTab) => void
-  /** Which tabs to show, in order. */
+  /** Which tabs to show, in order. One alone is not shown as a tab. */
   tabs?: readonly GifPickerTab[]
   /** Initial search text. */
   defaultQuery?: string
@@ -235,6 +236,7 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
     const target = getNextGifIndex(index, event.key, items.length, columns, {
       ctrlKey: event.ctrlKey,
       metaKey: event.metaKey,
+      rtl: directionOf(event.currentTarget) === 'rtl',
     })
     if (target === null) return
     event.preventDefault()
@@ -391,25 +393,31 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
           className={cn(inputVariants(), inputLeadingIconPadding, gifPickerSearchClass)}
         />
       </div>
-      <Tabs value={tab} onValueChange={handleTabChange}>
-        <TabsList className={gifPickerTabListClass}>
+      {tabs.length > 1 ? (
+        <Tabs value={tab} onValueChange={handleTabChange} className={gifPickerTabsClass}>
+          <TabsList className={gifPickerTabListClass}>
+            {tabs.map((value) => (
+              <TabsTrigger key={value} value={value} className={gifPickerTabClass}>
+                {labels.tabs[value]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
           {tabs.map((value) => (
-            <TabsTrigger key={value} value={value} className={gifPickerTabClass}>
-              {labels.tabs[value]}
-            </TabsTrigger>
+            <TabsContent
+              key={value}
+              value={value}
+              className={gifPickerPanelClass}
+              aria-busy={status === 'loading' || undefined}
+            >
+              {renderBody()}
+            </TabsContent>
           ))}
-        </TabsList>
-        {tabs.map((value) => (
-          <TabsContent
-            key={value}
-            value={value}
-            className={gifPickerPanelClass}
-            aria-busy={status === 'loading' || undefined}
-          >
-            {renderBody()}
-          </TabsContent>
-        ))}
-      </Tabs>
+        </Tabs>
+      ) : (
+        <div className={gifPickerPanelClass} aria-busy={status === 'loading' || undefined}>
+          {renderBody()}
+        </div>
+      )}
       <div role="status" aria-live="polite" aria-atomic="true" className={gifPickerSrOnlyClass}>
         {statusText}
       </div>

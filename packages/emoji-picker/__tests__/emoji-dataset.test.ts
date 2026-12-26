@@ -5,6 +5,7 @@ import {
   EMOJI_CATEGORIES,
   resolveShortcode,
   buildShortcodeMap,
+  hasEmojiQuery,
   searchEmojis,
   SHORTCODE_ALIASES,
 } from '../src/emoji-data.js'
@@ -75,6 +76,12 @@ describe('shortcode resolution (shared source of truth)', () => {
 })
 
 describe('searchEmojis', () => {
+  it('has nothing to look for in spaces and colons', () => {
+    expect(['', '  ', ':', ' : '].map(hasEmojiQuery)).toEqual([false, false, false, false])
+    expect(['f', ':f', ':fire:'].map(hasEmojiQuery)).toEqual([true, true, true])
+    expect(searchEmojis(':fire:')[0].emoji).toBe('\u{1F525}')
+  })
+
   it('ranks an exact shortcode match first', () => {
     const results = searchEmojis('fire', 5)
     expect(results.length).toBeGreaterThan(0)

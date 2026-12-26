@@ -117,6 +117,36 @@ describe('Field (DOM)', () => {
     expect(label().querySelector('[aria-hidden=true]')?.textContent).toBe('*')
   })
 
+  it('names a group, which no label can name by itself', () => {
+    const field = (props: React.HTMLAttributes<HTMLDivElement> = {}) => (
+      <Field label="Plan">
+        <div role="radiogroup" {...props} />
+      </Field>
+    )
+    const group = () => container.querySelector('[role=radiogroup]') as HTMLElement
+    const name = () => document.getElementById(group().getAttribute('aria-labelledby') ?? '')?.textContent
+    render(field())
+    expect(name()).toBe('Plan')
+    // Its own name stays, also one it gets later.
+    render(field({ 'aria-labelledby': 'elsewhere' }))
+    expect(group().getAttribute('aria-labelledby')).toBe('elsewhere')
+    render(
+      <Field label="Plan" key="named">
+        <div role="radiogroup" aria-label="Your plan" />
+      </Field>,
+    )
+    expect(group().hasAttribute('aria-labelledby')).toBe(false)
+  })
+
+  it('leaves a form control to its label', () => {
+    render(
+      <Field label="Email">
+        <input />
+      </Field>,
+    )
+    expect(container.querySelector('input')?.hasAttribute('aria-labelledby')).toBe(false)
+  })
+
   it('forwards the ref to the root element', () => {
     const ref = React.createRef<HTMLDivElement>()
     render(

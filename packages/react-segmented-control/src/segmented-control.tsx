@@ -19,7 +19,7 @@ interface SegmentedControlContextValue {
   /** Register an item's value + button; returns an unregister fn. */
   register: (value: string, button: () => HTMLButtonElement | null) => () => void
   /** Move selection/focus relative to the given item value via a keyboard key. */
-  move: (from: string, key: string) => void
+  move: (from: string, key: string, rtl: boolean) => void
 }
 
 const SegmentedControlContext =
@@ -104,12 +104,12 @@ export const SegmentedControl = React.forwardRef<
     }, [])
 
     const move = React.useCallback(
-      (from: string, key: string) => {
+      (from: string, key: string, rtl: boolean) => {
         const items = itemsRef.current.filter((e) => !e.button()?.disabled)
         const currentIndex = items.findIndex((e) => e.value === from)
         if (currentIndex === -1) return
 
-        const targetIndex = getNextSegmentIndex(currentIndex, key, items.length)
+        const targetIndex = getNextSegmentIndex(currentIndex, key, items.length, { rtl })
         if (targetIndex === currentIndex) return
 
         const target = items[targetIndex]
@@ -186,7 +186,7 @@ export const SegmentedControlItem = React.forwardRef<
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     onKeyDown?.(event)
-    if (event.defaultPrevented) return
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
 
     switch (event.key) {
       case 'ArrowRight':
@@ -196,7 +196,7 @@ export const SegmentedControlItem = React.forwardRef<
       case 'Home':
       case 'End':
         event.preventDefault()
-        ctx.move(value, event.key)
+        ctx.move(value, event.key, getComputedStyle(event.currentTarget).direction === 'rtl')
         break
       case ' ':
       case 'Enter':

@@ -12,6 +12,7 @@ const audioRoomProps = [
   {
     name: 'aria-label',
     type: 'string',
+    default: "'Audio room'",
     description: 'What the room is called for assistive technology, such as the subject of the talk.',
   },
   {

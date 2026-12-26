@@ -147,3 +147,50 @@ Widget manyItemsCommand(BuildContext context) {
     ),
   );
 }
+
+@widgetbook.UseCase(name: 'Lines, Values and Disabled', type: RefractionCommand)
+Widget separatedCommand(BuildContext context) {
+  return Container(
+    padding: const EdgeInsets.all(16.0),
+    color: RefractionTheme.of(context).colors.background,
+    child: Center(
+      child: SizedBox(
+        width: 400,
+        child: RefractionCommand(
+          semanticLabel: 'Commands',
+          emptyLabel: 'No command does that.',
+          showSeparators: true,
+          groups: [
+            RefractionCommandGroup(
+              heading: 'File',
+              items: [
+                RefractionCommandItem(
+                  label: 'New document',
+                  shortcut: '⌘N',
+                  onSelected: () {},
+                ),
+                RefractionCommandItem(
+                  label: 'Restore an older version',
+                  disabled: true,
+                  onSelected: () {},
+                ),
+              ],
+            ),
+            RefractionCommandGroup(
+              heading: 'View',
+              items: [
+                RefractionCommandItem(
+                  label: 'Appearance',
+                  // Found by these words as well.
+                  value: 'Appearance dark light theme',
+                  onSelected: () {},
+                ),
+                RefractionCommandItem(label: 'Zoom in', onSelected: () {}),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

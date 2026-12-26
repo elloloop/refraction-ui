@@ -33,6 +33,40 @@ Widget disabledTextarea(BuildContext context) {
   );
 }
 
+@widgetbook.UseCase(name: 'Sizes', type: RefractionTextarea)
+Widget textareaSizes(BuildContext context) {
+  return const Padding(
+    padding: EdgeInsets.all(16.0),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        RefractionTextarea(size: RefractionInputSize.sm, placeholder: 'Small'),
+        RefractionTextarea(placeholder: 'Default'),
+        RefractionTextarea(size: RefractionInputSize.lg, placeholder: 'Large'),
+      ],
+    ),
+  );
+}
+
+@widgetbook.UseCase(name: 'Read-only and invalid', type: RefractionTextarea)
+Widget textareaStates(BuildContext context) {
+  return const Padding(
+    padding: EdgeInsets.all(16.0),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        RefractionTextarea(
+          placeholder: 'Nobody has written yet',
+          readOnly: true,
+        ),
+        RefractionTextarea(placeholder: 'Say why', invalid: true),
+      ],
+    ),
+  );
+}
+
 @widgetbook.UseCase(name: 'Custom Min/Max Lines', type: RefractionTextarea)
 Widget customLinesTextarea(BuildContext context) {
   return const Padding(

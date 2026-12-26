@@ -16,6 +16,14 @@ void main() {
       (VoidCallback press) =>
           RefractionSwitch(value: false, onChanged: (_) => press()),
     ),
+    (
+      'a radio button',
+      (VoidCallback press) => RefractionRadio<int>(
+        value: 1,
+        groupValue: 0,
+        onChanged: (_) => press(),
+      ),
+    ),
   ]) {
     testWidgets('$name takes the press of a finger 44 wide and high', (
       tester,

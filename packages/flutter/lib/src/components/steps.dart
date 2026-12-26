@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../internal/first_line.dart';
 import '../internal/focus_ring.dart';
+import '../internal/heading_button.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -14,7 +16,10 @@ enum RefractionStepState {
   current,
 
   /// The step has not been reached yet.
-  upcoming,
+  upcoming;
+
+  /// The word the web packages use for [current].
+  static const RefractionStepState active = current;
 }
 
 /// A single step in a [RefractionSteps] sequence.
@@ -29,11 +34,21 @@ class RefractionStepItem {
   /// takes the size and the color that go with the state of the step.
   final Widget? indicator;
 
+  /// Where the step stands, if not where [RefractionSteps.currentStep] puts it:
+  /// a step that was skipped, say, is still upcoming behind the current one.
+  final RefractionStepState? status;
+
+  /// Whether the step can be pressed, in steps with a
+  /// [RefractionSteps.onStepTap]. One that cannot looks as it does without.
+  final bool enabled;
+
   /// Creates a [RefractionStepItem].
   const RefractionStepItem({
     required this.title,
     this.description,
     this.indicator,
+    this.status,
+    this.enabled = true,
   });
 }
 
@@ -91,8 +106,8 @@ class RefractionStepsStyle
   /// [descriptionColor].
   final TextStyle? descriptionStyle;
 
-  /// The room between an indicator and its text.
-  final double? gap;
+  /// The room between an indicator and its text. Defaults to 12.
+  final double? indicatorGap;
 
   /// The room between two steps, one below the other.
   final double? stepGap;
@@ -118,10 +133,15 @@ class RefractionStepsStyle
     this.titleStyle,
     this.descriptionColor,
     this.descriptionStyle,
-    this.gap,
+    double? indicatorGap,
+    @Deprecated('Use indicatorGap') double? gap,
     this.stepGap,
     this.states = const {},
-  });
+  }) : indicatorGap = indicatorGap ?? gap;
+
+  /// The old name of [indicatorGap].
+  @Deprecated('Use indicatorGap')
+  double? get gap => indicatorGap;
 
   @override
   RefractionStepsStyle merge(RefractionStepsStyle? other) {
@@ -147,7 +167,7 @@ class RefractionStepsStyle
       descriptionColor: descriptionColor ?? other.descriptionColor,
       descriptionStyle:
           other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
-      gap: gap ?? other.gap,
+      indicatorGap: indicatorGap ?? other.indicatorGap,
       stepGap: stepGap ?? other.stepGap,
       states: states.isEmpty ? other.states : states,
     );
@@ -164,9 +184,9 @@ class RefractionStepsStyle
     RefractionStepsStyle? own,
     RefractionStepState state,
   ) {
-    final themed = RefractionTheme.of(
-      context,
-    ).data.componentStyle<RefractionStepsStyle>()?.of(state);
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionStepsStyle>()
+        ?.of(state);
     return own?.of(state).merge(themed) ?? themed;
   }
 }
@@ -201,7 +221,8 @@ class RefractionSteps extends StatelessWidget {
   /// [RefractionStepState.upcoming].
   final int currentStep;
 
-  /// Called when a step is tapped. If null, the steps are not interactive.
+  /// Called when a step is tapped. If null, the steps are not interactive, and
+  /// with it still those are not whose [RefractionStepItem.enabled] is false.
   final ValueChanged<int>? onStepTap;
 
   /// A builder for custom connectors between steps.
@@ -215,6 +236,10 @@ class RefractionSteps extends StatelessWidget {
     RefractionStepState state,
   )?
   connectorBuilder;
+
+  /// The level the titles have as headings, from 1 to 6. Take the one that fits
+  /// what is around the steps, or null for titles that are no headings.
+  final int? headingLevel;
 
   /// Whether the steps are laid out vertically or horizontally. Side by side
   /// they share the width evenly, each with its text below its indicator.
@@ -231,14 +256,20 @@ class RefractionSteps extends StatelessWidget {
     this.onStepTap,
     this.connectorBuilder,
     this.orientation = Axis.vertical,
+    this.headingLevel = 4,
     this.style,
-  });
+  }) : assert(
+         headingLevel == null || (headingLevel >= 1 && headingLevel <= 6),
+         'headingLevel must be from 1 to 6',
+       );
 
-  RefractionStepState _stateOf(int index) => index < currentStep
-      ? RefractionStepState.completed
-      : index == currentStep
-      ? RefractionStepState.current
-      : RefractionStepState.upcoming;
+  RefractionStepState _stateOf(int index) =>
+      steps[index].status ??
+      (index < currentStep
+          ? RefractionStepState.completed
+          : index == currentStep
+          ? RefractionStepState.current
+          : RefractionStepState.upcoming);
 
   @override
   Widget build(BuildContext context) {
@@ -268,7 +299,7 @@ class RefractionSteps extends StatelessWidget {
             return IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: style?.gap ?? data.spacingMd,
+                spacing: style?.indicatorGap ?? data.spacingMd,
                 children: [
                   Column(
                     children: [
@@ -350,10 +381,10 @@ class RefractionSteps extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _indicator(context, index, size, hovered, focused),
-                      SizedBox(height: style?.gap ?? data.spacingSm),
+                      SizedBox(height: style?.indicatorGap ?? data.spacingMd),
                       Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: data.spacingXs,
+                          horizontal: data.spacingSm,
                         ),
                         child: _text(
                           context,
@@ -385,18 +416,22 @@ class RefractionSteps extends StatelessWidget {
     final selected = _stateOf(index) == RefractionStepState.current
         ? true
         : null;
-    if (onTap == null) {
+    final level = headingLevel;
+    if (onTap == null || !steps[index].enabled) {
       return Semantics(
         container: true,
         selected: selected,
+        header: level == null ? null : true,
+        headingLevel: level,
         child: build(false, false),
       );
     }
-    return Pressable(
+    final button = Pressable(
       onPressed: () => onTap(index),
       builder: (context, hovered, focused) =>
           Semantics(selected: selected, child: build(hovered, focused)),
     );
+    return level == null ? button : HeadingButton(level: level, child: button);
   }
 
   Widget _indicator(
@@ -541,14 +576,18 @@ class RefractionSteps extends StatelessWidget {
           child: step.title,
         ),
         if (step.description case final description?)
-          DefaultTextStyle(
-            style: data.resolvedTypography.body
-                .merge(style?.descriptionStyle)
-                .copyWith(
-                  color: style?.descriptionColor ?? data.colors.mutedForeground,
-                ),
-            textAlign: align,
-            child: description,
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: DefaultTextStyle(
+              style: data.resolvedTypography.body
+                  .merge(style?.descriptionStyle)
+                  .copyWith(
+                    color:
+                        style?.descriptionColor ?? data.colors.mutedForeground,
+                  ),
+              textAlign: align,
+              child: description,
+            ),
           ),
       ],
     );

@@ -34,7 +34,7 @@ function render(ui: React.ReactElement) {
 
 /** A 24-hour picker so assertions don't depend on the test runner's locale. */
 function renderPicker(props: TimePickerProps = {}) {
-  render(<TimePicker aria-label="Time" hourCycle={24} {...props} />)
+  render(<TimePicker aria-label="Time" use24HourClock {...props} />)
   return input()
 }
 
@@ -119,7 +119,7 @@ describe('TimePicker (interaction, jsdom)', () => {
 
     it('commits a valid entry on blur, on a 12-hour clock', () => {
       const onValueChange = vi.fn()
-      const el = renderPicker({ hourCycle: 12, onValueChange })
+      const el = renderPicker({ use24HourClock: false, onValueChange })
       focus(el)
       type(el, '2130')
       blur(el)
@@ -172,6 +172,21 @@ describe('TimePicker (interaction, jsdom)', () => {
       expect(message()).toBe('Choose a time between 09:00 and 17:00.')
     })
 
+    it('leaves a time outside the range alone until somebody changes it', () => {
+      const onValueChange = vi.fn()
+      const el = renderPicker({ value: t(8), min: t(9), onValueChange })
+      focus(el)
+      expect(press(el, 'Enter').defaultPrevented).toBe(false)
+      blur(el)
+      expect(el.value).toBe('08:00')
+      expect(el.hasAttribute('aria-invalid')).toBe(false)
+      focus(el)
+      type(el, '7:30')
+      blur(el)
+      expect(el.getAttribute('aria-invalid')).toBe('true')
+      expect(onValueChange).not.toHaveBeenCalled()
+    })
+
     it('uses a custom invalid message', () => {
       const el = renderPicker({ invalidMessage: (reason) => `bad: ${reason}` })
       focus(el)
@@ -184,7 +199,7 @@ describe('TimePicker (interaction, jsdom)', () => {
       render(
         <>
           <p id="hint">Office hours only</p>
-          <TimePicker aria-label="Time" aria-describedby="hint" hourCycle={24} />
+          <TimePicker aria-label="Time" aria-describedby="hint" use24HourClock />
         </>,
       )
       const el = input()
@@ -261,6 +276,22 @@ describe('TimePicker (interaction, jsdom)', () => {
       expect(el.value).toBe('17:00')
       for (let i = 0; i < 40; i++) press(el, 'ArrowDown')
       expect(el.value).toBe('09:00')
+    })
+
+    it('leaves an arrow with Shift, Control or Command to the text', () => {
+      const el = renderPicker({ defaultValue: t(10) })
+      focus(el)
+      for (const modifier of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+        expect(press(el, 'ArrowUp', modifier).defaultPrevented).toBe(false)
+      }
+      expect(el.value).toBe('10:00')
+    })
+
+    it('leaves the keys to what is being composed', () => {
+      const el = renderPicker({ defaultValue: t(10) })
+      focus(el)
+      expect(press(el, 'ArrowUp', { isComposing: true }).defaultPrevented).toBe(false)
+      expect(el.value).toBe('10:00')
     })
 
     it('does nothing when read-only', () => {
@@ -437,7 +468,7 @@ describe('TimePicker (interaction, jsdom)', () => {
         <>
           <TimePicker
             aria-label="Time"
-            hourCycle={24}
+            use24HourClock
             value={value}
             onValueChange={(v) => {
               setValue(v)
@@ -466,7 +497,7 @@ describe('TimePicker (interaction, jsdom)', () => {
   })
 
   it('submits HH:mm through the hidden named input', () => {
-    const el = renderPicker({ name: 'start', hourCycle: 12 })
+    const el = renderPicker({ name: 'start', use24HourClock: false })
     focus(el)
     type(el, '9:30pm')
     blur(el)

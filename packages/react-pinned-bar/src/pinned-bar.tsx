@@ -5,6 +5,7 @@ import {
   clampPinnedBarIndex,
   locatePinnedBarIndex,
   pinnedBarRootClass,
+  pinnedBarBesideVariants,
   pinnedBarPinIconClass,
   pinnedBarContentVariants,
   pinnedBarSnippetVariants,
@@ -171,6 +172,8 @@ export const PinnedBar = React.forwardRef<HTMLDivElement, PinnedBarProps>(functi
   const item = api.currentItem
   if (!item) return null
 
+  const besideClass = pinnedBarBesideVariants({ collapsed: collapsed ? 'true' : 'false' })
+
   const snippetBody = (
     <>
       <span className={pinnedBarAuthorClass}>{item.author}</span>
@@ -186,8 +189,10 @@ export const PinnedBar = React.forwardRef<HTMLDivElement, PinnedBarProps>(functi
       {...props}
       {...api.ariaProps}
     >
-      <span className={pinnedBarPinIconClass} aria-hidden="true">
-        <PinGlyph />
+      <span className={besideClass}>
+        <span className={pinnedBarPinIconClass} aria-hidden="true">
+          <PinGlyph />
+        </span>
       </span>
 
       <div
@@ -208,14 +213,13 @@ export const PinnedBar = React.forwardRef<HTMLDivElement, PinnedBarProps>(functi
           <div className={pinnedBarSnippetVariants({ interactive: 'false' })}>{snippetBody}</div>
         )}
 
-        <span
-          id={positionId}
-          className={api.canNavigate ? pinnedBarPositionClass : pinnedBarOnlyPositionClass}
-        >
-          {api.positionText}
-        </span>
-
         <div className={pinnedBarControlsClass}>
+          <span
+            id={positionId}
+            className={api.canNavigate ? pinnedBarPositionClass : pinnedBarOnlyPositionClass}
+          >
+            {api.positionText}
+          </span>
           {api.canNavigate && (
             <>
               <IconButton
@@ -255,14 +259,16 @@ export const PinnedBar = React.forwardRef<HTMLDivElement, PinnedBarProps>(functi
         <span className={pinnedBarSummaryClass}>{api.labels.collapsedSummary(api.total)}</span>
       )}
 
-      <IconButton
-        size="sm"
-        icon={collapsed ? <ExpandGlyph /> : <CollapseGlyph />}
-        label={api.toggleLabel}
-        aria-controls={contentId}
-        {...api.toggleAriaProps}
-        onClick={toggleCollapsed}
-      />
+      <span className={besideClass}>
+        <IconButton
+          size="sm"
+          icon={collapsed ? <ExpandGlyph /> : <CollapseGlyph />}
+          label={api.toggleLabel}
+          aria-controls={contentId}
+          {...api.toggleAriaProps}
+          onClick={toggleCollapsed}
+        />
+      </span>
 
       <div className={pinnedBarLiveRegionClass} role="status" aria-live="polite" aria-atomic="true">
         {liveText}

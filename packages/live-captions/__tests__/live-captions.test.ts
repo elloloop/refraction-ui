@@ -54,6 +54,10 @@ describe('createLiveCaptions', () => {
     expect(ariaProps.role).toBe('log')
   })
 
+  it('has a name', () => {
+    expect(createLiveCaptions().ariaProps['aria-label']).toBe('Live captions')
+  })
+
   it('returns aria-live=polite', () => {
     const { ariaProps } = createLiveCaptions()
     expect(ariaProps['aria-live']).toBe('polite')
@@ -71,6 +75,10 @@ describe('createLiveCaptions', () => {
 })
 
 describe('liveCaptionsVariants', () => {
+  it('lets a brand set the width at which it stops growing', () => {
+    expect(liveCaptionsVariants()).toContain('max-w-[var(--rfr-live-captions-max-width,42rem)]')
+  })
+
   it('fills the line in the flow of the page', () => {
     expect(liveCaptionsVariants({ position: 'static' }).split(' ')).toContain('w-full')
   })

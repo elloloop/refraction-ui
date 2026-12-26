@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { Payment, PaymentButton } from '../src/index.js'
+import { Payment, PaymentButton, PaymentMethods, PaymentSummary } from '../src/index.js'
 
 // React 19 expects this flag when running outside a browser bundler.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -47,5 +47,71 @@ describe('Payment (React) interaction', () => {
     const ref = React.createRef<HTMLDivElement>()
     act(() => root.render(<Payment ref={ref}>Pay now</Payment>))
     expect(ref.current).toBe(card())
+  })
+})
+
+describe('PaymentMethods', () => {
+  const methods = [
+    { id: 'card', title: 'Card', description: 'Ending in 4242' },
+    { id: 'bank', title: 'Bank transfer' },
+    { id: 'invoice', title: 'Invoice' },
+  ]
+  const radios = () => [...container.querySelectorAll<HTMLInputElement>('input[type=radio]')]
+  const chosen = () => radios().filter((radio) => radio.checked).map((radio) => radio.value)
+  const press = (key: string, more: KeyboardEventInit = {}) =>
+    act(() => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }))
+    })
+
+  it('starts with the first method and tells about another', () => {
+    const onValueChange = vi.fn()
+    act(() => root.render(<PaymentMethods methods={methods} onValueChange={onValueChange} />))
+    expect(container.querySelector('[role=radiogroup]')!.getAttribute('aria-label')).toBe('Payment Method')
+    expect(chosen()).toEqual(['card'])
+    expect(onValueChange).not.toHaveBeenCalled()
+    act(() => container.querySelectorAll('label')[1].click())
+    expect(chosen()).toEqual(['bank'])
+    expect(onValueChange.mock.calls).toEqual([['bank']])
+  })
+
+  it('goes to the first and the last one with Home and End', () => {
+    act(() => root.render(<PaymentMethods methods={methods} defaultValue="bank" />))
+    act(() => radios()[1].focus())
+    press('End', { ctrlKey: true })
+    expect(chosen()).toEqual(['bank'])
+    press('End')
+    expect(chosen()).toEqual(['invoice'])
+    expect(document.activeElement).toBe(radios()[2])
+    press('Home')
+    expect(chosen()).toEqual(['card'])
+  })
+
+  it('stays with the value it is given', () => {
+    act(() => root.render(<PaymentMethods methods={methods} value="bank" />))
+    act(() => radios()[2].click())
+    expect(chosen()).toEqual(['bank'])
+  })
+
+  it('chooses the first one again when the chosen one is gone', () => {
+    act(() => root.render(<PaymentMethods methods={methods} defaultValue="invoice" />))
+    act(() => root.render(<PaymentMethods methods={methods.slice(0, 2)} defaultValue="invoice" />))
+    expect(chosen()).toEqual(['card'])
+  })
+})
+
+describe('PaymentSummary', () => {
+  it('has a line for each item and each sum', () => {
+    act(() =>
+      root.render(
+        <PaymentSummary items={[{ id: 'plan', name: 'Team plan', price: 12, quantity: 3 }]} taxAmount={3} />,
+      ),
+    )
+    expect(container.querySelector('section')!.getAttribute('aria-label')).toBe('Order Summary')
+    expect([...container.querySelectorAll('li, p')].map((line) => line.textContent)).toEqual([
+      'Team plan3 × $12.00$36.00',
+      'Subtotal$36.00',
+      'Tax$3.00',
+      'Total$39.00',
+    ])
   })
 })

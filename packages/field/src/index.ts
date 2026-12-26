@@ -1,5 +1,6 @@
 export {
   createField,
+  fieldLabelId,
   fieldHintId,
   fieldErrorId,
   mergeDescribedBy,

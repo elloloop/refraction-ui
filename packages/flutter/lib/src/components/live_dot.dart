@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -13,11 +14,19 @@ class RefractionLiveDotStyle
   /// The dot's width and height.
   final double? size;
 
+  /// The corners of the dot and its halo. It is a circle without them.
+  final BorderRadius? borderRadius;
+
   /// One breath of the halo.
   final Duration? duration;
 
   /// Creates a style. Everything is optional.
-  const RefractionLiveDotStyle({this.color, this.size, this.duration});
+  const RefractionLiveDotStyle({
+    this.color,
+    this.size,
+    this.borderRadius,
+    this.duration,
+  });
 
   @override
   RefractionLiveDotStyle merge(RefractionLiveDotStyle? other) {
@@ -25,6 +34,7 @@ class RefractionLiveDotStyle
     return RefractionLiveDotStyle(
       color: color ?? other.color,
       size: size ?? other.size,
+      borderRadius: borderRadius ?? other.borderRadius,
       duration: duration ?? other.duration,
     );
   }
@@ -42,23 +52,39 @@ class RefractionLiveDotStyle
 ///
 /// ```dart
 /// RefractionLiveDot(
-///   color: context.refractionColors.destructive,
+///   color: context.refractionColors.destructiveText,
 ///   label: 'Recording',
 /// )
 /// ```
+///
+/// A fill of the theme that is made to lie under words can sink into a dark
+/// surface as a dot: use `destructiveText` for a red one, and
+/// `mutedForeground` for a grey one.
 ///
 /// See also:
 ///
 ///  * [RefractionStatusBadge], a badge with this dot in front of its label.
 class RefractionLiveDot extends StatefulWidget {
+  /// The smallest [size], 6.
+  static const double xs = 6;
+
+  /// The usual [size], 8.
+  static const double sm = 8;
+
+  /// A larger [size], 10.
+  static const double md = 10;
+
+  /// The largest named [size], 12.
+  static const double lg = 12;
+
   /// Whether something is live: draws the halo around the dot.
   final bool live;
 
   /// The dot's colour, from the theme. Defaults to [RefractionColors.success].
   final Color? color;
 
-  /// The dot's width and height, 8 by default. The halo swells beyond it
-  /// without taking space.
+  /// The dot's width and height: [xs], [sm], [md], [lg] or a number of your
+  /// own. Defaults to [sm]. The halo swells beyond it without taking space.
   final double? size;
 
   /// What a screen reader says. Leave it out when the text beside the dot
@@ -137,8 +163,13 @@ class _RefractionLiveDotState extends State<RefractionLiveDot>
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final color = widget.color ?? _style?.color ?? theme.colors.success;
-    final circle = DecoratedBox(
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    final corners = _style?.borderRadius;
+    final face = DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        shape: corners == null ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: corners,
+      ),
     );
 
     final dot = SizedBox.square(
@@ -149,7 +180,7 @@ class _RefractionLiveDotState extends State<RefractionLiveDot>
         children: [
           if (widget.live)
             _reduceMotion
-                ? _halo(_stillHaloScale, _stillHaloOpacity, circle)
+                ? _halo(_stillHaloScale, _stillHaloOpacity, face)
                 : AnimatedBuilder(
                     animation: _breath,
                     builder: (_, child) => _halo(
@@ -157,9 +188,9 @@ class _RefractionLiveDotState extends State<RefractionLiveDot>
                       _haloOpacity * (1 - _breath.value),
                       child!,
                     ),
-                    child: circle,
+                    child: face,
                   ),
-          circle,
+          face,
         ],
       ),
     );

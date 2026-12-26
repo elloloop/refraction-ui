@@ -16,9 +16,10 @@ export const chartsTokens: TokenContract = {
     'border-width': { variable: '--rfr-charts-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Thickness of gridlines, zero line, tick marks and the outline of the tooltip' },
     'bar-radius': { variable: '--rfr-charts-bar-radius', fallback: 'min(4px,var(--radius,4px))', description: 'Corners at the far end of a bar' },
     'line-width': { variable: '--rfr-charts-line-width', fallback: '2px', description: 'Thickness of a line without its own strokeWidth' },
+    'area-opacity': { variable: '--rfr-charts-area-opacity', fallback: '0.16', description: 'How solid the area right under a line is' },
     'point-border': { variable: '--rfr-charts-point-border', fallback: 'hsl(var(--card))', description: 'Ring around a point, the colour of what is behind the chart' },
     'point-border-width': { variable: '--rfr-charts-point-border-width', fallback: '2px', description: 'Thickness of the ring around a point' },
-    'empty-bg': { variable: '--rfr-charts-empty-bg', fallback: 'hsl(var(--muted))', description: 'Disc of a pie with nothing to show' },
+    'empty-bg': { variable: '--rfr-charts-empty-bg', fallback: 'hsl(var(--muted))', description: 'Disc of a pie, or ring, with nothing to show' },
     ring: { variable: '--rfr-charts-ring', fallback: 'hsl(var(--ring))', description: 'Outline of a chart when focused by keyboard' },
     'tooltip-bg': { variable: '--rfr-charts-tooltip-bg', fallback: 'hsl(var(--popover))', description: 'Fill of the tooltip' },
     'tooltip-fg': { variable: '--rfr-charts-tooltip-fg', fallback: 'hsl(var(--popover-foreground))', description: 'Label and value in the tooltip' },
@@ -50,6 +51,8 @@ export const chartsClasses = {
   /** The names under the bars. An XAxis takes their place, and without a margin under the plot there is none. */
   barLabels: '[svg:has([data-rfr-chart-xaxis])_&]:hidden [[data-rfr-chart-tight]_&]:hidden',
   line: '[stroke-width:var(--rfr-charts-line-width,2px)]',
+  /** The wash between a line and zero is most solid at the line, and fades to nothing at zero. */
+  areaStart: '[stop-opacity:var(--rfr-charts-area-opacity,0.16)]',
   /** The ring is painted under the fill, so the point keeps its radius. */
   point:
     '[paint-order:stroke] [stroke:var(--rfr-charts-point-border,hsl(var(--card)))] [stroke-width:calc(var(--rfr-charts-point-border-width,2px)*2)]',

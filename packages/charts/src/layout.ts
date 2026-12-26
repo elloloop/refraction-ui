@@ -1,6 +1,8 @@
+import { areaFade, axisTextWidth, fittingLabels, type AreaFadeStop } from '@refraction-ui/shared'
 import { computeExtent, computeHistogramBins } from './data.js'
 import type { HistogramBin } from './data.js'
-import { arcPath } from './geometry.js'
+import { arcPath, areaPath } from './geometry.js'
+import type { Point } from './geometry.js'
 import { createBandScale, createLinearScale } from './scales.js'
 
 /** The colours a pie takes its slices from, in this order. */
@@ -30,9 +32,7 @@ const MAX_BAR_WIDTH = 40
 /** The share of its band a bar fills. */
 const BAR_SHARE = 0.7
 const DEFAULT_PADDING = 0.1
-/** About the width of a character along an axis, of one that is as wide as high, and the room between two labels. */
-const CHARACTER_WIDTH = 7
-const WIDE_CHARACTER_WIDTH = 12
+/** The room between two labels along an axis. */
 const LABEL_ROOM = 12
 /** The room that a label needs along an axis that goes up. */
 const LABEL_HEIGHT = 16
@@ -55,25 +55,16 @@ export interface AxisTick {
 
 /** The room a label takes along an axis, as its text is not measured. */
 function labelRoom(label: string, along: 'x' | 'y'): number {
-  if (along === 'y') return LABEL_HEIGHT
-  // From the first of the scripts whose characters are square.
-  const widths: number[] = Array.from(label, (character) => (character > '\u2e7f' ? WIDE_CHARACTER_WIDTH : CHARACTER_WIDTH))
-  return widths.reduce((sum, width) => sum + width, LABEL_ROOM)
+  return along === 'y' ? LABEL_HEIGHT : axisTextWidth(label) + LABEL_ROOM
 }
 
 /** Every n-th of `ticks`, counted from the last one, for the least n with which no label meets another. */
 export function thinLabels<T extends AxisTick>(ticks: T[], along: 'x' | 'y' = 'x'): T[] {
-  const last = ticks.length - 1
-  const rooms = ticks.map(({ label }) => labelRoom(label, along))
-  const meet = (a: number, b: number) =>
-    Math.abs(ticks[a].position - ticks[b].position) < (rooms[a] + rooms[b]) / 2
-  let every = 1
-  for (let i = last; i >= every; )
-    if (meet(i, i - every)) {
-      every += 1
-      i = last
-    } else i -= every
-  return ticks.filter((_, i) => (last - i) % every === 0)
+  const taken = ticks.map(({ position, label }) => {
+    const half = labelRoom(label, along) / 2
+    return { start: position - half, end: position + half }
+  })
+  return fittingLabels(taken).map((i) => ticks[i])
 }
 
 /** The smallest domain with round ends that holds `min` and `max`, and round ticks in it. */
@@ -128,6 +119,43 @@ function domainAlong(
   }
 }
 
+export interface LineLayout {
+  points: Point[]
+  /** Where zero is up the plot, or the end of the plot that is nearest to it. */
+  base: number
+}
+
+/** Where the points of a line go. Each domain is that of the data by default. */
+export function computeLine(
+  xValues: number[],
+  yValues: number[],
+  width: number,
+  height: number,
+  { xDomain, yDomain }: { xDomain?: [number, number]; yDomain?: [number, number] } = {},
+): LineLayout {
+  const xScale = createLinearScale(xDomain ?? computeDomain(xValues), [0, width])
+  const [min, max] = yDomain ?? computeDomain(yValues)
+  const yScale = createLinearScale([min, max], [height, 0])
+  return {
+    points: xValues.map((x, i) => ({ x: xScale(x), y: yScale(yValues[i]) })),
+    base: yScale(Math.min(Math.max(0, min), max)),
+  }
+}
+
+export interface LineArea {
+  path: string
+  /** The stops of its wash, from its top to its bottom. */
+  fade: AreaFadeStop[]
+}
+
+/** What lies between a line and its base. One point draws no line, so it has no area. */
+export function computeLineArea({ points, base }: LineLayout): LineArea {
+  return {
+    path: points.length > 1 ? areaPath(points, base) : '',
+    fade: areaFade(base, points.map(({ y }) => y)),
+  }
+}
+
 export interface BarRect {
   x: number
   y: number
@@ -135,6 +163,25 @@ export interface BarRect {
   height: number
   /** Whether it hangs under the zero line. */
   below: boolean
+}
+
+/** The room each of `count` bars has along the plot, and how much of it the bar takes. */
+function barBands(count: number, width: number, padding?: number, spacing?: number) {
+  if (spacing !== undefined) {
+    // Many bars in little room are never narrower than the gap beside them.
+    const gap = Math.min(Math.max(0, spacing), width / Math.max(1, 2 * count - 1))
+    const band = (width - gap * (count - 1)) / Math.max(1, count)
+    return { startOf: (index: number) => index * (band + gap), band, barWidth: Math.min(MAX_BAR_WIDTH, band) }
+  }
+  // By place, not by name: two bars may have the same label.
+  const places = Array.from({ length: count }, (_, i) => String(i))
+  const xScale = createBandScale(places, [0, width], padding ?? DEFAULT_PADDING)
+  const band = xScale.bandwidth()
+  return {
+    startOf: (index: number) => xScale(places[index]),
+    band,
+    barWidth: padding === undefined ? Math.min(MAX_BAR_WIDTH, band * BAR_SHARE) : band,
+  }
 }
 
 /** Every bar from the zero line, in the middle of its band. */
@@ -146,21 +193,19 @@ export function computeBars(
   padding?: number,
   /** The least and the greatest value of the plot, which always holds zero. Those of the data by default. */
   yDomain?: [number, number],
+  /** What is between two bars, in px. They fill the rest of the plot, but stay slim. It wins over `padding`. */
+  spacing?: number,
 ): { bars: BarRect[]; baseline: number } {
   const [min, max] = yDomain ?? computeExtent(values)
-  // By place, not by name: two bars may have the same label.
-  const places = values.map((_, i) => String(i))
-  const xScale = createBandScale(places, [0, width], padding ?? DEFAULT_PADDING)
+  const { startOf, band, barWidth } = barBands(values.length, width, padding, spacing)
   const yScale = createLinearScale([Math.min(0, min), Math.max(0, max)], [height, 0])
-  const band = xScale.bandwidth()
-  const barWidth = padding === undefined ? Math.min(MAX_BAR_WIDTH, band * BAR_SHARE) : band
   const baseline = yScale(0)
   return {
     baseline,
     bars: values.map((value, i) => {
       const y = yScale(value)
       return {
-        x: xScale(places[i]) + (band - barWidth) / 2,
+        x: startOf(i) + (band - barWidth) / 2,
         y: Math.min(y, baseline),
         width: barWidth,
         height: Math.abs(y - baseline),
@@ -262,16 +307,35 @@ export interface PieLayout {
   centers: { x: number; y: number }[]
   /** Whether no value is more than zero. */
   empty: boolean
+  /** The path of the whole disc or ring, which stands for an empty pie. */
+  whole: string
 }
 
 /** How far out the middle of a slice is, where a pie is wide enough to put something on it. */
 const SLICE_MIDDLE = 0.65
 
+/** The pie in a chart of this size, with a little room around it. */
+const pieRadius = ({ width, height }: { width: number; height: number }) => Math.max(0, Math.min(width, height) / 2 - 10)
+
 /** The slices of a pie, clockwise from the top, with a little room between them. */
-export function computePie(values: number[], width: number, height: number): PieLayout {
+export function computePie(
+  values: number[],
+  width: number,
+  height: number,
+  /** Radius of the hole that makes a ring of the pie, in px. A hole as big as the pie leaves nothing to draw. */
+  holeRadius = 0,
+  /** The size of the chart that `holeRadius` is given for, where it is drawn at another one. */
+  meant = { width, height },
+): PieLayout {
   const cx = width / 2
   const cy = height / 2
-  const radius = Math.max(0, Math.min(cx, cy) - 10)
+  const radius = pieRadius({ width, height })
+  const meantRadius = pieRadius(meant)
+  // A ring that is drawn smaller stays the same share of its pie.
+  const hole = meantRadius > 0 ? (Math.max(0, holeRadius) * radius) / meantRadius : 0
+  const middle = hole > 0 ? (radius + hole) / 2 : radius * SLICE_MIDDLE
+  const pathOf = (start: number, end: number, gap = 0) =>
+    hole > 0 && hole >= radius ? '' : arcPath(cx, cy, radius, start, end, gap, hole)
   const sizes = values.map((v) => (v > 0 ? v : 0))
   const total = sizes.reduce((sum, v) => sum + v, 0)
   const gap = sizes.filter((v) => v > 0).length > 1 ? GAP : 0
@@ -286,10 +350,11 @@ export function computePie(values: number[], width: number, height: number): Pie
     cy,
     radius,
     empty: total === 0,
-    slices: arcs.map(({ start, end }, i) => (sizes[i] > 0 ? arcPath(cx, cy, radius, start, end, gap) : '')),
+    whole: pathOf(0, Math.PI * 2),
+    slices: arcs.map(({ start, end }, i) => (sizes[i] > 0 ? pathOf(start, end, gap) : '')),
     centers: arcs.map(({ start, end }) => ({
-      x: cx + Math.cos((start + end) / 2) * radius * SLICE_MIDDLE,
-      y: cy + Math.sin((start + end) / 2) * radius * SLICE_MIDDLE,
+      x: cx + Math.cos((start + end) / 2) * middle,
+      y: cy + Math.sin((start + end) / 2) * middle,
     })),
   }
 }

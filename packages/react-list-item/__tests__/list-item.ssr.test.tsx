@@ -113,6 +113,64 @@ describe('ListItem (SSR) — navigation context', () => {
   })
 })
 
+describe('ListItem (SSR) — links', () => {
+  it('is an <a> with href, named and marked like the button', () => {
+    const html = renderToString(
+      <ListItem
+        title="Ada"
+        href="/people/ada"
+        target="_blank"
+        rel="noopener"
+        selected
+        semanticLabel="Ada Lovelace"
+        action={<ListItemAction aria-label="Mute Ada">M</ListItemAction>}
+      />,
+    )
+    const link = html.match(/<a[^>]*>/)?.[0]
+    expect(link).toContain('href="/people/ada"')
+    expect(link).toContain('target="_blank"')
+    expect(link).toContain('rel="noopener"')
+    expect(link).toContain('aria-current="page"')
+    expect(link).toContain('aria-label="Ada Lovelace"')
+    expect(html).toContain('hover:bg-')
+    // The action is beside the link, not in it.
+    expect(html.indexOf('</a>')).toBeLessThan(html.indexOf('list-item-action'))
+    expect(count(html, /<button/g)).toBe(1)
+  })
+
+  it('draws the link of a router', () => {
+    const html = renderToString(
+      <ListItem title="Ada" href="/ada" renderLink={({ href, ...props }) => <a data-router="" href={`/en${href}`} {...props} />} />,
+    )
+    expect(html).toMatch(/<a data-router="" href="\/en\/ada"[^>]*class="[^"]+"/)
+    expect(html).toContain('>Ada<')
+  })
+
+  it('is no link in a choice group', () => {
+    const html = renderToString(
+      <ListItemGroup kind="choice" aria-label="People">
+        <ListItem title="Ada" href="/ada" />
+      </ListItemGroup>,
+    )
+    expect(html).not.toContain('<a')
+    expect(html).toContain('role="option"')
+  })
+})
+
+describe('ListItem (SSR) — kind', () => {
+  it('takes the kind of its group, or its own', () => {
+    const html = renderToString(
+      <ListItemGroup kind="choice" aria-label="People">
+        <ListItem title="Ada" selected />
+        <ListItem title="Grace" kind="navigation" selected onTap={() => {}} />
+      </ListItemGroup>,
+    )
+    expect(html).toMatch(/^<ul[^>]*role="listbox"/)
+    expect(count(html, /role="option"/g)).toBe(1)
+    expect(count(html, /aria-current="true"/g)).toBe(1)
+  })
+})
+
 describe('ListItem (SSR) — listbox context', () => {
   const listbox = (ui: React.ReactNode, props: Record<string, unknown> = {}) =>
     renderToString(

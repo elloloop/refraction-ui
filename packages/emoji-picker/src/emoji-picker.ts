@@ -15,7 +15,7 @@ export interface EmojiPickerProps {
   search?: string
   /** List of recently used emojis */
   recentEmojis?: EmojiEntry[]
-  /** Maximum recent emojis to show */
+  /** How many of the emoji used last are kept. Default 24. */
   maxRecent?: number
   /** Prefix for generated ids; an adapter passes a stable one for hydration. */
   idPrefix?: string
@@ -66,12 +66,24 @@ const CATEGORY_ICONS: Record<EmojiCategory, string> = {
   flags: '\u{1F3C1}',
 }
 
+/** How many of the emoji used last a picker keeps, unless it is told otherwise. */
+export const RECENT_EMOJI_LIMIT = 24
+
+/** The emoji used last after `picked`, the latest first and each of them once. */
+export function addRecentEmoji(
+  recent: readonly EmojiEntry[],
+  picked: EmojiEntry,
+  maxRecent = RECENT_EMOJI_LIMIT,
+): EmojiEntry[] {
+  return [picked, ...recent.filter(({ emoji }) => emoji !== picked.emoji)].slice(0, maxRecent)
+}
+
 export function createEmojiPicker(props: EmojiPickerProps = {}): EmojiPickerAPI {
   const {
     onSelect,
     search: initialSearch = '',
     recentEmojis: initialRecent = [],
-    maxRecent = 20,
+    maxRecent = RECENT_EMOJI_LIMIT,
   } = props
 
   let searchQuery = initialSearch
@@ -100,11 +112,7 @@ export function createEmojiPicker(props: EmojiPickerProps = {}): EmojiPickerAPI 
   }
 
   function select(emoji: EmojiEntry): void {
-    // Add to recent (deduplicate, prepend)
-    recentEmojis = [
-      emoji,
-      ...recentEmojis.filter((e) => e.emoji !== emoji.emoji),
-    ].slice(0, maxRecent)
+    recentEmojis = addRecentEmoji(recentEmojis, emoji, maxRecent)
     onSelect?.(emoji)
   }
 
@@ -137,7 +145,7 @@ export function createEmojiPicker(props: EmojiPickerProps = {}): EmojiPickerAPI 
   function getEmojiAriaProps(emoji: EmojiEntry): Record<string, unknown> {
     return {
       role: 'button',
-      'aria-label': `${emoji.name} ${emoji.emoji}`,
+      'aria-label': emoji.name,
       title: emoji.name,
     }
   }

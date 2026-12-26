@@ -9,7 +9,7 @@ const bottomNavProps = [
     type: 'BottomNavTab[]',
     default: '[]',
     description:
-      'The tabs, as `{ label, href, icon, activeIcon, count, formatCountLabel }`. All but the first two may be left out. `activeIcon` is drawn instead of `icon` while its tab is current; `count` is a badge on the icon, none at zero and "99+" above 99; `formatCountLabel(count, display)` is how a screen reader says it, "3 unread" by default.',
+      'The tabs, as `{ label, href, icon, activeIcon, count, countLabel }`. All but the first two may be left out. `activeIcon` is drawn instead of `icon` while its tab is current; `count` is a badge on the icon, none at zero and "99+" above 99; `countLabel(count, display)` is how a screen reader says it, "3 unread" by default.',
   },
   {
     name: 'currentPath',
@@ -23,6 +23,12 @@ const bottomNavProps = [
     default: "'fixed'",
     description:
       'Fixed to the end of the screen, or in its place on the page, for a layout that gives the bar a row of its own. In the phone bar of an `AppShell` the shell places it.',
+  },
+  {
+    name: 'showLabels',
+    type: 'boolean',
+    default: 'true',
+    description: 'Whether the names are drawn below the icons. A screen reader says them all the same, and a tab without an icon keeps its name.',
   },
   {
     name: 'renderLink',

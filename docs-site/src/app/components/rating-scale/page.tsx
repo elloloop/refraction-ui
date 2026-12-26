@@ -53,6 +53,11 @@ const ratingScaleProps = [
     description: 'Turns the scale off.',
   },
   {
+    name: 'aria-label',
+    type: 'string',
+    description: 'What is rated, for a screen reader. In a Field the label of that is its name.',
+  },
+  {
     name: 'className',
     type: 'string',
     description: 'Additional CSS classes.',
@@ -131,7 +136,7 @@ export default function RatingScalePage() {
         <p className="text-sm text-muted-foreground">
           Five points, and what each end means in <code className="text-xs bg-muted px-1 rounded">minLabel</code> and{' '}
           <code className="text-xs bg-muted px-1 rounded">maxLabel</code>. The arrow keys move the choice and stop at the ends; Home
-          and End go straight there.
+          and End go straight there. Where text runs right to left the scale does too, and an arrow still moves the way it points.
         </p>
         <RatingScaleExamples section="basic" />
       </section>

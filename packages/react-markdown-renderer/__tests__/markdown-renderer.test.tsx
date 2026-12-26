@@ -54,6 +54,28 @@ describe('MarkdownRenderer (React)', () => {
     expect(html.match(/tabindex/g)).toHaveLength(1)
   })
 
+  it('gives its element what a div takes', () => {
+    const html = renderToString(
+      React.createElement(MarkdownRenderer, { content: 'x', id: 'notes', 'aria-label': 'Notes', lang: 'en' }),
+    )
+    expect(html).toContain('id="notes"')
+    expect(html).toContain('aria-label="Notes"')
+    expect(html).toContain('lang="en"')
+    expect(html).not.toContain('Rendered markdown content')
+  })
+
+  it('colours blocks of code', () => {
+    const html = renderToString(React.createElement(MarkdownRenderer, { content: '```js\nreturn\n```' }))
+    expect(html).toContain('<span class="token keyword">return</span>')
+  })
+
+  it('passes on what the text is read with', () => {
+    const html = renderToString(
+      React.createElement(MarkdownRenderer, { content: 'a\n![b](/c)', lineBreaks: true, images: false }),
+    )
+    expect(html).toContain('a<br />\n<a href="/c">b</a>')
+  })
+
   describe('XSS sanitization', () => {
     it('strips script tags', () => {
       const html = renderToString(

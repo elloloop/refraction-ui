@@ -3,14 +3,16 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 const markdownProps = [
-  { name: 'content', type: 'string', description: 'Markdown string to render. HTML in it is sanitized.' },
+  { name: 'content', type: 'string', description: 'The Markdown, with the tables, tasks and struck text that GitHub adds to it. HTML in it is shown as it was written.' },
   { name: 'size', type: "'sm' | 'default' | 'lg'", default: "'default'", description: 'Size of the text and of everything set by it.' },
   { name: 'linkResolver', type: '(url: string) => string', description: 'Changes the address of each link, for example to a page of your own site.' },
   { name: 'headingIds', type: 'boolean', default: 'false', description: 'Gives each heading an id made of its text, `what-to-pack` for “What to pack”, so that links can lead to it. For one document on a page: two with the same headings would have the same ids.' },
+  { name: 'lineBreaks', type: 'boolean', default: 'false', description: 'Starts a new line for each one in the text, as in a chat message. Without it, lines that follow each other are one paragraph.' },
+  { name: 'images', type: 'boolean', default: 'true', description: 'Whether pictures are shown. Else each is a link of its description, and nothing is loaded from an address that somebody else wrote.' },
   { name: 'components', type: 'Record<string, ComponentDef>', description: 'Patterns to look for in the text, each `{ type, pattern, props }`. What they match is listed by `createMarkdownRenderer(…).components`; the page still shows the text itself.' },
   { name: 'emojiArtwork', type: 'boolean', default: 'false', description: 'Draws emoji as pictures, the same on every device. Emoji in code stay as characters.' },
   { name: 'twemojiBaseUrl', type: 'string', default: 'a public CDN', description: 'The folder the emoji pictures come from, when you serve them yourself.' },
-  { name: 'className', type: 'string', description: 'Additional CSS classes.' },
+  { name: 'className', type: 'string', description: 'Additional CSS classes. Every other attribute of a `div` is passed on too.' },
 ]
 const usageCode = `import { MarkdownRenderer } from '@refraction-ui/react'
 
@@ -51,12 +53,12 @@ export default function MarkdownRendererPage() {
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Markdown Renderer</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
           Turns Markdown into a page that is easy to read, in the type and colours of your theme.
-          Any HTML in the text is cleaned before it is shown.
+          HTML in the text is shown as it was written, never run.
         </p>
       </div>
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
-        <p className="text-sm text-muted-foreground">Headings, bold and italic text, links, lists, quotes, rules and code.</p>
+        <p className="text-sm text-muted-foreground">Headings, bold and italic text, links, lists in one another, tasks, quotes, tables, rules, pictures and code.</p>
         <MarkdownRendererExamples section="basic" />
       </section>
       {/* Install */}
@@ -84,6 +86,16 @@ export default function MarkdownRendererPage() {
         <CodeBlock code={contentsCode} language="tsx" />
       </section>
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Text from other people</h2>
+        <p className="text-sm text-muted-foreground">
+          A message is typed line by line, so give it{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">lineBreaks</code>. A picture in it is loaded from wherever
+          its writer says; <code className="text-xs bg-muted px-1 rounded-sm">images={'{false}'}</code> makes it a link
+          that the reader may open.
+        </p>
+        <MarkdownRendererExamples section="message" />
+      </section>
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Emoji artwork</h2>
         <p className="text-sm text-muted-foreground">
           With <code className="text-xs bg-muted px-1 rounded-sm">emojiArtwork</code>, emoji are drawn as pictures, so
@@ -97,8 +109,8 @@ export default function MarkdownRendererPage() {
         <p className="text-sm text-muted-foreground">
           Every colour, weight and corner is a custom property. Each one left out follows the theme, and{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">markdownRendererTokens</code> lists them all. The{' '}
-          <code className="text-xs bg-muted px-1 rounded-sm">syntax</code> colours apply to code that Prism or
-          highlight.js has marked up; the renderer does not mark it up itself.
+          <code className="text-xs bg-muted px-1 rounded-sm">syntax</code> colours paint blocks of code in the
+          common languages, which are named after the marks that open the block.
         </p>
         <CodeBlock code={brandCode} language="css" />
       </section>

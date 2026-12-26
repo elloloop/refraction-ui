@@ -32,9 +32,26 @@ const commandInputProps = [
     description: 'Draws the list. It is called with what the table below says, also while there is nothing to show.',
   },
   {
+    name: 'onCommandCommit',
+    type: '(trigger: string, search: string) => void',
+    description:
+      'Enter was pressed in a word that starts with a trigger, and nothing else took the key. The word stays in the text.',
+  },
+  {
+    name: 'onCommandCancel',
+    type: '() => void',
+    description: 'Such a word was given up: with Escape, or by a press or the focus going elsewhere.',
+  },
+  {
     name: 'placeholder',
     type: 'string',
     description: 'Shown while the field is empty.',
+  },
+  {
+    name: 'disabled',
+    type: 'boolean',
+    default: 'false',
+    description: 'Dims the field, and takes neither the focus nor text.',
   },
   {
     name: 'className',

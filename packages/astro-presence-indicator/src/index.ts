@@ -1,3 +1,9 @@
 export { default as PresenceIndicator } from './PresenceIndicator.astro'
 
-export { presenceDotVariants, presenceIndicatorTokens } from '@refraction-ui/presence-indicator'
+export {
+  presenceContainerStyles,
+  presenceDotColorClasses,
+  presenceDotVariants,
+  presenceIndicatorTokens,
+  presenceLabelStyles,
+} from '@refraction-ui/presence-indicator'

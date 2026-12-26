@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -110,6 +111,9 @@ void main() {
     SlotSelection? selected = const SlotSelection(dayId: 'd1', slot: 'Ten'),
     List<String> taken = const [],
     ValueChanged<SlotSelection>? onChange,
+    String? day,
+    String? firstDay,
+    ValueChanged<String>? onDaySelected,
     RefractionSlotPickerStyle? style,
   }) => RefractionSlotPicker(
     days: [
@@ -124,6 +128,9 @@ void main() {
     disabledSlots: taken,
     timezoneLabel: 'Eastern Time',
     onChange: onChange,
+    selectedDayId: day,
+    initialSelectedDayId: firstDay,
+    onDaySelected: onDaySelected,
     style: style,
   );
 
@@ -154,14 +161,169 @@ void main() {
     final chosen = <SlotSelection>[];
     await tester.pumpWidget(themed(picker(onChange: chosen.add)));
     await tester.tap(find.text('Tue'));
-    expect(chosen.last, const SlotSelection(dayId: 'd2', slot: 'Ten'));
+    expect(chosen, const [SlotSelection(dayId: 'd2', slot: 'Ten')]);
 
+    chosen.clear();
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
       themed(picker(onChange: chosen.add, taken: const ['Ten'])),
     );
     await tester.tap(find.text('Tue'));
-    expect(chosen.last, const SlotSelection(dayId: 'd2', slot: ''));
+    await tester.pumpAndSettle();
+    // There is no time on it yet, so there is nothing to tell.
+    expect(find.text('One'), findsOneWidget);
+    expect(chosen, isEmpty);
+  });
+
+  testWidgets('shows a day picked before a time, also with a selection that '
+      'the app holds', (tester) async {
+    final chosen = <SlotSelection>[];
+    Widget held(SlotSelection value) => themed(
+      RefractionSlotPicker(
+        days: testDays,
+        slotsByDay: testSlots,
+        value: value,
+        onChange: chosen.add,
+      ),
+    );
+    await tester.pumpWidget(
+      held(const SlotSelection(dayId: 'd1', slot: '09:00 AM')),
+    );
+    await tester.tap(find.text('Tue'));
+    await tester.pumpAndSettle();
+    expect(find.text('11:00 AM'), findsOneWidget);
+    expect(find.text('09:00 AM'), findsNothing);
+    await tester.tap(find.text('11:00 AM'));
+    expect(chosen, const [SlotSelection(dayId: 'd2', slot: '11:00 AM')]);
+
+    // Another selection shows its own day.
+    await tester.pumpWidget(
+      held(const SlotSelection(dayId: 'd1', slot: '10:00 AM')),
+    );
+    expect(find.text('10:00 AM'), findsOneWidget);
+  });
+
+  testWidgets('opens on a day of your choice, and tells which day is picked', (
+    tester,
+  ) async {
+    final days = <String>[];
+    final chosen = <SlotSelection>[];
+    await tester.pumpWidget(
+      themed(
+        picker(
+          selected: null,
+          firstDay: 'd2',
+          onDaySelected: days.add,
+          onChange: chosen.add,
+        ),
+      ),
+    );
+    expect(find.text('One'), findsOneWidget);
+    await tester.tap(find.text('Mon'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Mon'));
+    await tester.pump();
+    expect(find.text('Noon'), findsOneWidget);
+    expect(days, ['d1']);
+    expect(chosen, isEmpty);
+  });
+
+  testWidgets('shows the day that the app holds', (tester) async {
+    final days = <String>[];
+    Widget held(String day) =>
+        themed(picker(selected: null, day: day, onDaySelected: days.add));
+    await tester.pumpWidget(held('d1'));
+    await tester.tap(find.text('Tue'));
+    await tester.pump();
+    expect(days, ['d2']);
+    expect(find.text('Noon'), findsOneWidget);
+    await tester.pumpWidget(held('d2'));
+    expect(find.text('Noon'), findsNothing);
+    expect(find.text('One'), findsOneWidget);
+  });
+
+  testWidgets('speaks the language of the app', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        RefractionSlotPicker(
+          days: testDays,
+          slotsByDay: const {},
+          initialSelectedDayId: 'd1',
+          dayLabel: 'Tag wählen',
+          timeLabel: 'Uhrzeit wählen',
+          emptyLabel: 'Keine Zeiten an diesem Tag.',
+        ),
+      ),
+    );
+    expect(find.text('Tag wählen'), findsOneWidget);
+    expect(find.text('Uhrzeit wählen'), findsOneWidget);
+    expect(find.text('Keine Zeiten an diesem Tag.'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.role == SemanticsRole.radioGroup &&
+            widget.properties.label == 'Tag wählen',
+      ),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('is as high as a control, and higher under a finger', (
+    tester,
+  ) async {
+    final theme = RefractionThemeData.minimalLight();
+    double height() => tester
+        .getSize(find.byWidget(drawnBox(tester, find.text('Nine'))))
+        .height;
+    for (final (platform, least) in [
+      (TargetPlatform.macOS, theme.controlHeightMd),
+      (TargetPlatform.android, theme.controlHeightLg),
+    ]) {
+      await tester.pumpWidget(
+        themed(
+          Builder(
+            builder: (context) => Theme(
+              data: Theme.of(context).copyWith(platform: platform),
+              child: picker(),
+            ),
+          ),
+          theme: theme,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(height(), least);
+    }
+    expect(
+      look(drawnBox(tester, find.text('Mon'))).borderRadius,
+      BorderRadius.circular(theme.radiusMd),
+    );
+  });
+
+  testWidgets('has room and a dimming of your own', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        picker(
+          taken: const ['Noon'],
+          style: const RefractionSlotPickerStyle(
+            slotPadding: EdgeInsets.all(20),
+            disabledOpacity: 0.3,
+          ),
+        ),
+      ),
+    );
+    expect(
+      drawnBox(tester, find.text('Nine')).padding,
+      const EdgeInsets.all(20),
+    );
+    final faded = tester.widget<Opacity>(
+      find
+          .ancestor(of: find.text('Noon'), matching: find.byType(Opacity))
+          .first,
+    );
+    expect(faded.opacity, 0.3);
   });
 
   testWidgets('stops once at the days and once at the times, and the arrow '

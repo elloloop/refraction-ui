@@ -13,7 +13,10 @@ import { mediaFrameLabelVariants, mediaFrameVariants } from './media-frame.style
 export type MediaFrameRatio = number | `${number}:${number}` | `${number}/${number}`
 
 /** The corner the caption sits in. `start` and `end` follow the writing direction. */
-export type MediaFrameLabelPosition = 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
+export type MediaFrameLabelAlignment = 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
+
+/** @deprecated Use `MediaFrameLabelAlignment`. */
+export type MediaFrameLabelPosition = MediaFrameLabelAlignment
 
 /** Letterbox surface: the neutral muted surface, or the theme's tertiary accent. */
 export type MediaFrameTone = 'default' | 'tertiary'
@@ -61,11 +64,15 @@ function parseSide(raw: string): number | null {
 
 export interface MediaFrameOptions {
   /** Width ÷ height. Defaults to square; an unusable value also falls back to square. */
-  ratio?: MediaFrameRatio | string
+  aspectRatio?: MediaFrameRatio | string
   /** Letterbox surface. Defaults to `default`. */
   tone?: MediaFrameTone
   /** Caption corner. Defaults to `top-start`. */
-  labelPosition?: MediaFrameLabelPosition
+  labelAlignment?: MediaFrameLabelAlignment
+  /** @deprecated Use `aspectRatio`. */
+  ratio?: MediaFrameRatio | string
+  /** @deprecated Use `labelAlignment`. */
+  labelPosition?: MediaFrameLabelAlignment
 }
 
 export interface MediaFrameAPI {
@@ -83,9 +90,14 @@ export interface MediaFrameAPI {
 }
 
 export function createMediaFrame(options: MediaFrameOptions = {}): MediaFrameAPI {
-  const { ratio = MEDIA_FRAME_FALLBACK_RATIO, tone = 'default', labelPosition = 'top-start' } =
-    options
-  const parsed = parseMediaRatio(ratio)
+  const {
+    ratio = MEDIA_FRAME_FALLBACK_RATIO,
+    aspectRatio = ratio,
+    tone = 'default',
+    labelPosition = 'top-start',
+    labelAlignment = labelPosition,
+  } = options
+  const parsed = parseMediaRatio(aspectRatio)
   const value = parsed ?? MEDIA_FRAME_FALLBACK_RATIO
   const orientation: MediaFrameOrientation =
     value === 1 ? 'square' : value > 1 ? 'landscape' : 'portrait'
@@ -98,6 +110,6 @@ export function createMediaFrame(options: MediaFrameOptions = {}): MediaFrameAPI
       'data-orientation': orientation,
     },
     rootClass: mediaFrameVariants({ tone }),
-    labelClass: mediaFrameLabelVariants({ tone, position: labelPosition }),
+    labelClass: mediaFrameLabelVariants({ tone, position: labelAlignment }),
   }
 }

@@ -7,7 +7,7 @@ import {
   sectionHeadLedeClass,
   type SectionHeadAlign,
 } from '@refraction-ui/section-head'
-import { cn } from '@refraction-ui/shared'
+import { cn, headingTag } from '@refraction-ui/shared'
 
 export type { SectionHeadAlign }
 
@@ -21,15 +21,20 @@ export interface SectionHeadProps
   lede?: React.ReactNode
   /** Horizontal alignment of the cluster. */
   align?: SectionHeadAlign
-  /** Override the heading element rendered for the title. Defaults to `h2`. */
+  /** Level of the title as a heading, 1 to 6. Defaults to `2`. */
+  headingLevel?: number
+  /**
+   * The heading element of the title. It wins over `headingLevel`.
+   * @deprecated Use `headingLevel`.
+   */
   as?: 'h1' | 'h2' | 'h3'
 }
 
 /**
  * SectionHead — marketing section heading cluster.
  *
- * Renders an optional small-caps kicker above an `<h2>` title (configurable
- * via `as`) with an optional lede paragraph below. Alignment is controlled via
+ * Renders an optional small-caps kicker above an `<h2>` title (another level
+ * via `headingLevel`) with an optional lede paragraph below. Alignment is controlled via
  * the `align` prop; layout classes come from the headless
  * `@refraction-ui/section-head` core.
  */
@@ -40,12 +45,14 @@ export const SectionHead = React.forwardRef<HTMLDivElement, SectionHeadProps>(
       title,
       lede,
       align = 'center',
-      as: Tag = 'h2',
+      headingLevel = 2,
+      as,
       className,
       ...props
     },
     ref,
   ) {
+    const Tag = as ?? headingTag(headingLevel)
     const { dataAttributes } = createSectionHead({ align })
 
     return (

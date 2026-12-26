@@ -34,7 +34,7 @@ function render(ui: React.ReactElement) {
 describe('MediaFrame (DOM)', () => {
   it('forwards its ref to the frame element', () => {
     const ref = React.createRef<HTMLDivElement>()
-    render(<MediaFrame ref={ref} ratio="16:9" />)
+    render(<MediaFrame ref={ref} aspectRatio="16:9" />)
     expect(ref.current).toBeInstanceOf(HTMLDivElement)
     expect(ref.current?.dataset.slot).toBe('media-frame')
     expect(ref.current?.dataset.orientation).toBe('landscape')
@@ -42,7 +42,7 @@ describe('MediaFrame (DOM)', () => {
 
   it('keeps the media reachable by its accessible name and the caption as text', () => {
     render(
-      <MediaFrame ratio="1:1" label="1080×1080 · PNG">
+      <MediaFrame aspectRatio="1:1" label="1080×1080 · PNG">
         <img alt="Generated artwork" src="art.png" />
       </MediaFrame>,
     )
@@ -53,8 +53,8 @@ describe('MediaFrame (DOM)', () => {
 
   it('updates its orientation when the ratio changes', () => {
     const ref = React.createRef<HTMLDivElement>()
-    render(<MediaFrame ref={ref} ratio="16:9" />)
-    render(<MediaFrame ref={ref} ratio="9:16" />)
+    render(<MediaFrame ref={ref} aspectRatio="16:9" />)
+    render(<MediaFrame ref={ref} aspectRatio="9:16" />)
     expect(ref.current?.dataset.orientation).toBe('portrait')
   })
 })

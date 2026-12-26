@@ -54,7 +54,7 @@ function scan(file, rules) {
 const dartName = (slug) => slug.replace(/-/g, '_')
 
 /** Components that draw nothing of their own, so there is nothing to brand. */
-const UNSTYLED = new Set(['slot'])
+const UNSTYLED = new Set(['slot', 'emoji-text'])
 
 function check(slug) {
   const web = [slug, `react-${slug}`, `astro-${slug}`].flatMap((name) => files(path.join(packages, name, 'src'), /\.(ts|tsx|astro|css)$/))
@@ -69,7 +69,7 @@ function check(slug) {
   if (!UNSTYLED.has(slug) && web.some((f) => /className|class=/.test(fs.readFileSync(f, 'utf8'))) && declared.size === 0) found.push({ kind: 'contract', text: 'declares no tokens', at: slug })
   for (const file of flutter) {
     const source = fs.readFileSync(file, 'utf8')
-    if (/BoxDecoration|TextStyle|Decorated|textStyle|typography/.test(source) && !/ComponentStyle/.test(source)) found.push({ kind: 'contract', text: 'takes no component style', at: path.relative(root, file) })
+    if (!UNSTYLED.has(slug) && /BoxDecoration|TextStyle|Decorated|textStyle|typography/.test(source) && !/ComponentStyle/.test(source)) found.push({ kind: 'contract', text: 'takes no component style', at: path.relative(root, file) })
   }
   return found
 }

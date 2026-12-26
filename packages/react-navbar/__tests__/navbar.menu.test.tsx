@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { navbarLinksOpenClass } from '@refraction-ui/navbar'
+import { navbarLinksCompactVariants, navbarLinksOpenClass } from '@refraction-ui/navbar'
 import { Navbar, type NavbarProps } from '../src/navbar.js'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -87,6 +87,17 @@ describe('Navbar menu', () => {
     expect(button()).toBeNull()
     await act(async () => root!.render(<Navbar links={links} menuLabel="Menü" />))
     expect(button()!.getAttribute('aria-label')).toBe('Menü')
+  })
+})
+
+describe('Navbar forceMobileLayout', () => {
+  it('has the menu in every window', async () => {
+    await show({ forceMobileLayout: true })
+    expect(button()!.className).not.toContain('md:hidden')
+    expect(list().className).toBe(navbarLinksCompactVariants({ open: 'false' }))
+    await press(button()!)
+    expect(button()!.getAttribute('aria-expanded')).toBe('true')
+    expect(list().className).toBe(navbarLinksCompactVariants({ open: 'true' }))
   })
 })
 

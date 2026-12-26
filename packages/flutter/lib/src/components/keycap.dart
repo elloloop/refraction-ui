@@ -2,7 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+
+import '../internal/focus_ring.dart';
 import '../internal/key_display.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -71,7 +74,8 @@ class RefractionKeycapStyle
   /// The fill of a key that is held down.
   final Color? pressedBackground;
 
-  /// The fill of a key that stands out.
+  /// The fill of a key that stands out. While such a key is held down it has
+  /// [pressedBackground], and [foreground] on it.
   final Color? highlightedBackground;
 
   /// What is printed on the key.
@@ -118,8 +122,13 @@ class RefractionKeycapStyle
   /// The word for the side, on top of the legend. Its color is [sideColor].
   final TextStyle? sideStyle;
 
-  /// The room between the word for the side and the key itself.
+  /// The room between the word for the side and the key itself. A quarter of
+  /// the size of the text by default.
   final double? legendGap;
+
+  /// How long a press takes to show. No time at all for a person who asked for
+  /// less motion.
+  final Duration? duration;
 
   /// Corrections for single sizes.
   final Map<RefractionKeycapSize, RefractionKeycapStyle> sizes;
@@ -144,6 +153,7 @@ class RefractionKeycapStyle
     this.sideColor,
     this.sideStyle,
     this.legendGap,
+    this.duration,
     this.sizes = const {},
   });
 
@@ -172,6 +182,7 @@ class RefractionKeycapStyle
       sideColor: sideColor ?? other.sideColor,
       sideStyle: other.sideStyle?.merge(sideStyle) ?? sideStyle,
       legendGap: legendGap ?? other.legendGap,
+      duration: duration ?? other.duration,
       sizes: sizes.isEmpty ? other.sizes : sizes,
     );
   }
@@ -187,9 +198,9 @@ class RefractionKeycapStyle
     RefractionKeycapStyle? own,
     RefractionKeycapSize size,
   ) {
-    final themed = RefractionTheme.of(
-      context,
-    ).data.componentStyle<RefractionKeycapStyle>()?.of(size);
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionKeycapStyle>()
+        ?.of(size);
     return own?.of(size).merge(themed) ?? themed;
   }
 }
@@ -201,7 +212,7 @@ class RefractionKeycapStyle
 /// See also:
 ///
 ///  * [RefractionKeycap], the key around it.
-///  * [RefractionKeyboardShortcut], a whole shortcut in a menu.
+///  * [RefractionShortcutBadge], a whole shortcut in a menu.
 class RefractionKeyLegend extends StatelessWidget {
   /// The key: `Alt`, `Option`, `Shift`, `Enter`, `K`. `Mod` is Command on an
   /// Apple keyboard and Ctrl on any other. Any other word is printed as it is.
@@ -253,12 +264,17 @@ class RefractionKeyLegend extends StatelessWidget {
       context.dependOnInheritedWidgetOfExactType<_KeycapLook>()?.style,
     );
     final side = this.side;
+    final fontSize =
+        DefaultTextStyle.of(context).style.fontSize ??
+        data.resolvedTypography.body.fontSize!;
     return Semantics(
       label: side == null ? name : '${side._word} $name',
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: style?.legendGap ?? data.spacingXs,
+        spacing:
+            style?.legendGap ??
+            MediaQuery.textScalerOf(context).scale(fontSize) / 4,
         children: [
           if (side != null)
             Text(
@@ -331,7 +347,7 @@ class RefractionKeycap extends StatelessWidget {
     final height = style?.height ?? size._side;
     // Without an outline there is no key, so also a theme that draws none has
     // one here.
-    final width = style?.borderWidth ?? math.max(1.0, data.borderWidth);
+    final width = style?.borderWidth ?? data.lineWidth;
     final line = BorderSide(
       // Drawn in the color of the text, which stands out from every surface: a
       // dark theme's own outline is no lighter than the key.
@@ -340,7 +356,10 @@ class RefractionKeycap extends StatelessWidget {
           : style?.borderColor ?? colors.foreground.withValues(alpha: 0.16),
       width: width,
     );
-    final color = highlighted
+    // Held down, it looks held down also while it stands out; the outline and
+    // the ring still say that it does.
+    final raised = highlighted && !pressed;
+    final color = raised
         ? style?.highlightedForeground ?? colors.accentForeground
         : style?.foreground ?? colors.foreground;
     final text =
@@ -358,9 +377,7 @@ class RefractionKeycap extends StatelessWidget {
             .copyWith(color: color);
 
     final key = AnimatedContainer(
-      duration: MediaQuery.maybeDisableAnimationsOf(context) ?? false
-          ? Duration.zero
-          : _pressTime,
+      duration: motionOf(context, style?.duration ?? _pressTime),
       constraints: BoxConstraints(
         minHeight: height,
         minWidth: minWidth ?? height,
@@ -369,7 +386,7 @@ class RefractionKeycap extends StatelessWidget {
           style?.padding ?? EdgeInsets.symmetric(horizontal: size._padding),
       transform: Matrix4.translationValues(0, pressed ? 1 : 0, 0),
       decoration: BoxDecoration(
-        color: highlighted
+        color: raised
             ? style?.highlightedBackground ?? colors.accent
             : pressed
             ? style?.pressedBackground ?? colors.muted
@@ -377,7 +394,7 @@ class RefractionKeycap extends StatelessWidget {
         borderRadius:
             style?.borderRadius ??
             // A round theme would make so small a key a pill.
-            BorderRadius.circular(math.min(data.radiusSm, 6)),
+            BorderRadius.circular(math.min(data.radiusMd, 6)),
         // The thick lower edge is the front of the key; pressing hides it.
         border: Border(
           top: line,

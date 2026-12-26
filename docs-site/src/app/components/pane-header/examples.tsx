@@ -133,8 +133,8 @@ export function PaneHeaderExamples({ section }: PaneHeaderExamplesProps) {
             avatar={<ContactAvatar initials="DT" />}
             title="Design team"
             subtitle="8 members"
-            onTitleTap={() => {}}
-            titleTapHint="Show channel details"
+            onTitleClick={() => {}}
+            titleHint="Show channel details"
             actions={<IconAction label="Start call" icon="call" />}
           />
           <div className="flex flex-col gap-2 p-4">
@@ -195,8 +195,8 @@ function TappableExample() {
         avatar={<Face who="grace" size="sm" />}
         title="Grace Hopper"
         subtitle="Last seen 5 minutes ago"
-        onTitleTap={() => setOpens((n) => n + 1)}
-        titleTapHint="Show contact details"
+        onTitleClick={() => setOpens((n) => n + 1)}
+        titleHint="Show contact details"
         actions={<IconAction label="Start call" icon="call" />}
       />
       <p className="p-4 text-sm text-muted-foreground" aria-live="polite">

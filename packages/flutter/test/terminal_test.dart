@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:flutter/services.dart';
+
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
@@ -88,6 +89,90 @@ void main() {
     expect(scroll.controller!.offset, greaterThan(0));
   });
 
+  testWidgets(
+    'A command wraps beside its prompt, from the left on every page',
+    (tester) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionTerminal(
+            lines: [
+              TerminalLine(
+                kind: TerminalLineKind.command,
+                text: 'tide ${'word ' * 30}',
+              ),
+            ],
+          ),
+          direction: TextDirection.rtl,
+          width: 300,
+        ),
+      );
+      final prompt = tester.getRect(find.text(r'$ '));
+      final command = tester.getRect(find.textContaining('tide'));
+      expect(command.height, greaterThan(prompt.height));
+      expect(command.left, prompt.right);
+      // The outline and the room beside the lines.
+      expect(
+        prompt.left,
+        tester.getRect(find.byType(RefractionTerminal)).left + 17,
+      );
+    },
+  );
+
+  testWidgets('Says the lines that are added', (tester) async {
+    Future<void> show(List<TerminalLine> lines) => tester.pumpWidget(
+      themed(
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(supportsAnnounce: true),
+            child: RefractionTerminal(lines: lines),
+          ),
+        ),
+      ),
+    );
+    await show(run.sublist(0, 2));
+    await show(run.sublist(0, 2));
+    expect(tester.takeAnnouncements(), isEmpty);
+    await show(run.sublist(0, 5));
+    expect(
+      tester.takeAnnouncements().single.message,
+      'Lerwick: no reading\nBuilt 213 tables',
+    );
+  });
+
+  testWidgets('Has a name for a screen reader', (tester) async {
+    await tester.pumpWidget(themed(const RefractionTerminal(lines: run)));
+    expect(find.bySemanticsLabel('Terminal output'), findsOneWidget);
+    await tester.pumpWidget(
+      themed(const RefractionTerminal(lines: run, semanticLabel: 'Build')),
+    );
+    expect(find.bySemanticsLabel('Build'), findsOneWidget);
+  });
+
+  testWidgets('Its style sets the greatest height and the ring', (
+    tester,
+  ) async {
+    const red = Color(0xFFAA0000);
+    await tester.pumpWidget(
+      themed(
+        const RefractionTerminal(
+          lines: run,
+          style: RefractionTerminalStyle(maxHeight: 100, focusRingColor: red),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.getSize(find.byType(RefractionTerminal)).height, 100);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(
+      find.byType(RefractionTerminal),
+      // The outline, then the ring.
+      paints
+        ..drrect()
+        ..drrect(color: red),
+    );
+  });
+
   testWidgets('Fits beside something that does not limit its width', (
     tester,
   ) async {
@@ -168,4 +253,28 @@ void main() {
     ),
     size: const Size(360, 700),
   );
+
+  testWidgets('a style can correct one of the heights', (tester) async {
+    const style = RefractionTerminalStyle(
+      sizes: {TerminalMaxHeight.sm: RefractionTerminalStyle(maxHeight: 60)},
+    );
+    double height() => tester.getSize(find.byType(RefractionTerminal)).height;
+    Widget terminal(TerminalMaxHeight maxHeight) => buildTestApp(
+      Align(
+        alignment: Alignment.topLeft,
+        child: RefractionTerminal(
+          maxHeight: maxHeight,
+          style: style,
+          lines: [
+            for (var i = 0; i < 40; i++)
+              TerminalLine(kind: TerminalLineKind.stdout, text: 'line $i'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(terminal(TerminalMaxHeight.sm));
+    expect(height(), 60);
+    await tester.pumpWidget(terminal(TerminalMaxHeight.md));
+    expect(height(), 320);
+  });
 }

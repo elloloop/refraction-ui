@@ -1,23 +1,46 @@
 ---
 import {
   createVideoPlayer,
-  playerVariants,
   controlsVariants,
+  DEFAULT_VIDEO_PLAYER_LABELS,
+  getVideoPlayerClock,
+  getVideoPlayerValueText,
   overlayVariants,
+  playerVariants,
+  resolveVideoPlayerLabels,
+  videoPlayerBarClass,
   videoPlayerControlClass,
   videoPlayerEmptyClass,
   videoPlayerIcons,
+  videoPlayerMiddleClass,
   videoPlayerPlayButtonClass,
   videoPlayerPlayMarkClass,
+  videoPlayerSliderClass,
+  videoPlayerTimeVariants,
+  type VideoPlayerLabels,
 } from '@refraction-ui/video-player'
+import { Slider } from '@refraction-ui/astro-slider'
+import { Spinner } from '@refraction-ui/astro-spinner'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Where the video is. Without it the player says that one is to come. */
   src?: string
+  /** The picture shown until the video first plays. */
   poster?: string
+  /** Starts by itself. Most browsers allow this only when `muted` is set too. */
   autoplay?: boolean
+  /** Starts without sound. */
   muted?: boolean
+  /** Shows the controls. */
   controls?: boolean
+  /** How wide the player gets: 384, 672 or 896 pixels, or as wide as its parent. */
+  size?: 'sm' | 'md' | 'lg' | 'full'
+  /**
+   * The words the player shows and says. A function cannot go to the browser, so
+   * `time` is a text here: `{position} of {duration}`.
+   */
+  labels?: Partial<Omit<VideoPlayerLabels, 'time'>> & { time?: string }
 }
 
 const {
@@ -26,12 +49,18 @@ const {
   autoplay = false,
   muted: initialMuted = false,
   controls = true,
+  size,
+  labels = {},
   class: className,
   ...props
 } = Astro.props
 
+const { time = DEFAULT_VIDEO_PLAYER_LABELS.time('{position}', '{duration}'), ...given } = labels
+const words = { ...resolveVideoPlayerLabels(given), time }
+const say = (position: string, duration: string) => time.replace('{position}', position).replace('{duration}', duration)
 // What the caller passes is merged into one spread: of two attributes with one name the browser keeps the first.
-const api = createVideoPlayer({ src, poster, autoplay, muted: initialMuted, controls })
+const api = createVideoPlayer({ muted: initialMuted, labels: given })
+const ariaProps = { ...api.ariaProps, ...props }
 const icon = {
   viewBox: '0 0 24 24',
   fill: 'none',
@@ -41,25 +70,27 @@ const icon = {
   'stroke-linejoin': 'round',
   'aria-hidden': 'true',
 } as const
+const actions = ['play', 'pause', 'replay'] as const
 ---
 
 {!src ? (
   <div
-    class={cn(playerVariants({ empty: 'true' }), 'flex items-center justify-center aspect-video', className)}
-    {...{ ...api.ariaProps, ...props }}
+    class={cn(playerVariants({ size, empty: 'true' }), 'flex items-center justify-center aspect-video', className)}
+    {...ariaProps}
   >
     <div class={videoPlayerEmptyClass}>
       <svg {...icon} class="size-6">
         {videoPlayerIcons.empty.stroke.map((d) => <path d={d} />)}
       </svg>
-      <p>Coming soon</p>
+      <p>{words.empty}</p>
     </div>
   </div>
 ) : (
   <div
-    class={cn(playerVariants(), 'aspect-video', className)}
+    class={cn(playerVariants({ size }), 'aspect-video', className)}
     data-rfr-video-player
-    {...{ ...api.ariaProps, 'data-state': api.dataAttributes['data-state'], ...props }}
+    data-rfr-video-labels={JSON.stringify(words)}
+    {...{ ...api.dataAttributes, ...ariaProps }}
   >
     <video
       class="h-full w-full"
@@ -70,46 +101,97 @@ const icon = {
       data-rfr-video-element
     />
 
-    {controls && (
+    {controls ? (
       <div class={overlayVariants()} data-rfr-video-overlay>
-        <button type="button" class={videoPlayerPlayButtonClass} aria-label="Play" data-rfr-video-play-pause>
-          <span class={videoPlayerPlayMarkClass}>
-            <svg {...icon} data-rfr-video-icon="play">
-              {videoPlayerIcons.play.fill.map((d) => <path d={d} fill="currentColor" stroke="none" />)}
-            </svg>
-            <svg {...icon} data-rfr-video-icon="pause" style="display:none">
-              {videoPlayerIcons.pause.fill.map((d) => <path d={d} fill="currentColor" stroke="none" />)}
-            </svg>
-          </span>
-        </button>
+        <div class={videoPlayerPlayButtonClass} data-rfr-video-picture>
+          <div class={videoPlayerMiddleClass}>
+            <span class={videoPlayerPlayMarkClass} data-rfr-video-mark>
+              {actions.map((name) => (
+                <svg {...icon} data-rfr-video-icon={name} style={name === 'play' ? undefined : 'display:none'}>
+                  {videoPlayerIcons[name].fill.map((d) => <path d={d} fill="currentColor" stroke="none" />)}
+                  {videoPlayerIcons[name].stroke.map((d) => <path d={d} />)}
+                </svg>
+              ))}
+            </span>
+            <span class={videoPlayerPlayMarkClass} style="display:none" data-rfr-video-wait>
+              <Spinner label={words.loading} />
+            </span>
+          </div>
+        </div>
+      </div>
+    ) : (
+      <div class={videoPlayerMiddleClass} style="display:none" data-rfr-video-wait>
+        <span class={videoPlayerPlayMarkClass}>
+          <Spinner label={words.loading} />
+        </span>
       </div>
     )}
 
     {controls && (
       <div class={controlsVariants()} data-rfr-video-controls>
-        <button
-          type="button"
-          class={videoPlayerControlClass}
-          aria-label={initialMuted ? 'Unmute' : 'Mute'}
-          data-rfr-video-mute
-        >
-          <svg {...icon} data-rfr-video-icon="sound" style={initialMuted ? 'display:none' : undefined}>
-            {videoPlayerIcons.sound.stroke.map((d) => <path d={d} />)}
-          </svg>
-          <svg {...icon} data-rfr-video-icon="muted" style={initialMuted ? undefined : 'display:none'}>
-            {videoPlayerIcons.muted.stroke.map((d) => <path d={d} />)}
-          </svg>
-        </button>
+        <div class={videoPlayerBarClass}>
+          <button type="button" class={videoPlayerControlClass} aria-label={words.play} title={words.play} data-rfr-video-play-pause>
+            {actions.map((name) => (
+              <svg {...icon} data-rfr-video-icon={name} style={name === 'play' ? undefined : 'display:none'}>
+                {videoPlayerIcons[name].fill.map((d) => <path d={d} fill="currentColor" stroke="none" />)}
+                {videoPlayerIcons[name].stroke.map((d) => <path d={d} />)}
+              </svg>
+            ))}
+          </button>
+          <button
+            type="button"
+            class={videoPlayerControlClass}
+            aria-label={initialMuted ? words.unmute : words.mute}
+            title={initialMuted ? words.unmute : words.mute}
+            data-rfr-video-mute
+          >
+            <svg {...icon} data-rfr-video-icon="sound" style={initialMuted ? 'display:none' : undefined}>
+              {videoPlayerIcons.sound.stroke.map((d) => <path d={d} />)}
+            </svg>
+            <svg {...icon} data-rfr-video-icon="muted" style={initialMuted ? undefined : 'display:none'}>
+              {videoPlayerIcons.muted.stroke.map((d) => <path d={d} />)}
+            </svg>
+          </button>
+          <div class={videoPlayerSliderClass}>
+            <Slider
+              aria-label={words.position}
+              aria-valuetext={getVideoPlayerValueText(0, 0, say)}
+              max={1}
+              step={0.01}
+              disabled
+              data-rfr-video-position
+            />
+          </div>
+          <span class={videoPlayerTimeVariants()} data-rfr-video-time>{getVideoPlayerClock(0, 0)}</span>
+        </div>
       </div>
     )}
+
+    <div class={videoPlayerEmptyClass} role="alert" style="display:none" data-rfr-video-error>
+      <svg {...icon} class="size-6">
+        {videoPlayerIcons.error.stroke.map((d) => <path d={d} />)}
+      </svg>
+      <p>{words.error}</p>
+    </div>
   </div>
 )}
 
 <script>
-  import { controlsVariants, overlayVariants } from '@refraction-ui/video-player'
-
-  /** How long the controls stay over a playing video once the pointer rests. */
-  const REST_MS = 2500
+  import {
+    controlsVariants,
+    createVideoPlayer,
+    getVideoPlayerAction,
+    getVideoPlayerClock,
+    getVideoPlayerSeekTarget,
+    getVideoPlayerValueText,
+    isVideoRunning,
+    knownVideoLength,
+    overlayVariants,
+    playerVariants,
+    VIDEO_PLAYER_REST_MS,
+    videoPlayerTimeVariants,
+  } from '@refraction-ui/video-player'
+  import { createSlider, sliderFillProperty } from '@refraction-ui/slider'
 
   function initVideoPlayers() {
     document.querySelectorAll<HTMLElement>('[data-rfr-video-player]').forEach((root) => {
@@ -118,72 +200,191 @@ const icon = {
 
       const video = root.querySelector<HTMLVideoElement>('[data-rfr-video-element]')
       const overlay = root.querySelector<HTMLElement>('[data-rfr-video-overlay]')
+      const mark = root.querySelector<HTMLElement>('[data-rfr-video-mark]')
+      const wait = root.querySelector<HTMLElement>('[data-rfr-video-wait]')
       const controls = root.querySelector<HTMLElement>('[data-rfr-video-controls]')
       const playPauseBtn = root.querySelector<HTMLButtonElement>('[data-rfr-video-play-pause]')
       const muteBtn = root.querySelector<HTMLButtonElement>('[data-rfr-video-mute]')
+      const slider = root.querySelector<HTMLInputElement>('[data-rfr-video-position]')
+      const clock = root.querySelector<HTMLElement>('[data-rfr-video-time]')
+      const error = root.querySelector<HTMLElement>('[data-rfr-video-error]')
 
       if (!video) return
 
+      const words = JSON.parse(root.getAttribute('data-rfr-video-labels') || '{}')
+      const say = (position: string, duration: string) =>
+        words.time.replace('{position}', position).replace('{duration}', duration)
+      const api = createVideoPlayer({ muted: video.muted })
+
       let awake = false
+      let held = false
+      // Whether the tap that is on its way only calls the controls back.
+      let calls = false
       let rest: ReturnType<typeof setTimeout> | undefined
 
-      const playing = () => !video.paused && !video.ended
+      const hidden = () => api.state === 'playing' && !awake
 
       function show(name: string, visible: boolean) {
-        const icon = root.querySelector<SVGElement>(`[data-rfr-video-icon="${name}"]`)
-        if (icon) icon.style.display = visible ? '' : 'none'
+        root.querySelectorAll<SVGElement>(`[data-rfr-video-icon="${name}"]`).forEach((icon) => {
+          icon.style.display = visible ? '' : 'none'
+        })
+      }
+
+      function name(button: HTMLElement | null, label: string) {
+        button?.setAttribute('aria-label', label)
+        button?.setAttribute('title', label)
       }
 
       function draw() {
-        const visibility = !playing() || awake ? 'visible' : 'hidden'
-        if (overlay) overlay.className = overlayVariants({ visibility, shaded: playing() ? 'false' : 'true' })
+        const visibility = hidden() ? 'hidden' : 'visible'
+        const waits = api.state === 'loading'
+        if (overlay) overlay.className = overlayVariants({ visibility, shaded: api.state === 'playing' ? 'false' : 'true' })
         if (controls) controls.className = controlsVariants({ visibility })
+        if (mark) mark.style.display = waits ? 'none' : ''
+        if (wait) wait.style.display = waits ? '' : 'none'
+
+        const action = getVideoPlayerAction(api.state)
+        for (const icon of ['play', 'pause', 'replay']) show(icon, icon === action)
+        name(playPauseBtn, words[action])
+        show('sound', !api.muted)
+        show('muted', api.muted)
+        name(muteBtn, api.muted ? words.unmute : words.mute)
+
+        if (root.getAttribute('data-state') !== api.state) {
+          root.setAttribute('data-state', api.state)
+          root.dispatchEvent(new CustomEvent('rfr-state-change', { detail: { state: api.state }, bubbles: true }))
+        }
       }
 
       function sleep() {
         clearTimeout(rest)
-        awake = false
+        if (!held) awake = false
         draw()
       }
 
       function wake() {
-        if (!playing()) return
         awake = true
         clearTimeout(rest)
-        rest = setTimeout(sleep, REST_MS)
+        rest = setTimeout(sleep, VIDEO_PLAYER_REST_MS)
         draw()
       }
 
-      function updatePlayState() {
-        root.setAttribute('data-state', playing() ? 'playing' : 'paused')
-        show('play', !playing())
-        show('pause', playing())
-        playPauseBtn?.setAttribute('aria-label', playing() ? 'Pause' : 'Play')
-        sleep()
+      /** Takes one step, and leaves the controls for a moment when the video starts. */
+      function change(step: () => void) {
+        const before = api.state
+        step()
+        if (api.state === 'playing' && before !== 'playing') wake()
+        else draw()
+      }
+
+      function follow() {
+        const length = knownVideoLength(video!.duration)
+        const position = video!.currentTime
+        if (slider) {
+          const drawn = createSlider({ value: position, max: length || 1, step: 0.01, disabled: !length })
+          slider.disabled = !length
+          slider.max = String(drawn.max)
+          slider.value = String(drawn.value)
+          slider.style.setProperty(sliderFillProperty, String(drawn.percentage / 100))
+          if (length) slider.removeAttribute('aria-disabled')
+          for (const [name, value] of Object.entries({ ...drawn.ariaProps, ...drawn.dataAttributes })) {
+            slider.setAttribute(name, String(value))
+          }
+          slider.setAttribute('aria-valuetext', getVideoPlayerValueText(position, length, say))
+        }
+        if (clock) {
+          clock.className = videoPlayerTimeVariants({ hours: length >= 3600 ? 'true' : 'false' })
+          clock.textContent = getVideoPlayerClock(position, length)
+        }
       }
 
       function togglePlay() {
+        change(api.togglePlay)
         // A browser may refuse to play; the video then stays paused, as shown.
-        if (video!.paused || video!.ended) video!.play().catch(updatePlayState)
+        if (isVideoRunning(api.state)) video!.play().catch(() => change(api.pause))
         else video!.pause()
       }
 
-      function toggleMute() {
-        video!.muted = !video!.muted
-        show('sound', !video!.muted)
-        show('muted', video!.muted)
-        muteBtn?.setAttribute('aria-label', video!.muted ? 'Unmute' : 'Mute')
+      function seek(to: number) {
+        video!.currentTime = to
+        if (api.state === 'ended' && !video!.ended) change(api.pause)
+        follow()
       }
 
-      video.addEventListener('play', updatePlayState)
-      video.addEventListener('pause', updatePlayState)
-      video.addEventListener('ended', updatePlayState)
-      root.addEventListener('pointermove', wake)
-      root.addEventListener('pointerleave', sleep)
-      playPauseBtn?.addEventListener('click', togglePlay)
-      // While it plays the button is out of the pointer's way.
-      if (overlay) video.addEventListener('click', togglePlay)
-      muteBtn?.addEventListener('click', toggleMute)
+      function hold(holds: boolean) {
+        held = holds
+        wake()
+      }
+
+      video.addEventListener('play', () => change(api.play))
+      video.addEventListener('playing', () => change(api.play))
+      video.addEventListener('waiting', () => change(api.load))
+      video.addEventListener('pause', () => {
+        // At its end a video pauses first.
+        if (!video.ended) change(api.pause)
+      })
+      video.addEventListener('ended', () => change(api.end))
+      const fail = () => {
+        change(api.fail)
+        if (!error) return
+        // The words take the place of the picture and its controls.
+        root.classList.remove(...playerVariants().split(' '))
+        root.classList.add(...playerVariants({ empty: 'true' }).split(' '), 'flex', 'items-center', 'justify-center')
+        root.replaceChildren(error)
+        error.style.display = ''
+      }
+      video.addEventListener('error', fail)
+      for (const type of ['timeupdate', 'loadedmetadata', 'durationchange']) video.addEventListener(type, follow)
+
+      if (controls) {
+        const stir = () => {
+          if (api.state === 'playing') wake()
+        }
+        root.addEventListener('pointermove', stir)
+        root.addEventListener('keydown', stir)
+        root.addEventListener('pointerleave', (event) => {
+          // A finger leaves after every tap.
+          if (event.pointerType !== 'touch') sleep()
+        })
+
+        // A press on the picture plays and pauses. A finger has no way to call
+        // the controls back but a tap, so its first one does only that. While
+        // the video plays the layer over it is out of the pointer's way.
+        for (const picture of [video, root.querySelector<HTMLElement>('[data-rfr-video-picture]')]) {
+          picture?.addEventListener('pointerdown', (event) => {
+            calls = hidden() && event.pointerType !== 'mouse'
+          })
+          picture?.addEventListener('click', () => {
+            if (calls) wake()
+            else togglePlay()
+            calls = false
+          })
+        }
+
+        playPauseBtn?.addEventListener('click', togglePlay)
+        muteBtn?.addEventListener('click', () => {
+          video.muted = api.toggleMute()
+          draw()
+        })
+        slider?.addEventListener('input', () => seek(Number(slider.value)))
+        slider?.addEventListener('keydown', (event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey) return
+          const rtl = getComputedStyle(slider).direction === 'rtl'
+          const to = getVideoPlayerSeekTarget(video.currentTime, event.key, video.duration, rtl)
+          if (to === null) return
+          event.preventDefault()
+          seek(to)
+        })
+        // The controls stay while the thumb is held.
+        slider?.addEventListener('pointerdown', () => hold(true))
+        slider?.addEventListener('pointerup', () => hold(false))
+        slider?.addEventListener('pointercancel', () => hold(false))
+      }
+
+      // The video may have loaded, failed or started before this script ran.
+      follow()
+      if (video.error) fail()
+      else if (!video.paused) change(api.play)
     })
   }
 

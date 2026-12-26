@@ -12,6 +12,7 @@ const INTERNAL = new Set([
   'astro-file-tree/FileTreeItems',
   'astro-file-upload/FileUploadItem',
   'astro-sidebar/SidebarLink',
+  'astro-thread-view/ThreadMessage',
   'astro-video-grid/Tile',
   'astro-wizard/CheckIcon',
 ])

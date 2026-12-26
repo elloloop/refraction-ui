@@ -27,6 +27,7 @@ export {
   videoTileInitialsSvg,
   videoTileTopStartClass,
   videoTileTopEndClass,
+  videoTileMenuClass,
   videoTileBadgeVariants,
   videoTileReactionBadgeClass,
   videoTileTokens,

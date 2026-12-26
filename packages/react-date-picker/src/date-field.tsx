@@ -38,6 +38,7 @@ export const DateField = React.forwardRef<HTMLInputElement, DateFieldProps>(func
     maxDate,
     showTime = false,
     format,
+    formatDate,
     placeholder,
     presets,
     presetsLabel,
@@ -76,7 +77,10 @@ export const DateField = React.forwardRef<HTMLInputElement, DateFieldProps>(func
   const ref = useMergedRef(inputRef, forwardedRef)
 
   const locale = useLocale(localeProp)
-  const text = React.useMemo(() => createDateText({ locale, format, showTime }), [locale, format, showTime])
+  const text = React.useMemo(
+    () => createDateText({ locale, format, formatDate, showTime }),
+    [locale, format, formatDate, showTime],
+  )
   const words = { ...DEFAULT_DATE_PICKER_LABELS, ...labels }
   const context = { today: today ?? new Date(), value, minDate, maxDate }
 

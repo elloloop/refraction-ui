@@ -1,8 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
 import '../theme/refraction_theme.dart';
+import 'tooltip_host.dart';
 import 'tooltip_look.dart';
 
 /// Shows the name of a control that has no visible text: under a mouse, on a
@@ -10,7 +9,7 @@ import 'tooltip_look.dart';
 ///
 /// For the package's own widgets. A screen reader does not hear it, because the
 /// control already has the same name.
-class LabelTooltip extends StatefulWidget {
+class LabelTooltip extends StatelessWidget {
   final String label;
 
   /// Turns the tooltip off without rebuilding [child], which would lose its
@@ -20,6 +19,9 @@ class LabelTooltip extends StatefulWidget {
   /// Opens the tooltip after the end of [child] instead of above it.
   final bool beside;
 
+  /// Stands after the label in the tooltip, such as the keys that do the same.
+  final Widget? trailing;
+
   final Widget child;
 
   const LabelTooltip({
@@ -28,49 +30,10 @@ class LabelTooltip extends StatefulWidget {
     required this.child,
     this.enabled = true,
     this.beside = false,
+    this.trailing,
   });
 
-  @override
-  State<LabelTooltip> createState() => _LabelTooltipState();
-}
-
-class _LabelTooltipState extends State<LabelTooltip> {
   static const double _gap = 8;
-
-  final _tooltip = GlobalKey<TooltipState>();
-
-  /// [Tooltip] leaves the tree around its child when it is turned off; the key
-  /// keeps the child, and its focus, through that.
-  final _child = GlobalKey();
-
-  bool _focused = false;
-
-  void _onFocusChange(bool focused) {
-    _focused = focused;
-    if (!focused) {
-      Tooltip.dismissAllToolTips();
-    } else if (FocusManager.instance.highlightMode ==
-        FocusHighlightMode.traditional) {
-      // The control that loses the focus may hear of it after this one, and
-      // hides every tooltip.
-      scheduleMicrotask(() {
-        if (_focused && widget.enabled) {
-          _tooltip.currentState?.ensureTooltipVisible();
-        }
-      });
-    }
-  }
-
-  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.escape &&
-        Tooltip.dismissAllToolTips()) {
-      // The next Escape reaches a dialog around the control. Flutter does the
-      // same by itself from 3.50 on.
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
 
   /// Centred on the control's height, after its end, inside the window.
   Offset _beside(TooltipPositionContext position, TextDirection direction) {
@@ -90,31 +53,27 @@ class _LabelTooltipState extends State<LabelTooltip> {
   Widget build(BuildContext context) {
     final look = TooltipLook.of(context);
     final direction = Directionality.of(context);
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      includeSemantics: false,
-      onFocusChange: _onFocusChange,
-      onKeyEvent: _onKeyEvent,
-      child: TooltipVisibility(
-        visible: widget.enabled,
-        child: Tooltip(
-          key: _tooltip,
-          message: widget.label,
-          excludeFromSemantics: true,
-          waitDuration: const Duration(milliseconds: 300),
-          textStyle: context.refractionTheme.textStyle.merge(look.textStyle),
-          constraints: look.constraints,
-          decoration: look.decoration,
-          padding: look.padding,
-          preferBelow: false,
-          verticalOffset: look.verticalOffset,
-          positionDelegate: widget.beside
-              ? (position) => _beside(position, direction)
-              : null,
-          child: KeyedSubtree(key: _child, child: widget.child),
-        ),
-      ),
+    return TooltipHost(
+      look: look,
+      enabled: enabled,
+      message: trailing == null ? label : null,
+      richMessage: trailing == null
+          ? null
+          : TextSpan(
+              text: label,
+              children: [
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: _gap),
+                    child: trailing,
+                  ),
+                ),
+              ],
+            ),
+      textStyle: context.refractionTheme.textStyle.merge(look.textStyle),
+      position: beside ? (position) => _beside(position, direction) : null,
+      child: child,
     );
   }
 }

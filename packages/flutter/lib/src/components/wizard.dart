@@ -1,5 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../internal/beside_or_below.dart';
+import '../internal/fill_or_scroll.dart';
+import '../internal/room_for_ring.dart';
+import '../internal/first_line.dart';
+import '../internal/focus_ring.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
@@ -79,6 +86,14 @@ class RefractionWizardStyle
   /// [optionalColor].
   final TextStyle? optionalStyle;
 
+  /// The least room between two indicators, one below the other. Defaults to
+  /// 36. A long label takes more.
+  final double? stepGap;
+
+  /// The least width of a step beside others. With less room the steps scroll.
+  /// Defaults to 88.
+  final double? stepMinWidth;
+
   /// The most room that the steps take beside the content.
   final double? railWidth;
 
@@ -100,6 +115,8 @@ class RefractionWizardStyle
     this.steps,
     this.optionalColor,
     this.optionalStyle,
+    this.stepGap,
+    this.stepMinWidth,
     this.railWidth,
     this.contentMinWidth,
     this.gap,
@@ -114,6 +131,8 @@ class RefractionWizardStyle
       steps: steps?.merge(other.steps) ?? other.steps,
       optionalColor: optionalColor ?? other.optionalColor,
       optionalStyle: other.optionalStyle?.merge(optionalStyle) ?? optionalStyle,
+      stepGap: stepGap ?? other.stepGap,
+      stepMinWidth: stepMinWidth ?? other.stepMinWidth,
       railWidth: railWidth ?? other.railWidth,
       contentMinWidth: contentMinWidth ?? other.contentMinWidth,
       gap: gap ?? other.gap,
@@ -128,7 +147,11 @@ class RefractionWizardStyle
 /// Mirrors the React/Astro `Wizard` component. Supports controlled (`step`)
 /// and uncontrolled (`defaultStep`) progress, custom labels, and vertical or
 /// horizontal layout orientations. Where the steps and the content do not fit
-/// beside each other, the content goes below the steps.
+/// beside each other, the content goes below the steps, and steps above the
+/// content scroll where they have too little room.
+///
+/// While [isLoading], for as long as the answers are sent, the wizard stays on
+/// its step. With [openFinishedSteps] a press on a finished step opens it again.
 ///
 /// ```dart
 /// RefractionWizard(
@@ -180,6 +203,26 @@ class RefractionWizard extends StatefulWidget {
   /// Text or widget for the Skip button. Defaults to const Text('Skip').
   final Widget skipLabel;
 
+  /// What an optional step says below its label.
+  final Widget optionalLabel;
+
+  /// What a screen reader calls the list of steps.
+  final String progressLabel;
+
+  /// Whether work is under way, such as sending the answers: the main button
+  /// shows a spinner, and the wizard stays on its step.
+  final bool isLoading;
+
+  /// The words beside that spinner, such as "Sending…".
+  final String? loadingLabel;
+
+  /// Whether a press on a finished step goes back to it, with the same
+  /// [onStepChange] as the Back button.
+  final bool openFinishedSteps;
+
+  /// What a screen reader calls the wizard.
+  final String? semanticLabel;
+
   /// The look of this one wizard, before the theme's own wizard style.
   final RefractionWizardStyle? style;
 
@@ -198,6 +241,12 @@ class RefractionWizard extends StatefulWidget {
     this.backLabel = const Text('Back'),
     this.completeLabel = const Text('Complete'),
     this.skipLabel = const Text('Skip'),
+    this.optionalLabel = const Text('(Optional)'),
+    this.progressLabel = 'Progress',
+    this.isLoading = false,
+    this.loadingLabel,
+    this.openFinishedSteps = false,
+    this.semanticLabel,
     this.style,
   });
 
@@ -228,6 +277,7 @@ class _RefractionWizardState extends State<RefractionWizard> {
 
   void _goToStep(int targetIndex) {
     final clamped = targetIndex.clamp(0, widget.steps.length - 1);
+    if (clamped == _currentIndex) return;
     if (!_isControlled) {
       setState(() {
         _internalStep = clamped;
@@ -259,29 +309,66 @@ class _RefractionWizardState extends State<RefractionWizard> {
     final isOptional =
         widget.steps.isNotEmpty && widget.steps[_currentIndex].optional;
 
-    final rail = RefractionSteps(
+    final railStyle = _railStyle(context, style?.steps);
+    // Vertical, the steps are evenly apart, whatever is below their labels.
+    final indicatorSize =
+        railStyle.indicatorSize ??
+        data.componentStyle<RefractionStepsStyle>()?.indicatorSize ??
+        32;
+    final textHeight = isVertical
+        ? indicatorSize +
+              (style?.stepGap ?? 36) -
+              railStyle.stepGap! -
+              firstLineInsets(
+                context,
+                markSize: indicatorSize,
+                style: data.resolvedTypography.body.merge(railStyle.titleStyle),
+              ).text
+        : 0.0;
+
+    Widget rail = RefractionSteps(
       orientation: isVertical ? Axis.vertical : Axis.horizontal,
       currentStep: _currentIndex,
-      style: _railStyle(context, style?.steps),
+      onStepTap: widget.openFinishedSteps ? _goToStep : null,
+      headingLevel: null,
+      style: railStyle,
       steps: [
         for (final (index, step) in widget.steps.indexed)
           RefractionStepItem(
-            title: Text(step.label),
-            description: step.optional
-                ? Text(
-                    '(Optional)',
-                    style: data.resolvedTypography.caption
-                        .merge(style?.optionalStyle)
-                        .copyWith(
-                          color:
-                              style?.optionalColor ??
-                              data.colors.mutedForeground,
-                        ),
-                  )
-                : null,
+            title: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: index < widget.steps.length - 1
+                    ? math.max(0, textHeight)
+                    : 0,
+              ),
+              child: _label(context, index, step, style),
+            ),
             indicator: index < _currentIndex ? const Icon(Icons.check) : null,
+            // The current one keeps its button, and with it the focus of whoever
+            // just opened it.
+            enabled: !widget.isLoading && index <= _currentIndex,
           ),
       ],
+    );
+    if (!isVertical) {
+      rail = SizedBox(
+        width: double.infinity,
+        child: ClipRect(
+          clipper: const RoomForRing(),
+          child: FillOrScroll(
+            child: LimitedBox(
+              maxWidth: (style?.stepMinWidth ?? 88) * widget.steps.length,
+              child: rail,
+            ),
+          ),
+        ),
+      );
+    }
+    rail = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: widget.progressLabel,
+      child: rail,
     );
 
     // Children of the column itself, so that the content may be an [Expanded].
@@ -295,18 +382,20 @@ class _RefractionWizardState extends State<RefractionWizard> {
         runSpacing: style?.footerGap ?? data.spacingSm,
         children: [
           RefractionButton(
-            onPressed: _currentIndex > 0 ? _back : null,
+            onPressed: _currentIndex > 0 && !widget.isLoading ? _back : null,
             variant: RefractionButtonVariant.outline,
             child: widget.backLabel,
           ),
           if (isOptional)
             RefractionButton(
-              onPressed: _advance,
+              onPressed: widget.isLoading ? null : _advance,
               variant: RefractionButtonVariant.outline,
               child: widget.skipLabel,
             ),
           RefractionButton(
             onPressed: _advance,
+            isLoading: widget.isLoading,
+            loadingLabel: widget.loadingLabel,
             child: isLastStep ? widget.completeLabel : widget.nextLabel,
           ),
         ],
@@ -314,25 +403,63 @@ class _RefractionWizardState extends State<RefractionWizard> {
     ];
 
     final gap = style?.gap ?? data.spacingLg * 2;
-    if (isVertical) {
-      return BesideOrBelow(
-        railMaxWidth: style?.railWidth ?? 256,
-        contentMinWidth: style?.contentMinWidth ?? 288,
-        gap: gap,
-        rail: rail,
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: content,
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        rail,
-        SizedBox(height: gap),
-        ...content,
-      ],
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: widget.semanticLabel,
+      child: isVertical
+          ? BesideOrBelow(
+              railMaxWidth: style?.railWidth ?? 256,
+              contentMinWidth: style?.contentMinWidth ?? 288,
+              gap: gap,
+              rail: rail,
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: content,
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                rail,
+                SizedBox(height: gap),
+                ...content,
+              ],
+            ),
+    );
+  }
+
+  /// The label of a step with, below it, that the step is optional.
+  Widget _label(
+    BuildContext context,
+    int index,
+    RefractionWizardStep step,
+    RefractionWizardStyle? style,
+  ) {
+    final data = RefractionTheme.of(context).data;
+    final isVertical =
+        widget.orientation == RefractionWizardOrientation.vertical;
+    return _InView(
+      shown: !isVertical && index == _currentIndex,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: isVertical
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        spacing: 2,
+        children: [
+          Text(step.label),
+          if (step.optional)
+            DefaultTextStyle.merge(
+              style: data.resolvedTypography.caption
+                  .merge(style?.optionalStyle)
+                  .copyWith(
+                    color: style?.optionalColor ?? data.colors.mutedForeground,
+                  ),
+              child: widget.optionalLabel,
+            ),
+        ],
+      ),
     );
   }
 
@@ -342,14 +469,60 @@ class _RefractionWizardState extends State<RefractionWizard> {
     BuildContext context,
     RefractionStepsStyle? own,
   ) {
-    final themed = RefractionTheme.of(
-      context,
-    ).data.componentStyle<RefractionStepsStyle>();
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionStepsStyle>();
     final label = TextStyle(
-      fontWeight: RefractionTheme.of(
-        context,
-      ).data.resolvedTypography.label.fontWeight,
+      fontWeight: RefractionTheme.of(context)
+          .data
+          .resolvedTypography
+          .label
+          .fontWeight,
     ).merge(themed?.titleStyle).merge(own?.titleStyle);
-    return RefractionStepsStyle(titleStyle: label).merge(own);
+    return RefractionStepsStyle(
+      titleStyle: label,
+      stepGap: own?.stepGap ?? themed?.stepGap ?? 16,
+    ).merge(own);
   }
+}
+
+/// Brings its [child] to the middle of steps that scroll, once it is [shown].
+class _InView extends StatefulWidget {
+  final bool shown;
+  final Widget child;
+
+  const _InView({required this.shown, required this.child});
+
+  @override
+  State<_InView> createState() => _InViewState();
+}
+
+class _InViewState extends State<_InView> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.shown) _show();
+  }
+
+  @override
+  void didUpdateWidget(_InView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.shown && !oldWidget.shown) _show();
+  }
+
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    // Those of the steps only: the page around them stays where it is.
+    final steps = Scrollable.maybeOf(context, axis: Axis.horizontal);
+    final box = context.findRenderObject();
+    if (steps == null || box == null) return;
+    steps.position.ensureVisible(
+      box,
+      alignment: 0.5,
+      duration: motionOf(context),
+      curve: RefractionTheme.of(context).data.motionCurve,
+    );
+  });
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

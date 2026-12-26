@@ -39,7 +39,9 @@ import {
 import {
   Keycap,
   detectKeycapPlatform,
+  resolveKeycapPlatform,
   DEFAULT_KEYCAP_PLATFORM,
+  type KeyboardPlatform,
   type KeycapPlatform,
 } from '@refraction-ui/react-keycap'
 import { cn } from '@refraction-ui/shared'
@@ -68,7 +70,7 @@ export interface ShortcutsDialogProps
   /** Listen for ⌘/ (Ctrl+/ off macOS) and `?` to open, and list them. */
   openShortcut?: boolean
   /** Key legends to print; detected when omitted. Inject for SSR and tests. */
-  platform?: KeycapPlatform
+  platform?: KeyboardPlatform
   /** Groups listed first, in this order; the rest follow alphabetically. */
   groupOrder?: string[]
   /** Visible and spoken strings, for localisation. */
@@ -87,9 +89,9 @@ function serverPlatform(): KeycapPlatform {
 }
 
 /** Injected platform, else detected — the server default until hydration, matching Keycap. */
-function useShortcutsDialogPlatform(platform?: KeycapPlatform): KeycapPlatform {
+function useShortcutsDialogPlatform(platform?: KeyboardPlatform): KeycapPlatform {
   const detected = React.useSyncExternalStore(subscribeToNothing, detectKeycapPlatform, serverPlatform)
-  return platform ?? detected
+  return platform === undefined ? detected : resolveKeycapPlatform(platform)
 }
 
 function serverRegistrySnapshot(): readonly RegisteredShortcut[] {
@@ -228,9 +230,20 @@ function ShortcutsDialogBody({
         }),
         platform,
         query,
+        generalGroup: labels.generalGroup,
         groupOrder,
       }),
-    [registered, shortcuts, openShortcut, labels.openShortcut, includeDefaults, platform, query, groupOrder],
+    [
+      registered,
+      shortcuts,
+      openShortcut,
+      labels.openShortcut,
+      labels.generalGroup,
+      includeDefaults,
+      platform,
+      query,
+      groupOrder,
+    ],
   )
 
   return (

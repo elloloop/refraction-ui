@@ -255,7 +255,7 @@ describe('Field (SSR)', () => {
         </>
       ),
     })
-    expect(html).not.toContain('id=')
+    expect(html).not.toMatch(/<input[^>]* id=/)
     expect(attr(html, 'label', 'for')).toBeUndefined()
     expect(warn).toHaveBeenCalledTimes(1)
     expect(String(warn.mock.calls[0]?.join(' '))).toContain('Field could not find the control')

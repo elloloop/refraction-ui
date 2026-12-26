@@ -330,6 +330,15 @@ describe('IconButton — shortcutHint', () => {
     expect(tooltip()!.textContent).toBe('SearchCtrl+K')
   })
 
+  it('means the main key of the reader\'s keyboard by Mod', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    render(<IconButton icon={<Glyph />} label="Search" shortcutHint="Mod+K" />)
+    expect(button().getAttribute('aria-keyshortcuts')).toBe('Meta+K')
+    mouseEnter(button())
+    waitForTooltipDelay()
+    expect(tooltip()!.querySelector('kbd')!.textContent).toBe('⌘K')
+  })
+
   it('does not press the button itself', () => {
     const onClick = vi.fn()
     render(<IconButton icon={<Glyph />} label="Search" shortcutHint="K" onClick={onClick} />)

@@ -123,7 +123,7 @@ describe('snackbar classes', () => {
 
   it('stands above a navigation docked at the bottom of a phone', () => {
     const classes = snackbarVariants().split(' ')
-    expect(classes).toContain('bottom-[calc(1rem+var(--snackbar-dock-height,0px))]')
+    expect(classes).toContain('bottom-[calc(var(--rfr-snackbar-margin,1rem)+var(--snackbar-dock-height,0px))]')
     for (const bar of ['[data-slot=bottom-nav][data-position=fixed]', '[data-slot=adaptive-tab-nav]'])
       expect(classes.filter((name) => name.startsWith(`[@media(max-width:767px)]:[:root:has(${bar})_&]:[--snackbar-dock-height:calc(`))).toHaveLength(1)
   })

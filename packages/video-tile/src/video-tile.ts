@@ -1,3 +1,5 @@
+export { getInitials } from '@refraction-ui/shared'
+
 /** Microphone state for a video participant. */
 export type VideoTileMicState = 'on' | 'muted'
 
@@ -119,22 +121,4 @@ export function createVideoTile(props: VideoTileHeadlessProps = {}): VideoTileAP
     },
     emphasis: getVideoTileEmphasis({ speaking, pinned }),
   }
-}
-
-/**
- * Derive up to two uppercase initials from a display name.
- *
- * Splits on whitespace and takes the first character of the first two words.
- * Single-word names produce a single initial.
- *
- * @example
- * getInitials('Maya Goldberg') // 'MG'
- * getInitials('Alice')         // 'A'
- */
-export function getInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  return words
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join('')
 }

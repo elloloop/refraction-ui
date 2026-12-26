@@ -10,7 +10,13 @@ const stepCardProps = [
   {
     name: 'title',
     type: 'string',
-    description: 'Name of the step. It is the heading of the card (an `h3`), names the card and starts each announcement. Required.',
+    description: 'Name of the step. It is the heading of the card, names the card and starts each announcement. Required.',
+  },
+  {
+    name: 'headingLevel',
+    type: 'number',
+    default: '3',
+    description: 'Level of the title as a heading, 1 to 6, to fit the headings around the card.',
   },
   {
     name: 'icon',
@@ -43,7 +49,7 @@ const stepCardProps = [
   {
     name: 'onAction',
     type: '() => void',
-    description: 'Called when the action button is pressed.',
+    description: 'Called when the action button is pressed. Without it the button is disabled.',
   },
   {
     name: 'instructions',
@@ -248,7 +254,8 @@ export default function StepCardPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
           <li>
-            The card is a {code('role="group"')} named by its title, which is an {code('<h3>')}.
+            The card is a {code('role="group"')} named by its title, which is a heading of
+            level 3; {code('headingLevel')} sets another.
           </li>
           <li>
             The status is a visible text label with an icon; colour only reinforces it.

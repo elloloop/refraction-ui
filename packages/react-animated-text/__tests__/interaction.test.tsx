@@ -60,6 +60,46 @@ describe('AnimatedText over time', () => {
   })
 })
 
+describe('AnimatedText with a text', () => {
+  const text = () => container.querySelector<HTMLElement>('span')!
+
+  it('comes in once, in the time it is given, and tells when it is there', () => {
+    const onFinished = vi.fn()
+    render(<AnimatedText text="All done" type="slide-up" duration={300} onFinished={onFinished} />)
+    expect(text().textContent).toBe('All done')
+    expect(text().className).toContain('[animation-name:rfr-animated-text-slide-up]')
+    expect(text().style.animationDuration).toBe('300ms')
+    expect(text().hasAttribute('aria-live')).toBe(false)
+    pass(299)
+    expect(onFinished).not.toHaveBeenCalled()
+    pass(1)
+    expect(onFinished).toHaveBeenCalledTimes(1)
+  })
+
+  it('fades in by default, and another text starts over', () => {
+    const onFinished = vi.fn()
+    render(<AnimatedText text="One" onFinished={onFinished} />)
+    const first = text()
+    expect(first.className).toContain('[animation-name:rfr-animated-text-fade]')
+    // Another function is no other text.
+    render(<AnimatedText text="One" onFinished={() => onFinished()} />)
+    expect(text()).toBe(first)
+    pass(500)
+    render(<AnimatedText text="Two" onFinished={onFinished} />)
+    expect(text()).not.toBe(first)
+    pass(500)
+    expect(onFinished).toHaveBeenCalledTimes(2)
+  })
+
+  it('is there at once for someone who asked for less motion', () => {
+    lessMotion()
+    const onFinished = vi.fn()
+    render(<AnimatedText text="One" onFinished={onFinished} />)
+    pass(0)
+    expect(onFinished).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('TypewriterText over time', () => {
   const typed = () => container.querySelector('span > span')!
   const rest = () => container.querySelector('.invisible')
@@ -102,10 +142,25 @@ describe('TypewriterText over time', () => {
     expect(typed().textContent).toBe('👋')
   })
 
+  it('tells when the last letter is there', () => {
+    const onFinished = vi.fn()
+    render(<TypewriterText text="Hi" speed={10} onFinished={onFinished} />)
+    pass(0)
+    expect(onFinished).not.toHaveBeenCalled()
+    pass(10)
+    expect(typed().textContent).toBe('Hi')
+    expect(onFinished).toHaveBeenCalledTimes(1)
+    pass(100)
+    expect(onFinished).toHaveBeenCalledTimes(1)
+  })
+
   it('shows all of it at once for someone who asked for less motion', () => {
     lessMotion()
-    render(<TypewriterText text="Hello" />)
+    const onFinished = vi.fn()
+    render(<TypewriterText text="Hello" onFinished={onFinished} />)
     expect(typed().textContent).toBe('Hello')
     expect(rest()).toBeNull()
+    pass(0)
+    expect(onFinished).toHaveBeenCalledTimes(1)
   })
 })

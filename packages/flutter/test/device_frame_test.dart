@@ -315,11 +315,12 @@ void main() {
         ),
       );
 
-      // Look for the specific notch container (width = 375 * 0.4 = 150)
+      // Look for the specific notch container (width = 363 * 0.4 = 145.2)
       final notchFinder = find.byWidgetPredicate((widget) {
         if (widget is Container) {
           final box = widget.constraints;
-          return box?.maxWidth == 150 && box?.maxHeight == 30;
+          return (box?.maxWidth ?? 0).roundToDouble() == 145 &&
+              box?.maxHeight == 30;
         }
         return false;
       });
@@ -337,11 +338,12 @@ void main() {
           ),
         ),
       );
-      // It is on the side, at the head of the phone: 375 * 0.4 = 150 long.
+      // It is on the side, at the head of the phone: 363 * 0.4 = 145.2 long.
       final notchFinder = find.byWidgetPredicate((widget) {
         if (widget is Container) {
           final box = widget.constraints;
-          return box?.maxWidth == 30 && box?.maxHeight == 150;
+          return box?.maxWidth == 30 &&
+              (box?.maxHeight ?? 0).roundToDouble() == 145;
         }
         return false;
       });
@@ -403,12 +405,12 @@ void main() {
           const RefractionDeviceFrame(device: RefractionDeviceType.iphone),
         ),
       );
-      // width = 375 * 0.35 = 131.25
+      // width = 363 * 0.35 = 127.05: of the screen
       final homeIndFinder = find.byWidgetPredicate(
         (widget) =>
             widget is Container &&
             widget.constraints?.maxHeight == 5 &&
-            widget.constraints?.maxWidth == 131.25,
+            (widget.constraints!.maxWidth - 127.05).abs() < 0.01,
       );
       expect(homeIndFinder, findsOneWidget);
     });
@@ -424,12 +426,12 @@ void main() {
           ),
         ),
       );
-      // width = 812 * 0.35 = 284.2
+      // width = 800 * 0.35 = 280: of the screen
       final homeIndFinder = find.byWidgetPredicate(
         (widget) =>
             widget is Container &&
             widget.constraints?.maxHeight == 5 &&
-            widget.constraints?.maxWidth == 284.2,
+            (widget.constraints!.maxWidth - 280).abs() < 0.01,
       );
       expect(homeIndFinder, findsOneWidget);
     });
@@ -442,12 +444,12 @@ void main() {
           const RefractionDeviceFrame(device: RefractionDeviceType.ipad),
         ),
       );
-      // width = 810 * 0.35 = 283.5
+      // width = 798 * 0.35 = 279.3: of the screen
       final homeIndFinder = find.byWidgetPredicate(
         (widget) =>
             widget is Container &&
             widget.constraints?.maxHeight == 5 &&
-            widget.constraints?.maxWidth == 283.5,
+            (widget.constraints!.maxWidth - 279.3).abs() < 0.01,
       );
       expect(homeIndFinder, findsOneWidget);
     });
@@ -463,12 +465,12 @@ void main() {
           ),
         ),
       );
-      // width = 1080 * 0.35 = 378
+      // width = 1068 * 0.35 = 373.8: of the screen
       final homeIndFinder = find.byWidgetPredicate(
         (widget) =>
             widget is Container &&
             widget.constraints?.maxHeight == 5 &&
-            widget.constraints?.maxWidth == 378.0,
+            (widget.constraints!.maxWidth - 373.8).abs() < 0.01,
       );
       expect(homeIndFinder, findsOneWidget);
     });
@@ -745,7 +747,7 @@ void main() {
               componentStyles: withStyle
                   ? const [
                       RefractionDeviceFrameStyle(
-                        bodyColor: Color(0xFF123456),
+                        borderColor: Color(0xFF123456),
                         radius: 30,
                       ),
                     ]
@@ -781,7 +783,7 @@ void main() {
 
     testWidgets('the body and the notch are one colour', (tester) async {
       await tester.pumpWidget(
-        themed(own: const RefractionDeviceFrameStyle(bodyColor: Colors.teal)),
+        themed(own: const RefractionDeviceFrameStyle(borderColor: Colors.teal)),
       );
       final notch = tester.widget<Container>(
         find.byWidgetPredicate(
@@ -791,6 +793,104 @@ void main() {
       expect((notch.decoration! as BoxDecoration).color, Colors.teal);
       expect((frameOf(tester).border! as Border).top.color, Colors.teal);
     });
+  });
+
+  testWidgets('one device can look different', (tester) async {
+    BoxDecoration of(int index) =>
+        tester
+                .widgetList<Container>(getFrameContainer())
+                .toList()[index]
+                .decoration!
+            as BoxDecoration;
+    const look = RefractionDeviceFrameStyle(
+      radius: 30,
+      devices: {
+        RefractionDeviceType.ipad: RefractionDeviceFrameStyle(
+          radius: 10,
+          borderWidth: 20,
+        ),
+      },
+    );
+    await tester.pumpWidget(
+      buildTestApp(
+        const Column(
+          children: [
+            RefractionDeviceFrame(style: look),
+            RefractionDeviceFrame(
+              device: RefractionDeviceType.ipad,
+              style: look,
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(of(0).borderRadius, BorderRadius.circular(30));
+    expect(of(0).border!.top.width, 6);
+    expect(of(1).borderRadius, BorderRadius.circular(10));
+    expect(of(1).border!.top.width, 20);
+  });
+
+  testWidgets('a scale draws all of it smaller, but for the line around it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionDeviceFrame(
+          style: RefractionDeviceFrameStyle(scale: 0.5),
+          child: SizedBox.expand(key: ValueKey('screen')),
+        ),
+      ),
+    );
+    expect(
+      tester.getSize(find.byType(RefractionDeviceFrame)),
+      const Size(187.5, 406),
+    );
+    final screen = find.byKey(const ValueKey('screen'));
+    expect(tester.getSize(screen), const Size(363, 800));
+    expect(tester.getRect(screen).width, closeTo(181.5, 0.01));
+    final edge =
+        tester
+                .widget<Container>(getFrameContainer().first)
+                .foregroundDecoration!
+            as BoxDecoration;
+    expect(edge.border!.top.width, 2);
+  });
+
+  testWidgets('is one picture to a screen reader, with a label of its own', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionDeviceFrame(
+          semanticLabel: 'The list of today',
+          child: Text('Swimming at ten'),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.byType(RefractionDeviceFrame)),
+      matchesSemantics(label: 'The list of today', isImage: true),
+    );
+  });
+
+  testWidgets('text and icons on the screen have the colour of the screen', (
+    tester,
+  ) async {
+    Color of(String text) =>
+        DefaultTextStyle.of(tester.element(find.text(text))).style.color!;
+    await tester.pumpWidget(
+      buildTestApp(const RefractionDeviceFrame(child: Text('Today'))),
+    );
+    expect(of('Today'), RefractionThemeData.light().colors.foreground);
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionDeviceFrame(
+          style: RefractionDeviceFrameStyle(foreground: Color(0xFF123456)),
+          child: Text('Today'),
+        ),
+      ),
+    );
+    expect(of('Today'), const Color(0xFF123456));
   });
 
   expectReadableInEveryTheme(

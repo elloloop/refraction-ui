@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/button_colors.dart';
 import '../internal/button_look.dart';
+import '../internal/button_parts.dart';
 import '../internal/press_actions.dart';
+import '../internal/theme_measures.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'shortcut_listener.dart';
 
 /// Visual style of a [RefractionButton].
 ///
@@ -26,7 +31,7 @@ enum RefractionButtonVariant {
   /// dialog when the action cannot be undone.
   destructive,
 
-  /// Medium emphasis: transparent fill with a visible border.
+  /// Medium emphasis: a visible border around the fill of the page.
   ///
   /// Use for secondary actions sitting next to a [primary] button, such
   /// as `Cancel` next to `Save`.
@@ -60,7 +65,7 @@ enum RefractionButtonVariant {
 
 /// Sizing presets for [RefractionButton].
 enum RefractionButtonSize {
-  /// Standard 36 logical pixel tall button suitable for most forms.
+  /// Standard 40 logical pixel tall button suitable for most forms.
   defaultSize,
 
   /// Compact 32 logical pixel tall button for dense UI such as toolbars.
@@ -69,8 +74,17 @@ enum RefractionButtonSize {
   /// Large 44 logical pixel tall button for hero call-to-actions.
   lg,
 
-  /// Square button (36×36) sized for a single icon child.
+  /// Square button (40×40) sized for a single icon child.
   icon,
+
+  /// A 28 logical pixel tall button for a list or a card that is full of them.
+  xs,
+
+  /// Square button (32×32) sized for a single icon child.
+  iconSm,
+
+  /// Square button (28×28) sized for a single icon child.
+  iconXs,
 }
 
 /// The look of a [RefractionButton], down to the pixel.
@@ -113,11 +127,17 @@ class RefractionButtonStyle
   /// The text, on top of the theme's. Its color is [foreground].
   final TextStyle? textStyle;
 
-  /// The size of an icon that has none of its own.
+  /// The size of an icon that has none of its own, and of the spinner.
   final double? iconSize;
+
+  /// The room between the spinner and the words beside it.
+  final double? gap;
 
   /// The shadows around the button.
   final List<BoxShadow>? shadow;
+
+  /// The opacity while the button is disabled or loading.
+  final double? disabledOpacity;
 
   /// Corrections for single variants.
   final Map<RefractionButtonVariant, RefractionButtonStyle> variants;
@@ -139,7 +159,9 @@ class RefractionButtonStyle
     this.padding,
     this.textStyle,
     this.iconSize,
+    this.gap,
     this.shadow,
+    this.disabledOpacity,
     this.variants = const {},
     this.sizes = const {},
   });
@@ -160,7 +182,9 @@ class RefractionButtonStyle
       padding: padding ?? other.padding,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       iconSize: iconSize ?? other.iconSize,
+      gap: gap ?? other.gap,
       shadow: shadow ?? other.shadow,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
       variants: variants.isEmpty ? other.variants : variants,
       sizes: sizes.isEmpty ? other.sizes : sizes,
     );
@@ -183,9 +207,9 @@ class RefractionButtonStyle
     RefractionButtonVariant variant,
     RefractionButtonSize size,
   ) {
-    final themed = RefractionTheme.of(
-      context,
-    ).data.componentStyle<RefractionButtonStyle>()?.of(variant, size);
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionButtonStyle>()
+        ?.of(variant, size);
     return own?.of(variant, size).merge(themed) ?? themed;
   }
 }
@@ -194,18 +218,24 @@ class RefractionButtonStyle
 ///
 /// Use [variant] to pick the emphasis level (see [RefractionButtonVariant]
 /// for guidance) and [size] to pick the height. Set [isLoading] to show a
-/// spinner in place of the child: the button keeps its width, its name and the
-/// keyboard's focus, and ignores every press. Passing `null` for [onPressed]
-/// disables the button: the surface dims and the cursor turns into
+/// spinner in place of the child: the button dims, keeps its width, its name
+/// and the keyboard's focus, and ignores every press. Passing `null` for
+/// [onPressed] disables the button: the surface dims and the cursor turns into
 /// [SystemMouseCursors.forbidden].
+///
+/// Give [shortcut] or [action] for keys that press the button from anywhere on
+/// the page. Inside a [RefractionShortcutProvider] they show on it while Alt is
+/// held down.
 ///
 /// Mirrors the shadcn-ui `Button` primitive shipped in the React
 /// and Astro Refraction UI packages.
 ///
 /// ```dart
 /// RefractionButton(
-///   variant: RefractionButtonVariant.primary,
 ///   onPressed: _save,
+///   isLoading: _saving,
+///   loadingLabel: 'Saving…',
+///   action: RefractionShortcutAction.save,
 ///   child: const Text('Save'),
 /// )
 ///
@@ -219,7 +249,8 @@ class RefractionButtonStyle
 ///   variant: RefractionButtonVariant.ghost,
 ///   size: RefractionButtonSize.icon,
 ///   onPressed: _close,
-///   child: const Icon(Icons.close, size: 16),
+///   semanticLabel: 'Close',
+///   child: const Icon(Icons.close),
 /// )
 /// ```
 class RefractionButton extends StatefulWidget {
@@ -249,6 +280,21 @@ class RefractionButton extends StatefulWidget {
   /// Accessible name for an icon-only action. Visible child text remains intact.
   final String? semanticLabel;
 
+  /// Takes the press of a finger within at least 44×44 logical pixels, without
+  /// a change to how the button looks or the room it takes. A press nearer to a
+  /// sibling is the sibling's, and one outside of the parent reaches nobody. For
+  /// phones and tablets; a mouse needs none of it.
+  final bool touchTarget;
+
+  /// The keys that press the button, as in `Alt+N`: any of `Mod`, `Ctrl`, `Alt`,
+  /// `Shift` and `Meta`, and one key. `Mod` is Command on an Apple keyboard and
+  /// Ctrl on any other. They do nothing while the button is disabled or loading.
+  final String? shortcut;
+
+  /// In place of [shortcut]: a common action with its usual keys. A
+  /// `RefractionShortcutsDialog` can list it with its words.
+  final RefractionShortcutAction? action;
+
   /// The look of this one button, before the theme's own button style.
   final RefractionButtonStyle? style;
 
@@ -262,6 +308,9 @@ class RefractionButton extends StatefulWidget {
     this.isLoading = false,
     this.loadingLabel,
     this.semanticLabel,
+    this.touchTarget = false,
+    this.shortcut,
+    this.action,
     this.style,
   });
 
@@ -273,35 +322,6 @@ class _RefractionButtonState extends State<RefractionButton> {
   bool _isHovered = false;
   bool _showFocusHighlight = false;
 
-  /// The spinner in the room of the child, which is still there: it holds the
-  /// width, and without a loading label it is what a screen reader says.
-  Widget _whileLoading(Widget spinner, double gap) {
-    final label = widget.loadingLabel;
-    final words = widget.size == RefractionButtonSize.icon ? null : label;
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Opacity(
-          opacity: 0,
-          alwaysIncludeSemantics: label == null,
-          child: widget.child,
-        ),
-        ExcludeSemantics(
-          child: words == null
-              ? spinner
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: gap,
-                  children: [
-                    spinner,
-                    Flexible(child: Text(words)),
-                  ],
-                ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
@@ -311,85 +331,50 @@ class _RefractionButtonState extends State<RefractionButton> {
       widget.variant,
       widget.size,
     );
+    final enabled = widget.onPressed != null && !widget.isLoading;
     final colors = buttonColors(
       widget.variant,
       data,
-      hovered: _isHovered,
-      enabled: widget.onPressed != null,
+      hovered: _isHovered && enabled,
+      enabled: enabled,
       style: style,
     );
-    final type = data.resolvedTypography;
-    final iconOnly = widget.size == RefractionButtonSize.icon;
-    final height =
-        style?.height ??
-        switch (widget.size) {
-          RefractionButtonSize.sm => data.controlHeightSm,
-          RefractionButtonSize.lg => data.controlHeightLg,
-          _ => data.controlHeightMd,
-        };
-    final padding =
-        style?.padding ??
-        switch (widget.size) {
-          RefractionButtonSize.sm => EdgeInsets.symmetric(
-            horizontal: data.spacingMd,
-            vertical: data.spacingXs,
-          ),
-          RefractionButtonSize.lg => EdgeInsets.symmetric(
-            horizontal: data.spacingLg * 2,
-            vertical: data.spacingSm,
-          ),
-          RefractionButtonSize.icon => EdgeInsets.zero,
-          RefractionButtonSize.defaultSize => EdgeInsets.symmetric(
-            horizontal: data.spacingLg,
-            vertical: data.spacingXs,
-          ),
-        };
-    final textStyle =
-        switch (widget.size) {
-              RefractionButtonSize.sm => type.caption,
-              RefractionButtonSize.lg => type.body.apply(fontSizeFactor: 8 / 7),
-              _ => type.body,
-            }
-            .copyWith(
-              fontWeight: type.label.fontWeight,
-              decoration:
-                  widget.variant == RefractionButtonVariant.link && _isHovered
-                  ? TextDecoration.underline
-                  : TextDecoration.none,
-            )
-            .merge(style?.textStyle)
-            .copyWith(color: colors.foreground);
-    final spinner = textStyle.fontSize ?? type.body.fontSize!;
+    final iconOnly = widget.size.isSquare;
+    final height = style?.height ?? widget.size.heightIn(data);
+    final textStyle = widget.size
+        .textIn(data)
+        .copyWith(
+          decoration:
+              widget.variant == RefractionButtonVariant.link &&
+                  _isHovered &&
+                  enabled
+              ? TextDecoration.underline
+              : null,
+        )
+        .merge(style?.textStyle)
+        .copyWith(color: colors.foreground);
+    final iconSize = style?.iconSize ?? 16;
 
     final content = DefaultTextStyle.merge(
       style: textStyle,
       child: IconTheme.merge(
-        data: IconThemeData(
-          size: style?.iconSize ?? 16,
+        data: IconThemeData(size: iconSize, color: colors.foreground),
+        child: ButtonContent(
+          isLoading: widget.isLoading,
+          loadingLabel: widget.loadingLabel,
+          square: iconOnly,
+          iconSize: iconSize,
+          gap: style?.gap,
           color: colors.foreground,
+          child: widget.child,
         ),
-        child: widget.isLoading
-            ? _whileLoading(
-                SizedBox.square(
-                  dimension: spinner,
-                  child: CircularProgressIndicator(
-                    strokeWidth: data.focusRingWidth,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      colors.foreground,
-                    ),
-                  ),
-                ),
-                data.spacingSm,
-              )
-            : widget.child,
       ),
     );
 
-    final enabled = widget.onPressed != null && !widget.isLoading;
     // A person who pressed it with the keyboard is still there afterwards, also
     // where the app takes onPressed away for as long as it is busy.
     final focusable = widget.onPressed != null || widget.isLoading;
-    return Semantics(
+    Widget button = Semantics(
       // Or a screen reader takes the text beside the button for its name. It is
       // around the focus, so that name and focus are said of one thing.
       container: true,
@@ -407,6 +392,9 @@ class _RefractionButtonState extends State<RefractionButton> {
           label: widget.isLoading
               ? widget.loadingLabel ?? widget.semanticLabel
               : widget.semanticLabel,
+          hint: enabled
+              ? ButtonShortcut.hintOf(widget.shortcut, widget.action)
+              : null,
           button: true,
           enabled: enabled,
           child: MouseRegion(
@@ -426,18 +414,20 @@ class _RefractionButtonState extends State<RefractionButton> {
                   maxWidth: iconOnly ? height : double.infinity,
                   minHeight: height,
                 ),
-                padding: padding,
+                padding: style?.padding ?? widget.size.paddingIn(data),
                 decoration: BoxDecoration(
                   color: colors.background,
                   borderRadius:
                       style?.borderRadius ??
-                      BorderRadius.circular(data.radiusMd),
-                  boxShadow: style?.shadow,
+                      BorderRadius.circular(data.buttonRadius),
+                  boxShadow:
+                      style?.shadow ??
+                      widget.variant.shadowIn(data, enabled: enabled),
                   border: colors.border == null
                       ? null
                       : Border.all(
                           color: colors.border!,
-                          width: style?.borderWidth ?? data.borderWidth,
+                          width: style?.borderWidth ?? data.lineWidth,
                         ),
                 ),
                 focusRing: _showFocusHighlight && focusable
@@ -451,5 +441,14 @@ class _RefractionButtonState extends State<RefractionButton> {
         ),
       ),
     );
+
+    button = ButtonShortcut(
+      shortcut: widget.shortcut,
+      action: widget.action,
+      onPressed: enabled ? widget.onPressed : null,
+      inset: iconOnly ? data.spacingSm : data.spacingLg,
+      child: button,
+    );
+    return widget.touchTarget ? TouchArea(child: button) : button;
   }
 }

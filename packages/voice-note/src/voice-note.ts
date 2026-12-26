@@ -72,6 +72,11 @@ export interface VoiceNoteLabels {
   loading: string
   /** Shown and announced when the audio cannot be loaded or played. */
   error: string
+  /**
+   * What screen readers say for the place in the note, from its two times as
+   * the clock shows them, e.g. "0:12 of 0:45".
+   */
+  position?: (elapsed: string, total: string) => string
 }
 
 export const DEFAULT_VOICE_NOTE_LABELS: VoiceNoteLabels = {
@@ -82,6 +87,7 @@ export const DEFAULT_VOICE_NOTE_LABELS: VoiceNoteLabels = {
   playbackRate: 'Playback speed',
   loading: 'Loading…',
   error: 'This voice note could not be played',
+  position: (elapsed, total) => `${elapsed} of ${total}`,
 }
 
 /** Merge caller overrides onto the defaults. */
@@ -207,9 +213,15 @@ export function formatVoiceNoteTime(seconds: number): string {
   return `${minutes}:${pad(secs)}`
 }
 
-/** Default `aria-valuetext`: "0:12 of 0:45". */
-export function getVoiceNoteValueText(currentTime: number, duration: number): string {
-  return `${formatVoiceNoteTime(currentTime)} of ${formatVoiceNoteTime(duration)}`
+/** Default `aria-valuetext`: "0:12 of 0:45", or in the words of `position`. */
+export function getVoiceNoteValueText(
+  currentTime: number,
+  duration: number,
+  position: VoiceNoteLabels['position'] = DEFAULT_VOICE_NOTE_LABELS.position,
+): string {
+  const elapsed = formatVoiceNoteTime(currentTime)
+  const total = formatVoiceNoteTime(duration)
+  return position ? position(elapsed, total) : `${elapsed} of ${total}`
 }
 
 /**
@@ -228,18 +240,24 @@ export function getVoiceNoteClockText(currentTime: number, duration: number): st
  * - ArrowRight / ArrowUp   → +step (clamped to the end)
  * - ArrowLeft  / ArrowDown → −step (clamped to 0)
  * - Home → 0, End → duration
+ *
+ * With `rtl` the note runs from right to left, so left and right change places.
  */
 export function getVoiceNoteSeekTarget(
   currentTime: number,
   key: string,
   duration: number,
   step = VOICE_NOTE_SEEK_STEP_SECONDS,
+  rtl = false,
 ): number | null {
   switch (key) {
     case 'ArrowRight':
+    case 'ArrowLeft': {
+      const forward = (key === 'ArrowRight') !== rtl
+      return clampVoiceNoteTime(currentTime + (forward ? step : -step), duration)
+    }
     case 'ArrowUp':
       return clampVoiceNoteTime(currentTime + step, duration)
-    case 'ArrowLeft':
     case 'ArrowDown':
       return clampVoiceNoteTime(currentTime - step, duration)
     case 'Home':
@@ -257,24 +275,28 @@ export interface VoiceNoteTrackRect {
   width: number
 }
 
-/** Map a pointer's `clientX` on the scrubber to a time, clamped to the track. */
+/**
+ * Map a pointer's `clientX` on the scrubber to a time, clamped to the track.
+ * With `rtl` the note starts at the right end of the track.
+ */
 export function getVoiceNoteTimeFromPointer(
   clientX: number,
   rect: VoiceNoteTrackRect,
   duration: number,
+  rtl = false,
 ): number {
   if (!(rect.width > 0)) return 0
   const fraction = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
-  return clampVoiceNoteTime(fraction * duration, duration)
+  return clampVoiceNoteTime((rtl ? 1 - fraction : fraction) * duration, duration)
 }
 
 /**
- * The peaks as a voice note draws them. A pause in the recording keeps its bars
+ * The samples as a voice note draws them. A pause in the recording keeps its bars
  * as dots, so the track reads as one line to seek along, without holes.
  */
-export function getVoiceNoteBars(peaks: ArrayLike<number>): number[] {
-  if (peaks.length === 0) return [SILENT_BAR_SHARE]
-  const bars = Array.from(peaks, (peak) => (Number.isFinite(peak) ? Math.abs(peak) : 0))
+export function getVoiceNoteBars(samples: ArrayLike<number>): number[] {
+  if (samples.length === 0) return [SILENT_BAR_SHARE]
+  const bars = Array.from(samples, (sample) => (Number.isFinite(sample) ? Math.abs(sample) : 0))
   const loudest = bars.reduce((max, bar) => Math.max(max, bar), 1)
   return bars.map((bar) => Math.max(bar, loudest * SILENT_BAR_SHARE))
 }

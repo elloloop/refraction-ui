@@ -5,16 +5,15 @@ import {
   createSplitButtonTrigger,
   getSplitButtonTriggerKeyIntent,
   isSplitButtonPartDisabled,
-  resolveSplitButtonDirection,
-  resolveSplitButtonMenuAlign,
   splitButtonActionClass,
   splitButtonCaretClass,
   splitButtonGroupClass,
   splitButtonHitAreaVariants,
+  splitButtonTooltipClass,
+  splitButtonTooltipTriggerClass,
   splitButtonTriggerVariants,
   SPLIT_BUTTON_DEFAULT_MENU_ALIGN,
   type SplitButtonAPI,
-  type SplitButtonDirection,
   type SplitButtonMenuAlign,
 } from '@refraction-ui/split-button'
 import { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from '@refraction-ui/react-button'
@@ -24,6 +23,7 @@ import {
   DropdownMenuTrigger,
   type DropdownMenuContentProps,
 } from '@refraction-ui/react-dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@refraction-ui/react-tooltip'
 import { cn, devWarn } from '@refraction-ui/shared'
 
 export type { ButtonSize as SplitButtonSize, ButtonVariant as SplitButtonVariant, SplitButtonMenuAlign }
@@ -200,7 +200,7 @@ export interface SplitButtonTriggerProps
     // `label` owns the accessible name, and the caret must never submit a form.
     'aria-label' | 'type'
   > {
-  /** Accessible name of the caret. Defaults to "More options". */
+  /** Accessible name of the caret, and its tooltip. Defaults to "More options". */
   label?: string
 }
 
@@ -222,8 +222,9 @@ function CaretGlyph() {
 }
 
 /**
- * The caret: DropdownMenu's trigger, styled as the group's Button. Children
- * replace the default chevron glyph.
+ * The caret: DropdownMenu's trigger, styled as the group's Button, with its
+ * name in a tooltip while the menu is closed. Children replace the default
+ * chevron glyph.
  */
 export const SplitButtonTrigger = React.forwardRef<HTMLButtonElement, SplitButtonTriggerProps>(
   function SplitButtonTrigger({ label, disabled, id, className, onKeyDown, children, ...props }, forwardedRef) {
@@ -231,6 +232,12 @@ export const SplitButtonTrigger = React.forwardRef<HTMLButtonElement, SplitButto
     const { open, setOpen, defaultTriggerId, registerTriggerId, triggerRef } = ctx
     const isDisabled = isSplitButtonPartDisabled(ctx.disabled, disabled)
     const trigger = createSplitButtonTrigger({ label, open, disabled: isDisabled })
+
+    const [tooltipOpen, setTooltipOpen] = React.useState(false)
+    // The menu takes its place, and a caret disabled under the pointer does not
+    // say when the pointer leaves.
+    const tooltipEnabled = !open && !isDisabled
+    if (tooltipOpen && !tooltipEnabled) setTooltipOpen(false)
 
     // Report the id the caret element actually carries, so the menu is named
     // by it. It differs from the default when the caller supplies one, and
@@ -268,31 +275,39 @@ export const SplitButtonTrigger = React.forwardRef<HTMLButtonElement, SplitButto
     }
 
     return (
-      <DropdownMenuTrigger
-        ref={setRefs}
-        id={id ?? defaultTriggerId}
-        disabled={isDisabled}
-        className={cn(
-          buttonVariants({ variant: ctx.api.variant, size: ctx.api.size }),
-          splitButtonTriggerVariants({
-            divider: ctx.api.divider,
-            filled: ctx.api.filled ? 'true' : 'false',
-          }),
-          className,
-        )}
-        {...trigger.ariaProps}
-        {...trigger.dataAttributes}
-        {...props}
-        onKeyDown={handleKeyDown}
-      >
-        <span
-          aria-hidden="true"
-          data-split-button-hit-area=""
-          className={splitButtonHitAreaVariants({ part: 'trigger' })}
-          style={ctx.api.hitAreaStyle}
-        />
-        {children ?? <CaretGlyph />}
-      </DropdownMenuTrigger>
+      <Tooltip open={tooltipOpen && tooltipEnabled} onOpenChange={setTooltipOpen}>
+        <TooltipTrigger aria-describedby={undefined} className={splitButtonTooltipTriggerClass}>
+          <DropdownMenuTrigger
+            ref={setRefs}
+            id={id ?? defaultTriggerId}
+            disabled={isDisabled}
+            className={cn(
+              buttonVariants({ variant: ctx.api.variant, size: ctx.api.size }),
+              splitButtonTriggerVariants({
+                divider: ctx.api.divider,
+                filled: ctx.api.filled ? 'true' : 'false',
+              }),
+              className,
+            )}
+            {...trigger.ariaProps}
+            {...trigger.dataAttributes}
+            {...props}
+            onKeyDown={handleKeyDown}
+          >
+            <span
+              aria-hidden="true"
+              data-split-button-hit-area=""
+              className={splitButtonHitAreaVariants({ part: 'trigger' })}
+              style={ctx.api.hitAreaStyle}
+            />
+            {children ?? <CaretGlyph />}
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        {/* The caret already has this name; a screen reader would say it twice. */}
+        <TooltipContent aria-hidden="true" className={splitButtonTooltipClass}>
+          {trigger.ariaProps['aria-label']}
+        </TooltipContent>
+      </Tooltip>
     )
   },
 )
@@ -317,21 +332,12 @@ export interface SplitButtonMenuProps extends Omit<DropdownMenuContentProps, 'al
  */
 export const SplitButtonMenu = React.forwardRef<HTMLDivElement, SplitButtonMenuProps>(
   function SplitButtonMenu({ align = SPLIT_BUTTON_DEFAULT_MENU_ALIGN, ...props }, ref) {
-    const { open, triggerId, triggerRef } = useSplitButtonContext('SplitButtonMenu')
-    const [direction, setDirection] = React.useState<SplitButtonDirection>('ltr')
-
-    // DropdownMenu aligns by physical edge; read the caret's direction when
-    // the menu opens so `align` stays logical. Runs before paint, so an RTL
-    // menu never flashes at its LTR position.
-    useIsomorphicLayoutEffect(() => {
-      if (!open || !triggerRef.current) return
-      setDirection(resolveSplitButtonDirection(getComputedStyle(triggerRef.current).direction))
-    }, [open, triggerRef])
+    const { triggerId } = useSplitButtonContext('SplitButtonMenu')
 
     return (
       <DropdownMenuContent
         ref={ref}
-        align={resolveSplitButtonMenuAlign(align, direction)}
+        align={align}
         aria-labelledby={triggerId}
         {...props}
       />

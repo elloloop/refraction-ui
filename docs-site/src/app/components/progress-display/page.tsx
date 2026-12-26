@@ -4,20 +4,25 @@ import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
 const statsGridProps = [
-  { name: 'stats', type: 'StatCardData[]', description: 'The figures, each `{ label, value, color, icon }`. `value` is a number or the words it is written in, and `color` is `default`, `primary`, `success`, `warning` or `destructive`.' },
+  { name: 'stats', type: 'StatsGridItem[]', description: 'The figures, each `{ label, value, color, icon }`. `value` is a number or the words it is written in, `color` is `default`, `primary`, `success`, `warning` or `destructive`, and `icon` is text or an element.' },
+  { name: 'columns', type: '2 | 3 | 4', default: '3', description: 'The most that stand in a row. Fewer do where a card would get too narrow.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },
 ]
 
 const progressBarProps = [
   { name: 'value', type: 'number', description: 'How far it has got.' },
   { name: 'max', type: 'number', default: '100', description: 'Where it ends.' },
-  { name: 'size', type: "'sm' | 'md' | 'lg'", default: "'md'", description: 'Height of the bar.' },
-  { name: 'aria-label', type: 'string', description: 'What it is the progress of, for a screen reader.' },
+  { name: 'label', type: 'ReactNode', description: 'What it is the progress of. It stands above a bar and below a circle, and a screen reader says it.' },
+  { name: 'type', type: "'linear' | 'circular'", default: "'linear'", description: 'A bar or a circle.' },
+  { name: 'size', type: "'sm' | 'md' | 'lg'", default: "'md'", description: 'Height of the bar, or width of the circle.' },
+  { name: 'aria-label', type: 'string', description: 'What a screen reader calls it, where there is no `label` or it says too little.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },
 ]
 
 const badgeDisplayProps = [
-  { name: 'badges', type: 'BadgeData[]', description: 'The badges, each `{ name, icon, isUnlocked, description }`. A screen reader says the description after the name.' },
+  { name: 'badges', type: 'BadgeDisplayItem[]', description: 'The badges, each `{ name, icon, isUnlocked, description }`. `icon` is text or an element, and a screen reader says the description after the name.' },
+  { name: 'columns', type: '3 | 4 | 5', default: '4', description: 'The most that stand in a row. Fewer do where a badge would get too narrow.' },
+  { name: 'lockedLabel', type: 'string', default: "'Locked'", description: 'The word under a badge still to be earned.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },
 ]
 
@@ -38,7 +43,7 @@ export function CourseProgress() {
   return (
     <div className="space-y-6">
       <StatsGrid stats={stats} />
-      <ProgressBar value={18} max={25} aria-label="French for travellers" />
+      <ProgressBar value={18} max={25} label="French for travellers" />
       <BadgeDisplay badges={badges} />
     </div>
   )
@@ -61,7 +66,7 @@ const badges = [
 
 <div class="space-y-6">
   <StatsGrid stats={stats} />
-  <ProgressBar value={18} max={25} aria-label="French for travellers" />
+  <ProgressBar value={18} max={25} label="French for travellers" />
   <BadgeDisplay badges={badges} />
 </div>`
 
@@ -119,10 +124,20 @@ export default function ProgressDisplayPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Bars</h2>
         <p className="text-sm text-muted-foreground">
-          Three heights, set with <code className="text-xs bg-muted px-1 rounded">size</code>. The bar draws no text of
-          its own, so its name and figure are yours to place.
+          Three heights, set with <code className="text-xs bg-muted px-1 rounded">size</code>. A{' '}
+          <code className="text-xs bg-muted px-1 rounded">label</code> stands above the bar; where a figure belongs
+          beside it, place both yourself.
         </p>
         <ProgressDisplayExamples section="bars" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Circles</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded">type=&quot;circular&quot;</code> takes less width, with the
+          label below.
+        </p>
+        <ProgressDisplayExamples section="circles" />
       </section>
 
       <section className="space-y-4">

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createRadioGroup } from '../src/radio.js'
-import { radioGroupVariants, radioCircleVariants, radioItemVariants } from '../src/radio.styles.js'
+import { radioAloneClass, radioGroupVariants, radioCircleVariants, radioItemVariants } from '../src/radio.styles.js'
 
 describe('createRadioGroup', () => {
   it('starts with no selection by default', () => {
@@ -94,6 +94,33 @@ describe('an invalid group', () => {
   it.each(['true', 'false'] as const)('outlines a circle with checked %s', (checked) => {
     expect(radioCircleVariants({ checked })).toContain(
       '[[role=radiogroup][aria-invalid=true]_&]:border-[color:var(--rfr-radio-border-invalid,hsl(var(--destructive-text,var(--destructive))))]',
+    )
+  })
+})
+
+describe('under a finger', () => {
+  const touch = (classes: string) =>
+    classes
+      .split(' ')
+      .filter((name) => name.startsWith('[@media(pointer:coarse)]:'))
+      .map((name) => name.slice('[@media(pointer:coarse)]:'.length))
+
+  it('an option reaches halfway to the next, and 44px at the ends', () => {
+    const classes = touch(radioItemVariants())
+    expect(classes).toContain('before:h-[calc(var(--rfr-radio-group-gap,0.75rem)/2)]')
+    expect(classes).toContain('after:h-[calc(var(--rfr-radio-group-gap,0.75rem)/2)]')
+    // A line of text is 20px.
+    expect(classes).toContain('first-of-type:before:h-[0.75rem]')
+    expect(classes).toContain('last-of-type:after:h-[0.75rem]')
+  })
+
+  it('an option leaves its own row to the text, which may hold a link', () => {
+    expect(touch(radioItemVariants())).toEqual(expect.arrayContaining(['before:bottom-full', 'after:top-full']))
+  })
+
+  it('a circle without text is 44px', () => {
+    expect(touch(radioAloneClass)).toEqual(
+      expect.arrayContaining(['after:absolute', 'after:min-h-[max(44px,2.75rem)]', 'after:min-w-[max(44px,2.75rem)]']),
     )
   })
 })

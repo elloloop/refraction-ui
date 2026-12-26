@@ -50,6 +50,9 @@ const revealClass =
  * The row. `active` (hovered or focus inside) gives a quiet background so the
  * reader can see which row the toolbar belongs to. The row is only focusable
  * when it has a tap action, so it carries the shared focus ring.
+ *
+ * `outgoing` is the reader's own message: the avatar and the words stand at the
+ * end of the line. What is inside follows the `data-outgoing` of the row.
  */
 export const messageRowVariants = cva({
   base: [
@@ -63,9 +66,14 @@ export const messageRowVariants = cva({
       true: 'bg-[var(--rfr-message-row-bg-active,hsl(var(--muted)/0.5))]',
       false: 'bg-[var(--rfr-message-row-bg,transparent)]',
     },
+    outgoing: {
+      true: 'flex-row-reverse',
+      false: '',
+    },
   },
   defaultVariants: {
     active: 'false',
+    outgoing: 'false',
   },
 })
 
@@ -91,7 +99,7 @@ export const messageRowHighlightVariants = cva({
 })
 
 /** Avatar column. Its width is set inline from `avatarSize`. */
-export const messageRowGutterClass = 'relative flex shrink-0 justify-end'
+export const messageRowGutterClass = 'relative flex shrink-0 justify-end group-data-[outgoing]:justify-start'
 
 /** Wrapper that sizes whatever avatar node the consumer passes. */
 export const messageRowAvatarClass =
@@ -115,9 +123,10 @@ export const messageRowGutterTimeVariants = cva({
   },
 })
 
-export const messageRowContentClass = 'relative min-w-0 flex-1'
+export const messageRowContentClass =
+  'relative min-w-0 flex-1 group-data-[outgoing]:flex group-data-[outgoing]:flex-col group-data-[outgoing]:items-end'
 
-export const messageRowHeaderClass = 'flex flex-wrap items-baseline gap-x-2'
+export const messageRowHeaderClass = 'flex flex-wrap items-baseline gap-x-2 group-data-[outgoing]:justify-end'
 
 export const messageRowAuthorClass =
   'min-w-0 break-words text-[color:var(--rfr-message-row-author-fg,hsl(var(--foreground)))] [font-weight:var(--rfr-message-row-author-font-weight,600)]'
@@ -129,10 +138,11 @@ export const messageRowLabelsClass = `inline-flex flex-wrap items-center gap-1.5
 
 /** Reply preview. The rule is a shape cue that this is quoted, not new, text. */
 export const messageRowQuoteClass =
-  'my-0.5 break-words border-s-[length:var(--rfr-message-row-quote-border-width,2px)] border-solid border-[color:var(--rfr-message-row-quote-border,hsl(var(--foreground)/0.2))] ps-2 text-[color:var(--rfr-message-row-meta-fg,hsl(var(--muted-foreground)))]'
+  'my-0.5 max-w-full break-words border-s-[length:var(--rfr-message-row-quote-border-width,2px)] border-solid border-[color:var(--rfr-message-row-quote-border,hsl(var(--foreground)/0.2))] ps-2 text-[color:var(--rfr-message-row-meta-fg,hsl(var(--muted-foreground)))]'
 
 /** Body plus its trailing edited marker and status. */
-export const messageRowBodyLineClass = 'flex flex-wrap items-baseline gap-x-1.5'
+export const messageRowBodyLineClass =
+  'flex max-w-full flex-wrap items-baseline gap-x-1.5 group-data-[outgoing]:justify-end'
 
 /** `select-text` keeps the body selectable even inside a parent that disables selection. */
 export const messageRowBodyClass = 'min-w-0 select-text whitespace-pre-wrap break-words'
@@ -147,15 +157,20 @@ export const messageRowTombstoneClass =
 
 export const messageRowFooterClass = 'mt-1.5'
 
+/** What a menu that a held finger opened stands beside: the place of the finger, set inline. */
+export const messageRowHeldAnchorClass = 'pointer-events-none fixed size-0'
+
 /**
  * Floating toolbar: above the row at the trailing edge, so it sits in the gap
- * between rows rather than over this row's text. Hidden with opacity +
+ * between rows rather than over this row's text; at the other edge of a row of
+ * the reader's own. Hidden with opacity +
  * `pointer-events-none` (not `display`) so its buttons stay in the Tab order
  * and focusing one reveals it.
  */
 export const messageRowToolbarVariants = cva({
   base: [
     'absolute -top-4 end-[var(--rfr-message-row-padding-x,1rem)] z-10 flex items-center gap-0.5 p-0.5',
+    'group-data-[outgoing]:end-auto group-data-[outgoing]:start-[var(--rfr-message-row-padding-x,1rem)]',
     'rounded-[var(--rfr-message-row-toolbar-radius,calc(var(--button-radius,calc(var(--radius)_-_2px))_+_2px))]',
     'border-solid border-[length:var(--rfr-message-row-toolbar-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-message-row-toolbar-border,hsl(var(--border)))]',
     'bg-[var(--rfr-message-row-toolbar-bg,hsl(var(--popover)))] text-[color:var(--rfr-message-row-toolbar-fg,hsl(var(--popover-foreground)))] [box-shadow:var(--rfr-message-row-toolbar-shadow,var(--shadow-sm))]',

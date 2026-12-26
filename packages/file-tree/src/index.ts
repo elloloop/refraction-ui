@@ -14,6 +14,7 @@ export {
   fileTreeListClass,
   fileTreeItemVariants,
   fileTreeGlyphClass,
+  fileTreeOwnGlyphClass,
   fileTreeChevronVariants,
   fileTreeChevronSpaceClass,
   fileTreeLabelClass,

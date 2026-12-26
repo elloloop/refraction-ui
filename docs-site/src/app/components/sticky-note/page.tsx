@@ -47,6 +47,11 @@ const stickyNoteProps = [
     description: 'Called with the new position on every step of a drag.',
   },
   {
+    name: 'aria-label',
+    type: 'string',
+    description: 'What the note is, for a screen reader. It names the note and its text field, which is “Note” without it.',
+  },
+  {
     name: 'className',
     type: 'string',
     description: 'Additional CSS classes to apply.',
@@ -160,7 +165,8 @@ export default function StickyNotePage() {
           around it; <code className="text-xs bg-muted px-1 rounded-sm">draggable</code> and{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">onMove</code> let a mouse, a pen or a
           finger move it. <code className="text-xs bg-muted px-1 rounded-sm">nextStickyColor</code>{' '}
-          gives each new note the next colour.
+          gives each new note the next colour. A note on a board is 15rem wide at most, unless{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">--rfr-sticky-note-max-width</code> says otherwise.
         </p>
         <StickyNoteExamples section="board" />
         <CodeBlock frameworks={{ react: boardCode }} />

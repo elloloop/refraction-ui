@@ -6,12 +6,13 @@ export const flowEditorTokens = {
   tokens: {
     bg: { variable: '--rfr-flow-editor-bg', fallback: 'hsl(var(--background))', description: 'The canvas' },
     border: { variable: '--rfr-flow-editor-border', fallback: 'hsl(var(--border))', description: 'Line around the editor' },
-    borderWidth: { variable: '--rfr-flow-editor-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Width of the lines around the editor and its nodes' },
+    borderWidth: { variable: '--rfr-flow-editor-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Width of that line, and of the one around a node' },
     radius: { variable: '--rfr-flow-editor-radius', fallback: 'var(--card-radius,var(--radius))', description: 'Corners of the editor' },
     heightSm: { variable: '--rfr-flow-editor-height-sm', fallback: '16rem', description: 'Height of a small editor that is given none' },
     heightMd: { variable: '--rfr-flow-editor-height-md', fallback: '24rem', description: 'Height of a medium one' },
     heightLg: { variable: '--rfr-flow-editor-height-lg', fallback: '32rem', description: 'Height of a large one' },
     ring: { variable: '--rfr-flow-editor-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of a node' },
+    'ring-width': { variable: '--rfr-flow-editor-ring-width', fallback: '2px', description: 'Width of that ring' },
     duration: { variable: '--rfr-flow-editor-duration', fallback: 'var(--transition-duration,150ms)', description: 'Hover and selection changes' },
     gridFg: { variable: '--rfr-flow-editor-grid-fg', fallback: 'hsl(var(--muted-foreground)/0.35)', description: 'Dots of the grid' },
     edgeFg: { variable: '--rfr-flow-editor-edge-fg', fallback: 'hsl(var(--muted-foreground)/0.6)', description: 'Lines between nodes, with their arrowheads' },
@@ -22,6 +23,7 @@ export const flowEditorTokens = {
     nodeFg: { variable: '--rfr-flow-editor-node-fg', fallback: 'hsl(var(--card-foreground))', description: 'Text of a node' },
     nodeBorder: { variable: '--rfr-flow-editor-node-border', fallback: 'hsl(var(--border))', description: 'Line around a node' },
     nodeBorderHover: { variable: '--rfr-flow-editor-node-border-hover', fallback: 'hsl(var(--muted-foreground)/0.5)', description: 'That line under the pointer' },
+    nodeBorderWidth: { variable: '--rfr-flow-editor-node-border-width', fallback: 'var(--rfr-flow-editor-border-width,max(1px,var(--border-width,1px)))', description: 'Width of that line' },
     nodeBorderSelected: { variable: '--rfr-flow-editor-node-border-selected', fallback: 'hsl(var(--primary))', description: 'That line, drawn twice as wide, of the selected node' },
     nodeRadius: { variable: '--rfr-flow-editor-node-radius', fallback: 'var(--radius)', description: 'Corners of a node' },
     nodeShadow: { variable: '--rfr-flow-editor-node-shadow', fallback: 'var(--shadow-sm)', description: 'Shadow of a node' },
@@ -64,7 +66,7 @@ export const flowCanvasClass = [
 export const flowScrollClass = [
   'min-w-0 flex-1 overflow-auto bg-local bg-[size:1.5rem_1.5rem] bg-[position:0.75rem_0.75rem]',
   'bg-[image:radial-gradient(circle,var(--rfr-flow-editor-grid-fg,hsl(var(--muted-foreground)/0.35))_1px,transparent_1.5px)]',
-  'outline-none focus-visible:[outline:2px_solid_var(--rfr-flow-editor-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]',
+  'outline-none focus-visible:[outline:var(--rfr-flow-editor-ring-width,2px)_solid_var(--rfr-flow-editor-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]',
 ].join(' ')
 
 /**
@@ -74,7 +76,7 @@ export const flowScrollClass = [
 export const flowNodeVariants = cva({
   base: [
     'absolute flex items-center justify-center select-none',
-    'rounded-[var(--rfr-flow-editor-node-radius,var(--radius))] border-[length:var(--rfr-flow-editor-border-width,max(1px,var(--border-width,1px)))] border-solid',
+    'rounded-[var(--rfr-flow-editor-node-radius,var(--radius))] border-[length:var(--rfr-flow-editor-node-border-width,var(--rfr-flow-editor-border-width,max(1px,var(--border-width,1px))))] border-solid',
     'bg-[var(--rfr-flow-editor-node-bg,hsl(var(--card)))] text-[color:var(--rfr-flow-editor-node-fg,hsl(var(--card-foreground)))]',
     'text-[length:var(--rfr-flow-editor-node-font-size,var(--font-size-sm,0.875rem))] [font-weight:var(--rfr-flow-editor-node-font-weight,500)]',
     'transition-[border-color,box-shadow] duration-[var(--rfr-flow-editor-duration,var(--transition-duration,150ms))] motion-reduce:transition-none',
@@ -83,14 +85,14 @@ export const flowNodeVariants = cva({
     selected: {
       true: [
         'border-[color:var(--rfr-flow-editor-node-border-selected,hsl(var(--primary)))]',
-        '[box-shadow:0_0_0_var(--rfr-flow-editor-border-width,max(1px,var(--border-width,1px)))_var(--rfr-flow-editor-node-border-selected,hsl(var(--primary))),var(--rfr-flow-editor-node-shadow-selected,var(--shadow-md))]',
+        '[box-shadow:0_0_0_var(--rfr-flow-editor-node-border-width,var(--rfr-flow-editor-border-width,max(1px,var(--border-width,1px))))_var(--rfr-flow-editor-node-border-selected,hsl(var(--primary))),var(--rfr-flow-editor-node-shadow-selected,var(--shadow-md))]',
       ].join(' '),
       false:
         'border-[color:var(--rfr-flow-editor-node-border,hsl(var(--border)))] [box-shadow:var(--rfr-flow-editor-node-shadow,var(--shadow-sm))]',
     },
     interactive: {
       true: [
-        'cursor-pointer outline-none focus-visible:[outline:2px_solid_var(--rfr-flow-editor-ring,hsl(var(--ring)))] focus-visible:[outline-offset:3px]',
+        'cursor-pointer outline-none focus-visible:[outline:var(--rfr-flow-editor-ring-width,2px)_solid_var(--rfr-flow-editor-ring,hsl(var(--ring)))] focus-visible:[outline-offset:3px]',
         '[&:not([aria-pressed=true])]:hover:border-[color:var(--rfr-flow-editor-node-border-hover,hsl(var(--muted-foreground)/0.5))] [&:not([aria-pressed=true])]:hover:[box-shadow:var(--rfr-flow-editor-node-shadow-hover,var(--shadow-md))]',
       ].join(' '),
       false: '',
@@ -108,9 +110,9 @@ export const flowNodeVariants = cva({
   },
 })
 
-/** Accessible label text inside a node box. */
+/** The label of a node, on two lines at most. */
 export const flowNodeLabelClass =
-  'pointer-events-none truncate px-[var(--rfr-flow-editor-node-padding-x,0.75rem)]'
+  'pointer-events-none min-w-0 line-clamp-2 break-words text-center px-[var(--rfr-flow-editor-node-padding-x,0.75rem)]'
 
 /** SVG `<path>` element class for an edge. */
 export const flowEdgePathClass =

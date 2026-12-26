@@ -141,8 +141,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(selectedValue, 'v3.0.0-beta');
-      // Dropdown should be closed now
-      expect(find.text('v3.0.0 (Beta)'), findsNothing);
+      // The list is closed now, and the field shows the choice.
+      expect(find.byType(MenuRow), findsNothing);
+      expect(find.text('v3.0.0 (Beta)'), findsOneWidget);
     });
 
     testWidgets('clicking outside closes the dropdown', (tester) async {
@@ -440,6 +441,203 @@ void main() {
       final both = await drawn(inTheme: true, ownOne: true);
       expect(both.border!.top.color, own);
       expect(badge(), branded);
+    });
+
+    const releases = [
+      RefractionVersionOption(value: '1', label: 'v1'),
+      RefractionVersionOption(value: '2', label: 'v2'),
+    ];
+
+    testWidgets('keeps the choice itself, from the one it starts at', (
+      tester,
+    ) async {
+      final told = <Object>[];
+      Widget field({String? value, bool starts = true}) => themed(
+        RefractionVersionSelector(
+          versions: releases,
+          value: value,
+          initialValue: starts && value == null ? '1' : null,
+          onChanged: told.add,
+        ),
+      );
+      await tester.pumpWidget(field());
+      expect(find.text('v1'), findsOneWidget);
+      await tester.tap(find.byType(RefractionVersionSelector));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('v2'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuRow), findsNothing);
+      expect(find.text('v2'), findsOneWidget);
+      expect(told, ['2']);
+      // One given from outside goes first, and leaves nothing chosen when it goes.
+      await tester.pumpWidget(field(value: '1'));
+      expect(find.text('v1'), findsOneWidget);
+      await tester.pumpWidget(field(starts: false));
+      expect(find.text('Select version...'), findsOneWidget);
+    });
+
+    testWidgets('has a small and a large size, each with a least width', (
+      tester,
+    ) async {
+      final data = RefractionThemeData.minimalLight();
+      for (final (size, expected) in [
+        (RefractionSelectSize.sm, Size(100, data.controlHeightSm)),
+        (null, Size(140, data.controlHeightMd)),
+        (RefractionSelectSize.defaultSize, Size(140, data.controlHeightMd)),
+        (RefractionSelectSize.lg, Size(180, data.controlHeightLg)),
+      ]) {
+        await tester.pumpWidget(
+          themed(
+            RefractionVersionSelector(
+              versions: releases,
+              value: '1',
+              size: size,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSize(find.byType(RefractionVersionSelector)),
+          expected,
+          reason: '$size',
+        );
+      }
+    });
+
+    testWidgets('a style can say what is different in one size', (
+      tester,
+    ) async {
+      for (final (size, height) in [
+        (RefractionSelectSize.sm, 24.0),
+        (RefractionSelectSize.lg, 60.0),
+      ]) {
+        await tester.pumpWidget(
+          themed(
+            RefractionVersionSelector(
+              versions: releases,
+              size: size,
+              style: const RefractionVersionSelectorStyle(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                height: 60,
+                sizes: {
+                  RefractionSelectSize.sm: RefractionVersionSelectorStyle(
+                    height: 24,
+                  ),
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSize(find.byType(RefractionVersionSelector)).height,
+          height,
+        );
+      }
+    });
+
+    testWidgets('its list has room for its rows under a narrow field', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(const RefractionVersionSelector(versions: releases), width: 90),
+      );
+      await tester.tap(find.byType(RefractionVersionSelector));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byType(MenuRow).first).width,
+        inInclusiveRange(140, 160),
+      );
+    });
+
+    testWidgets('is dimmed and stays closed while disabled', (tester) async {
+      await tester.pumpWidget(
+        themed(
+          const RefractionVersionSelector(
+            versions: releases,
+            disabled: true,
+            style: RefractionVersionSelectorStyle(disabledOpacity: 0.3),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(RefractionVersionSelector));
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuRow), findsNothing);
+      final faded = tester.widget<Opacity>(
+        find
+            .descendant(
+              of: find.byType(RefractionVersionSelector),
+              matching: find.byType(Opacity),
+            )
+            .first,
+      );
+      expect(faded.opacity, 0.3);
+    });
+
+    testWidgets('a wrong choice has its own outline', (tester) async {
+      final data = RefractionThemeData.minimalLight();
+      for (final (style, color) in [
+        (null, data.colors.destructiveText),
+        (
+          const RefractionVersionSelectorStyle(invalidColor: Color(0xFF123456)),
+          const Color(0xFF123456),
+        ),
+      ]) {
+        await tester.pumpWidget(
+          themed(
+            RefractionVersionSelector(
+              versions: releases,
+              value: '1',
+              invalid: true,
+              style: style,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          look(drawnBox(tester, find.text('v1'))).border!.top.color,
+          color,
+        );
+      }
+    });
+
+    testWidgets('a screen reader hears what it is for', (tester) async {
+      final handle = tester.ensureSemantics();
+      const field = RefractionVersionSelector(
+        versions: releases,
+        initialValue: '1',
+      );
+      await tester.pumpWidget(themed(field));
+      expect(
+        tester.getSemantics(find.text('v1')),
+        isSemantics(label: 'Version\nv1', isButton: true),
+      );
+      // The label over it says it better.
+      await tester.pumpWidget(
+        themed(const RefractionField(label: 'Of the page', child: field)),
+      );
+      expect(
+        tester.getSemantics(find.text('v1')),
+        isSemantics(label: 'Of the page\nv1', isButton: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('writes its badge in your own words', (tester) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionVersionSelector(
+            versions: defaultOptions,
+            value: 'v2.0.0',
+            latestLabel: 'Neueste',
+          ),
+        ),
+      );
+      expect(find.text('Neueste'), findsOneWidget);
+      await tester.tap(find.byType(RefractionVersionSelector));
+      await tester.pumpAndSettle();
+      expect(find.text('Neueste'), findsNWidgets(2));
+      expect(find.text('Latest'), findsNothing);
     });
 
     expectReadableInEveryTheme(

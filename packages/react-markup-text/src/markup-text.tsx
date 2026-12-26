@@ -44,6 +44,11 @@ export interface MarkupTextProps extends Omit<React.HTMLAttributes<HTMLElement>,
   mentions?: readonly MarkupTextMention[]
   /** Makes mention chips buttons and is called with the clicked mention. */
   onMentionClick?: (mention: MarkupTextMention) => void
+  /**
+   * Called with the address of a link that is clicked (Flutter `onLinkTap`).
+   * `event.preventDefault()` keeps the browser from opening it.
+   */
+  onLinkClick?: (href: string, event: React.MouseEvent<HTMLAnchorElement>) => void
   /** Extra classes for bold runs (Flutter `strongStyle`). */
   strongClassName?: string
   /** Horizontal alignment (Flutter `textAlign`). Makes a `span` root block-level. */
@@ -97,12 +102,14 @@ function reportProblems(
 
 interface SegmentRenderOptions {
   inline: MarkupTextInlineMap | undefined
-  onMentionClick: ((mention: MarkupTextMention) => void) | undefined
+  onMentionClick: MarkupTextProps['onMentionClick']
+  onLinkClick: MarkupTextProps['onLinkClick']
   linkTarget: MarkupTextLinkTarget
   newTabLabel: string
 }
 
 function renderLink(segment: MarkupTextLinkSegment, key: number, options: SegmentRenderOptions) {
+  const { onLinkClick } = options
   const opensNewTab = segment.kind === 'web' && options.linkTarget === NEW_TAB_TARGET
   return (
     <a
@@ -111,6 +118,7 @@ function renderLink(segment: MarkupTextLinkSegment, key: number, options: Segmen
       rel={MARKUP_TEXT_LINK_REL}
       target={segment.kind === 'web' ? options.linkTarget : undefined}
       className={markupTextLinkClass}
+      onClick={onLinkClick && ((event) => onLinkClick(segment.href, event))}
       data-slot="markup-text-link"
     >
       {segment.text}
@@ -184,6 +192,7 @@ export const MarkupText = React.forwardRef<HTMLElement, MarkupTextProps>(functio
     inline,
     mentions,
     onMentionClick,
+    onLinkClick,
     strongClassName,
     textAlign,
     linkTarget = NEW_TAB_TARGET,
@@ -197,7 +206,7 @@ export const MarkupText = React.forwardRef<HTMLElement, MarkupTextProps>(functio
   const segments = React.useMemo(() => parseMarkupText(text, { mode, mentions }), [text, mode, mentions])
   reportProblems(text, segments, inline, mode, mentions)
 
-  const options: SegmentRenderOptions = { inline, onMentionClick, linkTarget, newTabLabel }
+  const options: SegmentRenderOptions = { inline, onMentionClick, onLinkClick, linkTarget, newTabLabel }
   const api = createMarkupText({ mode })
   let key = 0
 

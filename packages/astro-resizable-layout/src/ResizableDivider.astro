@@ -27,5 +27,6 @@ const { index, orientation = 'horizontal', class: className, ...props } = Astro.
     tabindex: '0',
     ...props,
   }}
+  data-rfr-divider-name={props['aria-label'] ? undefined : index}
   data-rfr-divider-value={index}
 />

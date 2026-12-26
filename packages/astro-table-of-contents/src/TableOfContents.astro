@@ -1,15 +1,25 @@
 ---
 import { cn } from '@refraction-ui/shared'
-import { tableOfContentsStyles, tableOfContentsListStyles } from '@refraction-ui/table-of-contents'
+import {
+  getTableOfContentsDepth,
+  tableOfContentsStyles,
+  tableOfContentsListStyles,
+  tableOfContentsLinkVariants,
+  type TocEntry,
+} from '@refraction-ui/table-of-contents'
 
 export interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The entries, written into the page as it is built. Default: the headings of the container. */
+  items?: readonly TocEntry[]
+  /** The id of the entry to mark. Default: the section being read. */
+  activeId?: string
   /** Which headings are listed. */
   selectors?: string
   /** A selector of the element whose headings are listed. Default: the whole page. */
   container?: string
 }
 
-const { selectors = 'h2, h3, h4', container, class: className, ...props } = Astro.props
+const { items = [], activeId, selectors = 'h2, h3, h4', container, class: className, ...props } = Astro.props
 ---
 
 {/* Hidden until the page's headings are read: without any there is nothing to show. */}
@@ -18,10 +28,29 @@ const { selectors = 'h2, h3, h4', container, class: className, ...props } = Astr
   data-rfr-toc
   data-selectors={selectors}
   data-container={container}
-  hidden
+  data-active-id={activeId}
+  hidden={items.length === 0}
   {...{ 'aria-label': 'Table of contents', ...props }}
 >
-  <ul class={tableOfContentsListStyles}></ul>
+  <ul class={tableOfContentsListStyles}>
+    {
+      items.map(({ id, text, level }) => (
+        <li>
+          <a
+            href={`#${id}`}
+            data-level={level}
+            aria-current={id === activeId ? 'location' : undefined}
+            class={tableOfContentsLinkVariants({
+              active: id === activeId ? 'true' : 'false',
+              depth: getTableOfContentsDepth(level),
+            })}
+          >
+            {text}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
 </nav>
 
 <script>
@@ -37,36 +66,44 @@ const { selectors = 'h2, h3, h4', container, class: className, ...props } = Astr
       if (nav.hasAttribute('data-rfr-toc-init')) return
       nav.setAttribute('data-rfr-toc-init', '')
 
-      const { selectors = '', container } = nav.dataset
-      const within = (container && document.querySelector<HTMLElement>(container)) || document.body
-      const headings = parseHeadings(within, selectors)
+      const { selectors = '', container, activeId } = nav.dataset
       const list = nav.querySelector('ul')
-      if (!list || headings.length === 0) return
+      if (!list) return
 
-      const links = headings.map(({ id, text }) => {
-        const link = document.createElement('a')
-        link.href = `#${id}`
-        link.textContent = text
-        const item = document.createElement('li')
-        item.append(link)
-        list.append(item)
-        return link
-      })
+      // Without entries of the page's own, the headings are read.
+      if (nav.hidden) {
+        const within = (container && document.querySelector<HTMLElement>(container)) || document.body
+        for (const { id, text, level } of parseHeadings(within, selectors)) {
+          const link = document.createElement('a')
+          link.href = `#${id}`
+          link.dataset.level = `${level}`
+          link.textContent = text
+          const item = document.createElement('li')
+          item.append(link)
+          list.append(item)
+        }
+      }
+      const links = [...list.querySelectorAll('a')]
+      if (links.length === 0) return
+      const idOf = (link: HTMLAnchorElement) => link.getAttribute('href')!.slice(1)
 
-      const draw = (activeId?: string) =>
-        headings.forEach(({ id, level }, i) => {
-          const active = id === activeId
-          links[i].className = tableOfContentsLinkVariants({
+      const draw = (currentId?: string) =>
+        links.forEach((link) => {
+          const active = idOf(link) === currentId
+          const { level } = link.dataset
+          link.className = tableOfContentsLinkVariants({
             active: active ? 'true' : 'false',
-            depth: getTableOfContentsDepth(level),
+            depth: getTableOfContentsDepth(level ? Number(level) : undefined),
           })
-          if (active) links[i].setAttribute('aria-current', 'location')
-          else links[i].removeAttribute('aria-current')
+          if (active) link.setAttribute('aria-current', 'location')
+          else link.removeAttribute('aria-current')
         })
 
-      draw()
+      draw(activeId)
       nav.hidden = false
-      const stop = observeHeadings(headings.map(({ id }) => id), draw)
+      // The entry the page marks itself stays marked.
+      if (activeId !== undefined) return
+      const stop = observeHeadings(links.map(idOf), draw)
       document.addEventListener('astro:before-swap', stop, { once: true })
     })
   }

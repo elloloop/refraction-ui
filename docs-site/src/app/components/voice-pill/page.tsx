@@ -43,7 +43,7 @@ const voicePillProps = [
     name: 'position',
     type: "'bottom-center' | 'bottom-start' | 'bottom-end' | 'top-start' | 'top-center' | 'top-end' | 'left-start' | 'left-center' | 'left-end' | 'right-start' | 'right-center' | 'right-end' | 'inline'",
     default: "'bottom-center'",
-    description: "Where in the window the pill floats, clear of a phone's notch and home bar. `'inline'` leaves it in the page.",
+    description: "Where in the window the pill floats, clear of a phone's notch and home bar. The start and the end of the top and the bottom follow the reading direction. `'inline'` leaves it in the page.",
   },
   {
     name: 'avatar',
@@ -91,7 +91,6 @@ import { VoicePill } from '@refraction-ui/astro'
   button?.addEventListener('click', () => {
     const muted = button.getAttribute('aria-pressed') !== 'true'
     button.setAttribute('aria-pressed', String(muted))
-    button.setAttribute('aria-label', muted ? 'Unmute voice' : 'Mute voice')
   })
 </script>`
 
@@ -180,7 +179,7 @@ export default function VoicePillPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <p className="text-sm text-muted-foreground">
           The pill is a status: a screen reader says who speaks, the second line and whether they are muted when one of
-          them changes. The loudness is never read out. For people who asked for less motion the rings stand still.
+          them changes. The loudness is never read out. The mute button is a toggle that keeps its name, “Mute voice”. For people who asked for less motion the rings stand still.
         </p>
       </section>
 

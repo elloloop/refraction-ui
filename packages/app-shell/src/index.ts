@@ -3,6 +3,8 @@ export {
   resolveBreakpoint,
   type BreakpointName,
   type AppShellConfig,
+  type AppShellPart,
+  type ResolvedAppShellConfig,
   type AppShellState,
   type AppShellSubscriber,
   type AppShellAPI,

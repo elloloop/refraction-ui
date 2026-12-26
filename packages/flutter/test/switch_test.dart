@@ -148,4 +148,98 @@ void main() {
     expect(ring(drawnBox(tester))!.strokeInset, -2);
     expect(tester.getRect(find.byType(RefractionSwitch)), before);
   });
+
+  testWidgets('comes in three sizes, which a style corrects', (tester) async {
+    Future<Size> sizeOf(
+      RefractionSwitchSize size, {
+      RefractionSwitchStyle? style,
+      RefractionSwitchStyle? brand,
+    }) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionSwitch(
+            value: true,
+            size: size,
+            style: style,
+            onChanged: (_) {},
+          ),
+          theme: RefractionThemeData.light().copyWith(
+            componentStyles: [?brand],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.getSize(find.byType(RefractionSwitch));
+    }
+
+    expect(await sizeOf(RefractionSwitchSize.sm), const Size(28, 16));
+    // The thumb stands two pixels from the edge in every size.
+    expect(thumb(tester), const Rect.fromLTWH(14, 2, 12, 12));
+    expect(await sizeOf(RefractionSwitchSize.defaultSize), const Size(36, 20));
+    expect(await sizeOf(RefractionSwitchSize.lg), const Size(44, 24));
+    expect(thumb(tester), const Rect.fromLTWH(22, 2, 20, 20));
+
+    const brand = RefractionSwitchStyle(
+      width: 40,
+      sizes: {RefractionSwitchSize.sm: RefractionSwitchStyle(width: 30)},
+    );
+    expect(
+      await sizeOf(RefractionSwitchSize.sm, brand: brand),
+      const Size(30, 16),
+    );
+    expect(
+      await sizeOf(RefractionSwitchSize.lg, brand: brand),
+      const Size(40, 24),
+    );
+    // What the switch itself is given beats every correction of the theme.
+    expect(
+      await sizeOf(
+        RefractionSwitchSize.sm,
+        style: const RefractionSwitchStyle(width: 50),
+        brand: brand,
+      ),
+      const Size(50, 16),
+    );
+  });
+
+  testWidgets('a style sets the time a change takes and how dim it gets', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionSwitch(
+          value: true,
+          disabled: true,
+          style: RefractionSwitchStyle(
+            duration: Duration(milliseconds: 10),
+            disabledOpacity: 0.3,
+          ),
+        ),
+      ),
+    );
+    const time = Duration(milliseconds: 10);
+    expect(drawnBox(tester).duration, time);
+    expect(
+      tester.widget<AnimatedAlign>(find.byType(AnimatedAlign)).duration,
+      time,
+    );
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.3);
+  });
+
+  testWidgets('the focus ring is seen around one that is on in every theme', (
+    tester,
+  ) async {
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        themed(RefractionSwitch(value: true, onChanged: (_) {}), theme: data),
+      );
+      await press(tester, LogicalKeyboardKey.tab);
+      final line = ring(drawnBox(tester))!;
+      // In many themes it has the color of the track. The page between the two
+      // tells them apart.
+      expect(line.strokeInset, lessThanOrEqualTo(-2), reason: name);
+      expect(line.width, greaterThanOrEqualTo(2), reason: name);
+    }
+  });
 }

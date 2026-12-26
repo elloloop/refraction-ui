@@ -7,7 +7,7 @@ export const timelineTokens: TokenContract = {
   tokens: {
     gap: { variable: '--rfr-timeline-gap', fallback: '1.5rem', description: 'Room between two events, vertical' },
     'item-width': { variable: '--rfr-timeline-item-width', fallback: '7.5rem', description: 'Narrowest an event gets before the timeline scrolls, horizontal' },
-    'marker-gap': { variable: '--rfr-timeline-marker-gap', fallback: '0.875rem', description: 'Room between marker and text' },
+    'marker-gap': { variable: '--rfr-timeline-marker-gap', fallback: '0.875rem', description: 'Room between marker and text; 0.625rem, horizontal' },
     'marker-size': { variable: '--rfr-timeline-marker-size', fallback: '0.75rem', description: 'Width and height of a marker' },
     'marker-radius': { variable: '--rfr-timeline-marker-radius', fallback: 'var(--radius-pill,9999px)', description: 'Corners of a marker' },
     'marker-border-width': { variable: '--rfr-timeline-marker-border-width', fallback: 'max(2px,var(--border-width,1px))', description: 'Outline width of a marker' },
@@ -63,7 +63,7 @@ export const timelineItemVariants = cva({
   variants: {
     orientation: {
       vertical: 'flex-row gap-[var(--rfr-timeline-marker-gap,0.875rem)] pb-[var(--rfr-timeline-gap,1.5rem)] last:pb-0',
-      horizontal: 'min-w-[var(--rfr-timeline-item-width,7.5rem)] flex-1 flex-col items-center gap-2.5 px-2 text-center',
+      horizontal: 'min-w-[var(--rfr-timeline-item-width,7.5rem)] flex-1 flex-col items-center gap-[var(--rfr-timeline-marker-gap,0.625rem)] px-2 text-center',
     },
   },
   defaultVariants: {

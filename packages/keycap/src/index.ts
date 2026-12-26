@@ -11,6 +11,7 @@ export {
   DEFAULT_KEYCAP_PLATFORM,
   KEY_LEGEND_PRIMARY_MODIFIER,
   KEY_LEGEND_SIDE_NAMES,
+  type KeyboardPlatform,
   type KeycapPlatform,
   type KeycapSize,
   type KeyLegendSide,

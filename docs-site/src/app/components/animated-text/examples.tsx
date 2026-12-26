@@ -15,6 +15,7 @@ export const accent = {
 
 export function AnimatedTextExamples({ section }: AnimatedTextExamplesProps) {
   const [run, setRun] = React.useState(0)
+  const [entrance, setEntrance] = React.useState(0)
 
   if (section === 'basic') {
     return (
@@ -24,6 +25,22 @@ export function AnimatedTextExamples({ section }: AnimatedTextExamplesProps) {
           <p className="text-3xl font-semibold leading-tight tracking-tight" style={accent}>
             Interfaces that are <AnimatedText words={['calm.', 'beautiful.', 'accessible.', 'fast.']} />
           </p>
+        </div>
+        <div className="space-y-3 p-6 sm:p-8">
+          <div className="flex h-8 items-center justify-between gap-4">
+            <p className="text-xs font-medium text-muted-foreground">A text that comes in</p>
+            <Button variant="outline" size="sm" onClick={() => setEntrance((count) => count + 1)}>
+              Bring it in again
+            </Button>
+          </div>
+          <div key={entrance} className="space-y-1">
+            <p className="text-lg font-semibold">
+              <AnimatedText text="Your trip is booked" type="slide-up" />
+            </p>
+            <p className="text-muted-foreground">
+              <AnimatedText text="Three nights in Lisbon, from 12 to 15 May." duration={900} />
+            </p>
+          </div>
         </div>
         <div className="space-y-3 p-6 sm:p-8">
           <div className="flex h-8 items-center justify-between gap-4">

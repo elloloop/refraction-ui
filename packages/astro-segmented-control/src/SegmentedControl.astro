@@ -74,7 +74,7 @@ const items = connectItems((await Astro.slots.render('default')) ?? '', value, s
 
       group.addEventListener('keydown', (e) => {
         const target = e.target as HTMLElement
-        if (!target.hasAttribute('data-rfr-segmented-item')) return
+        if (!target.hasAttribute('data-rfr-segmented-item') || e.ctrlKey || e.metaKey || e.altKey) return
 
         const allItems = items().filter((i) => !i.disabled)
         const currentIndex = allItems.indexOf(target as HTMLButtonElement)
@@ -86,7 +86,8 @@ const items = connectItems((await Astro.slots.render('default')) ?? '', value, s
           return
         }
 
-        const nextIndex = getNextSegmentIndex(currentIndex, e.key, allItems.length)
+        const rtl = getComputedStyle(group).direction === 'rtl'
+        const nextIndex = getNextSegmentIndex(currentIndex, e.key, allItems.length, { rtl })
         if (nextIndex !== currentIndex) {
           e.preventDefault()
           const nextItem = allItems[nextIndex]

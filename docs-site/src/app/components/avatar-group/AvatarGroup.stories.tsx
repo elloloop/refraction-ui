@@ -2,6 +2,7 @@ import type * as React from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { AvatarGroup, type AvatarUser } from '@refraction-ui/react-avatar-group'
 import { portraits } from '../avatar/portraits'
+import { TeamIcon } from '../avatar/team-icon'
 import { AvatarGroupExamples } from './examples'
 
 const meta: Meta<typeof AvatarGroup> = {
@@ -49,7 +50,7 @@ const people = [
 
 const quiet = people.map(({ status: _, ...person }) => person)
 
-/** Every size with and without presence, a "+N" that is a button and one that is not, few people and very many. */
+/** Every size with and without presence, a "+N" that is a button and one that is not, few people and very many, and a team with an icon. */
 export const Everything: Story = {
   render: () => (
     <div className="space-y-5">
@@ -65,6 +66,13 @@ export const Everything: Story = {
         <div dir="rtl">
           <AvatarGroup users={people} max={4} />
         </div>
+        <AvatarGroup
+          size="lg"
+          users={[
+            { id: 't', name: 'Design team', shape: 'square', status: 'away', icon: <TeamIcon /> },
+            ...people.slice(0, 2),
+          ]}
+        />
       </div>
     </div>
   ),

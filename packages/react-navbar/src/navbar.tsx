@@ -3,10 +3,14 @@ import {
   createNavbar,
   navbarActionsClass,
   navbarInnerClass,
+  navbarInnerCompactClass,
   navbarLinksClass,
+  navbarLinksCompactVariants,
   navbarLinksOpenClass,
   navbarLogoClass,
+  navbarLogoCompactClass,
   navbarMenuButtonClass,
+  navbarMenuButtonCompactClass,
   navbarVariants,
   navLinkIconClass,
   navLinkLabelClass,
@@ -32,10 +36,14 @@ export interface NavbarProps extends React.HTMLAttributes<HTMLElement> {
   logo?: React.ReactNode
   /** Right-side actions slot */
   actions?: React.ReactNode
+  /** Draws the bar as on a phone however wide the window is, for one inside a narrow part of a page */
+  forceMobileLayout?: boolean
   /** Leaves out the menu that holds the links on a phone, for a page with a MobileNav of its own */
   hideMenu?: boolean
   /** Name of the button that opens that menu */
   menuLabel?: string
+  /** Name of the navigation in the bar. 'Main navigation' by default */
+  'aria-label'?: string
   /**
    * Draws a link in place of `<a>`, such as the one of a router. It gets all
    * the props of the link, its content among them.
@@ -47,7 +55,7 @@ export interface NavbarProps extends React.HTMLAttributes<HTMLElement> {
  * Navbar component — renders a sticky header with navigation links.
  *
  * Uses the headless @refraction-ui/navbar core for state and ARIA attributes.
- * In a window narrower than 768px the links stand in a menu, which a button opens.
+ * In a window narrower than 768px, or with `forceMobileLayout`, the links stand in a menu, which a button opens.
  */
 export const Navbar = React.forwardRef<HTMLElement, NavbarProps>(
   function Navbar(
@@ -57,8 +65,10 @@ export const Navbar = React.forwardRef<HTMLElement, NavbarProps>(
       variant,
       logo,
       actions,
+      forceMobileLayout = false,
       hideMenu = false,
       menuLabel = 'Menu',
+      'aria-label': ariaLabel,
       renderLink,
       className,
       ...props
@@ -86,8 +96,9 @@ export const Navbar = React.forwardRef<HTMLElement, NavbarProps>(
       <header ref={ref} className={classes} {...props}>
         <nav
           ref={nav}
-          className={navbarInnerClass}
+          className={forceMobileLayout ? navbarInnerCompactClass : navbarInnerClass}
           {...api.ariaProps}
+          {...(ariaLabel ? { 'aria-label': ariaLabel } : undefined)}
           onKeyDown={(event) => {
             if (event.key !== 'Escape' || !menuOpen) return
             event.preventDefault()
@@ -95,12 +106,12 @@ export const Navbar = React.forwardRef<HTMLElement, NavbarProps>(
             menuButton.current?.focus()
           }}
         >
-          {logo && <div className={navbarLogoClass}>{logo}</div>}
+          {logo && <div className={forceMobileLayout ? navbarLogoCompactClass : navbarLogoClass}>{logo}</div>}
           {hasMenu && (
             <button
               ref={menuButton}
               type="button"
-              className={navbarMenuButtonClass}
+              className={forceMobileLayout ? navbarMenuButtonCompactClass : navbarMenuButtonClass}
               aria-label={menuLabel}
               aria-expanded={menuOpen}
               aria-controls={linksId}
@@ -134,7 +145,11 @@ export const Navbar = React.forwardRef<HTMLElement, NavbarProps>(
           )}
           <ul
             id={hasMenu ? linksId : undefined}
-            className={cn(navbarLinksClass, hasMenu && menuOpen && navbarLinksOpenClass)}
+            className={
+              forceMobileLayout
+                ? navbarLinksCompactVariants({ open: hasMenu && menuOpen ? 'true' : 'false' })
+                : cn(navbarLinksClass, hasMenu && menuOpen && navbarLinksOpenClass)
+            }
             // A router stays on the page, so a chosen link has to close the menu.
             onClick={(event) => {
               if ((event.target as Element).closest('a')) setMenuOpen(false)

@@ -1,5 +1,5 @@
 export { default as FileTree } from './FileTree.astro'
-export type { FileTreeNode } from '@refraction-ui/file-tree'
+export type { FileTreeNode } from './file-tree-node'
 
 export {
   fileTreeChevronVariants,

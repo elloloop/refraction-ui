@@ -18,7 +18,7 @@ export const Default: Story = {
     const [selected, setSelected] = useState<Date | undefined>(undefined)
     return (
       <div className="space-y-4">
-        <Calendar {...args} value={selected} onSelect={setSelected} />
+        <Calendar {...args} selectedDate={selected} onDateSelected={setSelected} />
         {selected && (
           <p className="text-sm text-muted-foreground mt-2">
             Selected: {selected.toLocaleDateString()}
@@ -34,7 +34,7 @@ export const Everything: Story = {
   render: () => (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start gap-6">
-        <Calendar today={today} month={month} value={new Date(2026, 5, 18)} />
+        <Calendar today={today} month={month} selectedDate={new Date(2026, 5, 18)} />
         <Calendar
           today={today}
           month={month}
@@ -42,9 +42,36 @@ export const Everything: Story = {
           maxDate={new Date(2026, 5, 26)}
           disabledDates={[new Date(2026, 5, 16), new Date(2026, 5, 17)]}
         />
-        <Calendar today={today} month={new Date(2026, 8, 1)} value={new Date(2026, 9, 2)} />
+        <Calendar today={today} month={new Date(2026, 8, 1)} selectedDate={new Date(2026, 9, 2)} />
       </div>
-      <Calendar className="w-full" today={today} month={month} value={today} />
+      <Calendar className="w-full" today={today} month={month} selectedDate={today} />
+    </div>
+  ),
+}
+
+/** Several days, ranges over weeks and of one day, and a calendar to look at with markers. */
+export const Modes: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-start gap-6">
+      <Calendar today={today} selectionMode="multiple" defaultSelectedDates={[9, 10, 18].map((day) => new Date(2026, 5, day))} />
+      <Calendar
+        today={today}
+        selectionMode="range"
+        defaultSelectedRange={{ start: new Date(2026, 5, 9), end: new Date(2026, 5, 24) }}
+      />
+      <Calendar
+        today={today}
+        selectionMode="range"
+        defaultSelectedRange={{ start: new Date(2026, 5, 20), end: new Date(2026, 5, 21) }}
+        showOutsideDays={false}
+      />
+      <Calendar
+        today={today}
+        selectionMode="none"
+        renderEventMarkers={(date) =>
+          date.getDate() % 5 === 0 && <span className="size-1 rounded-full bg-primary" />
+        }
+      />
     </div>
   ),
 }
@@ -55,7 +82,7 @@ export const Languages: Story = {
     <div className="flex flex-wrap items-start gap-6">
       <Calendar
         today={today}
-        defaultValue={new Date(2026, 5, 18)}
+        defaultSelectedDate={new Date(2026, 5, 18)}
         locale="de-DE"
         weekStartsOn={1}
         labels={{ previousMonth: 'Voriger Monat', nextMonth: 'Nächster Monat' }}
@@ -63,7 +90,7 @@ export const Languages: Story = {
       <div lang="ar" dir="rtl">
         <Calendar
           today={today}
-          defaultValue={new Date(2026, 5, 18)}
+          defaultSelectedDate={new Date(2026, 5, 18)}
           locale="ar-EG"
           weekStartsOn={6}
           labels={{ previousMonth: 'الشهر السابق', nextMonth: 'الشهر التالي' }}
@@ -92,7 +119,7 @@ export const Branded: Story = {
         '--rfr-calendar-day-fg-selected': 'hsl(var(--background))',
       } as CSSProperties}
     >
-      <Calendar today={today} month={month} value={new Date(2026, 5, 18)} />
+      <Calendar today={today} month={month} selectedDate={new Date(2026, 5, 18)} />
     </div>
   ),
 }

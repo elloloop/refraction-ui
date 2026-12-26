@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../internal/docked_bar.dart';
 import '../internal/focus_ring.dart';
 import '../internal/rise_in.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
@@ -73,11 +75,18 @@ class RefractionSnackbarStyle
   /// The cross under the pointer. Defaults to [foreground].
   final Color? dismissHoverColor;
 
+  /// The size of the cross.
+  final double? dismissSize;
+
   /// The fill of a button under the pointer.
   final Color? hoverBackground;
 
   /// The ring around the button that has the keyboard's focus.
   final Color? focusRingColor;
+
+  /// How long it takes to come in and to leave. A person who asked for less
+  /// motion gets none.
+  final Duration? duration;
 
   /// Creates a style. Everything is optional.
   const RefractionSnackbarStyle({
@@ -96,8 +105,10 @@ class RefractionSnackbarStyle
     this.actionStyle,
     this.dismissColor,
     this.dismissHoverColor,
+    this.dismissSize,
     this.hoverBackground,
     this.focusRingColor,
+    this.duration,
   });
 
   @override
@@ -119,8 +130,10 @@ class RefractionSnackbarStyle
       actionStyle: other.actionStyle?.merge(actionStyle) ?? actionStyle,
       dismissColor: dismissColor ?? other.dismissColor,
       dismissHoverColor: dismissHoverColor ?? other.dismissHoverColor,
+      dismissSize: dismissSize ?? other.dismissSize,
       hoverBackground: hoverBackground ?? other.hoverBackground,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -129,7 +142,7 @@ class RefractionSnackbarStyle
 /// action, such as Undo.
 ///
 /// It closes by itself, and waits while a person points at it or has focus
-/// inside it. `RefractionSnackbar` is the Flutter analogue of the `Snackbar`
+/// inside it, where Escape dismisses it. `RefractionSnackbar` is the Flutter analogue of the `Snackbar`
 /// component from the React Refraction UI package. Like [RefractionToast] it
 /// is called and not built: [show] puts it above the page, at the bottom
 /// start corner, and gives back why it closed. It stands above a
@@ -153,8 +166,9 @@ class RefractionSnackbarStyle
 ///
 /// The class itself is never instantiated; only the static API is used.
 class RefractionSnackbar {
-  /// The one on screen. A new one takes its place, so two never stack.
-  static GlobalKey<_SnackbarViewState>? _current;
+  /// The one on screen, or about to be. A new one takes its place, so two
+  /// never stack.
+  static _ShownSnackbar? _current;
 
   /// How long a snackbar stays when [show] is given no `duration`.
   static const Duration defaultDuration = Duration(seconds: 6);
@@ -186,18 +200,16 @@ class RefractionSnackbar {
     // The overlay may sit above the theme, so the bar is given the theme of
     // the place it was shown from.
     final theme = RefractionTheme.of(context).data;
-    final closed = Completer<RefractionSnackbarCloseReason>();
-    final key = GlobalKey<_SnackbarViewState>();
-    late final OverlayEntry entry;
+    final shown = _ShownSnackbar();
 
-    _current?.currentState?.closeNow(RefractionSnackbarCloseReason.dismiss);
-    _current = key;
+    _current?.closeNow(RefractionSnackbarCloseReason.dismiss);
+    _current = shown;
 
-    entry = OverlayEntry(
+    shown.entry = OverlayEntry(
       builder: (_) => RefractionTheme(
         data: theme,
         child: _SnackbarView(
-          key: key,
+          key: shown.key,
           message: message,
           actionLabel: onAction == null ? null : actionLabel,
           onAction: onAction,
@@ -205,17 +217,12 @@ class RefractionSnackbar {
           dismissLabel: dismissLabel,
           style: style,
           overlay: overlay,
-          onClosed: (reason) {
-            entry.remove();
-            entry.dispose();
-            if (_current == key) _current = null;
-            closed.complete(reason);
-          },
+          onClosed: shown.leave,
         ),
       ),
     );
-    overlay.insert(entry);
-    return closed.future;
+    overlay.insert(shown.entry);
+    return shown.closed.future;
   }
 
   /// Closes the snackbar on screen, for when what it says no longer holds,
@@ -224,17 +231,42 @@ class RefractionSnackbar {
   ///
   /// The future of its [show] completes with
   /// [RefractionSnackbarCloseReason.dismiss].
-  static void close() {
-    final current = _current;
-    if (current == null) return;
-    if (current.currentState case final bar?) {
-      bar.close(RefractionSnackbarCloseReason.dismiss);
-      return;
+  static void close() => _current?.close(RefractionSnackbarCloseReason.dismiss);
+}
+
+/// One call of [RefractionSnackbar.show], from the moment it is made. The bar
+/// itself is there only from the next frame on, and may never be: another call
+/// in the same frame takes its place first.
+class _ShownSnackbar {
+  final key = GlobalKey<_SnackbarViewState>();
+  final closed = Completer<RefractionSnackbarCloseReason>();
+  late final OverlayEntry entry;
+
+  /// Moves the bar off the screen, or never brings it there.
+  void close(RefractionSnackbarCloseReason reason) {
+    if (key.currentState case final bar?) {
+      bar.close(reason);
+    } else {
+      leave(reason);
     }
-    // It was shown in this very frame and is not on screen yet.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => current.currentState?.close(RefractionSnackbarCloseReason.dismiss),
-    );
+  }
+
+  /// Takes the bar away at once, for the one that takes its place.
+  void closeNow(RefractionSnackbarCloseReason reason) {
+    if (key.currentState case final bar?) {
+      bar.closeNow(reason);
+    } else {
+      leave(reason);
+    }
+  }
+
+  /// The bar has left, or will not come.
+  void leave(RefractionSnackbarCloseReason reason) {
+    if (closed.isCompleted) return;
+    entry.remove();
+    entry.dispose();
+    if (RefractionSnackbar._current == this) RefractionSnackbar._current = null;
+    closed.complete(reason);
   }
 }
 
@@ -308,7 +340,10 @@ class _SnackbarViewState extends State<_SnackbarView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _entrance.duration = motionOf(context);
+    _entrance.duration = motionOf(
+      context,
+      RefractionComponentStyle.resolve(context, widget.style)?.duration,
+    );
     if (!_closing) _entrance.forward();
   }
 
@@ -375,7 +410,7 @@ class _SnackbarViewState extends State<_SnackbarView>
     final body = theme.resolvedTypography.body;
     final foreground = style?.foreground ?? colors.popoverForeground;
     final gap = style?.gap ?? theme.spacingMd;
-    final outline = style?.borderWidth ?? theme.borderWidth;
+    final outline = style?.borderWidth ?? theme.lineWidth;
     final isWide = MediaQuery.sizeOf(context).width >= _wide;
 
     Widget button({
@@ -385,6 +420,7 @@ class _SnackbarViewState extends State<_SnackbarView>
       required Widget child,
       Color? hoverInk,
       TextStyle? textStyle,
+      double? iconSize,
       String? label,
     }) => RefractionButton(
       variant: RefractionButtonVariant.ghost,
@@ -399,6 +435,7 @@ class _SnackbarViewState extends State<_SnackbarView>
         focusRingColor: style?.focusRingColor,
         height: theme.controlHeightSm,
         textStyle: textStyle,
+        iconSize: iconSize,
       ),
       child: child,
     );
@@ -440,7 +477,7 @@ class _SnackbarViewState extends State<_SnackbarView>
             ),
           ),
           SizedBox(width: gap),
-          if (widget.actionLabel != null)
+          if (widget.actionLabel != null) ...[
             button(
               size: RefractionButtonSize.sm,
               onPressed: () {
@@ -453,11 +490,14 @@ class _SnackbarViewState extends State<_SnackbarView>
                   .merge(style?.actionStyle),
               child: Text(widget.actionLabel!),
             ),
+            SizedBox(width: gap),
+          ],
           button(
             size: RefractionButtonSize.icon,
             onPressed: () => close(RefractionSnackbarCloseReason.dismiss),
-            ink: style?.dismissColor ?? colors.mutedForeground,
+            ink: style?.dismissColor ?? foreground.withValues(alpha: 0.6),
             hoverInk: style?.dismissHoverColor ?? foreground,
+            iconSize: style?.dismissSize ?? 14,
             label: widget.dismissLabel,
             child: const Icon(Icons.close),
           ),
@@ -495,6 +535,14 @@ class _SnackbarViewState extends State<_SnackbarView>
                         canRequestFocus: false,
                         skipTraversal: true,
                         onFocusChange: (focused) => _hold(focused: focused),
+                        onKeyEvent: (_, event) {
+                          if (event is! KeyDownEvent ||
+                              event.logicalKey != LogicalKeyboardKey.escape) {
+                            return KeyEventResult.ignored;
+                          }
+                          close(RefractionSnackbarCloseReason.dismiss);
+                          return KeyEventResult.handled;
+                        },
                         child: bar,
                       ),
                     ),

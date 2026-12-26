@@ -3,6 +3,7 @@ import {
   createCodeBlock,
   createCodeBlockHeader,
   createCodeBlockContent,
+  codeBlockLabel,
 } from '../src/index.js'
 
 describe('code-block core — data-slot contract', () => {
@@ -17,4 +18,12 @@ describe('code-block core — data-slot contract', () => {
       content: 'code-block-content',
     })
   })
+})
+
+describe('what a screen reader calls the code', () => {
+  it.each([
+    ['How to install', 'bash', 'How to install'],
+    [undefined, 'bash', 'bash'],
+    [undefined, undefined, 'Code'],
+  ])('label %s, language %s: %s', (label, language, name) => expect(codeBlockLabel(label, language)).toBe(name))
 })

@@ -7,6 +7,7 @@ import {
   THREAD_SUMMARY_DEFAULT_MAX_AVATARS,
   threadSummaryClass,
   threadSummaryLabelClass,
+  threadSummaryTextClass,
 } from '../src/index.js'
 
 describe('getThreadSummaryAccessibleName', () => {
@@ -110,7 +111,7 @@ describe('createThreadSummary', () => {
 
 describe('styles', () => {
   it('wraps instead of overflowing and shows a focus-visible ring', () => {
-    expect(threadSummaryClass).toContain('flex-wrap')
+    expect(threadSummaryTextClass).toContain('flex-wrap')
     expect(threadSummaryClass).toContain('max-w-full')
     expect(threadSummaryClass).toContain('focus-visible:[outline:2px_solid_var(--rfr-thread-summary-ring,hsl(var(--ring)))]')
     expect(threadSummaryClass).toContain('motion-reduce:transition-none')

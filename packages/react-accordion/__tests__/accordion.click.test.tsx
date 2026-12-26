@@ -47,6 +47,34 @@ function click(onClick: (event: React.MouseEvent) => void): string[] {
   return steps
 }
 
+describe('Accordion with one item at a time', () => {
+  /** Clicks the only heading twice and says whether its item is open. */
+  function openAfterTwoClicks(collapsible?: boolean): string | null {
+    act(() =>
+      root.render(
+        <Accordion collapsible={collapsible}>
+          <AccordionItem value="a">
+            <AccordionTrigger>A</AccordionTrigger>
+            <AccordionContent>Content</AccordionContent>
+          </AccordionItem>
+        </Accordion>,
+      ),
+    )
+    const button = container.querySelector('button')!
+    act(() => button.click())
+    act(() => button.click())
+    return button.getAttribute('aria-expanded')
+  }
+
+  it('closes the open item again', () => {
+    expect(openAfterTwoClicks()).toBe('false')
+  })
+
+  it('keeps it open when it is not collapsible', () => {
+    expect(openAfterTwoClicks(false)).toBe('true')
+  })
+})
+
 describe("AccordionTrigger with the caller's own onClick", () => {
   it('calls it first and opens the item all the same', () => {
     expect(click(() => {})).toEqual(['click', 'open a'])

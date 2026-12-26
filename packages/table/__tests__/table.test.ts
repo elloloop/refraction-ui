@@ -6,7 +6,7 @@ import {
   tableContainerClass,
   tableHeadVariants,
   tableRootVariants,
-  tableRowClass,
+  tableRowVariants,
   tableTokens,
 } from '../src/index.js'
 
@@ -34,11 +34,16 @@ describe('table core', () => {
     expect(tokens(tableHeadVariants({ tone: 'eyebrow' }))).toContain('uppercase')
   })
 
+  it('fills a selected row, and no other', () => {
+    expect(tableRowVariants({ selected: 'true' })).toContain('--rfr-table-row-bg-selected')
+    expect(tableRowVariants()).not.toContain('--rfr-table-row-bg-selected')
+  })
+
   it('reads every custom property it declares, with the fallback it declares', () => {
     const classes = [
       tableContainerClass,
       tableCaptionClass,
-      tableRowClass,
+      tableRowVariants({ selected: 'true' }),
       tableRootVariants(),
       tableHeadVariants(),
       tableHeadVariants({ density: 'compact', tone: 'eyebrow' }),

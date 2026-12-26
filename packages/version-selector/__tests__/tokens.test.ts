@@ -13,9 +13,14 @@ import {
   versionSelectorVariants,
 } from '../src/index.js'
 
+it('has the sizes of every other field', () => {
+  expect(versionSelectorVariants()).toBe(versionSelectorVariants({ size: 'default' }))
+  expect(versionSelectorVariants({ size: 'md' })).toBe(versionSelectorVariants({ size: 'default' }))
+})
+
 describe('versionSelectorTokens', () => {
   const classes = [
-    ...(['sm', 'md', 'lg'] as const).map((size) => versionSelectorVariants({ size })),
+    ...(['sm', 'default', 'lg'] as const).map((size) => versionSelectorVariants({ size })),
     versionSelectorValueClass,
     versionSelectorIconClass,
     versionSelectorListClass,

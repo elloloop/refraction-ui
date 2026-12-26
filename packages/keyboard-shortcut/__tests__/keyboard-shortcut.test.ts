@@ -1,5 +1,11 @@
-import { describe, it, expect, vi } from 'vitest'
-import { createKeyboardShortcut, formatShortcut } from '../src/keyboard-shortcut.js'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import {
+  createKeyboardShortcut,
+  formatShortcut,
+  getAriaKeyShortcuts,
+  getShortcutKeys,
+  SANE_DEFAULTS,
+} from '../src/keyboard-shortcut.js'
 import {
   keyboardShortcutTokens,
   shortcutBadgeStyles,
@@ -21,6 +27,20 @@ function createKeyEvent(overrides: Partial<KeyboardEvent> = {}): KeyboardEvent {
 }
 
 describe('createKeyboardShortcut - basic', () => {
+  it('leaves the keys to others while it is not ready', () => {
+    const onTrigger = vi.fn()
+    let ready = false
+    const api = createKeyboardShortcut({ keys: ['Escape'], onTrigger, isReady: () => ready })
+    const press = () => {
+      const event = createKeyEvent({ key: 'Escape' })
+      return { handled: api.handler(event), defaultPrevented: vi.mocked(event.preventDefault).mock.calls.length > 0 }
+    }
+    expect(press()).toEqual({ handled: false, defaultPrevented: false })
+    ready = true
+    expect(press()).toEqual({ handled: true, defaultPrevented: true })
+    expect(onTrigger).toHaveBeenCalledTimes(1)
+  })
+
   it('returns enabled status', () => {
     const api = createKeyboardShortcut({ keys: ['Ctrl', 'K'], onTrigger: vi.fn() })
     expect(api.enabled).toBe(true)
@@ -163,7 +183,66 @@ describe('handler', () => {
   })
 })
 
+describe('a key that something else has acted on', () => {
+  it('is not for the page as well', () => {
+    const onTrigger = vi.fn()
+    const api = createKeyboardShortcut({ keys: ['Escape'], onTrigger })
+    expect(api.handler(createKeyEvent({ key: 'Escape', defaultPrevented: true }))).toBe(false)
+    expect(onTrigger).not.toHaveBeenCalled()
+  })
+})
+
+describe('Mod', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is Ctrl without a Mac', () => {
+    vi.stubGlobal('navigator', { platform: 'Win32', userAgent: '' })
+    const api = createKeyboardShortcut({ keys: ['Mod', 'K'], onTrigger: vi.fn() })
+    expect(api.handler(createKeyEvent({ ctrlKey: true }))).toBe(true)
+    expect(api.handler(createKeyEvent({ metaKey: true }))).toBe(false)
+    expect(api.platformDisplay).toBe('Ctrl+K')
+  })
+
+  it('is the command key on a Mac', () => {
+    vi.stubGlobal('navigator', { platform: 'MacIntel', userAgent: '' })
+    const api = createKeyboardShortcut({ keys: ['Mod', 'K'], onTrigger: vi.fn() })
+    expect(api.handler(createKeyEvent({ metaKey: true }))).toBe(true)
+    expect(api.handler(createKeyEvent({ ctrlKey: true }))).toBe(false)
+    expect(api.platformDisplay).toBe('\u2318K')
+  })
+
+  it('makes every common action work on both keyboards', () => {
+    vi.stubGlobal('navigator', { platform: 'Win32', userAgent: '' })
+    const save = createKeyboardShortcut({ keys: SANE_DEFAULTS.save, onTrigger: vi.fn() })
+    expect(save.handler(createKeyEvent({ key: 's', ctrlKey: true }))).toBe(true)
+    expect(Object.values(SANE_DEFAULTS).flat()).not.toContain('Meta')
+  })
+})
+
+describe('getShortcutKeys', () => {
+  it('reads the keys out of one string', () => {
+    expect(getShortcutKeys({ shortcut: 'Alt + N' })).toEqual(['Alt', 'N'])
+  })
+
+  it('knows the keys of a common action, and none of an unknown one', () => {
+    expect(getShortcutKeys({ action: 'save' })).toEqual(['Mod', 's'])
+    expect(getShortcutKeys({ action: 'dance' })).toEqual([])
+    expect(getShortcutKeys({})).toEqual([])
+  })
+})
+
 describe('normalizeKey', () => {
+  it.each([
+    ['option', { altKey: true, key: 'k' }],
+    ['ctrl', { ctrlKey: true, key: 'k' }],
+  ])('takes %s for the key that it means', (word, event) => {
+    expect(createKeyboardShortcut({ keys: [word, 'k'], onTrigger: vi.fn() }).handler(createKeyEvent(event))).toBe(true)
+  })
+
+  it('takes esc for Escape', () => {
+    expect(createKeyboardShortcut({ keys: ['esc'], onTrigger: vi.fn() }).handler(createKeyEvent({ key: 'Escape' }))).toBe(true)
+  })
+
   it('normalizes Cmd to Meta', () => {
     const onTrigger = vi.fn()
     const api = createKeyboardShortcut({ keys: ['Cmd', 'K'], onTrigger })
@@ -186,13 +265,29 @@ describe('normalizeKey', () => {
   })
 })
 
+describe('getAriaKeyShortcuts', () => {
+  it('writes the keys as ARIA names them', () => {
+    expect(getAriaKeyShortcuts(['ctrl', 'Shift', 'n'])).toBe('Control+Shift+N')
+    expect(getAriaKeyShortcuts(['Esc'])).toBe('Escape')
+    expect(getAriaKeyShortcuts([' '])).toBe('Space')
+    expect(getAriaKeyShortcuts(['Mod', 'K'])).toBe('Control+K')
+    expect(getAriaKeyShortcuts(['Mod', 'K'], true)).toBe('Meta+K')
+  })
+})
+
 describe('formatShortcut', () => {
   it('formats Ctrl+K', () => {
     expect(formatShortcut(['Ctrl', 'K'], false)).toBe('Ctrl+K')
   })
 
-  it('formats Meta+Shift+P', () => {
-    expect(formatShortcut(['Meta', 'Shift', 'P'], false)).toBe('Meta+Shift+P')
+  it('writes the Windows key as it is printed', () => {
+    expect(formatShortcut(['Meta', 'Shift', 'P'], false)).toBe('Win+Shift+P')
+    expect(formatShortcut(['Cmd', 'P'], false)).toBe('Win+P')
+  })
+
+  it('writes a letter as its capital and leaves a word as it is', () => {
+    expect(formatShortcut(['Ctrl', 'k'], false)).toBe('Ctrl+K')
+    expect(formatShortcut(['Shift', 'PageUp'], false)).toBe('Shift+PageUp')
   })
 
   it('formats single key', () => {
@@ -256,6 +351,8 @@ describe('styles', () => {
 
   it('exports separator styles', () => {
     expect(shortcutSeparatorStyles).toContain('hsl(var(--muted-foreground))')
+    // The plus sign is as heavy as the keys, whatever the text around it is.
+    expect(shortcutSeparatorStyles).toContain('[font-weight:var(--rfr-keyboard-shortcut-font-weight,500)]')
   })
 
   it('reads every custom property it declares, with the fallback it declares', () => {

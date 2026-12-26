@@ -27,7 +27,9 @@ export default function Preview() {
         </Wide>
       </div>
       <div className="flex flex-wrap justify-center gap-2.5 @md:gap-3">
-        <Button loading>Saving</Button>
+        <Button loading loadingLabel="Saving">
+          Save
+        </Button>
         <Button variant="secondary">
           <Glyph name="star" />
           Follow

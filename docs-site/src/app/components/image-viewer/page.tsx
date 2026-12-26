@@ -186,7 +186,7 @@ export default function ImageViewerPage() {
             The zoom goes from 1× to 8×.
           </li>
           <li>
-            The left and right arrow keys go to the other pictures. Once you have zoomed in, all four move the
+            The left and right arrow keys go to the other pictures, in the reading direction. Once you have zoomed in, all four move the
             picture instead.
           </li>
           <li>

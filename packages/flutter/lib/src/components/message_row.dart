@@ -10,7 +10,8 @@ import '../internal/focus_ring.dart';
 import '../internal/menu_host.dart';
 import '../internal/menu_look.dart';
 import '../internal/press_actions.dart';
-import '../internal/roving_grid.dart';
+import '../internal/theme_measures.dart';
+import '../internal/touch_hold.dart';
 import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -101,11 +102,20 @@ class RefractionMessageRowStyle
   /// The edge of a message that is pointed out.
   final Color? highlightBorderColor;
 
+  /// The width of that edge.
+  final double? highlightBorderWidth;
+
   /// The fill of the toolbar.
   final Color? toolbarBackground;
 
+  /// The icons in the toolbar.
+  final Color? toolbarForeground;
+
   /// The edge of the toolbar.
   final Color? toolbarBorderColor;
+
+  /// The width of that edge.
+  final double? toolbarBorderWidth;
 
   /// The corners of the toolbar.
   final BorderRadius? toolbarBorderRadius;
@@ -119,8 +129,18 @@ class RefractionMessageRowStyle
   /// The menus with the actions.
   final RefractionMenuStyle? menu;
 
+  /// An action that destroys something, in the toolbar and in the menus.
+  final Color? destructiveForeground;
+
+  /// The corners that the writer's picture is cut to. It keeps its own shape
+  /// without it.
+  final BorderRadius? avatarBorderRadius;
+
   /// The ring around a row that the keyboard is on.
   final Color? focusRingColor;
+
+  /// How long the toolbar and the time take to appear.
+  final Duration? duration;
 
   /// Corrections for the messages of others.
   final RefractionMessageRowStyle? incoming;
@@ -143,13 +163,19 @@ class RefractionMessageRowStyle
     this.quoteBorderWidth,
     this.highlightBackground,
     this.highlightBorderColor,
+    this.highlightBorderWidth,
     this.toolbarBackground,
+    this.toolbarForeground,
     this.toolbarBorderColor,
+    this.toolbarBorderWidth,
     this.toolbarBorderRadius,
     this.toolbarShadow,
     this.toolbarButton,
     this.menu,
+    this.destructiveForeground,
+    this.avatarBorderRadius,
     this.focusRingColor,
+    this.duration,
     this.incoming,
     this.outgoing,
   });
@@ -171,14 +197,21 @@ class RefractionMessageRowStyle
       quoteBorderWidth: quoteBorderWidth ?? other.quoteBorderWidth,
       highlightBackground: highlightBackground ?? other.highlightBackground,
       highlightBorderColor: highlightBorderColor ?? other.highlightBorderColor,
+      highlightBorderWidth: highlightBorderWidth ?? other.highlightBorderWidth,
       toolbarBackground: toolbarBackground ?? other.toolbarBackground,
+      toolbarForeground: toolbarForeground ?? other.toolbarForeground,
       toolbarBorderColor: toolbarBorderColor ?? other.toolbarBorderColor,
+      toolbarBorderWidth: toolbarBorderWidth ?? other.toolbarBorderWidth,
       toolbarBorderRadius: toolbarBorderRadius ?? other.toolbarBorderRadius,
       toolbarShadow: toolbarShadow ?? other.toolbarShadow,
       toolbarButton:
           toolbarButton?.merge(other.toolbarButton) ?? other.toolbarButton,
       menu: menu?.merge(other.menu) ?? other.menu,
+      destructiveForeground:
+          destructiveForeground ?? other.destructiveForeground,
+      avatarBorderRadius: avatarBorderRadius ?? other.avatarBorderRadius,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
       incoming: incoming?.merge(other.incoming) ?? other.incoming,
       outgoing: outgoing?.merge(other.outgoing) ?? other.outgoing,
     );
@@ -278,6 +311,9 @@ class RefractionMessageRow extends StatefulWidget {
   /// menu with the [actions]. A mouse that is held down selects text.
   final VoidCallback? onLongPress;
 
+  /// How long that is. 500 milliseconds by default.
+  final Duration longPressDelay;
+
   /// Points the message out, such as after a jump to it. That fades after a
   /// second; for a person who asked for less motion it stays until this is
   /// false.
@@ -303,6 +339,9 @@ class RefractionMessageRow extends StatefulWidget {
   /// The name of the button for the rest of the [actions].
   final String moreActionsLabel;
 
+  /// Its icon, three dots by default.
+  final Widget moreActionsIcon;
+
   /// The look of this one row. What it leaves out comes from the
   /// [RefractionMessageRowStyle] of the theme, and then from its tokens.
   final RefractionMessageRowStyle? style;
@@ -326,6 +365,7 @@ class RefractionMessageRow extends StatefulWidget {
     this.toolbarLeading,
     this.onTap,
     this.onLongPress,
+    this.longPressDelay = kLongPressTimeout,
     this.highlighted = false,
     this.semanticLabel,
     this.avatarSize = 36,
@@ -333,6 +373,7 @@ class RefractionMessageRow extends StatefulWidget {
     this.tombstoneText = 'This message was deleted',
     this.toolbarLabel = 'Message actions',
     this.moreActionsLabel = 'More actions',
+    this.moreActionsIcon = const Icon(Icons.more_horiz),
     this.style,
   }) : assert(maxInlineActions >= 0, 'maxInlineActions must not be negative'),
        assert(avatarSize > 0, 'avatarSize must be more than 0');
@@ -342,13 +383,6 @@ class RefractionMessageRow extends StatefulWidget {
 }
 
 class _RefractionMessageRowState extends State<RefractionMessageRow> {
-  /// What holds a long press; a mouse has the toolbar and the menu.
-  static const _held = {
-    PointerDeviceKind.touch,
-    PointerDeviceKind.stylus,
-    PointerDeviceKind.invertedStylus,
-  };
-
   bool _hovered = false;
 
   /// Whether the keyboard is on something in the row.
@@ -425,6 +459,7 @@ class _RefractionMessageRowState extends State<RefractionMessageRow> {
         actions.isNotEmpty || (!tombstone && widget.toolbarLeading != null);
     final active = _hovered || _focused || _menuOpen;
     final padding = look.padding.resolve(Directionality.of(context));
+    final menuStyle = look.menu;
 
     final row = Stack(
       clipBehavior: Clip.none,
@@ -466,7 +501,9 @@ class _RefractionMessageRowState extends State<RefractionMessageRow> {
                 actions: actions,
                 maxInline: widget.maxInlineActions,
                 moreLabel: widget.moreActionsLabel,
+                moreIcon: widget.moreActionsIcon,
                 style: style,
+                menuStyle: menuStyle,
               ),
             ),
           ),
@@ -486,9 +523,10 @@ class _RefractionMessageRowState extends State<RefractionMessageRow> {
         enabled: actions.isNotEmpty,
         // What is in the row takes the focus, or the row itself with onTap.
         focusable: false,
+        longPressDelay: widget.longPressDelay,
         openMenuHint: widget.toolbarLabel,
         onOpenChanged: _onMenuOpenChanged,
-        style: style?.menu,
+        style: menuStyle,
         child: Focus(
           canRequestFocus: false,
           skipTraversal: true,
@@ -510,29 +548,31 @@ class _RefractionMessageRowState extends State<RefractionMessageRow> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: onTap,
-                child: GestureDetector(
-                  supportedDevices: _held,
+                child: Semantics(
                   // With actions a screen reader's long press opens the menu.
-                  excludeFromSemantics: actions.isNotEmpty,
-                  onLongPress: onLongPress,
-                  child: AnimatedContainer(
-                    duration: motionOf(context),
-                    curve: theme.motionCurve,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? look.activeBackground
-                          : style?.background ??
-                                look.activeBackground.withValues(alpha: 0),
-                      borderRadius: look.borderRadius,
+                  onLongPress: actions.isEmpty ? onLongPress : null,
+                  child: TouchHold(
+                    delay: widget.longPressDelay,
+                    onHeld: onLongPress == null ? null : (_) => onLongPress(),
+                    child: AnimatedContainer(
+                      duration: motionOf(context, style?.duration),
+                      curve: theme.motionCurve,
+                      decoration: BoxDecoration(
+                        color: active
+                            ? look.activeBackground
+                            : style?.background ??
+                                  look.activeBackground.withValues(alpha: 0),
+                        borderRadius: look.borderRadius,
+                      ),
+                      foregroundDecoration: focusRing(
+                        shown: _ringed,
+                        color: style?.focusRingColor ?? theme.colors.ring,
+                        width: theme.focusRingWidth,
+                        borderRadius: look.borderRadius,
+                        gap: -theme.focusRingWidth,
+                      ),
+                      child: row,
                     ),
-                    foregroundDecoration: focusRing(
-                      shown: _ringed,
-                      color: style?.focusRingColor ?? theme.colors.ring,
-                      width: theme.focusRingWidth,
-                      borderRadius: look.borderRadius,
-                      gap: -theme.focusRingWidth,
-                    ),
-                    child: row,
                   ),
                 ),
               ),
@@ -550,13 +590,21 @@ class _RefractionMessageRowState extends State<RefractionMessageRow> {
     if (!widget.continuation) {
       child = widget.avatar == null
           ? null
-          : SizedBox(height: widget.avatarSize, child: widget.avatar);
+          : SizedBox(
+              height: widget.avatarSize,
+              child: look.style?.avatarBorderRadius == null
+                  ? widget.avatar
+                  : ClipRRect(
+                      borderRadius: look.style!.avatarBorderRadius!,
+                      child: widget.avatar,
+                    ),
+            );
     } else {
       child = widget.timestamp == null
           ? null
           : AnimatedOpacity(
               opacity: active ? 1 : 0,
-              duration: motionOf(context),
+              duration: motionOf(context, look.style?.duration),
               // Large text would run into the message.
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -682,11 +730,19 @@ class _Look {
       );
 
   BorderRadius get borderRadius =>
-      style?.borderRadius ?? BorderRadius.circular(theme.radiusMd);
+      style?.borderRadius ?? BorderRadius.circular(theme.radiusSm);
 
   EdgeInsetsGeometry get padding =>
       style?.padding ??
       EdgeInsets.symmetric(horizontal: theme.spacingLg, vertical: 6);
+
+  /// The menus, with the row's own colour for what destroys something.
+  RefractionMenuStyle? get menu {
+    final color = style?.destructiveForeground;
+    if (color == null) return style?.menu;
+    final own = RefractionMenuStyle(destructiveColor: color);
+    return style?.menu?.merge(own) ?? own;
+  }
 
   Color get _highlightBackground =>
       style?.highlightBackground ?? theme.colors.primarySoft;
@@ -696,7 +752,7 @@ class _Look {
     borderRadius: borderRadius,
     border: Border.all(
       color: style?.highlightBorderColor ?? theme.colors.primary,
-      width: math.max(1, theme.borderWidth),
+      width: style?.highlightBorderWidth ?? theme.lineWidth,
     ),
   );
 
@@ -802,7 +858,9 @@ class _Toolbar extends StatefulWidget {
   final List<RefractionMessageAction> actions;
   final int maxInline;
   final String moreLabel;
+  final Widget moreIcon;
   final RefractionMessageRowStyle? style;
+  final RefractionMenuStyle? menuStyle;
 
   const _Toolbar({
     required this.shown,
@@ -811,7 +869,9 @@ class _Toolbar extends StatefulWidget {
     required this.actions,
     required this.maxInline,
     required this.moreLabel,
+    required this.moreIcon,
     required this.style,
+    required this.menuStyle,
   });
 
   @override
@@ -869,18 +929,18 @@ class _ToolbarState extends State<_Toolbar> {
     if (event is KeyUpEvent ||
         count == 0 ||
         !_stops[_current].hasFocus ||
-        _menu.controller.isOpen ||
-        event.logicalKey == LogicalKeyboardKey.arrowUp ||
-        event.logicalKey == LogicalKeyboardKey.arrowDown) {
+        _menu.controller.isOpen) {
       return KeyEventResult.ignored;
     }
-    final to = RovingGridFocus.next(
-      event.logicalKey,
-      from: _current,
-      count: count,
-      columns: count,
-      direction: Directionality.of(context),
-    );
+    // The arrow keys go round.
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final to = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowRight => (_current + (rtl ? -1 : 1)) % count,
+      LogicalKeyboardKey.arrowLeft => (_current + (rtl ? 1 : -1)) % count,
+      LogicalKeyboardKey.home => 0,
+      LogicalKeyboardKey.end => count - 1,
+      _ => null,
+    };
     if (to == null) return KeyEventResult.ignored;
     if (to != _current) {
       _stops[to].descendants
@@ -904,11 +964,12 @@ class _ToolbarState extends State<_Toolbar> {
           label: action.label,
           onPressed: action.onSelected,
           color: action.destructive
-              ? ColorMath.readableOn(theme.colors.destructiveText, [
-                  background,
-                  theme.colors.accent,
-                ], minimum: 3)
-              : null,
+              ? style?.destructiveForeground ??
+                    ColorMath.readableOn(theme.colors.destructiveText, [
+                      background,
+                      theme.colors.accent,
+                    ], minimum: 3)
+              : style?.toolbarForeground,
         ),
       if (rest.isNotEmpty) _more(theme, rest),
     ];
@@ -925,7 +986,7 @@ class _ToolbarState extends State<_Toolbar> {
         excluding: !shown,
         child: AnimatedOpacity(
           opacity: shown ? 1 : 0,
-          duration: motionOf(context),
+          duration: motionOf(context, style?.duration),
           child: Semantics(
             container: true,
             explicitChildNodes: true,
@@ -942,10 +1003,10 @@ class _ToolbarState extends State<_Toolbar> {
                   color: background,
                   borderRadius:
                       style?.toolbarBorderRadius ??
-                      BorderRadius.circular(theme.radiusMd + 2),
+                      BorderRadius.circular(theme.buttonRadius + 2),
                   border: Border.all(
                     color: style?.toolbarBorderColor ?? theme.colors.border,
-                    width: math.max(1, theme.borderWidth),
+                    width: style?.toolbarBorderWidth ?? theme.lineWidth,
                   ),
                   boxShadow: style?.toolbarShadow ?? theme.elevationSm,
                 ),
@@ -1007,7 +1068,7 @@ class _ToolbarState extends State<_Toolbar> {
 
   /// The button for the actions that are no buttons of their own.
   Widget _more(RefractionThemeData theme, List<RefractionMessageAction> rest) {
-    final style = widget.style?.menu;
+    final style = widget.menuStyle;
     return MenuStyleScope(
       style: style,
       child: MenuAnchor(
@@ -1026,12 +1087,19 @@ class _ToolbarState extends State<_Toolbar> {
         child: Focus(
           focusNode: _anchor,
           includeSemantics: false,
-          onKeyEvent: (_, event) => _menu.onAnchorKey(event),
+          onKeyEvent: (_, event) {
+            // Before the closed menu, which takes the arrow keys for itself.
+            final moved = _onKey(event, widget.maxInline + 1);
+            return moved == KeyEventResult.ignored
+                ? _menu.onAnchorKey(event)
+                : moved;
+          },
           child: _button(
             theme,
-            icon: const Icon(Icons.more_horiz),
+            icon: widget.moreIcon,
             label: widget.moreLabel,
             onPressed: _toggleMenu,
+            color: widget.style?.toolbarForeground,
           ),
         ),
       ),

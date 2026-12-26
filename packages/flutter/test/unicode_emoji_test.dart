@@ -49,6 +49,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a text draws its emoji as large as the text', (tester) async {
+    final sizes = <double>[];
+    await tester.pumpWidget(
+      buildApp(
+        DefaultTextStyle(
+          style: const TextStyle(fontSize: 20),
+          child: Column(
+            children: [
+              for (final style in [null, const TextStyle(fontSize: 30)])
+                RefractionEmojiText(
+                  'Hi 🔥',
+                  style: style,
+                  maxLines: 1,
+                  emojiRenderer: (context, entry, size) {
+                    sizes.add(size);
+                    return SizedBox.square(dimension: size);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(sizes, [20, 30]);
+    expect(find.bySemanticsLabel('Hi 🔥'), findsNWidgets(2));
+  });
+
   for (final direction in TextDirection.values) {
     testWidgets('emoji artwork paints at the native glyph box ($direction)', (
       tester,

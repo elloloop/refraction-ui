@@ -12,19 +12,22 @@ export const LocalisedLabels = { render: () => <VoiceNoteExamples section="label
 export const ErrorState = { render: () => <VoiceNoteExamples section="error" /> }
 
 
-/** At the start, on its way, at another speed and one that cannot be played; then narrow, and with long words. */
+/** At the start, on its way, at another speed, from right to left and one that cannot be played; then narrow, and with long words. */
 export const Everything = {
   render: () => (
     <div className="space-y-4">
       <DemoVoiceNote />
       <DemoVoiceNote startAt={7} />
       <DemoVoiceNote startAt={11.5} defaultPlaybackRate={1.5} />
-      <VoiceNote src="data:audio/ogg;base64,AAAA" peaks={[0.2, 0.5, 0.9, 0.6, 0, 0, 0.8, 0.5, 0.2]} duration={8} />
+      <div dir="rtl">
+        <DemoVoiceNote startAt={4} />
+      </div>
+      <VoiceNote src="data:audio/ogg;base64,AAAA" samples={[0.2, 0.5, 0.9, 0.6, 0, 0, 0.8, 0.5, 0.2]} duration={8} />
       <div className="w-56 space-y-4">
         <DemoVoiceNote startAt={4} />
         <VoiceNote
           src="data:audio/ogg;base64,AAAA"
-          peaks={[]}
+          samples={[]}
           labels={{ error: 'This voice note was recorded in a format that this browser cannot play' }}
         />
       </div>

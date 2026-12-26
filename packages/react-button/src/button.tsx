@@ -2,21 +2,41 @@ import * as React from 'react'
 import {
   createButton,
   buttonVariants,
+  buttonLoadingClass,
+  buttonSpinnerClass,
+  buttonSpinnerIconClass,
+  buttonStackVariants,
+  buttonStackPartVariants,
   getButtonType,
+  isSquareButtonSize,
   resolveButtonVariant,
   type ButtonVariant,
   type ButtonSize,
 } from '@refraction-ui/button'
-import { useShortcut, ShortcutHint } from '@refraction-ui/react-keyboard-shortcut'
+import { useAriaKeyShortcuts, useShortcut, ShortcutHint } from '@refraction-ui/react-keyboard-shortcut'
 import { cn } from '@refraction-ui/shared'
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
   size?: ButtonSize
-  /** Shows a spinner. The button keeps the focus meanwhile; a press does nothing and sends no form. */
+  /**
+   * Shows a spinner in the place of the content. The button keeps its width, its
+   * name and the focus meanwhile; a press does nothing and sends no form.
+   */
   loading?: boolean
+  /**
+   * Words beside the spinner while the button loads, such as `Saving…`. They are
+   * its name meanwhile. A square button shows the spinner alone.
+   */
+  loadingLabel?: string
   asChild?: boolean
+  /**
+   * Keys that press the button from anywhere on the page, as in `Alt+N`. `Mod` is
+   * ⌘ on a Mac and Ctrl elsewhere. Inside a `ShortcutProvider` they show on the
+   * button while Alt is held.
+   */
   shortcut?: string
+  /** In place of `shortcut`: a common action, such as `save`, with its usual keys. */
   action?: string
   /**
    * Extend the hit area to at least 44×44 CSS px without changing the
@@ -32,6 +52,51 @@ function ignoreClick(event: React.MouseEvent) {
   event.stopPropagation()
 }
 
+const spinner = (
+  <svg
+    className={buttonSpinnerIconClass}
+    xmlns="http://www.w3.org/2000/svg"
+    fill="none"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+    <path
+      className="opacity-75"
+      fill="currentColor"
+      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+    />
+  </svg>
+)
+
+/** The content with the spinner in its place while the button loads, and beside it the `words` for that time. */
+function withSpinner(content: React.ReactNode, loading: boolean, words: string | undefined) {
+  if (words === undefined) {
+    return (
+      <>
+        {content}
+        {loading && (
+          <span data-button-spinner="" className={buttonSpinnerClass}>
+            {spinner}
+          </span>
+        )}
+      </>
+    )
+  }
+  const state = loading ? 'true' : 'false'
+  return (
+    <span className={buttonStackVariants({ loading: state })}>
+      <span className={buttonStackPartVariants({ loading: state })}>{content}</span>
+      {loading && (
+        <span className={buttonStackPartVariants({ part: 'words', loading: state })}>
+          {spinner}
+          {words}
+        </span>
+      )}
+    </span>
+  )
+}
+
 /**
  * Button component — renders a styled button with variant and size support.
  *
@@ -39,17 +104,19 @@ function ignoreClick(event: React.MouseEvent) {
  * Styling via Tailwind utility classes (no external CSS-in-JS).
  */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  function Button({ variant, size, loading, asChild, className, disabled, children, shortcut, action, touchTarget = false, ...props }, ref) {
+  function Button({ variant, size, loading = false, loadingLabel, asChild, className, disabled, children, shortcut, action, touchTarget = false, ...props }, ref) {
     // `primary` is an ecosystem-muscle-memory alias for `default` — resolve it
     // here so styling, aria, and data attributes all see the canonical variant.
     // See issue #201.
     const resolvedVariant = resolveButtonVariant(variant)
-    const api = createButton({ variant: resolvedVariant, size, disabled, loading, asChild, type: props.type, touchTarget })
+    const api = createButton({ variant: resolvedVariant, size, disabled, loading, loadingLabel, asChild, type: props.type, touchTarget })
+    const words = api.loadingWords
     const classes = cn(
       buttonVariants({ variant: resolvedVariant, size, touchTarget: touchTarget ? 'true' : 'false' }),
+      loading && words === undefined && buttonLoadingClass,
       className,
     )
-    
+
     const internalRef = React.useRef<HTMLButtonElement>(null)
     const mergedRef = React.useCallback(
       (node: HTMLButtonElement | null) => {
@@ -60,36 +127,48 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       [ref]
     )
 
-    useShortcut({
+    const pressable = !disabled && !loading
+    const { keys } = useShortcut({
       shortcut,
       action,
-      enabled: !disabled && !loading && (!!shortcut || !!action),
+      enabled: pressable && (!!shortcut || !!action),
+      // Behind an open dialog the page can take no press, and its keys are the dialog's.
+      isReady: () => !internalRef.current?.closest('[inert]'),
       onTrigger: () => {
         internalRef.current?.click()
       },
     })
 
-    const blocked = loading ? { onClick: ignoreClick } : undefined
+    const keyShortcuts = useAriaKeyShortcuts(pressable ? keys : [])
+    const ariaProps = { ...api.ariaProps, ...(keyShortcuts ? { 'aria-keyshortcuts': keyShortcuts } : {}) }
+
+    const whileLoading = loading
+      ? { onClick: ignoreClick, ...(loadingLabel ? { 'aria-label': loadingLabel } : {}) }
+      : undefined
+    const hint = pressable && (shortcut || action) && (
+      <ShortcutHint shortcut={shortcut} action={action} className={isSquareButtonSize(size) ? undefined : 'end-4'} />
+    )
 
     // When asChild, render the child element directly with button props merged in.
     // This allows <Button asChild><a href="/">Link</a></Button>
     if (asChild && React.isValidElement(children)) {
-      return React.cloneElement(children as React.ReactElement<Record<string, unknown>>, {
+      const child = children as React.ReactElement<{ className?: string; children?: React.ReactNode }>
+      return React.cloneElement(child as React.ReactElement<Record<string, unknown>>, {
         ref: mergedRef,
-        className: cn(classes, (children.props as Record<string, unknown>).className as string, 'relative'),
+        className: cn(classes, child.props.className, 'relative'),
         // `type` is only meaningful on a <button>; forcing type="button" onto
         // an <a> changes its semantics (it becomes a MIME-type hint).
-        ...(children.type === 'button' || props.type ? { type: getButtonType({ type: props.type }) } : {}),
-        ...api.ariaProps,
+        ...(child.type === 'button' || props.type ? { type: getButtonType({ type: props.type }) } : {}),
+        ...ariaProps,
         ...api.dataAttributes,
         ...props,
-        ...blocked,
+        ...whileLoading,
         children: (
           <>
-            {(shortcut || action) && <ShortcutHint shortcut={shortcut} action={action} className="right-4" />}
-            {(children.props as Record<string, unknown>).children}
+            {hint}
+            {withSpinner(child.props.children, loading, words)}
           </>
-        )
+        ),
       })
     }
 
@@ -99,36 +178,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={getButtonType({ type: props.type }) as 'button' | 'submit' | 'reset'}
         className={cn(classes, 'relative')}
         disabled={disabled}
-        {...api.ariaProps}
+        {...ariaProps}
         {...api.dataAttributes}
         {...props}
-        {...blocked}
+        {...whileLoading}
       >
-        {(shortcut || action) && <ShortcutHint shortcut={shortcut} action={action} className="right-4" />}
-        {loading && (
-          <svg
-            className="animate-spin motion-reduce:animate-none h-4 w-4"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <circle
-              className="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              strokeWidth="4"
-            />
-            <path
-              className="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            />
-          </svg>
-        )}
-        {children}
+        {hint}
+        {withSpinner(children, loading, words)}
       </button>
     )
   },

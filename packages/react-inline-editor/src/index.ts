@@ -7,8 +7,10 @@ export {
 export {
   type InlineEditorProps as CoreInlineEditorProps,
   type InlineEditorAPI,
+  type InlineEditorLabels,
   type InlineEditorState,
   type ToolbarAction,
+  INLINE_EDITOR_DEFAULT_LABELS,
   inlineEditorTokens,
   editorVariants,
   toolbarVariants,

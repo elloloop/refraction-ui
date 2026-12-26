@@ -67,6 +67,16 @@ describe('MobileNav with the keyboard', () => {
     expect(document.activeElement).toBe(field)
   })
 
+  it('closes when a link is chosen, not on a press beside the links', () => {
+    const click = (element: Element) =>
+      act(() => void element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+    const isOpen = () => host.querySelector('button')!.getAttribute('aria-expanded') === 'true'
+    click(host.querySelector('input')!)
+    expect(isOpen()).toBe(true)
+    click(host.querySelector('a')!)
+    expect(isOpen()).toBe(false)
+  })
+
   it('closes on Escape and gives the focus back to its button', () => {
     press('End')
     press('Escape')

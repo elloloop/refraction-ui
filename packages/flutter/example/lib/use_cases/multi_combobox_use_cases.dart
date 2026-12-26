@@ -15,7 +15,7 @@ Widget defaultMultiCombobox(BuildContext context) => SizedBox(
     semanticLabel: 'Reviewers',
     placeholder: 'Add people',
     options: _people,
-    defaultValue: [_people.first],
+    initialValue: [_people.first],
     onCreate: (query) =>
         RefractionMultiComboboxOption(value: query, label: query),
   ),
@@ -28,5 +28,35 @@ Widget limitedMultiCombobox(BuildContext context) => const SizedBox(
     semanticLabel: 'Reviewers',
     options: _people,
     max: 2,
+  ),
+);
+
+@widgetbook.UseCase(name: 'States', type: RefractionMultiCombobox)
+Widget multiComboboxStates(BuildContext context) => SizedBox(
+  width: 360,
+  child: Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 16,
+    children: [
+      const RefractionMultiCombobox(
+        semanticLabel: 'Reviewers',
+        placeholder: 'Add people',
+        options: _people,
+        invalid: true,
+      ),
+      RefractionMultiCombobox(
+        semanticLabel: 'Reviewers',
+        options: _people,
+        initialValue: _people.sublist(0, 2),
+        enabled: false,
+      ),
+      // The text goes on beside the last name while there is room.
+      const RefractionMultiCombobox(
+        semanticLabel: 'Reviewers',
+        options: _people,
+        initialValue: _people,
+      ),
+    ],
   ),
 );

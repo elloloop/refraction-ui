@@ -24,6 +24,13 @@ describe('LiveTranscript (SSR)', () => {
     expect(html).toContain('aria-live="polite"')
   })
 
+  it('has a name, which a caller can replace', () => {
+    expect(render({ entries: sampleEntries })).toContain('aria-label="Live transcript"')
+    const named = render({ entries: sampleEntries, 'aria-label': 'Call with Sam' })
+    expect(named).toContain('aria-label="Call with Sam"')
+    expect(named).not.toContain('aria-label="Live transcript"')
+  })
+
   it('renders speaker names', () => {
     const html = render({ entries: sampleEntries })
     expect(html).toContain('Alice')

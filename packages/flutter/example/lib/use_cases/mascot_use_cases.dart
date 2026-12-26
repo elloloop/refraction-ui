@@ -20,10 +20,7 @@ Widget mascotMoodsUseCase(BuildContext context) {
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                RefractionMascot(
-                  size: 150.0,
-                  mood: MascotMood.happy,
-                ),
+                RefractionMascot(size: 150.0, mood: MascotMood.happy),
                 SizedBox(height: 8.0),
                 Text('Happy (Default)'),
               ],
@@ -32,10 +29,7 @@ Widget mascotMoodsUseCase(BuildContext context) {
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                RefractionMascot(
-                  size: 150.0,
-                  mood: MascotMood.wave,
-                ),
+                RefractionMascot(size: 150.0, mood: MascotMood.wave),
                 SizedBox(height: 8.0),
                 Text('Wave'),
               ],
@@ -44,16 +38,65 @@ Widget mascotMoodsUseCase(BuildContext context) {
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                RefractionMascot(
-                  size: 150.0,
-                  mood: MascotMood.think,
-                ),
+                RefractionMascot(size: 150.0, mood: MascotMood.think),
                 SizedBox(height: 8.0),
                 Text('Think'),
               ],
             ),
           ],
         ),
+      ),
+    ),
+  );
+}
+
+@widgetbook.UseCase(name: 'Animations and sizes', type: RefractionMascot)
+Widget mascotAnimationsUseCase(BuildContext context) {
+  return Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Wrap(
+        spacing: 32,
+        runSpacing: 24,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        children: [
+          for (final (animation, size) in const [
+            (MascotAnimation.none, RefractionMascotSize.sm),
+            (MascotAnimation.float, RefractionMascotSize.md),
+            (MascotAnimation.bounce, RefractionMascotSize.lg),
+          ])
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                RefractionMascot(animation: animation, sizeName: size),
+                Text('${animation.name}, ${size.name}'),
+              ],
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+@widgetbook.UseCase(name: 'Branded', type: RefractionMascot)
+Widget mascotBrandedUseCase(BuildContext context) {
+  return const Center(
+    child: RefractionMascot(
+      sizeName: RefractionMascotSize.lg,
+      animation: MascotAnimation.float,
+      style: RefractionMascotStyle(
+        borderColor: Color(0xFF3B2A1A),
+        borderWidth: 4,
+        shellColor: Color(0xFF8C5A3C),
+        shellRimColor: Color(0xFF6B4229),
+        bellyColor: Color(0xFFF5E6D3),
+        skinColor: Color(0xFFEBCFA8),
+        backLegColor: Color(0xFFDCB68C),
+        scuteColor: Color(0xFFC98B5E),
+        scuteAltColor: Color(0xFFB0734A),
+        leafColor: Color(0xFF7FB069),
+        swayDuration: Duration(milliseconds: 900),
       ),
     ),
   );
@@ -68,6 +111,7 @@ class _MascotPlayground extends StatefulWidget {
 
 class _MascotPlaygroundState extends State<_MascotPlayground> {
   MascotMood _mood = MascotMood.happy;
+  MascotAnimation _animation = MascotAnimation.float;
   double _size = 200.0;
   bool _animate = true;
   bool _animateBobbing = true;
@@ -96,6 +140,7 @@ class _MascotPlaygroundState extends State<_MascotPlayground> {
                 child: RefractionMascot(
                   size: _size,
                   mood: _mood,
+                  animation: _animation,
                   animate: _animate,
                   animateBobbing: _animateBobbing,
                   animateBlinking: _animateBlinking,
@@ -138,6 +183,38 @@ class _MascotPlaygroundState extends State<_MascotPlayground> {
                                     style: const TextStyle(fontSize: 12.0),
                                   ),
                                   value: m,
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        const Divider(),
+                        Text(
+                          'Animation',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: colors.foreground,
+                          ),
+                        ),
+                        RadioGroup<MascotAnimation>(
+                          groupValue: _animation,
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() {
+                                _animation = val;
+                              });
+                            }
+                          },
+                          child: Row(
+                            children: MascotAnimation.values.map((a) {
+                              return Expanded(
+                                child: RadioListTile<MascotAnimation>(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    a.name,
+                                    style: const TextStyle(fontSize: 12.0),
+                                  ),
+                                  value: a,
                                 ),
                               );
                             }).toList(),

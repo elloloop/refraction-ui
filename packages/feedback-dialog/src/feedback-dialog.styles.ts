@@ -1,5 +1,12 @@
 import { buttonVariants } from '@refraction-ui/button'
-import { dialogContentVariants, dialogFooterStyles, dialogHeaderStyles, dialogTitleStyles } from '@refraction-ui/dialog'
+import {
+  dialogContentVariants,
+  dialogDescriptionStyles,
+  dialogFooterStyles,
+  dialogHeaderStyles,
+  dialogTitleStyles,
+  overlayStyles,
+} from '@refraction-ui/dialog'
 import { inputVariants } from '@refraction-ui/input'
 import { cva } from '@refraction-ui/shared'
 import type { TokenContract } from '@refraction-ui/shared'
@@ -43,7 +50,12 @@ export const feedbackDialogHeaderStyles = dialogHeaderStyles
 
 export const feedbackDialogTitleStyles = dialogTitleStyles
 
+export const feedbackDialogDescriptionStyles = dialogDescriptionStyles
+
 export const feedbackDialogFooterStyles = dialogFooterStyles
+
+/** The shade over the page behind the dialog. */
+export const feedbackDialogOverlayStyles = overlayStyles
 
 export const feedbackDialogFieldsStyles = 'grid min-w-0 gap-[var(--rfr-feedback-dialog-field-gap,0.75rem)]'
 
@@ -75,7 +87,7 @@ export const feedbackDialogButtonVariants = cva({
  * pointer. A test compares them with Button's.
  */
 export const feedbackButtonStyles =
-  '[:where(&)]:inline-flex [:where(&)]:min-h-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:items-center [:where(&)]:justify-center [:where(&)]:gap-[var(--rfr-button-gap,0.5rem)] [:where(&)]:whitespace-nowrap [:where(&)]:rounded-[var(--rfr-button-radius,var(--button-radius,calc(var(--radius)-2px)))] [:where(&)]:bg-[var(--rfr-button-bg,hsl(var(--primary)))] [:where(&:hover)]:bg-[var(--rfr-button-bg-hover,hsl(var(--primary)/0.9))] [:where(&)]:px-[var(--rfr-button-padding-x,1rem)] [:where(&)]:text-[length:var(--rfr-button-font-size,var(--font-size-sm,0.875rem))] [:where(&)]:text-[color:var(--rfr-button-fg,hsl(var(--primary-foreground)))] [:where(&)]:[font-weight:var(--rfr-button-font-weight,500)] [:where(&)]:[box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))] [:where(&)]:transition-colors motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] disabled:pointer-events-none disabled:opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))]'
+  '[:where(&)]:inline-flex [:where(&)]:min-h-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:items-center [:where(&)]:justify-center [:where(&)]:gap-[var(--rfr-button-gap,0.5rem)] [:where(&)]:whitespace-nowrap [:where(&)]:rounded-[var(--rfr-button-radius,var(--button-radius,calc(var(--radius)-2px)))] [:where(&)]:bg-[var(--rfr-button-bg,hsl(var(--primary)))] [:where(&:hover)]:bg-[var(--rfr-button-bg-hover,hsl(var(--primary)/0.9))] [:where(&)]:px-[var(--rfr-button-padding-x,1rem)] [:where(&)]:text-[length:var(--rfr-button-font-size,var(--font-size-sm,0.875rem))] [:where(&)]:text-[color:var(--rfr-button-fg,hsl(var(--primary-foreground)))] [:where(&)]:[font-weight:var(--rfr-button-font-weight,500)] [:where(&)]:[box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))] [:where(&)]:transition-colors motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] disabled:pointer-events-none disabled:opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))] [:where(&>svg:not([width]))]:size-[var(--rfr-button-icon-size,1rem)]'
 
 /** What stands in the dialog once the feedback is sent. */
 export const feedbackDialogSuccessStyles =

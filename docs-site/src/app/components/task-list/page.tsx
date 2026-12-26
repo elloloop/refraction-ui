@@ -277,6 +277,12 @@ export default function TaskListPage() {
             Each row is one Tab stop. ↑/↓ move between group headers and rows across groups and
             Home/End go to the first and the last. Space toggles completion — or
             selection in selection mode, with Shift+Space for a range — and Enter opens the task.
+            When a row leaves the list with the focus, as a completed task does, the focus goes to
+            what takes its place.
+          </li>
+          <li>
+            In a narrow list, or with large text, the due date, the status and the owner go below
+            the title, and the counts below the title of their group.
           </li>
           <li>
             Group headers are buttons with <code className={code}>aria-expanded</code> and{' '}

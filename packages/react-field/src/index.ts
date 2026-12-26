@@ -8,6 +8,7 @@ export {
 
 export {
   createField,
+  fieldLabelId,
   fieldHintId,
   fieldErrorId,
   fieldVariants,

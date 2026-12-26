@@ -65,6 +65,15 @@ export function createField(options: FieldOptions = {}): FieldAPI {
 }
 
 /**
+ * The id a field's label carries: the control's id plus `-label`. A `label`
+ * names a form control by itself. A group of several, such as a radio group,
+ * is a `div`, which takes this one as its `aria-labelledby`.
+ */
+export function fieldLabelId(controlId: string): string {
+  return `${controlId}-label`
+}
+
+/**
  * The id a field's hint carries: the control's id plus `-hint`. Every adapter
  * uses this rule, so markup that wires the control by hand (an Astro field, a
  * control nested inside a wrapper) can point `aria-describedby` at it.

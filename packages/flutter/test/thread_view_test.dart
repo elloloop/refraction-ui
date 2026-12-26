@@ -183,7 +183,7 @@ void main() {
         ),
       );
 
-      final reactionFinder = find.text('👍 2');
+      final reactionFinder = find.text('👍');
       expect(reactionFinder, findsOneWidget);
 
       await tester.tap(reactionFinder);
@@ -462,6 +462,89 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
     expect(shown(), 1);
+  });
+
+  testWidgets('without callbacks nothing can be pressed but the replies', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(RefractionThreadView(messages: thread)));
+    expect(find.text('Reply'), findsNothing);
+    expect(
+      tester.getSemantics(find.text('👍')),
+      isSemantics(
+        label: '👍 2 reactions, you reacted',
+        isImage: true,
+        isButton: false,
+        hasTapAction: false,
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Thanks'), findsOneWidget, reason: 'the first stop');
+  });
+
+  testWidgets('an attachment opens with a press', (tester) async {
+    final opened = <String>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionThreadView(
+          messages: thread,
+          onAttachmentTap: (attachment) => opened.add(attachment.id),
+        ),
+      ),
+    );
+    await tester.tap(find.text('plans.pdf'));
+    expect(opened, ['f']);
+  });
+
+  testWidgets('a screen reader hears who wrote each message', (tester) async {
+    await tester.pumpWidget(
+      themed(RefractionThreadView(messages: thread, currentUserId: 'u1')),
+    );
+    expect(find.bySemanticsLabel('Message thread'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Message from Ada (you) at 10:00 AM'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('1 reply'));
+    await tester.pumpAndSettle();
+    expect(
+      find.bySemanticsLabel('Message from Ben at 10:05 AM'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the room between messages is one of its settings', (
+    tester,
+  ) async {
+    Future<double> gap([double? own]) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionThreadView(
+            messages: [
+              for (final id in ['a', 'b'])
+                RefractionThreadMessageData(
+                  id: id,
+                  author: const RefractionThreadMessageAuthor(
+                    id: 'u1',
+                    name: 'Ada',
+                  ),
+                  content: id,
+                  timestamp: DateTime(2026),
+                ),
+            ],
+            style: RefractionThreadViewStyle(messageGap: own),
+          ),
+        ),
+      );
+      final rows = find.byType(AnimatedContainer);
+      return tester.getTopLeft(rows.at(1)).dy -
+          tester.getBottomLeft(rows.at(0)).dy;
+    }
+
+    expect(await gap(), 4);
+    expect(await gap(12), 12);
   });
 
   testWidgets('the replies are behind a button that says so', (tester) async {

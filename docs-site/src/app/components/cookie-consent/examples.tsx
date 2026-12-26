@@ -28,6 +28,7 @@ export function CookieConsentExamples({ section }: CookieConsentExamplesProps) {
         description="One cookie keeps you signed in. Another one counts visits, if you let it."
         policyUrl="#"
         policyLabel="Read our policy"
+        labels={{ customize: 'Choose', acceptAll: 'Allow both' }}
       />
     )
   }

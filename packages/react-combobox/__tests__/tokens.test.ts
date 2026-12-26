@@ -14,6 +14,13 @@ import {
   comboboxValueClass,
 } from '../src/index.js'
 
+it('follows the direction of the text', () => {
+  const names = [comboboxTriggerVariants(), comboboxFieldVariants(), comboboxInputVariants(), comboboxItemVariants()]
+    .join(' ')
+    .split(' ')
+  expect(names.filter((name) => /(^|:)(left|right|text-left)(-|$)/.test(name))).toEqual([])
+})
+
 describe('comboboxTokens', () => {
   const classes = [
     ...(['sm', 'default', 'lg'] as const).map((size) => comboboxTriggerVariants({ size })),
@@ -40,5 +47,13 @@ describe('comboboxTokens', () => {
     const declared = new Set([comboboxTokens, menuTokens].flatMap(({ tokens }) => Object.values(tokens)).map((token) => token.variable))
     const read = [...classes.matchAll(/var\((--rfr-[a-z-]+)/g)].map((match) => match[1])
     expect(read.filter((variable) => !declared.has(variable))).toEqual([])
+  })
+
+  it('keeps the outline of an error under the pointer', () => {
+    const hovered = [comboboxTriggerVariants(), comboboxFieldVariants({ disabled: 'false' })]
+      .flatMap((names) => names.split(' '))
+      .filter((name) => name.includes('border-hover'))
+    expect(hovered).toHaveLength(2)
+    for (const name of hovered) expect(name).toMatch(/:not\(.*\[aria-invalid=true\]/)
   })
 })

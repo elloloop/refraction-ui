@@ -4,7 +4,7 @@ import { generateId } from '@refraction-ui/shared'
 export type ToastVariant = 'default' | 'success' | 'error' | 'warning'
 
 /** Auto-dismiss delay (ms) used when a toast does not set its own `duration`. */
-export const DEFAULT_TOAST_DURATION = 3000
+export const DEFAULT_TOAST_DURATION = 4000
 
 /**
  * How long (ms) an adapter keeps a toast's announcement in its live region
@@ -77,7 +77,7 @@ export function isToastVariant(value: unknown): value is ToastVariant {
 export interface ToastProps {
   /** Visual variant */
   variant?: ToastVariant
-  /** Auto-dismiss duration in ms (default: 3000). Set to 0 to disable. */
+  /** Auto-dismiss duration in ms (default: 4000). Set to 0 to disable. */
   duration?: number
   /** Whether the toast is open (controlled) */
   open?: boolean

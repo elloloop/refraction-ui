@@ -11,7 +11,7 @@ export const CardGrid = React.forwardRef<HTMLDivElement, ReactCardGridProps>(
       <div
         ref={ref}
         className={cn(cardGridVariants(), className)}
-        style={columns == null ? style : ({ '--rfr-card-grid-count': columns, ...style } as React.CSSProperties)}
+        style={columns == null ? style : ({ '--rfr-card-grid-columns': columns, ...style } as React.CSSProperties)}
         {...api.dataAttributes}
         {...props}
       />

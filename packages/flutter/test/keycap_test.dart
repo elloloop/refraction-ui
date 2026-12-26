@@ -29,7 +29,7 @@ void main() {
 
     for (final (key, platform, show, printed, spoken) in [
       ('Mod', apple, glyph, '⌘', 'Command'),
-      ('Mod', other, glyph, 'Ctrl', 'Ctrl'),
+      ('Mod', other, glyph, 'Ctrl', 'Control'),
       ('option', apple, both, '⌥ Option', 'Option'),
       ('Option', other, both, 'Alt', 'Alt'),
       ('Cmd', other, word, 'Windows', 'Windows'),
@@ -149,6 +149,79 @@ void main() {
       );
       expect(decoration(tester).boxShadow!.first.color, colors.primary);
       expect((decoration(tester).border! as Border).top.color, colors.primary);
+    });
+
+    testWidgets('looks held down also while it is highlighted', (tester) async {
+      await tester.pumpWidget(
+        app(
+          const RefractionKeycap(
+            legend: RefractionKeyLegend('A'),
+            highlighted: true,
+            pressed: true,
+          ),
+          still: true,
+        ),
+      );
+      expect(decoration(tester).color, colors.muted);
+      expect(
+        DefaultTextStyle.of(tester.element(find.text('A'))).style.color,
+        colors.foreground,
+      );
+      expect(decoration(tester).boxShadow!.first.color, colors.primary);
+      expect((decoration(tester).border! as Border).top.color, colors.primary);
+    });
+
+    testWidgets('takes as long as its style says, and no time without motion', (
+      tester,
+    ) async {
+      Duration duration() => tester
+          .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+          .duration;
+      Future<void> show({Duration? own, bool still = false}) =>
+          tester.pumpWidget(
+            app(
+              RefractionKeycap(
+                legend: const RefractionKeyLegend('A'),
+                style: RefractionKeycapStyle(duration: own),
+              ),
+              still: still,
+            ),
+          );
+      await show();
+      expect(duration(), const Duration(milliseconds: 100));
+      await show(own: const Duration(milliseconds: 300));
+      expect(duration(), const Duration(milliseconds: 300));
+      await show(own: const Duration(milliseconds: 300), still: true);
+      expect(duration(), Duration.zero);
+    });
+
+    testWidgets('keeps the side and the key a quarter of the text apart', (
+      tester,
+    ) async {
+      for (final (size, gap) in [
+        (RefractionKeycapSize.sm, 3.0),
+        (RefractionKeycapSize.md, 3.5),
+        (RefractionKeycapSize.lg, 4.0),
+      ]) {
+        await tester.pumpWidget(
+          app(
+            RefractionKeycap(
+              size: size,
+              legend: const RefractionKeyLegend(
+                'Shift',
+                side: RefractionKeySide.left,
+                show: RefractionKeyLegendShow.word,
+              ),
+            ),
+            still: true,
+          ),
+        );
+        expect(
+          tester.getTopLeft(find.text('Shift')).dx -
+              tester.getTopRight(find.text('Left')).dx,
+          closeTo(gap, 0.01),
+        );
+      }
     });
 
     testWidgets('can be read as something else', (tester) async {

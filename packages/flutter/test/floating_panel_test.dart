@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 typedef _Corner = RefractionFloatingPanelCorner;
 
@@ -73,7 +74,7 @@ void main() {
     expect(
       plain.shape,
       RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(light.radiusMd),
+        borderRadius: BorderRadius.circular(light.radiusLg),
         side: BorderSide(color: light.colors.border),
       ),
     );
@@ -248,6 +249,87 @@ void main() {
     expect(moves, hasLength(4));
   });
 
+  testWidgets('the handle and the header have the measures of the web', (
+    tester,
+  ) async {
+    const dots = Color(0xFF112233);
+    const words = Color(0xFF445566);
+    const corners = BorderRadius.all(Radius.circular(3));
+    final colors = RefractionThemeData.minimalLight().colors;
+    BoxDecoration fill() =>
+        tester
+                .widget<Container>(
+                  find
+                      .ancestor(of: handle, matching: find.byType(Container))
+                      .first,
+                )
+                .decoration!
+            as BoxDecoration;
+    Color ink(String text) => tester
+        .widget<RichText>(
+          find.descendant(of: find.text(text), matching: find.byType(RichText)),
+        )
+        .text
+        .style!
+        .color!;
+
+    await tester.pumpWidget(app(panel(child: const Text('body'))));
+    expect(tester.getSize(drawnIcon(Icons.drag_indicator)), const Size(16, 16));
+    expect(tester.widget<Icon>(handle).color, colors.mutedForeground);
+    expect(fill().color, isNull);
+    expect(ink('Ada Lovelace'), colors.cardForeground);
+    expect(
+      rect(tester).right -
+          tester.getRect(find.byType(RefractionIconButton)).right,
+      6,
+    );
+    // The header is as high as the handle, over its line and its outline.
+    expect(
+      tester.getCenter(handle) - rect(tester).topLeft,
+      const Offset(22, 22),
+    );
+    await hover(tester, handle);
+    expect(tester.widget<Icon>(handle).color, colors.accentForeground);
+    expect(fill().color, colors.accent);
+
+    await tester.pumpWidget(
+      app(
+        RefractionFloatingPanel(
+          label: 'Call',
+          header: const Text('Ada Lovelace'),
+          style: const RefractionFloatingPanelStyle(
+            foreground: words,
+            handleHoverColor: dots,
+            handleBorderRadius: corners,
+          ),
+          child: const Text('body'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(ink('Ada Lovelace'), words);
+    expect(ink('body'), words);
+    expect(tester.widget<Icon>(handle).color, dots);
+    expect(fill().borderRadius, corners);
+  });
+
+  testWidgets('a finger on the handle shows no focus ring, a key does', (
+    tester,
+  ) async {
+    Decoration? ring() => tester
+        .widget<Container>(
+          find.ancestor(of: handle, matching: find.byType(Container)).first,
+        )
+        .foregroundDecoration;
+    await tester.pumpWidget(app(panel()));
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(ring(), isNull);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(moves, [_Corner.topRight]);
+    expect(ring(), isNotNull);
+  });
+
   testWidgets('a field in the body keeps its arrows', (tester) async {
     await tester.pumpWidget(app(panel()));
     await tester.enterText(find.byType(TextField), 'ab');
@@ -342,6 +424,25 @@ void main() {
       expect(rect(tester).right, still ? 784 : lessThan(784));
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('its style says how long it glides', (tester) async {
+    Widget at(_Corner corner) => app(
+      RefractionFloatingPanel(
+        label: 'Call',
+        corner: corner,
+        style: const RefractionFloatingPanelStyle(
+          duration: Duration(milliseconds: 600),
+        ),
+        child: const Text('body'),
+      ),
+    );
+    await tester.pumpWidget(at(_Corner.topLeft));
+    await tester.pumpWidget(at(_Corner.topRight));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(rect(tester).right, lessThan(784));
+    await tester.pumpAndSettle();
+    expect(rect(tester).right, 784);
   });
 
   testWidgets('stays inside a small window with large text, right to left', (

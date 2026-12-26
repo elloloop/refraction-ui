@@ -9,7 +9,7 @@ class EmojiPickerPage extends StatefulWidget {
 }
 
 class _EmojiPickerPageState extends State<EmojiPickerPage> {
-  String? _selectedEmoji;
+  String? _selected;
 
   @override
   Widget build(BuildContext context) {
@@ -27,19 +27,18 @@ class _EmojiPickerPageState extends State<EmojiPickerPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (_selectedEmoji != null) ...[
+            if (_selected != null) ...[
               Text(
-                'Selected: $_selectedEmoji',
+                'Selected: $_selected',
                 style: theme.data.textStyle.copyWith(fontSize: 24),
               ),
               const SizedBox(height: 24),
             ],
             RefractionEmojiPicker(
-              onSelect: (emoji) {
-                setState(() {
-                  _selectedEmoji = '${emoji.emoji} (${emoji.name})';
-                });
-              },
+              onSelect: (emoji) =>
+                  setState(() => _selected = '${emoji.emoji} (${emoji.name})'),
+              onStickerSelect: (sticker) =>
+                  setState(() => _selected = 'sticker ${sticker.label}'),
             ),
           ],
         ),

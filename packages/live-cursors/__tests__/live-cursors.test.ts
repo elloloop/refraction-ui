@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   CURSOR_COLORS,
   assignCursorColor,
+  assignCursorColors,
   createLiveCursors,
+  cursorWrapperClass,
   getCursorInk,
 } from '../src/index.js'
 
@@ -48,6 +50,41 @@ describe('assignCursorColor', () => {
     const c0 = assignCursorColor('x', 0)
     const c1 = assignCursorColor('x', 1)
     expect(c0).not.toBe(c1)
+  })
+})
+
+describe('assignCursorColors', () => {
+  const people = (...ids: string[]) => ids.map((id) => ({ id }))
+
+  it('starts with the palette in the order of the list', () => {
+    const ids = Array.from({ length: 10 }, (_, index) => `p${index}`)
+    expect(assignCursorColors(people(...ids))).toEqual(ids.map((id, index) => assignCursorColor(id, index)))
+  })
+
+  it('keeps the color of everybody who stays when somebody at the top leaves', () => {
+    const remembered = new Map<string, string>()
+    const [, second, third] = assignCursorColors(people('a', 'b', 'c'), remembered)
+    expect(assignCursorColors(people('b', 'c'), remembered)).toEqual([second, third])
+  })
+
+  it('gives somebody new a color that nobody has, and somebody who returns their own', () => {
+    const remembered = new Map<string, string>()
+    const [first] = assignCursorColors(people('a', 'b', 'c'), remembered)
+    const [b, c, d] = assignCursorColors(people('b', 'c', 'd'), remembered)
+    expect(new Set([b, c, d]).size).toBe(3)
+    expect(assignCursorColors(people('b', 'a'), remembered)[1]).toBe(first)
+  })
+
+  it('leaves an own color alone and gives it to nobody else', () => {
+    const [own, other] = assignCursorColors([{ id: 'a', color: CURSOR_COLORS[1] }, { id: 'b' }])
+    expect(own).toBe(CURSOR_COLORS[1])
+    expect(other).not.toBe(CURSOR_COLORS[1])
+  })
+})
+
+describe('cursorWrapperClass', () => {
+  it('keeps the arrow at the left of the name where people read right to left', () => {
+    expect(cursorWrapperClass).toContain('[direction:ltr]')
   })
 })
 

@@ -74,7 +74,7 @@ void main() {
             regions[p.id] = region;
             return p.id == '1' ? const Text('video') : null;
           },
-          tileBuilder: (context, p, region, tile) =>
+          renderTile: (context, p, region, tile) =>
               tile.copyWith(menu: Text('menu ${p.id}')),
         ),
       ),
@@ -84,6 +84,62 @@ void main() {
     expect(find.text('menu 1'), findsOneWidget);
     expect(regions['1'], RefractionVideoGridRegion.spotlight);
     expect(regions['2'], RefractionVideoGridRegion.filmstrip);
+  });
+
+  testWidgets('still takes tileBuilder, the former name of renderTile', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionVideoGrid(
+          participants: demoParticipants,
+          // ignore: deprecated_member_use_from_same_package
+          tileBuilder: (context, p, region, tile) => Text('own ${p.id}'),
+        ),
+      ),
+    );
+    expect(find.text('own 1'), findsOneWidget);
+    expect(find.byType(RefractionVideoTile), findsNothing);
+  });
+
+  testWidgets('keeps the place of the large tile while nobody is there', (
+    tester,
+  ) async {
+    final colors = RefractionThemeData.minimalLight().colors;
+    Finder place() => find.descendant(
+      of: find.byType(RefractionVideoGrid),
+      matching: find.byType(DecoratedBox),
+    );
+    Color? fill() =>
+        (tester.widget<DecoratedBox>(place()).decoration as BoxDecoration)
+            .color;
+
+    await tester.pumpWidget(
+      buildTestApp(
+        const SizedBox(
+          width: 400,
+          height: 300,
+          child: RefractionVideoGrid(participants: []),
+        ),
+      ),
+    );
+    expect(tester.getSize(place()), const Size(400, 300));
+    expect(fill(), colors.muted);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        SingleChildScrollView(
+          child: RefractionVideoGrid(
+            participants: const [],
+            style: RefractionVideoGridStyle(
+              tile: RefractionVideoTileStyle(background: colors.card),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(place()), const Size(800, 450));
+    expect(fill(), colors.card);
   });
 
   testWidgets('passes a raised hand and a shared screen to the tile', (

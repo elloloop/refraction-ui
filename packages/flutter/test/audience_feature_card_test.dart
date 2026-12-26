@@ -143,6 +143,30 @@ void main() {
     expect(title().fontSize, 30);
   });
 
+  testWidgets('its title is a heading, and nothing else is said', (
+    tester,
+  ) async {
+    Future<void> show(int? level) => _pump(
+      tester,
+      RefractionAudienceFeatureCard(
+        title: const Text('Title'),
+        headingLevel: level ?? 3,
+        body: const Text('Body'),
+        style: const RefractionAudienceFeatureCardStyle(foreground: _own),
+      ),
+      RefractionThemeData.light(),
+    );
+    await show(null);
+    expect(tester.getSemantics(find.text('Title')).headingLevel, 3);
+    expect(find.bySemanticsLabel(RegExp('Audience')), findsNothing);
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('Title'))).style.color,
+      _own,
+    );
+    await show(2);
+    expect(tester.getSemantics(find.text('Title')).headingLevel, 2);
+  });
+
   testWidgets('footers line up in cards of one height', (tester) async {
     await _pump(
       tester,

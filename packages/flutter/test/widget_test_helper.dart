@@ -23,6 +23,11 @@ Widget themed(
   ),
 );
 
+/// The square that [icon] is drawn in, where an [Icon] is as large as the box it
+/// is in.
+Finder drawnIcon(IconData icon) =>
+    find.descendant(of: find.byIcon(icon), matching: find.byType(RichText));
+
 /// Moves a mouse over [finder] and waits for what that shows.
 Future<TestGesture> hover(WidgetTester tester, Finder finder) async {
   final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);

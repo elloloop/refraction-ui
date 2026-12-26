@@ -44,6 +44,12 @@ const dialogProps = [
     description: 'Called when it opens or closes. In Astro this is the event `openchange`, with `open` in `detail`.',
   },
   {
+    name: 'withOverlay',
+    type: 'boolean',
+    default: 'true',
+    description: 'Whether it shades the page and holds it still. `false` suits a form that stands in the page.',
+  },
+  {
     name: 'className',
     type: 'string',
     description: 'More classes for the dialog. In Astro this is `class`.',
@@ -58,6 +64,7 @@ const dataFields = [
 
 const labelFields = [
   { name: 'title', type: 'string', default: "'Send Feedback'", description: 'The heading, which names the dialog.' },
+  { name: 'description', type: 'string', description: 'A line under the heading that says more. Without one there is none.' },
   { name: 'comment', type: 'string', default: "'Feedback comment'", description: 'The name of the comment field, for a screen reader.' },
   { name: 'commentPlaceholder', type: 'string', default: "'Your feedback...'", description: 'What stands in it while it is empty.' },
   { name: 'email', type: 'string', default: "'Email'", description: 'The name of the address field, for a screen reader.' },
@@ -116,6 +123,7 @@ const labelsCode = `<FeedbackDialog
   onSubmit={send}
   labels={{
     title: 'Écrivez-nous',
+    description: 'Ce qui marche, et ce qui gêne.',
     comment: 'Votre avis',
     commentPlaceholder: 'Votre avis…',
     email: 'E-mail',
@@ -219,7 +227,7 @@ export default function FeedbackDialogPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>The focus goes to the comment, stays in the dialog, and comes back to the button.</li>
-          <li>Escape and Cancel close it. What was written is still there when it opens again.</li>
+          <li>Escape, Cancel and a press beside it close it. What was written is still there when it opens again.</li>
           <li>The thank you is read out, and the focus moves to Close.</li>
           <li>That it could not be sent is read out at once, and the focus is on Submit again.</li>
         </ul>

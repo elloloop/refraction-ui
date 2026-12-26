@@ -17,9 +17,11 @@ export interface SpinnerAPI {
   dataAttributes: Record<string, string>
 }
 
-/** The part of the ring that turns, in a box of 24 by 24. The same as in a loading Button. */
-export const SPINNER_ARC =
-  'M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z'
+/**
+ * The part of the ring that turns, on a circle of 100 parts in a box of 24 by
+ * 24: a third of it, which ends at the top.
+ */
+export const SPINNER_DASH = { pathLength: 100, dash: '36.5 63.5', rotate: 'rotate(138.6 12 12)' } as const
 
 export function createSpinner({ label = 'Loading' }: SpinnerProps = {}): SpinnerAPI {
   return {

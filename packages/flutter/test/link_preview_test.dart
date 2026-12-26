@@ -57,7 +57,8 @@ void main() {
   ) async {
     await tester.pumpWidget(app(const RefractionLinkPreview(metadata: _page)));
 
-    expect(find.text('Example Journal · example.com'), findsOneWidget);
+    expect(find.text('Example Journal'), findsOneWidget);
+    expect(find.text('example.com'), findsOneWidget);
     expect(find.text('Notes'), findsOneWidget);
     expect(find.text('About the engine'), findsOneWidget);
   });
@@ -141,7 +142,7 @@ void main() {
 
     expect(
       tester.getSemantics(find.bySemanticsLabel('Notes, Example Journal')),
-      isSemantics(isLink: true, hint: 'About the engine'),
+      isSemantics(isLink: true, hint: 'example.com, About the engine'),
     );
     await tester.tap(find.text('Notes'));
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -160,6 +161,77 @@ void main() {
       TextDecoration.underline,
     );
     handle.dispose();
+  });
+
+  testWidgets('a long site name does not push the host out', (tester) async {
+    await tester.pumpWidget(
+      app(
+        RefractionLinkPreview(
+          metadata: RefractionLinkMetadata(
+            url: 'https://evil.example',
+            siteName: 'bank.example ' * 20,
+            title: 'Sign in',
+          ),
+        ),
+      ),
+    );
+    final host = tester.getRect(find.text('evil.example'));
+    final card = tester.getRect(find.byType(RefractionLinkPreview));
+    expect(host.width, greaterThan(40));
+    expect(host.right, lessThan(card.right));
+  });
+
+  testWidgets('its style sets a compact one apart, and the pointer', (
+    tester,
+  ) async {
+    Future<BoxDecoration> show(RefractionLinkPreviewVariant variant) async {
+      await tester.pumpWidget(
+        app(
+          RefractionLinkPreview(
+            metadata: RefractionLinkMetadata(
+              url: _page.url,
+              title: _page.title,
+              siteName: _page.siteName,
+              siteIcon: _pixel,
+            ),
+            variant: variant,
+            dismissIcon: const Icon(Icons.delete),
+            onOpen: (_) {},
+            onDismiss: () {},
+            style: const RefractionLinkPreviewStyle(
+              titleStyle: TextStyle(fontSize: 21),
+              compactTitleStyle: TextStyle(fontSize: 9),
+              padding: EdgeInsets.all(20),
+              compactPadding: EdgeInsets.all(5),
+              siteIconSize: 11,
+              hoverShadow: [BoxShadow(blurRadius: 7)],
+              duration: Duration.zero,
+            ),
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(find.text('Notes')));
+      await tester.pumpAndSettle();
+      await mouse.removePointer();
+      return tester
+              .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+              .decoration!
+          as BoxDecoration;
+    }
+
+    double title() => tester.widget<Text>(find.text('Notes')).style!.fontSize!;
+    double start() =>
+        tester.getTopLeft(find.byType(ClipRRect)).dx -
+        tester.getTopLeft(find.byType(RefractionLinkPreview)).dx;
+
+    final hovered = await show(RefractionLinkPreviewVariant.full);
+    expect(hovered.boxShadow, const [BoxShadow(blurRadius: 7)]);
+    expect((title(), start()), (21, 20));
+    expect(tester.getSize(find.byType(ClipRRect)), const Size(11, 11));
+    expect(find.byIcon(Icons.delete), findsOneWidget);
+    await show(RefractionLinkPreviewVariant.compact);
+    expect((title(), start()), (9, 5));
   });
 
   testWidgets('is removed without being opened', (tester) async {

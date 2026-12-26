@@ -32,6 +32,7 @@ export {
   composerMenuItemVariants,
   composerCounterVariants,
   composerPrimaryActionVariants,
+  composerStopActionClass,
   composerAccessoryPanelClass,
   composerAccessoryToggleVariants,
   composerActionsClass,

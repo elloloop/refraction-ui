@@ -72,6 +72,12 @@ describe('Navbar (React)', () => {
     expect(html).toContain('Sign In')
   })
 
+  it('takes a name of its own for the navigation', () => {
+    const html = renderToString(React.createElement(Navbar, { 'aria-label': 'Shop' }))
+    expect(html).toMatch(/<nav[^>]*aria-label="Shop"/)
+    expect(html).not.toContain('Main navigation')
+  })
+
   it('applies custom className', () => {
     const html = renderToString(
       React.createElement(Navbar, { className: 'my-navbar' }),

@@ -9,7 +9,7 @@ const slideProps = [
   { name: 'onSlideChange', type: '(index: number) => void', description: 'Called with the slide that was gone to. In Astro, listen for `slidechange` on the viewer: `event.detail.index`.' },
   { name: 'onComplete', type: '() => void', description: 'Called when Complete is pressed on the last slide. In Astro, listen for `complete`.' },
   { name: 'renderSlide', type: '(slide: SlideData, index: number) => ReactNode', description: 'Draws a slide in your own way instead of from its HTML. React only.' },
-  { name: 'size', type: "'compact' | 'default' | 'full'", default: "'default'", description: 'How wide it gets. It fills the height it is given.' },
+  { name: 'size', type: "'compact' | 'default' | 'full'", default: "'default'", description: 'How wide it gets at most: 672 px, 896 px, or all the room there is. It fills the height it is given.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },
 ]
 const usageCode = `import { SlideViewer, type SlideData } from '@refraction-ui/react'
@@ -69,7 +69,7 @@ export default function SlideViewerPage() {
       </div>
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
-        <p className="text-sm text-muted-foreground">Go through the slides with the buttons or with the left and right arrow keys.</p>
+        <p className="text-sm text-muted-foreground">Go through the slides with the buttons or with the left and right arrow keys, which follow the reading direction.</p>
         <SlideViewerExamples section="basic" />
       </section>
       {/* Install */}

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
+import { taskRowContentClass, taskRowMetaClass } from '@refraction-ui/task-list'
 import { TaskList, TaskGroup, TaskRow, BulkActionBar } from '../src/index.js'
 
 function html(ui: React.ReactElement): string {
@@ -128,6 +129,19 @@ describe('TaskRow (SSR)', () => {
     expect(out).not.toContain('aria-readonly')
   })
 
+  it('the due date and the slots leave the line together, before they take the room of the title', () => {
+    const out = html(
+      <ul>
+        <TaskRow taskId="t1" title="Write spec" dueLabel="Today" status={<b>In review</b>} owner={<i>SA</i>} />
+      </ul>,
+    )
+    const meta = out.slice(out.indexOf(`<span class="${taskRowMetaClass}">`))
+    for (const word of ['Today', 'In review', 'SA']) expect(meta).toContain(word)
+    expect(meta).not.toContain('Write spec')
+    expect(out).toContain(`<span class="${taskRowContentClass}">`)
+    expect(html(<ul><TaskRow taskId="t1" title="Write spec" /></ul>)).not.toContain(`"${taskRowMetaClass}"`)
+  })
+
   it('a read-only checkbox has aria-readonly and an explanation', () => {
     const out = html(
       <ul>
@@ -173,7 +187,7 @@ describe('TaskRow (SSR)', () => {
     expect(out).toContain('aria-checked="true"')
     expect(out).toContain('line-through')
     expect(out).toContain('data-state="completed"')
-    expect(out).not.toContain('destructive')
+    expect(out).not.toContain('--rfr-task-list-due-overdue')
   })
 
   it('reduced motion: animated pieces carry motion-reduce / motion-safe guards', () => {

@@ -30,6 +30,8 @@ describe('roundToStep', () => {
   it('avoids float noise on decimal steps', () => {
     expect(roundToStep(0.3, 0, 0.1)).toBe(0.3)
     expect(roundToStep(0.55, 0, 0.25)).toBe(0.5)
+    expect(roundToStep(0.7, 0.25, 0.5)).toBe(0.75)
+    expect(roundToStep(3e-7, 0, 1e-7)).toBe(3e-7)
   })
 
   it('leaves the value unchanged for a non-positive step', () => {
@@ -45,6 +47,8 @@ describe('getSliderValueFromKey', () => {
     expect(getSliderValueFromKey(40, 'ArrowUp', opts)).toBe(45)
     expect(getSliderValueFromKey(40, 'ArrowLeft', opts)).toBe(35)
     expect(getSliderValueFromKey(40, 'ArrowDown', opts)).toBe(35)
+    const rtl = { ...opts, rtl: true }
+    expect(['ArrowRight', 'ArrowLeft', 'ArrowUp'].map((key) => getSliderValueFromKey(40, key, rtl))).toEqual([35, 45, 45])
   })
 
   it('moves by 10×step on PageUp/PageDown', () => {
@@ -82,6 +86,8 @@ describe('createSlider', () => {
     expect(createSlider({ value: -2 }).value).toBe(0)
     expect(createSlider({ value: 37, step: 5 }).value).toBe(35)
     expect(createSlider({ value: 6, min: 10, max: 20 }).value).toBe(10)
+    // The last step does not reach the end.
+    expect(createSlider({ value: 137, max: 110, step: 30 }).value).toBe(90)
   })
 
   it('computes the percentage position', () => {

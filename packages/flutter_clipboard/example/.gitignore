@@ -1,0 +1,15 @@
+.dart_tool/
+.flutter-plugins-dependencies
+.idea/
+*.iml
+/build/
+/pubspec.lock
+
+# `flutter create --empty --platforms=<platform> .` makes these.
+.metadata
+/android/
+/ios/
+/linux/
+/macos/
+/web/
+/windows/

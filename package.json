@@ -12,6 +12,7 @@
     "version-packages": "changeset version",
     "release": "changeset publish",
     "generate": "node scripts/generate-package.mjs",
+    "tokens": "node scripts/theme-tokens.mjs",
     "e2e": "playwright test",
     "e2e:update": "playwright test --update-snapshots",
     "visual": "lost-pixel",

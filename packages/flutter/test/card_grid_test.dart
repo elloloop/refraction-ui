@@ -2,6 +2,55 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
+/// Shows a grid of [heights] in a room [width] wide, and says where each card
+/// is.
+Future<List<Rect>> _places(
+  WidgetTester tester, {
+  required double width,
+  List<double> heights = const [40, 40, 40, 40],
+  int? columns,
+  RefractionCardGridStyle? style,
+  List<RefractionComponentStyle> themed = const [],
+  TextDirection direction = TextDirection.ltr,
+}) async {
+  tester.view.physicalSize = const Size(2000, 1000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: RefractionTheme(
+        data: RefractionThemeData.light().copyWith(componentStyles: themed),
+        child: Directionality(
+          textDirection: direction,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: RefractionCardGrid(
+                columns: columns,
+                style: style,
+                children: [
+                  for (final (index, height) in heights.indexed)
+                    SizedBox(
+                      key: ValueKey(index),
+                      child: Column(children: [SizedBox(height: height)]),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  return [
+    for (var i = 0; i < heights.length; i++)
+      tester.getRect(find.byKey(ValueKey(i))),
+  ];
+}
+
 void main() {
   group('RefractionCardGrid', () {
     testWidgets('renders successfully with zero children', (tester) async {
@@ -11,8 +60,108 @@ void main() {
         ),
       );
       expect(find.byType(RefractionCardGrid), findsOneWidget);
-      expect(find.byType(GridView), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
+
+    testWidgets('three cards stand side by side at most, or as many as told', (
+      tester,
+    ) async {
+      final three = await _places(tester, width: 1400);
+      expect(three[2], const Rect.fromLTWH(944, 0, 456, 40));
+      expect(three[3].topLeft, const Offset(0, 56));
+
+      final four = await _places(tester, width: 1400, columns: 4);
+      expect(four.map((card) => card.top).toSet(), {0});
+    });
+
+    testWidgets('fewer do where a card would get too narrow', (tester) async {
+      final two = await _places(tester, width: 600);
+      expect(two[1], const Rect.fromLTWH(308, 0, 292, 40));
+      expect(two[2].topLeft, const Offset(0, 56));
+
+      final one = await _places(tester, width: 300);
+      expect(one.map((card) => card.left).toSet(), {0});
+      expect(one.first.width, 300);
+    });
+
+    testWidgets('the cards of a row are as high as the tallest one', (
+      tester,
+    ) async {
+      final cards = await _places(
+        tester,
+        width: 600,
+        heights: const [40, 90, 20, 30],
+      );
+      expect(cards.map((card) => card.height), [90, 90, 30, 30]);
+      expect(cards[2].top, 90 + 16);
+    });
+
+    testWidgets('the first card is at the right in a right-to-left page', (
+      tester,
+    ) async {
+      final cards = await _places(
+        tester,
+        width: 600,
+        direction: TextDirection.rtl,
+      );
+      expect(cards[0].right, 600);
+      expect(cards[1].left, 0);
+    });
+
+    testWidgets('own style beats the theme style, which beats the defaults', (
+      tester,
+    ) async {
+      const themed = [
+        RefractionCardGridStyle(gap: 10, columns: 2, minCardWidth: 100),
+      ];
+      final fromTheme = await _places(tester, width: 610, themed: themed);
+      expect(fromTheme[1].left, 310);
+      expect(fromTheme[2].topLeft, const Offset(0, 50));
+
+      final own = await _places(
+        tester,
+        width: 610,
+        style: const RefractionCardGridStyle(gap: 20, minCardWidth: 400),
+        themed: themed,
+      );
+      expect(own[1].topLeft, const Offset(0, 60));
+    });
+
+    testWidgets('a dialog around it can ask for its size', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: IntrinsicHeight(
+              child: RefractionCardGrid(
+                children: const [SizedBox(height: 40), SizedBox(height: 60)],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(RefractionCardGrid)).height, 60);
+    });
+
+    expectReadableInEveryTheme(
+      'a grid of cards',
+      () => RefractionCardGrid(
+        children: [
+          for (final variant in RefractionCardVariant.values)
+            RefractionCard(
+              variant: variant,
+              children: const [
+                RefractionCardHeader(
+                  children: [
+                    RefractionCardTitle('Seats'),
+                    RefractionCardDescription('Three of ten are left.'),
+                  ],
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
 
     testWidgets('renders successfully with single child', (tester) async {
       await tester.pumpWidget(
@@ -63,6 +212,8 @@ void main() {
                       maxHeight: 1000,
                       minHeight: 1000,
                       child: RefractionCardGrid(
+                        columns: 100,
+                        childAspectRatio: 1,
                         minCardWidth: minCardWidth,
                         crossAxisSpacing: spacing,
                         children: [
@@ -90,7 +241,7 @@ void main() {
         );
       }
 
-      // Default spacing is 16. Default minCardWidth is 250.
+      // With as many columns as there is room for.
       testCrossAxisCount(
         width: 400,
         minCardWidth: 250,

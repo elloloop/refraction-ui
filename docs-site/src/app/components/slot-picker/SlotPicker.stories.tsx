@@ -85,6 +85,7 @@ export const Basic = { render: () => <SlotPickerExamples section="basic" /> }
 export const WithTimezoneLabel = {
   render: () => <SlotPickerExamples section="timezone" />,
 }
+export const OpenOnADay = { render: () => <SlotPickerExamples section="day" /> }
 export const SomeSlotsDisabled = {
   render: () => <SlotPickerExamples section="disabled-slots" />,
 }

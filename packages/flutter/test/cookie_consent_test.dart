@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   group('CookieConsentController', () {
@@ -104,6 +106,74 @@ void main() {
       controller.close();
       expect(controller.value.open, isFalse);
       expect(controller.value.consented, isFalse);
+    });
+  });
+
+  group('CookieConsentController over a storage', () {
+    const kept = '{"version":"2","preferences":{"analytics":true}}';
+
+    test('keeps the answer, tells it, and forgets it again', () {
+      final storage = _Kept();
+      final heard = <Map<String, bool>>[];
+      final controller = CookieConsentController(
+        storage: storage,
+        version: '2',
+        onChanged: heard.add,
+      );
+      controller.savePreferences({'analytics': true});
+      const all = {
+        'necessary': true,
+        'preferences': false,
+        'analytics': true,
+        'marketing': false,
+      };
+      expect(heard, [all]);
+      expect(jsonDecode(storage.map['rfr-cookie-consent']!), {
+        'version': '2',
+        'preferences': all,
+      });
+
+      controller.reset();
+      expect(storage.map, isEmpty);
+      expect(controller.value.open, isTrue);
+      controller.rejectAll();
+      expect(heard.last['analytics'], isFalse);
+    });
+
+    test('starts from what is kept, with every category in it', () {
+      final controller = CookieConsentController(
+        storage: _Kept({'mine': kept}),
+        storageKey: 'mine',
+        version: '2',
+      );
+      expect(controller.value.consented, isTrue);
+      expect(controller.value.open, isFalse);
+      expect(controller.value.preferences, {
+        'necessary': true,
+        'preferences': false,
+        'analytics': true,
+        'marketing': false,
+      });
+    });
+
+    test('asks again for a new version, and when what is kept is broken', () {
+      for (final text in [
+        kept,
+        '{"preferences":{}}',
+        '{"version":"3"}',
+        '[]',
+        'x',
+      ]) {
+        final controller = CookieConsentController(
+          storage: _Kept({'rfr-cookie-consent': text}),
+          version: '3',
+          initialPreferences: {'marketing': true},
+        );
+        expect(controller.value.open, isTrue, reason: text);
+        expect(controller.value.preferences['analytics'], isFalse);
+        expect(controller.value.preferences['marketing'], isTrue);
+        expect(controller.value.preferences['necessary'], isTrue);
+      }
     });
   });
 
@@ -464,9 +534,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: const TextScaler.linear(1.6)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.6)),
           child: child!,
         ),
         home: RefractionTheme(
@@ -533,6 +602,169 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
     expect(controller.value.preferences['preferences'], isTrue);
+  });
+
+  testWidgets('the focus goes to the heading, and back to the button', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(RefractionCookieConsent(controller: CookieConsentController())),
+    );
+    await tester.pumpAndSettle();
+    bool focused(String text) =>
+        Focus.of(tester.element(find.text(text))).hasPrimaryFocus;
+    while (!focused('Customize')) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(focused('Cookie preferences'), isTrue);
+
+    while (!focused('← Back')) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(focused('Customize'), isTrue);
+  });
+
+  testWidgets('says the words it is given', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      wrap(
+        RefractionCookieConsent(
+          controller: CookieConsentController(),
+          labels: const RefractionCookieConsentLabels(
+            banner: 'Your cookies',
+            customize: 'Choose',
+            rejectAll: 'None',
+            acceptAll: 'All',
+            settingsTitle: 'Your choice',
+            settingsDescription: 'Pick some.',
+            alwaysOn: 'Needed',
+            back: 'Return',
+            save: 'Keep',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Your cookies'), findsOneWidget);
+    expect(find.text('None'), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
+    await tester.tap(find.text('Choose'));
+    await tester.pumpAndSettle();
+    for (final word in [
+      'Your choice',
+      'Pick some.',
+      'Needed',
+      'Return',
+      'All',
+      'Keep',
+    ]) {
+      expect(find.text(word), findsOneWidget);
+    }
+    handle.dispose();
+  });
+
+  testWidgets('keeps the larger of its margin and the room for a home bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      wrap(RefractionCookieConsent(controller: CookieConsentController())),
+    );
+    await tester.pumpAndSettle();
+    final box = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(RefractionCookieConsent),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(box.bottom, 800 - 34);
+    expect(box.left, 16);
+  });
+
+  testWidgets('comes in for as long as its style says', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        RefractionCookieConsent(
+          controller: CookieConsentController(),
+          style: const RefractionCookieConsentStyle(
+            duration: Duration(milliseconds: 600),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find
+              .ancestor(
+                of: find.text('We use cookies'),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
+        )
+        .opacity
+        .value;
+    expect(opacity(), lessThan(1));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(opacity(), 1);
+  });
+
+  testWidgets(
+    'the buttons of the settings share a width too narrow for a row',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final (width, shared) in [(600.0, true), (800.0, false)]) {
+        tester.view.physicalSize = Size(width, 900);
+        await tester.pumpWidget(
+          wrap(
+            RefractionCookieConsent(
+              key: ValueKey(width),
+              controller: CookieConsentController(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Customize'));
+        await tester.pumpAndSettle();
+        double top(String text) =>
+            tester.getTopLeft(find.widgetWithText(RefractionButton, text)).dy;
+        expect(top('← Back') > top('Save preferences'), shared);
+      }
+    },
+  );
+
+  testWidgets('the line under the link to the policy grows under a mouse', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      wrap(
+        RefractionCookieConsent(
+          controller: CookieConsentController(),
+          onPolicyTap: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    TextStyle style() => tester.widget<Text>(find.text('Cookie policy')).style!;
+    expect(style().decorationThickness, 1);
+    expect(style().decorationColor, style().color);
+    await hover(tester, find.text('Cookie policy'));
+    expect(style().decorationThickness, 2);
   });
 
   testWidgets('the link to the policy follows the text', (tester) async {
@@ -603,6 +835,22 @@ void main() {
       () => _Banner(settings: settings),
     );
   }
+}
+
+/// A storage in memory.
+class _Kept implements CookieStorage {
+  _Kept([Map<String, String>? map]) : map = {...?map};
+
+  final Map<String, String> map;
+
+  @override
+  String? get(String key) => map[key];
+
+  @override
+  void set(String key, String value) => map[key] = value;
+
+  @override
+  void remove(String key) => map.remove(key);
 }
 
 /// The banner in one of its views.

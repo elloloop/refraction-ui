@@ -24,8 +24,8 @@ dependencies:
 - **Headless first.** Every widget exposes the right hooks for behavior + accessibility, but visual style is driven entirely by `RefractionThemeData`. Re-skin the entire library in one place — no per-widget overrides, no global `Theme` patching.
 - **One token model, every framework.** The same color/radius/typography scale powers `@refraction-ui/react`, `@refraction-ui/astro`, and this Flutter package. Mobile and web stay in lockstep without duplicated theme definitions.
 - **Accessible by default.** Components ship with proper `Semantics`, focus traversal, and keyboard handling. Buttons announce their pressed/disabled state, inputs are labeled, dialogs trap focus, etc.
-- **Pure-Dart UI, small dependency footprint.** The components are plain Flutter widgets built on a small set of well-known packages (`characters`, `flutter_markdown`/`markdown`, `flutter_svg`, `lottie`) — no heavyweight vendor SDKs. Video playback (`RefractionVideoPlayer`) is delegated to the [`video_player`](https://pub.dev/packages/video_player) plugin.
-- **Across Flutter platforms.** iOS, Android, web, macOS, Windows and Linux. Video playback and clipboard images use native plugins; clipboard toolchain requirements and platform verification limits are listed below.
+- **Pure-Dart UI, small dependency footprint.** The components are plain Flutter widgets built on a small set of well-known packages (`characters`, `flutter_markdown`/`markdown`, `flutter_svg`, `lottie`) — no heavyweight vendor SDKs, no plugins and nothing for your build machines to compile. The parts that need native code are packages of their own: [`refraction_ui_media`](https://pub.dev/packages/refraction_ui_media) for video, and [`refraction_ui_clipboard`](https://pub.dev/packages/refraction_ui_clipboard) for images from the clipboard.
+- **Across Flutter platforms.** iOS, Android, web, macOS, Windows and Linux.
 
 ---
 
@@ -56,6 +56,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionPageHeader` | The heading of an application page, with a description and actions |
 | `RefractionPaneHeader` | The bar across the top of one pane: back, avatar, title and actions |
 | `RefractionActionList` | A list whose rows are each one action |
+| `RefractionTaskList` | Tasks in groups that fold, to finish, open and select with the pointer or the keyboard |
 
 ### Inputs & forms
 | Widget | Purpose |
@@ -103,7 +104,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 |---|---|
 | `RefractionAvatar` | Image with fallback initials |
 | `RefractionMediaFrame` | A box of a fixed shape for an image or a video, with a corner caption |
-| `RefractionBadge` | Compact label (primary, secondary, destructive, outline) |
+| `RefractionBadge` | A compact label in two sizes: a neutral, a brand or a status colour, or an outline. With `onPressed` it is a link |
 | `RefractionHighlightText` | Text with the parts that match a search marked |
 | `RefractionMarkupText` | Text with bold words, code and widgets in it, or a chat message with links and mentions |
 | `RefractionColorChip` | A label with a colour of its own, for a speaker or a tag |
@@ -123,6 +124,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionSeriesLineChart` | Several series over labelled categories, with a legend and a tooltip |
 | `RefractionTable` | A table whose cells hold any widget; it wraps, then scrolls sideways |
 | `RefractionHierarchyCanvas` | A tree of cards, laid out for you |
+| `RefractionResizableLayout` | Panels with a line between them that is dragged to resize or close them |
 | `RefractionVirtualList` | A long list that builds what is near the view and can follow its end |
 | `RefractionEventCalendar` | Events by day, week or month, with new ones by drag or keyboard |
 | `RefractionContextMenu` | A menu opened by right click, long press or the keyboard |
@@ -132,11 +134,15 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionImageViewer` | Images with zoom, pan and a way through a set of them |
 | `RefractionListItem` / `RefractionListItemGroup` | Rows to open or choose from, with a title, a subtitle, a time and an action |
 | `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
+| `RefractionShortcutBadge` | The keys of a shortcut, as they are called on the platform |
+| `RefractionShortcutListener` | Calls back when the keys of a shortcut are pressed anywhere on the page |
 
 ### Theming
 | Widget / class | Purpose |
 |---|---|
 | `RefractionTheme` | InheritedWidget exposing tokens to descendants |
+| `RefractionThemeProvider` | Switches between a light and a dark theme, by choice or with the device |
+| `RefractionThemeToggle` | Lets a person choose light, dark or what their device says |
 | `RefractionThemeData` | The bag of tokens (colors, radii, text style, spacing) |
 | `RefractionColors` | Semantic color palette (primary, destructive, accent, …) |
 
@@ -218,31 +224,27 @@ RefractionTheme(
 
 ### Switch theme at runtime
 
+`RefractionThemeProvider` shows the light or the dark theme: what the person chose, or what their device says. Any `RefractionThemeToggle` below it changes the choice.
+
 ```dart
-class _AppState extends State<App> {
-  Brightness _brightness = Brightness.light;
+RefractionThemeProvider(
+  light: RefractionThemeData.light(),
+  dark: RefractionThemeData.dark(),
+  initialMode: savedMode,    // ThemeMode.system when left out
+  onModeChanged: saveMode,   // keep it for the next time
+  child: Builder(
+    builder: (context) => MaterialApp(
+      themeMode: RefractionThemeProvider.of(context).mode,
+      darkTheme: ThemeData.dark(),
+      home: const HomePage(),
+    ),
+  ),
+)
 
-  @override
-  Widget build(BuildContext context) {
-    final data = _brightness == Brightness.light
-        ? RefractionThemeData.light()
-        : RefractionThemeData.dark();
-
-    return RefractionTheme(
-      data: data,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 200),
-        child: HomePage(
-          onToggleTheme: () => setState(() {
-            _brightness = _brightness == Brightness.light
-                ? Brightness.dark
-                : Brightness.light;
-          }),
-        ),
-      ),
-    );
-  }
-}
+// Anywhere inside:
+const RefractionThemeToggle()
+const RefractionThemeToggle(variant: RefractionThemeToggleVariant.dropdown)
+RefractionThemeProvider.of(context).setMode(ThemeMode.dark)
 ```
 
 ### Mirror your web brand exactly
@@ -362,28 +364,24 @@ and update its status/progress as usual. Image paste never submits automatically
 Use `onPasteError` for diagnostics; the composer also shows `pasteFailedNotice`.
 The Flutter gallery Composer example and isolated input harness demonstrate the
 public callback. See [COMPOSER_TESTING.md](COMPOSER_TESTING.md#opt-in-clipboard-images)
-for platform boundaries, reader injection, privacy, limits and the dependency rationale.
+for platform boundaries, reader injection, privacy and limits.
 
-### Clipboard native build requirements
+In a browser that is all. On iOS, Android, macOS, Windows and Linux, Flutter's own clipboard
+has plain text only, so also add
+[`refraction_ui_clipboard`](https://pub.dev/packages/refraction_ui_clipboard) and register it
+before `runApp`:
 
-Image handoff is opt-in at runtime, but `super_clipboard` is a runtime dependency
-of this package. Every native consumer builds/registers `super_native_extensions`,
-`irondash_engine_context` and `device_info_plus`, even without an image callback.
-Cargokit downloads cached/precompiled Rust binaries or builds through rustup;
-provision network access or a populated build cache and the normal Flutter native
-toolchain. Android needs API 23 or newer, AGP/Gradle 8 and the Flutter-selected Android NDK.
-AGP/Gradle 9 is unsupported: Superlist 0.9.x Cargokit calls the removed
-`Project.exec` API. The Android build gate uses Flutter 3.38.3, matching the
-supported Gradle 8.14 / AGP 8.11.1 / Kotlin 2.2.20 consumer toolchain.
-Newer Flutter templates defaulting to AGP 9
-must retain a supported AGP 8 project; no plugin/cache patch is applied.
-Linux needs the Flutter GTK/CMake/Ninja toolchain; Windows needs Visual Studio's
-Desktop development with C++ workload. No extra clipboard permission is requested.
+```dart
+void main() {
+  RefractionSuperClipboard.register();
+  runApp(const MyApp());
+}
+```
 
-The Test Matrix builds an isolated consuming app for Android, Linux and Windows
-in addition to widget/web behavior tests. Build success does not prove physical
-keyboard or OS clipboard behavior on those platforms. Actual clipboard fixtures
-cover macOS and the iOS simulator; see [COMPOSER_TESTING](COMPOSER_TESTING.md).
+It compiles native code, and its README says what your build machines need for that. Without
+it, text is pasted as before. Pasting an image then does nothing, and a debug build prints what
+is missing. To use another reader, extend `RefractionRichClipboard` and set
+`RefractionRichClipboard.instance`.
 
 ## Command line
 
@@ -426,11 +424,10 @@ photographs an app that runs on the web.
 | Requirement | Version |
 |---|---|
 | Dart SDK | `^3.10.1` |
-| Flutter | `>= 3.27.0`; Dart constraints also apply. Android clipboard builds are verified with Flutter 3.38.3 / AGP 8 / Gradle 8; AGP/Gradle 9 is unsupported. |
+| Flutter | `>= 3.44.0` |
 | Platforms | iOS, Android, Web, macOS, Windows, Linux |
 
-Null-safety is on. Video playback and clipboard images use platform plugins;
-see the native build requirements above.
+Null-safety is on.
 
 ---
 
@@ -439,6 +436,8 @@ see the native build requirements above.
 | Package | Framework | npm / pub |
 |---|---|---|
 | **`refraction_ui`** (this) | **Flutter** | [pub.dev/packages/refraction_ui](https://pub.dev/packages/refraction_ui) |
+| `refraction_ui_media` | Flutter, video | [pub.dev/packages/refraction_ui_media](https://pub.dev/packages/refraction_ui_media) |
+| `refraction_ui_clipboard` | Flutter, images from the clipboard | [pub.dev/packages/refraction_ui_clipboard](https://pub.dev/packages/refraction_ui_clipboard) |
 | `@refraction-ui/react` | React | [npm](https://npmjs.com/package/@refraction-ui/react) |
 | `@refraction-ui/astro` | Astro | [npm](https://npmjs.com/package/@refraction-ui/astro) |
 

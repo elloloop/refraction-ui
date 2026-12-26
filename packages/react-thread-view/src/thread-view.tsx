@@ -13,30 +13,38 @@ import {
   threadBodyStyles,
   threadReactionsStyles,
   threadReactionVariants,
-  threadReplyIndicatorStyles,
+  threadRepliesToggleStyles,
+  threadRepliesIconVariants,
+  threadRepliesVariants,
   threadIconStyles,
   threadIconPaths,
   threadActionsStyles,
   threadReplyButtonStyles,
   threadAttachmentStyles,
   threadAttachmentLinkStyles,
+  threadAttachmentImageLinkStyles,
+  threadAttachmentImageStyles,
+  threadAttachmentSizeStyles,
   threadAttachmentLinkProps,
   threadAttachmentNewTabLabel,
   getAttachmentHref,
+  formatReplyCount,
+  isImageAttachment,
   threadEditedStyles,
   type MessageAttachment,
   type MessageData,
-  type MessageReaction,
 } from '@refraction-ui/thread-view'
-import { cn } from '@refraction-ui/shared'
+import { cn, formatBytes } from '@refraction-ui/shared'
 
 export interface ThreadViewProps {
   messages: MessageData[]
   /**
    * Called when Reply is pressed on a message, with its id. Where the reply is
-   * written is the page's own, so `content` is empty.
+   * written is the page's own, so `content` is empty. Without it there is no
+   * Reply button.
    */
   onReply?: (messageId: string, content: string) => void
+  /** Called when a reaction is pressed. Without it the reactions are shown only. */
   onReact?: (messageId: string, emoji: string) => void
   /**
    * Called when a linked attachment is clicked. Call `event.preventDefault()`
@@ -51,12 +59,18 @@ export interface ThreadViewProps {
 }
 
 /** Decorative: the words beside it say the same. */
-function ThreadIcon({ name }: { name: keyof typeof threadIconPaths }) {
+function ThreadIcon({
+  name,
+  className = threadIconStyles,
+}: {
+  name: keyof typeof threadIconPaths
+  className?: string
+}) {
   return React.createElement(
     'svg',
     {
       viewBox: '0 0 24 24',
-      className: threadIconStyles,
+      className,
       fill: 'none',
       stroke: 'currentColor',
       strokeWidth: 2,
@@ -77,19 +91,32 @@ function Attachment({
   onClick: ThreadViewProps['onAttachmentClick']
 }) {
   const href = getAttachmentHref(attachment.url)
-  const icon = React.createElement(ThreadIcon, { name: 'attachment' })
-  const name = React.createElement('span', { className: 'truncate' }, attachment.name)
-  if (!href) return React.createElement('div', { className: threadAttachmentStyles }, icon, name)
+  const isImage = isImageAttachment(attachment)
+  const size = formatBytes(attachment.size)
+  const file = [
+    React.createElement(ThreadIcon, { key: 'icon', name: 'attachment' }),
+    React.createElement('span', { key: 'name', className: 'truncate' }, attachment.name),
+    size && React.createElement('span', { key: 'size', className: threadAttachmentSizeStyles }, size),
+  ]
+  if (!href) return React.createElement('div', { className: threadAttachmentStyles }, file)
   return React.createElement(
     'a',
     {
       ...threadAttachmentLinkProps,
       href,
-      className: cn(threadAttachmentStyles, threadAttachmentLinkStyles),
+      className: isImage
+        ? threadAttachmentImageLinkStyles
+        : cn(threadAttachmentStyles, threadAttachmentLinkStyles),
       onClick: onClick && ((event: React.MouseEvent<HTMLAnchorElement>) => onClick(attachment, event)),
     },
-    icon,
-    name,
+    isImage
+      ? React.createElement('img', {
+          src: href,
+          alt: attachment.name,
+          loading: 'lazy',
+          className: threadAttachmentImageStyles,
+        })
+      : file,
     React.createElement('span', { className: 'sr-only' }, threadAttachmentNewTabLabel),
   )
 }
@@ -97,13 +124,24 @@ function Attachment({
 function MessageComponent({
   message,
   api,
+  canReact,
+  canReply,
+  nested = false,
   onAttachmentClick,
 }: {
   message: MessageData
   api: ReturnType<typeof createThreadView>
+  canReact: boolean
+  canReply: boolean
+  /** Whether this is an answer already. */
+  nested?: boolean
   onAttachmentClick: ThreadViewProps['onAttachmentClick']
-}) {
-  return React.createElement(
+}): React.ReactElement {
+  const [open, setOpen] = React.useState(false)
+  const repliesId = `rfr-thread-replies-${React.useId()}`
+  const replies = message.replies ?? []
+
+  const row = React.createElement(
     'div',
     { className: threadMessageStyles, ...api.getMessageAriaProps(message) },
     // Avatar
@@ -152,45 +190,79 @@ function MessageComponent({
           { className: threadReactionsStyles },
           message.reactions.map((reaction, i) =>
             React.createElement(
-              'button',
+              canReact ? 'button' : 'span',
               {
                 key: `${reaction.emoji}-${i}`,
-                type: 'button',
                 className: threadReactionVariants({
                   reacted: reaction.userReacted ? 'true' : 'false',
+                  interactive: canReact ? 'true' : 'false',
                 }),
-                'aria-pressed': reaction.userReacted,
-                onClick: () => api.react(message.id, reaction.emoji),
+                ...api.getReactionAriaProps(reaction),
+                ...(canReact && {
+                  type: 'button',
+                  onClick: () => api.react(message.id, reaction.emoji),
+                }),
               },
               `${reaction.emoji} ${reaction.count}`,
             ),
           ),
         ),
-      // Reply indicator
-      message.replies &&
-        message.replies.length > 0 &&
-        React.createElement(
-          'div',
-          { className: threadReplyIndicatorStyles },
-          React.createElement(ThreadIcon, { name: 'reply' }),
-          `${message.replies.length} ${message.replies.length === 1 ? 'reply' : 'replies'}`,
-        ),
-      // Actions (reply button)
-      React.createElement(
-        'div',
-        { className: threadActionsStyles },
+      // The button that shows the replies
+      replies.length > 0 &&
         React.createElement(
           'button',
           {
             type: 'button',
-            className: threadReplyButtonStyles,
-            onClick: () => api.reply(message.id, ''),
-            ...api.getReplyButtonAriaProps(message.id),
+            className: threadRepliesToggleStyles,
+            ...api.getRepliesAriaProps(open, repliesId),
+            onClick: () => setOpen((shown) => !shown),
           },
-          'Reply',
+          formatReplyCount(replies.length),
+          React.createElement(ThreadIcon, {
+            name: 'replies',
+            className: threadRepliesIconVariants({ open: open ? 'true' : 'false' }),
+          }),
+        ),
+      // Actions (reply button)
+      canReply &&
+        React.createElement(
+          'div',
+          { className: threadActionsStyles },
+          React.createElement(
+            'button',
+            {
+              type: 'button',
+              className: threadReplyButtonStyles,
+              onClick: () => api.reply(message.id, ''),
+              ...api.getReplyButtonAriaProps(message.id),
+            },
+            'Reply',
+          ),
+        ),
+    ),
+  )
+
+  return React.createElement(
+    React.Fragment,
+    null,
+    row,
+    open &&
+      replies.length > 0 &&
+      React.createElement(
+        'div',
+        { id: repliesId, className: threadRepliesVariants({ nested: nested ? 'true' : 'false' }) },
+        replies.map((reply) =>
+          React.createElement(MessageComponent, {
+            key: reply.id,
+            message: reply,
+            api,
+            canReact,
+            canReply,
+            nested: true,
+            onAttachmentClick,
+          }),
         ),
       ),
-    ),
   )
 }
 
@@ -207,6 +279,8 @@ export const ThreadView = React.forwardRef<HTMLDivElement, ThreadViewProps>(
         key: message.id,
         message,
         api,
+        canReact: onReact !== undefined,
+        canReply: onReply !== undefined,
         onAttachmentClick,
       }),
     ),

@@ -88,7 +88,7 @@ function ControlledExample() {
           </Bar>
           <MobileNavContent>
             {links.map((l) => (
-              <MobileNavLink key={l.href} href={l.href} onClick={() => setOpen(false)}>
+              <MobileNavLink key={l.href} href={l.href}>
                 {l.label}
               </MobileNavLink>
             ))}

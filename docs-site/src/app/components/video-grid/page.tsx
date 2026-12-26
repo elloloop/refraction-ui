@@ -35,9 +35,15 @@ const videoGridProps = [
       'React only. A tile of your own. Spread `tileProps` onto a `VideoTile` to keep the media and the signs of who speaks, and add to it.',
   },
   {
+    name: 'tileLabels',
+    type: 'Partial<VideoTileLabels>',
+    default: 'English',
+    description: 'The words of the tiles, for another language: `muted`, `speaking`, `handRaised`, `pinned` and `screenShare`.',
+  },
+  {
     name: 'className',
     type: 'string',
-    description: 'Classes of the grid, such as `overflow-y-auto` where it can be higher than its place. In Astro it is `class`.',
+    description: 'Classes of the grid. In Astro it is `class`.',
   },
 ]
 
@@ -93,9 +99,12 @@ const tileCode = `<VideoGrid
       {...tileProps}
       menu={
         region === 'filmstrip' && (
-          <Button size="icon-xs" variant="outline" aria-label={\`Spotlight \${p.name}\`} onClick={() => setSpotlightId(p.id)}>
-            <ExpandIcon />
-          </Button>
+          <IconButton
+            variant="ghost"
+            icon={<ExpandIcon />}
+            label={\`Spotlight \${p.name}\`}
+            onClick={() => setSpotlightId(p.id)}
+          />
         )
       }
     />
@@ -158,7 +167,7 @@ export default function VideoGridPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Many people</h2>
         <p className="text-sm text-muted-foreground">
           More people make more columns, up to six. The tiles keep their 16:9 shape, so a very large call can be higher than
-          its place: let it scroll with <code className={code}>overflow-y-auto</code>.
+          its place, and scrolls there.
         </p>
         <VideoGridExamples section="large-grid" />
       </section>

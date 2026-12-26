@@ -2,6 +2,9 @@ import type { AccessibilityProps } from '@refraction-ui/shared'
 
 export type CodeEditorTheme = 'light' | 'dark'
 
+/** The size of the code. */
+export type CodeEditorSize = 'sm' | 'default' | 'lg'
+
 export interface CodeEditorProps {
   value?: string
   onChange?: (value: string) => void

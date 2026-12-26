@@ -1,0 +1,63 @@
+---
+import {
+  PAYMENT_DEFAULT_LABELS,
+  paymentDetailClass,
+  paymentMethodClass,
+  paymentMethodIconClass,
+  paymentMethodListClass,
+  paymentMethodMarkClass,
+  paymentMethodTextClass,
+  paymentMethodsClass,
+  paymentTitleClass,
+  type PaymentLabels,
+  type PaymentMethod,
+} from '@refraction-ui/payment'
+import { cn } from '@refraction-ui/shared'
+
+/** The ways to pay, one of which is chosen. A choice sends the `change` event of the radio button. */
+interface Props extends astroHTML.JSX.FieldsetHTMLAttributes {
+  /** The ways to pay. `icon` is the markup of an `<svg>` in front of the title. */
+  methods: (PaymentMethod & { icon?: string })[]
+  /** The id of the method that is chosen at first. Default the first one. */
+  value?: string
+  /** The name under which a form sends the id. Two groups on a page need two names. */
+  name?: string
+  labels?: Partial<Pick<PaymentLabels, 'paymentMethod'>>
+}
+
+const { methods, value, name: fieldName = 'payment-method', labels, class: className, ...props } = Astro.props
+const chosen = methods.some(({ id }) => id === value) ? value : methods[0]?.id
+const title = labels?.paymentMethod ?? PAYMENT_DEFAULT_LABELS.paymentMethod
+---
+
+<fieldset
+  role="radiogroup"
+  data-slot="payment-methods"
+  data-rfr-payment-methods
+  class={cn(paymentMethodsClass, className)}
+  {...{ 'aria-label': title, ...props }}
+>
+  <h3 class={paymentTitleClass}>{title}</h3>
+  <div class={paymentMethodListClass}>
+    {methods.map(({ id, title: name, description, icon }) => (
+      <label class={paymentMethodClass}>
+        {icon && <span aria-hidden="true" class={paymentMethodIconClass} set:html={icon} />}
+        <span class={paymentMethodTextClass}>
+          {name}
+          {description && <span class={paymentDetailClass}>{description}</span>}
+        </span>
+        <input type="radio" name={fieldName} value={id} checked={id === chosen} class={paymentMethodMarkClass} />
+      </label>
+    ))}
+  </div>
+</fieldset>
+
+<script>
+  import { handlePaymentMethodKey } from '@refraction-ui/payment'
+
+  document.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || !(event.target instanceof Element)) return
+    const group = event.target.closest<HTMLElement>('[data-rfr-payment-methods]')
+    if (group) handlePaymentMethodKey(event, group)
+  })
+</script>

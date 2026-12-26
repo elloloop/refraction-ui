@@ -2,6 +2,7 @@ import * as React from 'react'
 import {
   createBottomNav,
   bottomNavCountVariants,
+  bottomNavHiddenLabelClass,
   bottomNavIconClass,
   bottomNavLabelClass,
   bottomNavTabsClass,
@@ -29,6 +30,8 @@ export interface BottomNavProps extends React.HTMLAttributes<HTMLElement> {
    * gives the bar a row of its own. In `AppShell.MobileNav` the shell places it. Default: `fixed`.
    */
   position?: BottomNavPosition
+  /** Whether the names are drawn below the icons. A screen reader says them all the same. Default: true. */
+  showLabels?: boolean
   /**
    * Draws a tab as your router's link: give it all the props it is called with.
    * Default: an `<a>`.
@@ -43,7 +46,7 @@ export interface BottomNavProps extends React.HTMLAttributes<HTMLElement> {
  * Visible on mobile only (md:hidden via styles).
  */
 export const BottomNav = React.forwardRef<HTMLElement, BottomNavProps>(
-  function BottomNav({ tabs = [], currentPath, position = 'fixed', renderLink, className, ...props }, ref) {
+  function BottomNav({ tabs = [], currentPath, position = 'fixed', showLabels = true, renderLink, className, ...props }, ref) {
     const api = createBottomNav({ currentPath })
     const classes = cn(bottomNavVariants({ position }), className)
 
@@ -72,7 +75,7 @@ export const BottomNav = React.forwardRef<HTMLElement, BottomNavProps>(
                   ) : (
                     count
                   )}
-                  <span className={bottomNavLabelClass}>{tab.label}</span>
+                  <span className={showLabels || !tab.icon ? bottomNavLabelClass : bottomNavHiddenLabelClass}>{tab.label}</span>
                 </>
               ),
             }

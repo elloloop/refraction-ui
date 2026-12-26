@@ -8,8 +8,8 @@ import type { GraphNode, GraphEdge } from '../src/graph-view.js'
 // The actual package may not have dist in CI; we stub it here to keep the
 // test hermetic.
 vi.mock('@refraction-ui/react-infinite-canvas', () => ({
-  InfiniteCanvas: ({ children }: { children?: React.ReactNode }) =>
-    React.createElement('div', { 'data-testid': 'infinite-canvas' }, children),
+  InfiniteCanvas: ({ children, labels }: { children?: React.ReactNode; labels?: { zoomIn?: string } }) =>
+    React.createElement('div', { 'data-testid': 'infinite-canvas', 'data-zoom-in': labels?.zoomIn }, children),
 }))
 
 import { vi } from 'vitest'
@@ -98,9 +98,12 @@ describe('GraphView (SSR)', () => {
       'not-started': 'Offen',
       highlight: 'Als Nächstes',
       legend: 'Legende',
+      zoomIn: 'Vergrößern',
     }
     const read = render({ nodes, edges, labels, showLegend: true })
     expect(read).toContain('aria-label="Legende"')
+    // The canvas names its own buttons.
+    expect(read).toContain('data-zoom-in="Vergrößern"')
     expect(read).toContain('<span class="sr-only">, <!-- -->Gelernt</span>')
     expect(render({ nodes, edges, labels, onNodeClick: () => {} })).toContain('aria-description="In Arbeit"')
     expect(read).not.toMatch(/Mastered|In Progress|Not Started|Highlight|Graph legend/)

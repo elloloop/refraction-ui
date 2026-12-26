@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../internal/card_surface.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -10,6 +11,9 @@ class RefractionAudienceFeatureCardStyle
     extends RefractionComponentStyle<RefractionAudienceFeatureCardStyle> {
   /// The fill.
   final Color? background;
+
+  /// The text of the title.
+  final Color? foreground;
 
   /// The outline.
   final Color? borderColor;
@@ -41,6 +45,7 @@ class RefractionAudienceFeatureCardStyle
   /// Creates a style. Everything is optional.
   const RefractionAudienceFeatureCardStyle({
     this.background,
+    this.foreground,
     this.borderColor,
     this.borderWidth,
     this.borderRadius,
@@ -59,6 +64,7 @@ class RefractionAudienceFeatureCardStyle
     if (other == null) return this;
     return RefractionAudienceFeatureCardStyle(
       background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
       borderColor: borderColor ?? other.borderColor,
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
@@ -79,11 +85,14 @@ class RefractionAudienceFeatureCardStyle
 ///
 /// Mirrors the react-audience-feature-card / astro-audience-feature-card equivalents.
 class RefractionAudienceFeatureCard extends StatelessWidget {
-  /// Kicker text displayed above the title (e.g. "For teams").
+  /// A few words above the title, such as "FOR TEAMS". Write them in capitals.
   final Widget? kicker;
 
   /// Main title.
   final Widget title;
+
+  /// The level of the [title] as a heading, 1 to 6.
+  final int headingLevel;
 
   /// Body copy.
   final Widget body;
@@ -99,10 +108,11 @@ class RefractionAudienceFeatureCard extends StatelessWidget {
     super.key,
     this.kicker,
     required this.title,
+    this.headingLevel = 3,
     required this.body,
     this.footer,
     this.style,
-  });
+  }) : assert(headingLevel >= 1 && headingLevel <= 6);
 
   @override
   Widget build(BuildContext context) {
@@ -117,9 +127,9 @@ class RefractionAudienceFeatureCard extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: 'Audience Feature Card',
+      explicitChildNodes: true,
       child: Container(
-        padding: look?.padding ?? EdgeInsets.all(theme.spacingXl),
+        padding: look?.padding ?? EdgeInsets.all(theme.cardPadding),
         decoration: cardSurface(
           theme,
           background: look?.background,
@@ -146,14 +156,21 @@ class RefractionAudienceFeatureCard extends StatelessWidget {
                   ),
                   SizedBox(height: theme.spacingSm),
                 ],
-                DefaultTextStyle(
-                  style: type.title
-                      .apply(fontSizeFactor: 0.9)
-                      .copyWith(color: colors.cardForeground)
-                      .merge(look?.titleStyle),
-                  child: title,
+                Semantics(
+                  container: true,
+                  header: true,
+                  headingLevel: headingLevel,
+                  child: DefaultTextStyle(
+                    style: type.title
+                        .apply(fontSizeFactor: 0.9)
+                        .copyWith(
+                          color: look?.foreground ?? colors.cardForeground,
+                        )
+                        .merge(look?.titleStyle),
+                    child: title,
+                  ),
                 ),
-                SizedBox(height: theme.spacingXs),
+                SizedBox(height: theme.spacingXs * 1.5),
                 DefaultTextStyle(
                   style: type.body
                       .copyWith(color: colors.mutedForeground)

@@ -5,12 +5,14 @@ import { InstallCommand } from '@/components/install-command'
 
 const emojiPickerProps = [
   { name: 'onSelect', type: '(emoji: EmojiEntry) => void', description: 'An emoji was picked: its `emoji`, `name`, `category`, `keywords` and `shortcode`. In Astro, listen for `rfr-emoji-select`; its `detail` has the first three.' },
-  { name: 'recentEmojis', type: 'EmojiEntry[]', default: '[]', description: 'The ones used last, the latest first, to start with. The picker adds what is picked, and keeps 20.' },
+  { name: 'search', type: 'string', default: "''", description: 'What it searches for to start with. In React a new value takes the place of what is typed.' },
+  { name: 'recentEmojis', type: 'EmojiEntry[]', default: '[]', description: 'The ones used last, the latest first, to start with. The picker adds what is picked, and shows it at the next change of category, so that nothing moves under the pointer.' },
+  { name: 'maxRecent', type: 'number', default: '24', description: 'How many of the ones used last are kept.' },
   { name: 'emojiRenderer', type: '(emoji: EmojiEntry) => ReactNode', default: 'twemojiRenderer', description: 'Draws each emoji. `nativeEmojiRenderer` leaves them to the system. React only.' },
   { name: 'emojiArtwork', type: 'boolean', default: 'false', description: 'Draws the emoji with Twemoji. Astro only; React does so unless `emojiRenderer` says otherwise.' },
   { name: 'twemojiBaseUrl', type: 'string', default: 'jsDelivr, a fixed version', description: 'The folder that holds the Twemoji pictures. Set it to serve them yourself.' },
   { name: 'category', type: 'EmojiCategory', default: "'smileys'", description: 'The category it starts on. Astro only.' },
-  { name: 'stickerSets', type: 'StickerSet[]', default: '[STARTER_STICKER_SET]', description: 'What is on the sticker tab. `[]` leaves the tab out.' },
+  { name: 'stickerSets', type: 'StickerSet[]', default: '[STARTER_STICKER_SET]', description: 'What is on the sticker tab, whose emoji is the `icon` of the first set. `[]` leaves the tab out, and so does React without `onStickerSelect`.' },
   { name: 'onStickerSelect', type: '(sticker: StickerItem) => void', description: 'A sticker was picked. In Astro, listen for `rfr-sticker-select`; its `detail` has the `id` and the `label`.' },
   { name: 'stickerRenderer', type: '(sticker: StickerItem) => ReactNode', default: 'defaultStickerRenderer', description: 'Draws each sticker. A Lottie sticker needs one of your own, with a player. React only.' },
   { name: 'className', type: 'string', description: 'More classes for the picker. One that sets the width or the height wins. In Astro this is `class`.' },
@@ -207,9 +209,9 @@ export default function EmojiPickerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Stickers</h2>
         <p className="text-sm text-muted-foreground">
-          The last tab holds stickers. A small set comes with the picker; add your own with{' '}
-          <Code>stickerSets</Code>, as SVG or as pictures, or pass an empty list to leave the tab out. A
-          sticker that moves holds still for people who ask for less motion, if it is an SVG.
+          The last tab holds stickers, once <Code>onStickerSelect</Code> is told of them. A small set comes with
+          the picker; add your own with <Code>stickerSets</Code>, as SVG or as pictures, or pass an empty list to
+          leave the tab out, as Astro shows it always. A sticker that moves holds still for people who ask for less motion, if it is an SVG.
         </p>
         <EmojiPickerExamples section="stickers" />
         <CodeBlock frameworks={{ react: stickersCode, astro: stickersAstroCode }} />

@@ -58,6 +58,18 @@ describe('MarkupText interaction', () => {
     expect(onMentionClick).toHaveBeenCalledWith(bo)
   })
 
+  it('hands over the address of a clicked link, which the app may open itself', () => {
+    const onLinkClick = vi.fn((_href: string, event: React.MouseEvent) => event.preventDefault())
+    render(<MarkupText mode="message" text="see www.example.com/a" onLinkClick={onLinkClick} />)
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    act(() => {
+      container.querySelector('a')!.dispatchEvent(event)
+    })
+    expect(onLinkClick).toHaveBeenCalledTimes(1)
+    expect(onLinkClick.mock.calls[0]![0]).toBe('https://www.example.com/a')
+    expect(event.defaultPrevented).toBe(true)
+  })
+
   it('makes mention buttons and links keyboard-focusable', () => {
     render(
       <MarkupText

@@ -134,22 +134,23 @@ function barriers(twice: Element, written: string): string[] {
 async function ownAttributes(example: Example, twins: Twin[]): Promise<string[]> {
   const found: string[] = []
   for (const asText of [true, false]) {
-    const given: string[] = []
+    const given: { name: string; named: boolean }[] = []
     const html = await renderAstro(example, twins, (name, _component, props) => {
-      const n = given.push(name)
+      // While it loads, the words for that time are its name.
+      const n = given.push({ name, named: !props.loading })
       const style = asText && !props.style ? `--own:${n}` : { ...(props.style as object), '--own': n }
       return { ...props, class: [props.class, `own-${n}`].filter(Boolean).join(' '), 'data-own': n, 'aria-label': `Own ${n}.`, style }
     })
     found.push(...faults(html).filter((line) => line.includes('twice')))
     const page = pageOf(html)
-    given.forEach((name, i) => {
+    given.forEach(({ name, named }, i) => {
       const n = i + 1
       const el = page.querySelector(`[data-own="${n}"]`)
       if (!el) return found.push(`${name} drops the attributes a page gives it`)
       // The name of a field's group goes to the field, and an avatar adds its presence to it.
       // A spinner writes it out, for screen readers that pass over the name of a status.
       const isNamed = page.querySelector(`[aria-label^="Own ${n}."]`) ?? [...page.querySelectorAll('span')].find((part) => part.textContent === `Own ${n}.`)
-      if (!isNamed) found.push(`${name} does not take aria-label`)
+      if (named && !isNamed) found.push(`${name} does not take aria-label`)
       if (!page.querySelector(`.own-${n}`)) found.push(`${name} does not take class`)
       if (!page.querySelector(`[style*="--own:${n}"]`)) found.push(`${name} does not take style as ${asText ? 'text' : 'an object'}`)
     })
@@ -157,13 +158,16 @@ async function ownAttributes(example: Example, twins: Twin[]): Promise<string[]>
   return [...new Set(found)]
 }
 
+/** Props for which false says more than nothing: a row that can be chosen, and is not. */
+const says = new Set(['table/TableRow selected'])
+
 /** `on={false}` is the same as no `on`, for each prop of a component without a default of its own. */
 async function offProps(example: Example, twins: Twin[], html: string): Promise<string[]> {
-  const off: Seen = (_name, component, props) => {
+  const off: Seen = (name, component, props) => {
     const [, inner = '', attributes = ''] = /interface Props([\s\S]*?)\n}([\s\S]*?) = Astro\.props/.exec(component.moduleId ? readFileSync(component.moduleId, 'utf8') : '') ?? []
     const names = [...inner.matchAll(/^ {2}(\w+)\?: boolean$/gm)].map((match) => match[1])
     const usuallyOn = new Set([...attributes.matchAll(/(\w+)(?:: \w+)? = (?!false\b)/g)].map((match) => match[1]))
-    return { ...Object.fromEntries(names.filter((name) => !usuallyOn.has(name)).map((name) => [name, false])), ...props }
+    return { ...Object.fromEntries(names.filter((prop) => !usuallyOn.has(prop) && !says.has(`${name} ${prop}`)).map((prop) => [prop, false])), ...props }
   }
   const page = await renderAstro(example, twins, off)
   return [...faults(page), ...compare(snapshot(pageOf(page)), snapshot(pageOf(html)))].map((line) => `with every prop that is off given as false: ${line}`)
@@ -174,7 +178,7 @@ describe('every Astro adapter renders what its React sibling renders', () => {
     const files = exampleFiles(slug)
     expect(files, `give the docs of ${slug} a preview.tsx or write __tests__/examples/${slug}.tsx`).not.toEqual([])
     const twins = await twinsOf(slug)
-    const used = new Set<string>()
+    const used = new Set<unknown>()
     const wrong: string[] = []
     const written = files.map((file) => readFileSync(file, 'utf8')).join('\n')
     const examples = await Promise.all(files.map((file) => import(file) as Promise<Record<string, Example | (() => Example)>>))
@@ -182,8 +186,8 @@ describe('every Astro adapter renders what its React sibling renders', () => {
     for (const file of examples)
       for (const [name, exported] of Object.entries(file)) {
         const example = typeof exported === 'function' ? createElement(exported as never) : exported
-        const html = await renderAstro(example, twins, (name, _component, props) => {
-          used.add(name)
+        const html = await renderAstro(example, twins, (_name, component, props) => {
+          used.add(component)
           return props
         })
         const twice = pageOf(html + (await renderAstro(example, twins)))
@@ -196,7 +200,7 @@ describe('every Astro adapter renders what its React sibling renders', () => {
           if (except) for (const side of [page, sibling]) side.querySelectorAll(except).forEach((el) => el.remove())
           if (unwrap) page.querySelectorAll(unwrap).forEach((el) => el.replaceWith(...el.childNodes))
           if (floats) {
-            page.querySelectorAll('.absolute').forEach((el) => el.classList.remove('absolute', 'left-0', 'top-full', 'mt-1', 'w-max'))
+            page.querySelectorAll('.absolute').forEach((el) => el.classList.remove('absolute', 'left-0', 'start-0', 'top-full', 'mt-1', 'w-max'))
             for (const el of sibling.querySelectorAll<HTMLElement>('[style*="position: fixed"]')) {
               el.classList.remove('w-max')
               for (const property of ['position', 'top', 'left', 'visibility', 'transform-origin', 'max-height', 'overflow-y']) el.style.removeProperty(property)
@@ -208,7 +212,7 @@ describe('every Astro adapter renders what its React sibling renders', () => {
       }
     const { astro } = twins.find((twin) => twin.slug === slug)!
     for (const [name, component] of Object.entries(astro))
-      if ('isAstroComponentFactory' in Object(component) && !used.has(`${slug}/${name}`)) wrong.push(`${name} is in no example`)
+      if ('isAstroComponentFactory' in Object(component) && !used.has(component)) wrong.push(`${name} is in no example`)
     if (wrong.length) throw new Error(`not what React renders:\n${wrong.join('\n')}`)
   }, 30_000)
 })

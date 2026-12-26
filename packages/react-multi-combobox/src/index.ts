@@ -18,6 +18,9 @@ export {
   multiComboboxOptionVariants,
   multiComboboxOptionLabelClass,
   multiComboboxCheckClass,
+  multiComboboxLeadingClass,
+  multiComboboxStatusClass,
+  multiComboboxSpinnerClass,
   multiComboboxTokens,
   multiComboboxVariants,
 } from '@refraction-ui/multi-combobox'

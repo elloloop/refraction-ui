@@ -1,0 +1,64 @@
+---
+import {
+  createPaymentSummary,
+  paymentAmountClass,
+  paymentDetailClass,
+  paymentItemClass,
+  paymentItemsClass,
+  paymentLineClass,
+  paymentLineTextClass,
+  paymentSeparatorClass,
+  paymentSumLabelClass,
+  paymentSummaryClass,
+  paymentSumsClass,
+  paymentTitleClass,
+  paymentTotalClass,
+  type PaymentSummaryOptions,
+} from '@refraction-ui/payment'
+import { cn } from '@refraction-ui/shared'
+
+/** What is bought and what it costs, added up. */
+interface Props extends Omit<astroHTML.JSX.HTMLAttributes, 'items'>, PaymentSummaryOptions {}
+
+const {
+  items,
+  taxAmount,
+  shippingAmount,
+  currency,
+  locale,
+  formatAmount,
+  labels,
+  class: className,
+  ...props
+} = Astro.props
+const summary = createPaymentSummary({ items, taxAmount, shippingAmount, currency, locale, formatAmount, labels })
+---
+
+<section data-slot="payment-summary" class={cn(paymentSummaryClass, className)} {...{ 'aria-label': summary.title, ...props }}>
+  <h3 class={paymentTitleClass}>{summary.title}</h3>
+  <ul role="list" class={paymentItemsClass}>
+    {summary.items.map((line) => (
+      <li class={paymentLineClass}>
+        <span class={cn(paymentLineTextClass, paymentItemClass)}>
+          {line.label}
+          {line.details.map((detail) => <span class={paymentDetailClass}>{detail}</span>)}
+        </span>
+        <span class={cn(paymentAmountClass, paymentItemClass)}>{line.amount}</span>
+      </li>
+    ))}
+  </ul>
+  <hr class={paymentSeparatorClass} />
+  <ul role="list" class={cn(paymentItemsClass, paymentSumsClass)}>
+    {summary.sums.map((line) => (
+      <li class={paymentLineClass}>
+        <span class={cn(paymentLineTextClass, paymentSumLabelClass)}>{line.label}</span>
+        <span class={paymentAmountClass}>{line.amount}</span>
+      </li>
+    ))}
+  </ul>
+  <hr class={paymentSeparatorClass} />
+  <p class={cn(paymentLineClass, paymentTotalClass, 'm-0')}>
+    <span class={paymentLineTextClass}>{summary.total.label}</span>
+    <span class={paymentAmountClass}>{summary.total.amount}</span>
+  </p>
+</section>

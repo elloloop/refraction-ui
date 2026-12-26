@@ -1,3 +1,4 @@
+import { nextChoice } from '@refraction-ui/shared'
 import type { AccessibilityProps } from '@refraction-ui/shared'
 
 export type SegmentedControlSize = 'sm' | 'md'
@@ -55,26 +56,15 @@ export function createSegmentedControl(
  * - ArrowLeft  / ArrowUp   → previous (wraps to last before 0)
  * - Home                   → first
  * - End                    → last
+ *
+ * With `rtl` the segments run from right to left: ArrowLeft goes to the next
+ * one there and ArrowRight to the one before.
  */
 export function getNextSegmentIndex(
   current: number,
   key: string,
   count: number,
+  { rtl }: { rtl?: boolean } = {},
 ): number {
-  if (count <= 0) return current
-
-  switch (key) {
-    case 'ArrowRight':
-    case 'ArrowDown':
-      return (current + 1) % count
-    case 'ArrowLeft':
-    case 'ArrowUp':
-      return (current - 1 + count) % count
-    case 'Home':
-      return 0
-    case 'End':
-      return count - 1
-    default:
-      return current
-  }
+  return nextChoice(key, current, count, { rtl }) ?? current
 }

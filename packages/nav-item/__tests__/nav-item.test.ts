@@ -81,7 +81,7 @@ describe('getNavItemAccessibleName', () => {
     const name = getNavItemAccessibleName({
       label: 'Tasks',
       count: 250.5,
-      formatCountLabel: (count, display) => {
+      countLabel: (count, display) => {
         calls.push([count, display])
         return `${count} open`
       },
@@ -95,12 +95,18 @@ describe('getNavItemAccessibleName', () => {
     getNavItemAccessibleName({
       label: 'Tasks',
       count: 0,
-      formatCountLabel: () => {
+      countLabel: () => {
         called = true
         return ''
       },
     })
     expect(called).toBe(false)
+  })
+
+  it('still takes the formatter under its old name, after the new one', () => {
+    const formatCountLabel = () => 'old'
+    expect(getNavItemAccessibleName({ label: 'Tasks', count: 1, formatCountLabel })).toBe('Tasks, old')
+    expect(getNavItemAccessibleName({ label: 'Tasks', count: 1, formatCountLabel, countLabel: () => 'new' })).toBe('Tasks, new')
   })
 
   it('lets semanticLabel replace the composed name verbatim', () => {
@@ -196,7 +202,7 @@ describe('nav item styles', () => {
 
   it('carries a focus-visible ring and a reduced-motion opt-out', () => {
     const cls = navItemVariants()
-    expect(cls).toContain('focus-visible:[outline:2px_solid_var(--rfr-nav-ring,hsl(var(--ring)))]')
+    expect(cls).toContain('focus-visible:[outline:var(--rfr-nav-ring-width,2px)_solid_var(--rfr-nav-ring,hsl(var(--ring)))]')
     expect(cls).toContain('motion-reduce:transition-none')
   })
 

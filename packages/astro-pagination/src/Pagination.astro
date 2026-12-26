@@ -3,6 +3,7 @@ import {
   createPagination,
   paginationVariants,
   paginationItemVariants,
+  paginationArrowClass,
   paginationEllipsisClass,
 } from '@refraction-ui/pagination'
 import { cn } from '@refraction-ui/shared'
@@ -12,10 +13,20 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   page?: number
   /** Page to start with where the pagination keeps it itself (default 1). */
   defaultPage?: number
-  /** Total number of pages (default 1). */
+  /** Total number of pages (default 1). Nothing is shown while there are none. */
   totalPages?: number
   /** Pages shown on each side of the current page (default 1). */
   siblingCount?: number
+  /** Pages always shown at the start and at the end (default 1). */
+  boundaryCount?: number
+  /** Whether previous and next are shown (default true). The `previousIcon` and `nextIcon` slots take the place of their arrows. */
+  showControls?: boolean
+  /** Text of the previous control (default 'Previous'), which also names it. `null` leaves the arrow alone. */
+  previousLabel?: string | null
+  /** Text of the next control (default 'Next'), which also names it. `null` leaves the arrow alone. */
+  nextLabel?: string | null
+  /** What a screen reader calls a page number, with `{page}` for the number (default 'Page {page}'). */
+  pageLabel?: string
   /** Disables every control. */
   disabled?: boolean
 }
@@ -25,37 +36,69 @@ const {
   defaultPage = 1,
   totalPages = 1,
   siblingCount = 1,
+  boundaryCount = 1,
+  showControls = true,
+  previousLabel: previousText,
+  nextLabel: nextText,
+  pageLabel = 'Page {page}',
   disabled = false,
   class: className,
   ...props
 } = Astro.props
 
-const api = createPagination({ page: page ?? defaultPage, totalPages, siblingCount })
+const api = createPagination({
+  page: page ?? defaultPage,
+  totalPages,
+  siblingCount,
+  boundaryCount,
+  pageLabel: (one) => pageLabel.replace('{page}', String(one)),
+})
+const own = Astro.slots.has('default')
+// What the script draws the numbers with, where the pagination keeps its page itself.
+const kept = page === undefined && !own
+// `null` leaves the arrow alone, and nothing is the usual word.
+const previousLabel = previousText === undefined ? 'Previous' : previousText
+const nextLabel = nextText === undefined ? 'Next' : nextText
+// A text of the page's own is the name: a screen reader says the words that are seen.
+const controls = showControls && {
+  previous: { iconOnly: !previousLabel, aria: previousText ? {} : api.getPreviousAria() },
+  next: { iconOnly: !nextLabel, aria: nextText ? {} : api.getNextAria() },
+}
+const dots = Astro.slots.has('ellipsisIcon') ? await Astro.slots.render('ellipsisIcon') : '…'
 ---
 
 <div
   data-rfr-pagination
   data-rfr-pagination-disabled={disabled ? '' : undefined}
-  data-rfr-pagination-siblings={page === undefined && !Astro.slots.has('default') ? siblingCount : undefined}
+  data-rfr-pagination-siblings={kept ? siblingCount : undefined}
+  data-rfr-pagination-boundaries={kept ? boundaryCount : undefined}
+  data-rfr-pagination-label={kept ? pageLabel : undefined}
+  hidden={totalPages < 1 && !own}
   class={cn(paginationVariants(), className)}
   {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}
 >
-  {Astro.slots.has('default') ? (
+  {own ? (
     <slot />
   ) : (
     <>
-      <button
-        type="button"
-        {...api.getPreviousAria()}
-        disabled={disabled || !api.canGoPrevious}
-        class={paginationItemVariants()}
-        data-rfr-page={api.previousPage}
-      >
-        Previous
-      </button>
+      {controls && (
+        <button
+          type="button"
+          {...controls.previous.aria}
+          disabled={disabled || !api.canGoPrevious}
+          class={paginationItemVariants({ part: controls.previous.iconOnly ? 'icon' : 'previous' })}
+          data-rfr-page={api.previousPage}
+          data-rfr-pagination-control="previous"
+        >
+          <slot name="previousIcon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class={paginationArrowClass}><path d="m15 18-6-6 6-6" /></svg>
+          </slot>
+          {!controls.previous.iconOnly && previousLabel}
+        </button>
+      )}
       {api.items.map((item) =>
         item.type === 'ellipsis' ? (
-          <span aria-hidden="true" class={paginationEllipsisClass}>…</span>
+          <span aria-hidden="true" class={paginationEllipsisClass} set:html={dots} />
         ) : (
           <button
             type="button"
@@ -63,6 +106,7 @@ const api = createPagination({ page: page ?? defaultPage, totalPages, siblingCou
             disabled={disabled}
             data-state={item.page === api.page ? 'current' : 'default'}
             class={paginationItemVariants({
+              part: 'page',
               state: item.page === api.page ? 'current' : 'default',
             })}
             data-rfr-page={item.page}
@@ -71,17 +115,23 @@ const api = createPagination({ page: page ?? defaultPage, totalPages, siblingCou
           </button>
         ),
       )}
-      <button
-        type="button"
-        {...api.getNextAria()}
-        disabled={disabled || !api.canGoNext}
-        class={paginationItemVariants()}
-        data-rfr-page={api.nextPage}
-      >
-        Next
-      </button>
+      {controls && (
+        <button
+          type="button"
+          {...controls.next.aria}
+          disabled={disabled || !api.canGoNext}
+          class={paginationItemVariants({ part: controls.next.iconOnly ? 'icon' : 'next' })}
+          data-rfr-page={api.nextPage}
+          data-rfr-pagination-control="next"
+        >
+          {!controls.next.iconOnly && nextLabel}
+          <slot name="nextIcon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class={paginationArrowClass}><path d="m9 18 6-6-6-6" /></svg>
+          </slot>
+        </button>
+      )}
       {page === undefined && (
-        <template data-rfr-pagination-gap set:html={`<span aria-hidden="true" class="${paginationEllipsisClass}">…</span>`} />
+        <template data-rfr-pagination-gap set:html={`<span aria-hidden="true" class="${paginationEllipsisClass}">${dots}</span>`} />
       )}
     </>
   )}
@@ -102,10 +152,18 @@ const api = createPagination({ page: page ?? defaultPage, totalPages, siblingCou
           page,
           totalPages: Number(root.dataset.totalPages),
           siblingCount: Number(root.dataset.rfrPaginationSiblings),
+          boundaryCount: Number(root.dataset.rfrPaginationBoundaries),
+          pageLabel: (one) => root.dataset.rfrPaginationLabel!.replace('{page}', String(one)),
         })
         const focused = document.activeElement
-        const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-rfr-page]')]
-        const [previous, next] = [buttons.shift()!, buttons.pop()!]
+        const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-rfr-page]:not([data-rfr-pagination-control])')]
+        const control = (side: 'previous' | 'next', to: number, off: boolean) => {
+          const button = root.querySelector<HTMLButtonElement>(`[data-rfr-pagination-control="${side}"]`)
+          if (!button) return []
+          button.dataset.rfrPage = String(to)
+          button.disabled = off
+          return [button]
+        }
         const numbered = api.items.map((item) => {
           if (item.type === 'ellipsis') return gap!.content.cloneNode(true)
           const state = item.page === api.page ? 'current' : 'default'
@@ -115,15 +173,16 @@ const api = createPagination({ page: page ?? defaultPage, totalPages, siblingCou
           for (const [name, value] of Object.entries(api.getPageAria(item.page))) button.setAttribute(name, String(value))
           button.dataset.state = state
           button.dataset.rfrPage = button.textContent = String(item.page)
-          button.className = paginationItemVariants({ state })
+          button.className = paginationItemVariants({ part: 'page', state })
           return button
         })
-        previous.dataset.rfrPage = String(api.previousPage)
-        previous.disabled = !api.canGoPrevious
-        next.dataset.rfrPage = String(api.nextPage)
-        next.disabled = !api.canGoNext
         root.dataset.page = String(api.page)
-        root.replaceChildren(previous, ...numbered, next, gap!)
+        root.replaceChildren(
+          ...control('previous', api.previousPage, !api.canGoPrevious),
+          ...numbered,
+          ...control('next', api.nextPage, !api.canGoNext),
+          gap!,
+        )
         // What is put in its place anew loses the focus.
         if (focused instanceof HTMLElement && root.contains(focused)) focused.focus()
       }
@@ -131,7 +190,10 @@ const api = createPagination({ page: page ?? defaultPage, totalPages, siblingCou
       // From a script on the page: goes to a page, or takes another number of pages, and does not send it back.
       if (gap) root.addEventListener('rfr-pagination-update', (e) => {
         const { page, totalPages } = (e as CustomEvent<{ page?: number; totalPages?: number }>).detail
-        if (totalPages !== undefined) root.dataset.totalPages = String(totalPages)
+        if (totalPages !== undefined) {
+          root.dataset.totalPages = String(totalPages)
+          root.hidden = totalPages < 1
+        }
         show(page ?? Number(root.dataset.page))
       })
 

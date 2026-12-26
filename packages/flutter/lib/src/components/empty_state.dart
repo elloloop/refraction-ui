@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../internal/card_surface.dart';
+import '../internal/corrected_style.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
@@ -26,7 +28,8 @@ enum RefractionEmptyStateTone {
 
 /// The look of a [RefractionEmptyState], down to the pixel.
 ///
-/// What a field leaves out comes from the theme's tokens.
+/// What a field leaves out comes from the theme's tokens. [tones] corrects
+/// single tones, and wins over the fields beside it.
 class RefractionEmptyStateStyle
     extends RefractionComponentStyle<RefractionEmptyStateStyle> {
   /// The fill of a bordered one.
@@ -87,6 +90,10 @@ class RefractionEmptyStateStyle
   /// The room between the text and the actions.
   final double? actionsGap;
 
+  /// Corrections for single tones, such as the chip of the
+  /// [RefractionEmptyStateTone.success] ones.
+  final Map<RefractionEmptyStateTone, RefractionEmptyStateStyle> tones;
+
   /// Creates a style. Everything is optional.
   const RefractionEmptyStateStyle({
     this.background,
@@ -108,7 +115,13 @@ class RefractionEmptyStateStyle
     this.descriptionGap,
     this.descriptionWidth,
     this.actionsGap,
+    this.tones = const {},
   });
+
+  /// The style of one empty state: its tone's corrections, then the fields that
+  /// hold for every one.
+  RefractionEmptyStateStyle of(RefractionEmptyStateTone tone) =>
+      tones[tone]?.merge(this) ?? this;
 
   @override
   RefractionEmptyStateStyle merge(RefractionEmptyStateStyle? other) {
@@ -134,6 +147,7 @@ class RefractionEmptyStateStyle
       descriptionGap: descriptionGap ?? other.descriptionGap,
       descriptionWidth: descriptionWidth ?? other.descriptionWidth,
       actionsGap: actionsGap ?? other.actionsGap,
+      tones: tones.isEmpty ? other.tones : tones,
     );
   }
 }
@@ -153,7 +167,8 @@ class RefractionEmptyStateStyle
 /// )
 /// ```
 class RefractionEmptyState extends StatelessWidget {
-  /// Optional icon rendered inside the tone-tinted chip.
+  /// Optional icon rendered inside the tone-tinted chip. A screen reader skips
+  /// it.
   final Widget? icon;
 
   /// Tone that tints the icon chip. Defaults to
@@ -162,6 +177,10 @@ class RefractionEmptyState extends StatelessWidget {
 
   /// Primary heading.
   final Widget title;
+
+  /// The level of the [title] for a screen reader, from 1 to 6. Defaults to 3;
+  /// pick the one that fits the outline of the page.
+  final int headingLevel;
 
   /// Optional supporting copy.
   final Widget? description;
@@ -181,16 +200,20 @@ class RefractionEmptyState extends StatelessWidget {
     this.icon,
     this.tone = RefractionEmptyStateTone.neutral,
     required this.title,
+    this.headingLevel = 3,
     this.description,
     this.actions,
     this.bordered = false,
     this.style,
-  });
+  }) : assert(
+         headingLevel >= 1 && headingLevel <= 6,
+         'headingLevel must be from 1 to 6',
+       );
 
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
-    final style = RefractionComponentStyle.resolve(context, this.style);
+    final style = correctedStyle(context, this.style, (s) => s.of(tone));
     final colors = data.colors;
     final type = data.resolvedTypography;
     final (chip, iconColor) = switch (tone) {
@@ -217,27 +240,31 @@ class RefractionEmptyState extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          Container(
-            width: chipSize,
-            height: chipSize,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: style?.iconBackground ?? chip,
-              borderRadius:
-                  style?.chipRadius ?? BorderRadius.circular(data.radiusPill),
-            ),
-            child: IconTheme.merge(
-              data: IconThemeData(
-                color: style?.iconColor ?? iconColor,
-                size: style?.iconSize ?? 24,
+          ExcludeSemantics(
+            child: Container(
+              width: chipSize,
+              height: chipSize,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: style?.iconBackground ?? chip,
+                borderRadius:
+                    style?.chipRadius ?? BorderRadius.circular(data.radiusPill),
               ),
-              child: icon!,
+              child: IconTheme.merge(
+                data: IconThemeData(
+                  color: style?.iconColor ?? iconColor,
+                  size: style?.iconSize ?? 24,
+                ),
+                child: icon!,
+              ),
             ),
           ),
           SizedBox(height: style?.iconGap ?? data.spacingLg),
         ],
         Semantics(
+          container: true,
           header: true,
+          headingLevel: headingLevel,
           child: DefaultTextStyle.merge(
             textAlign: TextAlign.center,
             style: type.title
@@ -292,7 +319,7 @@ class RefractionEmptyState extends StatelessWidget {
               data,
               background: style?.background,
               borderColor: style?.borderColor,
-              borderWidth: style?.borderWidth,
+              borderWidth: style?.borderWidth ?? data.lineWidth,
               borderRadius: style?.borderRadius,
               shadow: style?.shadow ?? const [],
             )
@@ -305,7 +332,7 @@ class RefractionEmptyState extends StatelessWidget {
 /// A thin preset of [RefractionEmptyState] with [bordered] defaulting to
 /// `true`, for inline confirmation states (e.g. "Check your email").
 ///
-/// Mirrors the React/Astro `ConfirmationCard`.
+/// Mirrors the React `ConfirmationCard`.
 class RefractionConfirmationCard extends StatelessWidget {
   /// Optional icon rendered inside the tone-tinted chip.
   final Widget? icon;
@@ -315,6 +342,9 @@ class RefractionConfirmationCard extends StatelessWidget {
 
   /// Primary heading.
   final Widget title;
+
+  /// The level of the [title] for a screen reader, from 1 to 6. Defaults to 3.
+  final int headingLevel;
 
   /// Optional supporting copy.
   final Widget? description;
@@ -334,6 +364,7 @@ class RefractionConfirmationCard extends StatelessWidget {
     this.icon,
     this.tone = RefractionEmptyStateTone.neutral,
     required this.title,
+    this.headingLevel = 3,
     this.description,
     this.actions,
     this.bordered = true,
@@ -346,6 +377,7 @@ class RefractionConfirmationCard extends StatelessWidget {
       icon: icon,
       tone: tone,
       title: title,
+      headingLevel: headingLevel,
       description: description,
       actions: actions,
       bordered: bordered,

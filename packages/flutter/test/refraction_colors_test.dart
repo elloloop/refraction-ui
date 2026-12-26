@@ -4,10 +4,11 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 void main() {
   group('RefractionColors status tokens', () {
-    test('every curated palette exposes the shared status hues', () {
+    test('the palettes without status hues of their own share one set', () {
       // Components historically hardcoded these hues regardless of palette;
       // the tokens keep that behavior so re-theming a palette never shifts
-      // status colors under an existing app.
+      // status colors under an existing app. The other six have those of the
+      // web theme of the same name, which theme_tokens_test.dart compares.
       const expectedSuccess = Color(0xFF22C55E);
       const expectedWarning = Color(0xFFF59E0B);
       const expectedInfo = Color(0xFF2196F3);
@@ -23,18 +24,6 @@ void main() {
         RefractionColors.creativeDark,
         RefractionColors.productivityLight,
         RefractionColors.productivityDark,
-        RefractionColors.refractionLight,
-        RefractionColors.refractionDark,
-        RefractionColors.luxeLight,
-        RefractionColors.luxeDark,
-        RefractionColors.warmLight,
-        RefractionColors.warmDark,
-        RefractionColors.signalLight,
-        RefractionColors.signalDark,
-        RefractionColors.pulseLight,
-        RefractionColors.pulseDark,
-        RefractionColors.monoLight,
-        RefractionColors.monoDark,
       ];
 
       for (final palette in palettes) {

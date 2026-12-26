@@ -7,6 +7,16 @@ export interface ContentProtectionProps {
   disableContextMenu?: boolean
   /** Watermark text overlay */
   watermarkText?: string
+  /** Opacity of the watermark. Wins over `--rfr-content-protection-watermark-opacity`. */
+  watermarkOpacity?: number
+  /** Degrees by which the watermark's text is turned. Default: -45 */
+  watermarkAngle?: number
+  /** Whether the content is locked: blurred and out of reach. Default: false */
+  isLocked?: boolean
+  /** How strong the blur of locked content is, in px. 0 leaves it out. Default: 4 */
+  blurSigma?: number
+  /** Whether neither the pointer nor the keyboard reaches locked content. Default: true */
+  absorbPointersWhenLocked?: boolean
 }
 
 export interface WatermarkConfig {
@@ -15,6 +25,18 @@ export interface WatermarkConfig {
   opacity: number
   /** Degrees by which the text is turned. */
   angle: number
+  /** Styles of the layer, where the props set what a custom property would. */
+  style?: Record<string, string>
+}
+
+/** What a lock does to the content. */
+export interface ContentLock {
+  /** Whether the content can no longer be read, on the screen or with a screen reader. */
+  blurred: boolean
+  /** Whether the pointer and the keyboard are kept out of the content. */
+  absorbing: boolean
+  /** Styles of the content. */
+  style?: Record<string, string>
 }
 
 /** One tile of the watermark's pattern, in units of its text size. */
@@ -33,6 +55,8 @@ export interface ContentProtectionAPI {
     onSelectStart?: (e: { preventDefault(): void }) => void
   }
   watermarkConfig: WatermarkConfig | null
+  /** Null while the content is not locked. */
+  lock: ContentLock | null
   /** Whether what is inside can be selected: only while nothing keeps it from being copied. */
   selectable: boolean
   dataAttributes: Record<string, string>
@@ -77,6 +101,11 @@ export function createContentProtection(
     disableCopy = true,
     disableContextMenu = true,
     watermarkText,
+    watermarkOpacity,
+    watermarkAngle = -45,
+    isLocked = false,
+    blurSigma = 4,
+    absorbPointersWhenLocked = true,
   } = props
 
   const eventHandlers: ContentProtectionAPI['eventHandlers'] = {}
@@ -95,17 +124,38 @@ export function createContentProtection(
   }
 
   const watermarkConfig: WatermarkConfig | null = watermarkText
-    ? { text: watermarkText, opacity: 0.08, angle: -45 }
+    ? {
+        text: watermarkText,
+        opacity: watermarkOpacity ?? 0.08,
+        angle: watermarkAngle,
+        ...(watermarkOpacity !== undefined && {
+          style: { '--rfr-content-protection-watermark-opacity': String(watermarkOpacity) },
+        }),
+      }
     : null
+
+  const blurred = blurSigma > 0
+  const lock: ContentLock | null =
+    enabled && isLocked
+      ? {
+          blurred,
+          absorbing: absorbPointersWhenLocked,
+          ...(blurred && { style: { filter: `blur(${blurSigma}px)` } }),
+        }
+      : null
 
   const dataAttributes: Record<string, string> = {}
   if (enabled) {
     dataAttributes['data-protected'] = 'true'
   }
+  if (lock) {
+    dataAttributes['data-locked'] = 'true'
+  }
 
   return {
     eventHandlers,
     watermarkConfig,
+    lock,
     selectable: !(enabled && disableCopy),
     dataAttributes,
   }

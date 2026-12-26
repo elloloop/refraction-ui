@@ -126,6 +126,27 @@ describe('DataTable (React SSR)', () => {
     expect(html).toContain('text-[length:var(--rfr-data-table-font-size,var(--font-size-sm,0.875rem))]')
   })
 
+  it('takes a size, in its cells and in the pages under it', () => {
+    const html = renderToString(React.createElement(DataTable, { columns, data, size: 'sm', pageSize: 1 }))
+    expect(html).toContain('text-[length:var(--rfr-data-table-font-size-sm,var(--font-size-xs,0.75rem))]')
+    expect(html.match(/<td[^>]*py-\[var\(--rfr-data-table-padding-y-sm,0\.25rem\)\]/g)).toHaveLength(2)
+    // On the table, and on the element that holds the pages.
+    expect(html.split('[--rfr-data-table-padding-x:var(--rfr-data-table-padding-x-sm,0.5rem)]')).toHaveLength(3)
+  })
+
+  it('takes the texts of its filters', () => {
+    const html = renderToString(
+      React.createElement(DataTable, {
+        columns,
+        data,
+        filterLabel: ({ id }) => `Nach ${id} filtern`,
+        filterPlaceholder: 'Filtern …',
+      }),
+    )
+    expect(html).toContain('aria-label="Nach name filtern"')
+    expect(html).toContain('placeholder="Filtern …"')
+  })
+
   it('renders with pre-applied filters', () => {
     const html = renderToString(
       React.createElement(DataTable, {

@@ -25,6 +25,7 @@ const terminalProps = [
   {
     name: 'aria-label',
     type: 'string',
+    default: "'Terminal output'",
     description: 'What a screen reader calls it, such as `Run output`.',
   },
   {

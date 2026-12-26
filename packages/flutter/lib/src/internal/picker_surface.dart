@@ -1,11 +1,11 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
+
 import '../components/popover.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'focus_ring.dart';
 import 'menu_look.dart';
+import 'theme_measures.dart';
 
 /// The floating surface of a picker: that of a popover, which fades in and
 /// grows by a hair from the picker it belongs to.
@@ -35,9 +35,9 @@ class PickerSurface extends StatelessWidget {
       borderColor: look?.borderColor ?? data.colors.border,
       // It lies on top of other things, so it has an edge in a theme whose
       // cards have none.
-      borderWidth: look?.borderWidth ?? math.max(1.0, data.borderWidth),
+      borderWidth: look?.borderWidth ?? data.lineWidth,
       borderRadius: look?.borderRadius ?? BorderRadius.circular(data.radiusLg),
-      shadow: look?.shadow ?? data.elevationMd,
+      shadow: look?.shadow ?? data.dropdownShadow,
       // Where the window is lower than the picker, it scrolls.
       child: SingleChildScrollView(
         padding: look?.padding ?? padding,

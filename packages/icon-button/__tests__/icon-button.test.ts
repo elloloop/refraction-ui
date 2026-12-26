@@ -28,6 +28,7 @@ describe('shortcutHint', () => {
     expect(api.shortcutKeys).toEqual(['Ctrl', 'Shift', 'K'])
     expect(api.ariaProps['aria-keyshortcuts']).toBe('Control+Shift+K')
     expect(createIconButton({ label: 'Search', shortcutHint: 'Cmd+K' }).ariaProps['aria-keyshortcuts']).toBe('Meta+K')
+    expect(createIconButton({ label: 'Search', shortcutHint: 'Mod+K' }).ariaProps['aria-keyshortcuts']).toBe('Control+K')
   })
 
   it('leaves a button without one as it is', () => {

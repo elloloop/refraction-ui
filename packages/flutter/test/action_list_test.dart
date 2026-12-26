@@ -11,7 +11,8 @@ import 'theme_sweep.dart';
 void main() {
   final theme = RefractionThemeData.minimalLight();
 
-  Widget app(List<Widget> rows) => MaterialApp(
+  Widget app(List<Widget> rows, {TargetPlatform? platform}) => MaterialApp(
+    theme: ThemeData(platform: platform),
     home: RefractionTheme(
       data: theme,
       child: Scaffold(
@@ -129,16 +130,15 @@ void main() {
   testWidgets('is lower when compact, with a line between rows', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      app([
-        RefractionActionListItem(title: const Text('One'), onPressed: () {}),
-        RefractionActionListItem(
-          title: const Text('Two'),
-          density: RefractionActionListDensity.compact,
-          onPressed: () {},
-        ),
-      ]),
-    );
+    final both = [
+      RefractionActionListItem(title: const Text('One'), onPressed: () {}),
+      RefractionActionListItem(
+        title: const Text('Two'),
+        density: RefractionActionListDensity.compact,
+        onPressed: () {},
+      ),
+    ];
+    await tester.pumpWidget(app(both, platform: TargetPlatform.macOS));
     final rows = find.byType(RefractionActionListItem);
     expect(
       tester.getSize(rows.first).height - tester.getSize(rows.last).height,
@@ -147,6 +147,27 @@ void main() {
     expect(
       tester.getTopLeft(rows.last).dy - tester.getBottomLeft(rows.first).dy,
       1,
+    );
+
+    // Under a finger no row is lower than 44.
+    await tester.pumpWidget(app(both, platform: TargetPlatform.iOS));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(rows.last).height, 44);
+  });
+
+  testWidgets('a row that opens another place is a link', (tester) async {
+    await tester.pumpWidget(
+      app([
+        RefractionActionListItem(
+          title: const Text('Report'),
+          isLink: true,
+          onPressed: () {},
+        ),
+      ]),
+    );
+    expect(
+      tester.getSemantics(find.text('Report')),
+      isSemantics(label: 'Report', isLink: true, isButton: false),
     );
   });
 

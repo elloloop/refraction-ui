@@ -38,3 +38,37 @@ Widget statGridTwoColumnsUseCase(BuildContext context) {
     ],
   );
 }
+
+@widgetbook.UseCase(name: 'KPI cards', type: RefractionStatGrid)
+Widget statGridCardsUseCase(BuildContext context) {
+  return const RefractionStatGrid(
+    variant: RefractionStatGridVariant.card,
+    layout: RefractionStatGridLayout.labelFirst,
+    columns: RefractionStatGrid.auto,
+    items: [
+      RefractionStatGridItem(
+        value: Text(r'$48.2k'),
+        label: Text('Revenue'),
+        description: Text('+12% vs last month'),
+        tone: RefractionStatTone.positive,
+      ),
+      RefractionStatGridItem(
+        value: Text('1,284'),
+        label: Text('Orders'),
+        description: Text('+3% vs last month'),
+      ),
+      RefractionStatGridItem(
+        value: Text('23'),
+        label: Text('Refunds'),
+        description: Text('1.8% of orders'),
+        tone: RefractionStatTone.negative,
+      ),
+      RefractionStatGridItem(
+        value: Text('7'),
+        label: Text('Pending review'),
+        description: Text('Over 48 hours old'),
+        tone: RefractionStatTone.caution,
+      ),
+    ],
+  );
+}

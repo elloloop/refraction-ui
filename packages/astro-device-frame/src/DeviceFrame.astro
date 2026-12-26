@@ -11,11 +11,13 @@ import {
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  device: DeviceType
+  /** Which device is drawn. Defaults to `iphone`. */
+  device?: DeviceType
+  /** How it is held. Defaults to `portrait`. */
   orientation?: DeviceOrientation
 }
 
-const { device, orientation = 'portrait', class: className, style, ...props } = Astro.props
+const { device = 'iphone', orientation = 'portrait', class: className, style, ...props } = Astro.props
 const api = createDeviceFrame({ device, orientation })
 // The black of a device is its own in every theme, which `data-brand-colour` says.
 // The size comes first, so that a style of your own can change it.

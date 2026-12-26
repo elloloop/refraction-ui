@@ -85,6 +85,24 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('has a name, which the app can change', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(const RefractionAudioRoom(participants: [])),
+    );
+    expect(find.bySemanticsLabel('Audio room'), findsOneWidget);
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionAudioRoom(
+          participants: [],
+          semanticLabel: 'Friday talk',
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Friday talk'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('takes initials from the letters of any script', (tester) async {
     await tester.pumpWidget(
       buildTestApp(
@@ -92,12 +110,59 @@ void main() {
           children: [
             RefractionSpeakingOrb(name: '李雷'),
             RefractionSpeakingOrb(name: 'Łukasz 2 Ångström'),
+            RefractionSpeakingOrb(name: 'Анна 2'),
           ],
         ),
       ),
     );
     expect(find.text('李'), findsOneWidget);
     expect(find.text('ŁÅ'), findsOneWidget);
+    // The same as in an avatar.
+    expect(find.text('А2'), findsOneWidget);
+  });
+
+  testWidgets(
+    'the initials are three tenths of the orb, or as the style says',
+    (tester) async {
+      Future<double?> size([RefractionAudioRoomStyle? style]) async {
+        await tester.pumpWidget(
+          buildTestApp(RefractionSpeakingOrb(name: 'Eve', style: style)),
+        );
+        return tester.widget<Text>(find.text('E')).style!.fontSize;
+      }
+
+      expect(await size(), 24);
+      expect(await size(const RefractionAudioRoomStyle(orbSize: 60)), 18);
+      expect(
+        await size(
+          const RefractionAudioRoomStyle(
+            avatar: RefractionAvatarStyle(textStyle: TextStyle(fontSize: 30)),
+          ),
+        ),
+        30,
+      );
+    },
+  );
+
+  testWidgets('the ring takes 300 ms, or as long as the style says', (
+    tester,
+  ) async {
+    Future<Duration> duration([RefractionAudioRoomStyle? style]) async {
+      await tester.pumpWidget(
+        buildTestApp(RefractionSpeakingOrb(name: 'Eve', style: style)),
+      );
+      return tester
+          .widget<AnimatedOpacity>(find.byType(AnimatedOpacity))
+          .duration;
+    }
+
+    expect(await duration(), const Duration(milliseconds: 300));
+    expect(
+      await duration(
+        const RefractionAudioRoomStyle(duration: Duration(milliseconds: 80)),
+      ),
+      const Duration(milliseconds: 80),
+    );
   });
 
   testWidgets('puts fewer in a row where the room is narrow', (tester) async {

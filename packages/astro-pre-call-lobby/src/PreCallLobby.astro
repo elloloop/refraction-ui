@@ -1,6 +1,7 @@
 ---
 import {
   createPreCallLobby,
+  getDevicePrompt,
   micLevelToBars,
   preCallLobbyVariants,
   preCallCameraVariants,
@@ -69,11 +70,11 @@ const { ariaProps, dataAttributes } = createPreCallLobby({ cameraOn, micOn })
 const attributes = { ...ariaProps, ...dataAttributes, ...rest }
 const litBars = micLevelToBars(micLevel, MIC_BAR_COUNT)
 
-const pickers = [
-  { label: 'Camera', devices: cameras, selected: selectedCamera },
-  { label: 'Microphone', devices: microphones, selected: selectedMicrophone },
-  { label: 'Speaker', devices: speakers, selected: selectedSpeaker },
-].filter((picker) => picker.devices.length > 0)
+const pickers = ([
+  { kind: 'camera', label: 'Camera', devices: cameras, selected: selectedCamera },
+  { kind: 'microphone', label: 'Microphone', devices: microphones, selected: selectedMicrophone },
+  { kind: 'speaker', label: 'Speaker', devices: speakers, selected: selectedSpeaker },
+] as const).filter((picker) => picker.devices.length > 0)
 
 // Lines of each icon, on a 24-unit square.
 const icons = {
@@ -200,11 +201,12 @@ const micIcon = micOn ? icons.mic : icons.micOff
   </div>
 
   <!-- Device pickers -->
-  {pickers.map(({ label, devices, selected }) => (
+  {pickers.map(({ kind, label, devices, selected }) => (
     <label class={preCallDeviceRowClass}>
       <span class={preCallDeviceLabelClass}>{label}</span>
       <span class={preCallDeviceFieldClass}>
         <select class={preCallDeviceSelectClass}>
+          {selected === undefined && <option value="" disabled hidden selected>{getDevicePrompt(kind)}</option>}
           {devices.map((d) => (
             <option value={d.id} selected={d.id === selected}>{d.label}</option>
           ))}

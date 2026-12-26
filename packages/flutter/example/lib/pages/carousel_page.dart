@@ -11,7 +11,8 @@ class CarouselPage extends StatelessWidget {
     return PreviewCanvas(
       title: 'Carousel',
       description:
-          'A carousel with motion and swipe to navigate through images or items.',
+          'Pages side by side, one at a time. Swipe them, or turn them with the '
+          'arrows, the dots and the arrow keys.',
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
@@ -29,6 +30,7 @@ class CarouselPage extends StatelessWidget {
                 padding: const EdgeInsets.all(24),
                 child: RefractionCarousel(
                   height: 200,
+                  semanticLabel: 'Slides',
                   children: [
                     Container(
                       color: RefractionTheme.of(

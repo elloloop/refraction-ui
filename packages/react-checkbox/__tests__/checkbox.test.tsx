@@ -110,6 +110,11 @@ describe('Checkbox (React)', () => {
 
   it('base classes include the primary outline under the pointer', () => {
     const html = renderToString(React.createElement(Checkbox))
-    expect(html).toContain('hover:border-[color:var(--rfr-checkbox-border-hover,hsl(var(--primary)))]')
+    expect(html).toContain(':border-[color:var(--rfr-checkbox-border-hover,hsl(var(--primary)))]')
+  })
+
+  it('tells a screen reader that it is invalid', () => {
+    const html = renderToString(React.createElement(Checkbox, { 'aria-invalid': true }))
+    expect(html).toContain('aria-invalid="true"')
   })
 })

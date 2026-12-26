@@ -52,6 +52,39 @@ drive('dialog', 'keeps the page behind it still, and stays above an on-screen ke
   expect(await overflow()).toBe('')
 }, { example: 'closed' })
 
+drive('sheet', 'opens on its panel, closes in every way and is dragged away', async ({ page, one, two, heard }) => {
+  const trigger = one.getByRole('button', { name: 'Edit team' })
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  const sheet = page.getByRole('dialog', { name: 'Edit team' })
+  await expect(sheet).toBeFocused()
+  await expect(sheet).toHaveAccessibleDescription('Everyone can see this.')
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  expect(await heard()).toEqual([['rfr-sheet-change', { open: true }], ['rfr-sheet-change', { open: false }]])
+
+  const open = async () => {
+    await two.getByRole('button', { name: 'Edit team' }).click()
+    await expect(sheet).toHaveCount(1)
+    await sheet.evaluate((panel) => Promise.all(panel.getAnimations().map((animation) => animation.finished)))
+  }
+  await open()
+  await sheet.getByRole('button', { name: 'Cancel' }).click()
+  await expect(sheet).toHaveCount(0)
+  await open()
+  await page.mouse.click(5, 5)
+  await expect(sheet).toHaveCount(0)
+  await open()
+  const box = (await sheet.boundingBox())!
+  const x = box.x + box.width / 2
+  await page.mouse.move(x, box.y + 8)
+  await page.mouse.down()
+  await page.mouse.move(x, box.y + 8 + box.height / 2, { steps: 5 })
+  await page.mouse.up()
+  await expect(sheet).toHaveCount(0)
+}, { example: 'closed', events: ['rfr-sheet-change'] })
+
 /** Opens the panel of one copy with the keyboard and that of the other with the mouse. */
 async function closesInEveryWay({ page, one, two }: Copies, name: string, role: 'dialog' | 'menu') {
   const panel = (copy: typeof one) => copy.getByRole(role)
@@ -83,6 +116,22 @@ drive('popover', 'opens, closes and gives the focus back', async (copies) => {
   await expect(one.getByRole('dialog')).toBeHidden()
   await expect(page.locator(':focus')).toHaveText('Share')
 }, { example: 'closed' })
+
+drive('popover', 'stays at a press outside, in line with its trigger, and leaves the focus alone', async ({ page, one }) => {
+  const trigger = one.getByRole('button', { name: 'Notes' })
+  const panel = one.getByRole('dialog', { name: 'Notes' })
+  await trigger.click()
+  await expect(trigger).toBeFocused()
+  await panel.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
+  const [from, box] = [(await trigger.boundingBox())!, (await panel.boundingBox())!]
+  expect(Math.round(box.x - from.x)).toBe(0)
+  expect(Math.round(box.y - (from.y + from.height))).toBe(20)
+  await page.mouse.click(1000, 5)
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'Hide' }).click()
+  await expect(panel).toBeHidden()
+  await expect(trigger).not.toBeFocused()
+}, { example: 'closedStaying' })
 
 drive('popover', 'is a sheet on a phone, opened by the button inside its trigger', async ({ page, one }) => {
   const trigger = one.getByRole('button', { name: 'Filter' })
@@ -134,6 +183,16 @@ drive('dropdown-menu', 'opens, moves through its items with the arrow keys and c
   await expect(page.locator('#opened-by-a-choice')).toBeFocused()
 }, { example: 'closed' })
 
+drive('dropdown-menu', 'highlights no item for a pointer, and finds one by its first letters', async ({ page, one }) => {
+  const item = (name: string) => one.getByRole('menuitem', { name })
+  await one.getByRole('button', { name: 'Actions' }).click()
+  await expect(one.getByRole('menu')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(item('Rename')).toBeFocused()
+  await page.keyboard.press('a')
+  await expect(item('Archive')).toBeFocused()
+}, { example: 'closed' })
+
 drive('tooltip', 'shows while the pointer or the focus is there', async ({ page, one, two }) => {
   const tip = (copy: typeof one) => copy.getByRole('tooltip')
   await page.mouse.move(1000, 5)
@@ -177,6 +236,10 @@ drive('feedback-dialog', 'opens, takes feedback and closes', async ({ page, one 
   await expect(one.getByRole('button', { name: 'Tell us' })).toBeFocused()
 
   await page.keyboard.press('Enter')
+  await page.mouse.click(5, 5)
+  await expect(dialog).toHaveCount(0)
+
+  await one.getByRole('button', { name: 'Tell us' }).press('Enter')
   await expect(comment).toHaveValue('The bread was warm.')
   await submit.press('Enter')
   await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused()
@@ -247,25 +310,35 @@ drive('select', 'opens, is typed in, and keeps what is chosen', async ({ page, o
   await expect(list).toHaveCount(0)
 }, { example: 'chosen' })
 
-for (const [slug, chosen, next] of [
-  ['language-selector', 'Français', 'Português'],
-  ['version-selector', 'v4.2', 'v4.1'],
+drive('select', 'opens at its last option with the up arrow', async ({ page, one }) => {
+  const field = one.getByRole('combobox', { name: 'Role' }).first()
+  await field.focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByRole('option', { name: 'Editor of all pages' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('option', { name: 'Viewer' })).toBeFocused()
+}, { example: 'placeholders' })
+
+for (const [slug, chosen, next, key] of [
+  ['language-selector', 'Français', 'हिन्दी', 'ArrowDown'],
+  ['version-selector', 'v1', 'v2', 'ArrowUp'],
 ])
   drive(slug, 'opens and keeps what is chosen', async ({ page, one, two }) => {
-    const field = one.getByRole('combobox')
+    const [field, other] = [one, two].map((copy) => copy.getByRole('combobox').first())
     await expect(field).toContainText(chosen)
     await field.focus()
     await page.keyboard.press('Enter')
     await expect(field).toHaveAttribute('aria-expanded', 'true')
-    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press(key)
     await page.keyboard.press('Enter')
     await expect(field).toHaveAttribute('aria-expanded', 'false')
     await expect(field).toContainText(next)
-    await expect(two.getByRole('combobox')).toContainText(chosen)
-    await two.getByRole('combobox').click()
-    await expect(two.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true')
+    await expect(other).toContainText(chosen)
+    await other.click()
+    await expect(other).toHaveAttribute('aria-expanded', 'true')
     await page.keyboard.press('Escape')
-    await expect(two.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false')
+    await expect(other).toHaveAttribute('aria-expanded', 'false')
   })
 
 drive('mobile-nav', 'opens and closes', async ({ page, one, two, heard }) => {
@@ -331,6 +404,10 @@ drive('command', 'narrows its list, moves through it and tells what is chosen', 
   await field.focus()
   await page.keyboard.press('ArrowDown')
   await expect(option('Duplicate')).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Shift+ArrowDown')
+  await expect(option('Duplicate')).toHaveAttribute('aria-selected', 'true')
+  await field.fill('zzz')
+  await expect(one.getByRole('option')).toHaveCount(0)
   await field.fill('set')
   await expect(one.getByRole('option')).toHaveCount(1)
   await expect(two.getByRole('option')).toHaveCount(3)
@@ -338,6 +415,14 @@ drive('command', 'narrows its list, moves through it and tells what is chosen', 
   await option('Settings').click()
   expect((await heard()).map(([, detail]) => (detail as { value: string }).value)).toEqual(['settings', 'settings'])
 }, { events: ['rfr-command-select'] })
+
+drive('command', 'says when nothing is found', async ({ page, one }) => {
+  await one.getByRole('searchbox').fill('zzz')
+  await expect(one.getByText('No results found.')).toBeVisible()
+  await expect(page.locator('body > [role=status]', { hasText: 'No results found.' })).toHaveCount(1)
+  await one.getByRole('searchbox').fill('set')
+  await expect(one.getByText('No results found.')).toBeHidden()
+}, { example: 'groups' })
 
 drive('cookie-consent', 'keeps the choice for the next page', async ({ page, one }) => {
   // Both banners stand at the same edge, so the second covers the first.

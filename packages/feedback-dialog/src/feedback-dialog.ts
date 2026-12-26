@@ -37,6 +37,8 @@ export interface FeedbackSubmitEvent extends CustomEvent<FeedbackData> {
 export interface FeedbackDialogLabels {
   /** Heading of the form, and the name of the dialog. */
   title: string
+  /** A line under the heading that says more. Without one there is none. */
+  description?: string
   /** Name of the comment field. */
   comment: string
   commentPlaceholder: string

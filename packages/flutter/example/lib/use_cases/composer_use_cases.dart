@@ -157,10 +157,47 @@ Widget errorComposerUseCase(BuildContext context) {
     builder: (controller) => RefractionComposer(
       controller: controller,
       onSubmit: (_) {},
+      onRetry: () => controller.setError(null),
       onAttachRequested: () {},
     ),
   );
 }
+
+/// A sent message comes back into the field, under a line that says so.
+@widgetbook.UseCase(name: 'Editing', type: RefractionComposer)
+Widget editingComposerUseCase(BuildContext context) => _ControllerScope(
+  create: () =>
+      RefractionComposerController()
+        ..beginEdit(value: 'See you at noon', messageId: 'm1'),
+  builder: (controller) => RefractionComposer(
+    controller: controller,
+    onSubmit: (_) {},
+    onAttachRequested: () {},
+  ),
+);
+
+/// The send button of a brand, with something to send and without.
+@widgetbook.UseCase(name: 'Branded', type: RefractionComposer)
+Widget brandedComposerUseCase(BuildContext context) => Column(
+  mainAxisSize: MainAxisSize.min,
+  spacing: 16,
+  children: [
+    for (final text in ['Ready to go', ''])
+      _ControllerScope(
+        create: () => RefractionComposerController(initialValue: text),
+        builder: (controller) => RefractionComposer(
+          controller: controller,
+          onSubmit: (_) {},
+          onAttachRequested: () {},
+          style: RefractionComposerStyle(
+            borderRadius: BorderRadius.circular(12),
+            sendBackground: const Color(0xFF1E5B3A),
+            sendBorderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      ),
+  ],
+);
 
 /// K8 — counter visible near the limit.
 @widgetbook.UseCase(name: 'Counter near limit', type: RefractionComposer)

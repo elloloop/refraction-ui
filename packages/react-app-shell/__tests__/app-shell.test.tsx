@@ -375,3 +375,44 @@ describe('AppShell — full composition (React SSR)', () => {
     expect(html).not.toContain('mobile')
   })
 })
+
+describe('AppShell.Body, AppShell.RightSidebar and AppShell.Footer (React SSR)', () => {
+  const shell = (config?: { sidebarPosition: 'right' }) =>
+    renderToString(
+      React.createElement(
+        AppShell,
+        { config, sidebarCollapsed: true },
+        React.createElement(AppShell.Header, null, 'Title'),
+        React.createElement(
+          AppShell.Body,
+          null,
+          React.createElement(AppShell.Sidebar, null, 'Orders'),
+          React.createElement(AppShell.Content, null, 'Page'),
+          React.createElement(AppShell.RightSidebar, null, 'Details'),
+        ),
+        React.createElement(AppShell.Footer, { className: 'p-4' }, 'Status'),
+      ),
+    )
+  const tag = (html: string, attribute: string) => html.match(new RegExp(`<[a-z]+[^>]*${attribute}=""[^>]*>`))![0]
+
+  it('puts them in place, with a landmark each', () => {
+    const html = shell()
+    expect(tag(html, 'data-shell-body')).toContain('min-h-0')
+    const right = tag(html, 'data-shell-right-sidebar')
+    expect(right).toMatch(/^<aside /)
+    expect(right).toContain('aria-label="Secondary"')
+    expect(right).toContain('order-last')
+    expect(right).toContain('[--shell-sidebar-width:var(--shell-right-sidebar-width)]')
+    const footer = tag(html, 'data-shell-footer')
+    expect(footer).toContain('role="contentinfo"')
+    expect(footer).toContain('p-4')
+  })
+
+  it('puts the second sidebar across from the first', () => {
+    expect(tag(shell({ sidebarPosition: 'right' }), 'data-shell-right-sidebar')).not.toContain('order-last')
+  })
+
+  it('starts with the state that the app keeps', () => {
+    expect(shell()).toContain('--shell-sidebar-width:4rem')
+  })
+})

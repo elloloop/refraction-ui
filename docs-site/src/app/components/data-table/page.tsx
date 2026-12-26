@@ -6,11 +6,14 @@ import { InstallCommand } from '@/components/install-command'
 const dataTableProps = [
   { name: 'columns', type: 'DataTableColumn<T>[]', description: 'The columns, in their order. What each one takes is below.' },
   { name: 'data', type: 'T[]', description: 'The rows.' },
+  { name: 'size', type: "'sm' | 'md' | 'lg'", default: "'md'", description: 'Text size and room in the cells: `sm` for many rows at once, `lg` for few.' },
   { name: 'sortBy', type: 'string', description: '`id` of the column it is sorted by. The table starts with it, sorts by itself when a header is pressed, and follows this when it changes.' },
   { name: 'sortDir', type: "'asc' | 'desc'", default: "'asc'", description: 'The direction of the sort. Followed like `sortBy`.' },
   { name: 'onSort', type: '(columnId: string, direction: SortDirection) => void', description: 'Called when a header is pressed. To control the sort, give both back as `sortBy` and `sortDir`.' },
   { name: 'filters', type: 'Record<string, string>', description: 'Text in the filters, by column `id`. Followed like `sortBy`.' },
   { name: 'onFilter', type: '(columnId: string, value: string) => void', description: 'Called when the text of a filter changes. To control the filters, give it back in `filters`.' },
+  { name: 'filterLabel', type: '(column: DataTableColumn<T>) => string', description: 'Name of a filter for a screen reader. Left out it is "Filter" and the header.' },
+  { name: 'filterPlaceholder', type: 'string', default: "'Filter...'", description: 'Text in a filter that is empty.' },
   { name: 'emptyMessage', type: 'ReactNode', default: "'No data available'", description: 'What is shown when there are no rows, or none that match.' },
   { name: 'loading', type: 'boolean', default: 'false', description: 'Rows are on their way. The header stays, and so do rows that are there, faded; without any, bars take their place.' },
   { name: 'loadingRows', type: 'number', default: '5', description: 'How many rows of bars there are.' },
@@ -155,6 +158,8 @@ const astroSelectCode = `<DataTable
   })
 </script>`
 
+const sizeCode = `<DataTable size="sm" columns={columns} data={orders} />`
+
 const loadingCode = `<DataTable columns={columns} data={orders ?? []} loading={!orders} loadingRows={3} />`
 
 const brandCode = `/* Once for the whole app, or on any element around some data tables. */
@@ -241,6 +246,16 @@ export default function DataTablePage() {
         </p>
         <DataTableExamples section="select" />
         <CodeBlock frameworks={{ react: selectCode, astro: astroSelectCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded-sm">sm</code> shows many rows at once, and{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">lg</code> gives a few of them room.
+        </p>
+        <DataTableExamples section="sizes" />
+        <CodeBlock code={sizeCode} language="tsx" />
       </section>
 
       <section className="space-y-4">

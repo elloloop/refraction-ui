@@ -17,20 +17,16 @@ environment:
   sdk: ^3.10.1
   flutter: ">=3.44.0"
 
+# No plugin and no native code here, also not through a dependency: every app that
+# uses any component would have to build it. test/no_native_code_test.dart checks
+# it. Such a part gets its own package, as refraction_ui_media and
+# refraction_ui_clipboard did.
 dependencies:
   flutter:
     sdk: flutter
   # Explicit for the pure-Dart composer core (lib/src/core/*), which must
   # not import package:flutter; already in Flutter's transitive graph.
   characters: ^1.4.0
-  # Flutter Clipboard exposes text only. Superlist supplies image formats and
-  # user-initiated browser paste events; see COMPOSER_TESTING.md.
-  # 0.9.x pins device_info_plus below 12, excluding current LiveKit SDKs; the
-  # 0.10.0 prereleases widen that. 0.9.x does not build on Android with Gradle 9
-  # either, so the range starts above its last version: it gives 0.10.0-dev.2
-  # now, and 0.10.0 itself once that is out.
-  super_clipboard: ">0.9.1 <0.11.0"
-  flutter_markdown: ^0.7.7+1
   markdown: ^7.3.1
   # Renders the bundled uniform Twemoji glyph set (assets/twemoji/*.svg) as
   # the default EmojiRenderer, so emoji look identical across every platform.

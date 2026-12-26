@@ -19,7 +19,8 @@ export const mascotTokens: TokenContract = {
     shellRimBg: { variable: '--rfr-mascot-shell-rim-bg', fallback: 'hsl(var(--rfr-mascot-shell-rim))', description: 'Edge of the shell' },
     bellyBg: { variable: '--rfr-mascot-belly-bg', fallback: 'hsl(var(--rfr-mascot-belly))', description: 'Belly' },
     skinBg: { variable: '--rfr-mascot-skin-bg', fallback: 'hsl(var(--rfr-mascot-skin))', description: 'Head and front legs' },
-    skinDBg: { variable: '--rfr-mascot-skin-d-bg', fallback: 'hsl(var(--rfr-mascot-skin-d))', description: 'Back legs and tail' },
+    backLegBg: { variable: '--rfr-mascot-back-leg-bg', fallback: 'var(--rfr-mascot-skin-d-bg, hsl(var(--rfr-mascot-skin-d)))', description: 'Back legs and tail' },
+    skinDBg: { variable: '--rfr-mascot-skin-d-bg', fallback: 'hsl(var(--rfr-mascot-skin-d))', description: 'Deprecated: use `--rfr-mascot-back-leg-bg`.' },
     leafBg: { variable: '--rfr-mascot-leaf-bg', fallback: 'hsl(var(--rfr-mascot-leaf, 138 59% 63%))', description: 'Leaves of the sprout' },
     stemBg: { variable: '--rfr-mascot-stem-bg', fallback: 'color-mix(in srgb, var(--rfr-mascot-leaf-bg, hsl(var(--rfr-mascot-leaf, 138 59% 63%))), black 40%)', description: 'Stem of the sprout' },
     scuteBg: { variable: '--rfr-mascot-scute-bg', fallback: 'hsl(var(--rfr-mascot-scute))', description: 'Plates of the shell' },
@@ -28,7 +29,8 @@ export const mascotTokens: TokenContract = {
     eyeBg: { variable: '--rfr-mascot-eye-bg', fallback: 'white', description: 'White of the eyes, and the glint in them' },
     pupilBg: { variable: '--rfr-mascot-pupil-bg', fallback: 'hsl(var(--rfr-mascot-stroke, 139 59% 16%))', description: 'Pupils' },
     shadowBg: { variable: '--rfr-mascot-shadow-bg', fallback: 'hsl(var(--foreground) / 0.12)', description: 'Shadow on the ground' },
-    duration: { variable: '--rfr-mascot-duration', fallback: '3s', description: 'One float, or one sway of the sprout' },
+    duration: { variable: '--rfr-mascot-duration', fallback: '3s', description: 'One float, up and down' },
+    durationSway: { variable: '--rfr-mascot-duration-sway', fallback: 'var(--rfr-mascot-duration, 3s)', description: 'One sway of the sprout, there and back' },
     durationBounce: { variable: '--rfr-mascot-duration-bounce', fallback: '1.2s', description: 'One bounce' },
     durationWave: { variable: '--rfr-mascot-duration-wave', fallback: '1.2s', description: 'One wave of the arm' },
 
@@ -82,7 +84,7 @@ svg.mascot .stem {
   stroke-width: calc(var(--rfr-mascot-border-width, 3px) * 1.5);
 }
 svg.mascot .leaf { fill: var(--rfr-mascot-leaf-bg, hsl(var(--rfr-mascot-leaf, 138 59% 63%))); }
-svg.mascot .skin-d { fill: var(--rfr-mascot-skin-d-bg, hsl(var(--rfr-mascot-skin-d))); }
+svg.mascot .skin-d { fill: var(--rfr-mascot-back-leg-bg, var(--rfr-mascot-skin-d-bg, hsl(var(--rfr-mascot-skin-d)))); }
 svg.mascot .skin { fill: var(--rfr-mascot-skin-bg, hsl(var(--rfr-mascot-skin))); }
 svg.mascot .shell-rim { fill: var(--rfr-mascot-shell-rim-bg, hsl(var(--rfr-mascot-shell-rim))); }
 svg.mascot .shell { fill: var(--rfr-mascot-shell-bg, hsl(var(--rfr-mascot-shell))); }
@@ -109,7 +111,7 @@ svg.mascot .pupil { fill: var(--rfr-mascot-pupil-bg, hsl(var(--rfr-mascot-stroke
     transform-origin: 166px 264px;
   }
   svg.mascot:is(.rfr-mascot-float, .rfr-mascot-bounce)[data-sprout="true"] .m-sprout {
-    animation: rfrMascotSway var(--rfr-mascot-duration, 3s) ease-in-out infinite;
+    animation: rfrMascotSway var(--rfr-mascot-duration-sway, var(--rfr-mascot-duration, 3s)) ease-in-out infinite;
     transform-origin: 158px 92px;
   }
   svg.mascot[data-waving="true"] .m-wave {

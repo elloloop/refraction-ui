@@ -1,5 +1,5 @@
 export { default as FileUpload } from './FileUpload.astro'
-export type { FileEntry, FileStatus, FileUploadError } from '@refraction-ui/file-upload'
+export type { FileEntry, FileStatus, FileUploadError, FileUploadLabels } from '@refraction-ui/file-upload'
 
 export {
   fileUploadDropZoneVariants,

@@ -1,7 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../internal/announce.dart';
 import '../internal/code_text.dart';
+import '../internal/said_region.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -15,7 +19,7 @@ class RefractionEditorStatusBarStyle
   /// The height of the bar. Text that is scaled up may need more.
   final double? height;
 
-  /// The room at the left and right end.
+  /// The room at both ends.
   final double? padding;
 
   /// The least room between the left and the right group.
@@ -97,19 +101,27 @@ class StatusSegment {
   /// Visual tone. Defaults to [StatusSegmentTone.defaultTone].
   final StatusSegmentTone tone;
 
+  /// Whether a screen reader leaves out its changes, for one that changes with
+  /// every key.
+  final bool quiet;
+
   /// Creates one segment.
   const StatusSegment({
     required this.id,
     required this.label,
     this.align = StatusSegmentAlign.left,
     this.tone = StatusSegmentTone.defaultTone,
+    this.quiet = false,
   });
 }
 
 /// An IDE-style bottom status bar.
 ///
 /// Segments that do not fit are left out whole, those on the right first.
-class RefractionEditorStatusBar extends StatelessWidget {
+///
+/// A screen reader says the segments that change, such as that the file is
+/// saved. Where the cursor is it leaves out: that changes with every key.
+class RefractionEditorStatusBar extends StatefulWidget {
   /// Explicit list of segments. When provided, the convenience props
   /// (line, col, language, etc.) are ignored.
   final List<StatusSegment>? segments;
@@ -152,88 +164,68 @@ class RefractionEditorStatusBar extends StatelessWidget {
     this.style,
   });
 
-  List<StatusSegment> _buildSegmentsFromConvenienceProps() {
-    final segs = <StatusSegment>[];
+  /// What the bar holds: [segments], or one for each value that is given and
+  /// not empty.
+  List<StatusSegment> get _shown =>
+      segments ??
+      [
+        if (line != null && col != null)
+          StatusSegment(id: 'cursor', label: 'Ln $line, Col $col', quiet: true),
+        if (indentation case final label? when label.isNotEmpty)
+          StatusSegment(
+            id: 'indentation',
+            label: label,
+            tone: StatusSegmentTone.muted,
+          ),
+        for (final (id, label, tone) in [
+          ('language', language, StatusSegmentTone.accent),
+          ('encoding', encoding, StatusSegmentTone.muted),
+          ('eol', eol, StatusSegmentTone.muted),
+          ('status', status, StatusSegmentTone.muted),
+        ])
+          if (label != null && label.isNotEmpty)
+            StatusSegment(
+              id: id,
+              label: label,
+              align: StatusSegmentAlign.right,
+              tone: tone,
+            ),
+      ];
 
-    if (line != null && col != null) {
-      segs.add(
-        StatusSegment(
-          id: 'cursor',
-          label: 'Ln $line, Col $col',
-          align: StatusSegmentAlign.left,
-          tone: StatusSegmentTone.defaultTone,
-        ),
-      );
-    }
+  @override
+  State<RefractionEditorStatusBar> createState() =>
+      _RefractionEditorStatusBarState();
+}
 
-    if (indentation != null) {
-      segs.add(
-        StatusSegment(
-          id: 'indentation',
-          label: indentation!,
-          align: StatusSegmentAlign.left,
-          tone: StatusSegmentTone.muted,
-        ),
-      );
-    }
+class _RefractionEditorStatusBarState extends State<RefractionEditorStatusBar> {
+  late List<StatusSegment> _segments = widget._shown;
+  String _said = '';
 
-    if (language != null) {
-      segs.add(
-        StatusSegment(
-          id: 'language',
-          label: language!,
-          align: StatusSegmentAlign.right,
-          tone: StatusSegmentTone.accent,
-        ),
-      );
-    }
-
-    if (encoding != null) {
-      segs.add(
-        StatusSegment(
-          id: 'encoding',
-          label: encoding!,
-          align: StatusSegmentAlign.right,
-          tone: StatusSegmentTone.muted,
-        ),
-      );
-    }
-
-    if (eol != null) {
-      segs.add(
-        StatusSegment(
-          id: 'eol',
-          label: eol!,
-          align: StatusSegmentAlign.right,
-          tone: StatusSegmentTone.muted,
-        ),
-      );
-    }
-
-    if (status != null) {
-      segs.add(
-        StatusSegment(
-          id: 'status',
-          label: status!,
-          align: StatusSegmentAlign.right,
-          tone: StatusSegmentTone.muted,
-        ),
-      );
-    }
-
-    return segs;
+  @override
+  void didUpdateWidget(RefractionEditorStatusBar old) {
+    super.didUpdateWidget(old);
+    final before = {for (final segment in _segments) segment.id: segment.label};
+    _segments = widget._shown;
+    final changed = [
+      for (final segment in _segments)
+        if (!segment.quiet && segment.label != before[segment.id])
+          segment.label,
+    ].join(', ');
+    if (changed.isEmpty) return;
+    _said = changed;
+    announce(context, changed);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
-    final style = RefractionComponentStyle.resolve(context, this.style);
+    final style = RefractionComponentStyle.resolve(context, widget.style);
     final text = codeText(
       theme,
       theme.resolvedTypography.caption,
     ).merge(style?.textStyle);
-    final borderWidth = style?.borderWidth ?? math.max(1, theme.borderWidth);
+    final borderWidth = style?.borderWidth ?? theme.lineWidth;
     final padding = style?.padding ?? theme.spacingMd;
     final gap = style?.gap ?? theme.spacingXl;
     final height = math.max(
@@ -241,7 +233,6 @@ class RefractionEditorStatusBar extends StatelessWidget {
       MediaQuery.textScalerOf(context).scale(text.fontSize!) * 1.4 +
           borderWidth,
     );
-    final shown = segments ?? _buildSegmentsFromConvenienceProps();
 
     Color colorOf(StatusSegmentTone tone) => switch (tone) {
       StatusSegmentTone.defaultTone => style?.foreground ?? colors.foreground,
@@ -259,7 +250,7 @@ class RefractionEditorStatusBar extends StatelessWidget {
       clipBehavior: Clip.hardEdge,
       spacing: style?.segmentGap ?? theme.spacingLg,
       children: [
-        for (final segment in shown)
+        for (final segment in _segments)
           if (segment.align == align)
             SizedBox(
               height: height,
@@ -290,20 +281,23 @@ class RefractionEditorStatusBar extends StatelessWidget {
       ),
       child: SizedBox(
         height: height,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: padding),
-          child: LayoutBuilder(
-            builder: (context, constraints) => Row(
-              spacing: gap,
-              children: [
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: math.max(0, constraints.maxWidth - gap),
+        child: SaidRegion(
+          said: _said,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: padding),
+            child: LayoutBuilder(
+              builder: (context, constraints) => Row(
+                spacing: gap,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: math.max(0, constraints.maxWidth - gap),
+                    ),
+                    child: group(StatusSegmentAlign.left),
                   ),
-                  child: group(StatusSegmentAlign.left),
-                ),
-                Expanded(child: group(StatusSegmentAlign.right)),
-              ],
+                  Expanded(child: group(StatusSegmentAlign.right)),
+                ],
+              ),
             ),
           ),
         ),

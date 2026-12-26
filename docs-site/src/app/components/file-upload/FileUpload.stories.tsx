@@ -13,6 +13,7 @@ const meta: Meta<typeof FileUpload> = {
     accept: 'image/*,.pdf',
     maxFiles: 5,
     maxSize: 10 * 1024 * 1024,
+    disabled: false,
   },
   argTypes: {
     onFilesSelected: { action: 'files selected' },
@@ -69,6 +70,8 @@ export const Everything: Story = {
       <div className="space-y-6">
         <FileUpload />
         <FileUpload accept="image/*,.pdf,.doc,.docx,.odt,application/vnd.oasis.opendocument.text" maxSize={10 * 1024 * 1024} multiple />
+        <FileUpload disabled accept=".pdf" />
+        <FileUpload labels={{ title: 'Dateien hier ablegen oder auswählen', accepted: (types) => `Erlaubt: ${types}` }} accept="image/*" />
         <FileUpload>
           <p className="text-sm text-foreground">Drop your portrait here</p>
         </FileUpload>

@@ -14,10 +14,12 @@ export const navTokens = {
   'nav-bg-active': { variable: '--rfr-nav-bg-active', fallback: 'color-mix(in srgb,hsl(var(--muted)),hsl(var(--foreground)) 6%)', description: 'Fill while pressed' },
   'nav-bg-current': { variable: '--rfr-nav-bg-current', fallback: 'hsl(var(--accent))', description: 'Fill of the current entry' },
   'nav-ring': { variable: '--rfr-nav-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring' },
+  'nav-ring-width': { variable: '--rfr-nav-ring-width', fallback: '2px', description: 'Width of that ring; 0px takes it away' },
   'nav-radius': { variable: '--rfr-nav-radius', fallback: 'calc(var(--radius)-2px)', description: 'Corners' },
   'nav-font-size': { variable: '--rfr-nav-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size' },
   'nav-font-weight': { variable: '--rfr-nav-font-weight', fallback: '500', description: 'Text weight, as a number' },
   'nav-font-weight-current': { variable: '--rfr-nav-font-weight-current', fallback: '600', description: 'Text weight of the current entry' },
+  'nav-icon-size': { variable: '--rfr-nav-icon-size', fallback: '1.25rem', description: 'Size of an icon that has none of its own, in every navigation that sets none' },
   'nav-duration': { variable: '--rfr-nav-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time a change of colour takes' },
 } satisfies TokenContract['tokens']
 
@@ -29,7 +31,7 @@ export const navItemTokens: TokenContract = {
     height: { variable: '--rfr-nav-item-height', fallback: '2.75rem', description: 'Least height; also the side of a collapsed item' },
     'padding-x': { variable: '--rfr-nav-item-padding-x', fallback: '0.75rem', description: 'Room left and right' },
     gap: { variable: '--rfr-nav-item-gap', fallback: '0.75rem', description: 'Room between icon, label and count' },
-    'icon-size': { variable: '--rfr-nav-item-icon-size', fallback: '1.25rem', description: 'Size of the icon' },
+    'icon-size': { variable: '--rfr-nav-item-icon-size', fallback: 'var(--rfr-nav-icon-size,1.25rem)', description: 'Size of the icon' },
     indicator: { variable: '--rfr-nav-item-indicator', fallback: 'hsl(var(--primary))', description: 'Colour of the bar on the current item' },
     'indicator-width': { variable: '--rfr-nav-item-indicator-width', fallback: '0.25rem', description: 'Width of that bar; 0px takes it away' },
     'count-bg': { variable: '--rfr-nav-item-count-bg', fallback: 'var(--rfr-badge-bg,hsl(var(--primary)))', description: 'Fill of the count' },
@@ -42,7 +44,7 @@ export const navItemTokens: TokenContract = {
 
 /** What a navigation entry has in every place: no underline, its change of colour and its focus ring, which lies inside. */
 export const navEntryClass =
-  'no-underline transition-[color,background-color] duration-[var(--rfr-nav-duration,var(--transition-duration,150ms))] motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-nav-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]'
+  'no-underline transition-[color,background-color] duration-[var(--rfr-nav-duration,var(--transition-duration,150ms))] motion-reduce:transition-none focus-visible:[outline:var(--rfr-nav-ring-width,2px)_solid_var(--rfr-nav-ring,hsl(var(--ring)))] focus-visible:[outline-offset:calc(var(--rfr-nav-ring-width,2px)*-1)]'
 
 /** The entry of the page the reader is on. */
 export const navEntryCurrentClass =
@@ -87,11 +89,11 @@ export const navItemIndicatorClass =
 
 /** Icon box; positions the corner badge and dot when collapsed. */
 export const navItemIconClass =
-  'relative inline-flex size-[var(--rfr-nav-item-icon-size,1.25rem)] shrink-0 items-center justify-center'
+  'relative inline-flex size-[var(--rfr-nav-item-icon-size,var(--rfr-nav-icon-size,1.25rem))] shrink-0 items-center justify-center'
 
 /** Around the icon itself: an SVG without a size of its own fills the box. */
 export const navItemGlyphClass =
-  'inline-flex items-center justify-center [&>svg]:size-[var(--rfr-nav-item-icon-size,1.25rem)] [&>svg]:shrink-0'
+  'inline-flex items-center justify-center [&>svg]:size-[var(--rfr-nav-item-icon-size,var(--rfr-nav-icon-size,1.25rem))] [&>svg]:shrink-0'
 
 /** Visible label (expanded only). */
 export const navItemLabelClass = 'min-w-0 flex-1 truncate text-start'

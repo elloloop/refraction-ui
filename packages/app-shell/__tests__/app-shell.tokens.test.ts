@@ -7,6 +7,7 @@ import {
   appShellOverlayStyles,
   appShellSidebarToggleStyles,
   appShellSidebarVariants,
+  appShellStyles,
   appShellTokens,
   authShellCardVariants,
   authShellVariants,
@@ -18,6 +19,7 @@ import {
 } from '../src/app-shell.styles.js'
 
 const classes = [
+  appShellStyles,
   appShellSidebarVariants({ position: 'left' }),
   appShellSidebarVariants({ position: 'right', drawer: 'true', open: 'true' }),
   appShellMobileNavInsetStyles,

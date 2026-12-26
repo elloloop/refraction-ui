@@ -1,16 +1,76 @@
 ---
-import { createLinkCard, linkCardVariants } from '@refraction-ui/link-card'
+import {
+  LINK_CARD_URL_ICON_PATH,
+  createLinkCard,
+  linkCardContentClass,
+  linkCardDescriptionClass,
+  linkCardIconClass,
+  linkCardTextClass,
+  linkCardTitleClass,
+  linkCardUrlClass,
+  linkCardUrlIconClass,
+  linkCardUrlTextClass,
+  linkCardVariants,
+} from '@refraction-ui/link-card'
 import { cn } from '@refraction-ui/shared'
 
-interface Props extends astroHTML.JSX.AnchorHTMLAttributes {}
+interface Props extends astroHTML.JSX.AnchorHTMLAttributes {
+  /** The main line of the card. With content of your own it is the tooltip of
+   * the link instead, as on any element. */
+  title?: string
+  /** A line or two under the title. */
+  description?: string
+  /** Where the card leads, in words, on one line at the bottom. */
+  url?: string
+  /** Dims the card and takes its link away. */
+  disabled?: boolean
+}
 
-const { class: className, ...props } = Astro.props
-const api = createLinkCard(props as any)
+const { class: className, href, title, description, url, disabled = false, ...props } = Astro.props
+const api = createLinkCard({ disabled })
+const own = Astro.slots.has('default')
+const attributes = {
+  ...api.ariaProps,
+  ...api.dataAttributes,
+  href: disabled ? undefined : href,
+  title: own ? title : undefined,
+  ...props,
+}
 ---
 
-<a
-  class={cn(linkCardVariants(), className)}
-  {...{ ...api.dataAttributes, ...props }}
->
-  <slot />
+<a class={cn(linkCardVariants({ disabled: disabled ? 'true' : 'false' }), className)} {...attributes}>
+  {
+    own ? (
+      <slot />
+    ) : (
+      <span class={linkCardContentClass}>
+        {Astro.slots.has('icon') && (
+          <span class={linkCardIconClass} aria-hidden="true">
+            <slot name="icon" />
+          </span>
+        )}
+        <span class={linkCardTextClass}>
+          {title && <span class={linkCardTitleClass}>{title}</span>}
+          {description && <span class={linkCardDescriptionClass}>{description}</span>}
+          {url && (
+            <span class={linkCardUrlClass}>
+              <svg
+                viewBox="0 0 24 24"
+                class={linkCardUrlIconClass}
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d={LINK_CARD_URL_ICON_PATH} />
+              </svg>
+              <span class={linkCardUrlTextClass}>{url}</span>
+            </span>
+          )}
+        </span>
+      </span>
+    )
+  }
 </a>

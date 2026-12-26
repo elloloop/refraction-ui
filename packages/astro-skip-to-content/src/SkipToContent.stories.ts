@@ -12,7 +12,7 @@ export default meta
 
 export const Default = {
   args: {
-    default: 'Skip to content',
+    default: 'Skip to main content',
     targetId: 'main-content',
   },
 }

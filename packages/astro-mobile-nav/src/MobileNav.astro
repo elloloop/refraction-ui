@@ -13,7 +13,7 @@ const { contentProps } = createMobileNav({ id: props.id ?? undefined })
 const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultOpen, contentProps.id as string)
 ---
 
-<nav data-rfr-mobile-nav class={cn(mobileNavVariants(), className)} {...props}>
+<nav data-rfr-mobile-nav class={cn(mobileNavVariants(), className)} {...{ 'aria-label': 'Main navigation', ...props }}>
   <Fragment set:html={parts} />
 </nav>
 
@@ -46,6 +46,10 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
       }
 
       trigger?.addEventListener('click', () => setOpen(!isOpen()))
+      // A router stays on the page, so a chosen link has to close the menu.
+      content?.addEventListener('click', (event) => {
+        if (isOpen() && (event.target as Element).closest('[role="menuitem"]')) setOpen(false)
+      })
 
       root.addEventListener('keydown', (event) => {
         if (!isOpen()) return

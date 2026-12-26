@@ -1,7 +1,8 @@
 ---
-import { typewriterRestClass, typewriterStyles, typewriterVariants } from '@refraction-ui/animated-text'
+import { animatedTextStyles, typewriterRestClass, typewriterVariants } from '@refraction-ui/animated-text'
 import { cn } from '@refraction-ui/shared'
 
+/** It sends `rfr-animated-text-finish` when the last letter is there. */
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** The text to type out */
   text: string
@@ -26,10 +27,11 @@ const {
   data-rfr-typewriter-start-delay={startDelay}
   class={cn(className)}
   {...{ role: 'img', 'aria-label': text, ...props }}
-><style is:inline set:html={typewriterStyles} /><span data-rfr-typewriter-typed class={typewriterVariants({ cursor: 'blinking' })}></span><span data-rfr-typewriter-rest class={typewriterRestClass}>{text}</span></span>
+><style is:inline set:html={animatedTextStyles} /><span data-rfr-typewriter-typed class={typewriterVariants({ cursor: 'blinking' })}></span><span data-rfr-typewriter-rest class={typewriterRestClass}>{text}</span></span>
 
 <script>
   import { typewriterVariants } from '@refraction-ui/animated-text'
+  import { finish } from './finish.js'
 
   function initTypewriters() {
     document.querySelectorAll<HTMLElement>('[data-rfr-typewriter]').forEach((el) => {
@@ -47,7 +49,9 @@ const {
       function show(count: number) {
         typed!.textContent = text.slice(0, count)
         rest!.textContent = text.slice(count)
-        if (count >= text.length) typed!.className = typewriterVariants({ cursor: 'hidden' })
+        if (count < text.length) return
+        typed!.className = typewriterVariants({ cursor: 'hidden' })
+        finish(el)
       }
 
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {

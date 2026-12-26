@@ -19,11 +19,13 @@ const _shortcuts = [
 @widgetbook.UseCase(name: 'Default', type: RefractionShortcutsDialog)
 Widget shortcutsDialog(BuildContext context) => RefractionShortcutsDialog(
   shortcuts: _shortcuts,
+  includeRegistered: true,
   child: Builder(
     builder: (context) => RefractionButton(
       onPressed: () => RefractionShortcutsDialog.show(
         context,
         shortcuts: _shortcuts,
+        includeRegistered: true,
         listOpenShortcut: true,
       ),
       child: const Text('Keyboard shortcuts'),

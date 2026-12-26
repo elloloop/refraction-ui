@@ -1,27 +1,28 @@
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselTrigger,
-} from '@refraction-ui/react-carousel'
+import { Carousel } from '@refraction-ui/react-carousel'
+import { Scenery, type Scene } from '../scenery'
 
-/** What the components page shows for Carousel: questions, one of them open. */
+const places: { name: string; line: string; scene: Scene }[] = [
+  { name: 'North bay', line: '4 nights by the water', scene: 'sea' },
+  { name: 'Red dunes', line: '2 nights under the stars', scene: 'dunes' },
+  { name: 'Pine valley', line: '3 nights in the woods', scene: 'forest' },
+]
+
+/** What the components page shows for Carousel: places, one at a time. */
 export default function Preview() {
   return (
-    <div className="w-full rounded-[var(--card-radius,var(--radius))] border border-border bg-card px-4 py-1">
-      <Carousel collapsible defaultValue="returns">
-        <CarouselItem value="shipping">
-          <CarouselTrigger className="py-2.5">How long does shipping take?</CarouselTrigger>
-          <CarouselContent>Three to five business days.</CarouselContent>
-        </CarouselItem>
-        <CarouselItem value="returns">
-          <CarouselTrigger className="py-2.5">Can I send it back?</CarouselTrigger>
-          <CarouselContent>Yes, within 30 days, for a full refund.</CarouselContent>
-        </CarouselItem>
-        <CarouselItem value="support">
-          <CarouselTrigger className="py-2.5">How do I reach you?</CarouselTrigger>
-          <CarouselContent>By email, day and night.</CarouselContent>
-        </CarouselItem>
+    <div className="w-full overflow-hidden rounded-[var(--card-radius,var(--radius))] border border-border bg-card">
+      <Carousel type="slides" aria-label="Places to stay">
+        {places.map(({ name, line, scene }) => (
+          <div key={name}>
+            <div className="h-36 overflow-hidden">
+              <Scenery wide scene={scene} />
+            </div>
+            <div className="px-12 pb-9 pt-3 text-center">
+              <p className="text-sm font-semibold text-foreground">{name}</p>
+              <p className="text-xs text-muted-foreground">{line}</p>
+            </div>
+          </div>
+        ))}
       </Carousel>
     </div>
   )

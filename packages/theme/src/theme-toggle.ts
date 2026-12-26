@@ -1,35 +1,34 @@
-import { placeBeside } from '@refraction-ui/shared'
+import { directionOf, nextChoice, placeBeside } from '@refraction-ui/shared'
 import type { ThemeMode } from './theme-machine.js'
 
 export type ThemeIcon = 'sun' | 'moon' | 'monitor'
 
-/** What a theme toggle offers, in the order it shows it. */
-export const themeModes: readonly { value: ThemeMode; label: string; icon: ThemeIcon }[] = [
-  { value: 'light', label: 'Light', icon: 'sun' },
-  { value: 'dark', label: 'Dark', icon: 'moon' },
-  { value: 'system', label: 'System', icon: 'monitor' },
-]
-
-/** The place a key moves to in a row of `count`, round its ends; undefined for a key that moves nothing. */
-function moveTo(key: string, from: number, count: number): number | undefined {
-  switch (key) {
-    case 'ArrowDown':
-      return (from + 1) % count
-    case 'ArrowUp':
-      return (Math.max(from, 0) - 1 + count) % count
-    case 'Home':
-      return 0
-    case 'End':
-      return count - 1
-    default:
-      return undefined
-  }
+/** The words of a theme toggle. */
+export interface ThemeToggleLabels extends Record<ThemeMode, string> {
+  /** What is chosen here, for a screen reader. */
+  theme: string
+  /** The name of the button of the `dropdown` look. */
+  toggle: string
 }
 
-/** The mode a key chooses in the segmented toggle; undefined for a key that chooses none. */
-export function themeModeForKey(mode: ThemeMode, key: string): ThemeMode | undefined {
-  const alike: Record<string, string> = { ArrowRight: 'ArrowDown', ArrowLeft: 'ArrowUp' }
-  const next = moveTo(alike[key] ?? key, themeModes.findIndex(({ value }) => value === mode), themeModes.length)
+export const themeToggleLabels: ThemeToggleLabels = {
+  theme: 'Theme',
+  toggle: 'Toggle theme',
+  light: 'Light',
+  dark: 'Dark',
+  system: 'System',
+}
+
+/** What a theme toggle offers, in the order it shows it. */
+export const themeModes: readonly { value: ThemeMode; label: string; icon: ThemeIcon }[] = [
+  { value: 'light', label: themeToggleLabels.light, icon: 'sun' },
+  { value: 'dark', label: themeToggleLabels.dark, icon: 'moon' },
+  { value: 'system', label: themeToggleLabels.system, icon: 'monitor' },
+]
+
+/** The mode a key chooses in the segmented toggle, which runs from right to left with `rtl`; undefined for a key that chooses none. */
+export function themeModeForKey(mode: ThemeMode, key: string, { rtl }: { rtl?: boolean } = {}): ThemeMode | undefined {
+  const next = nextChoice(key, themeModes.findIndex(({ value }) => value === mode), themeModes.length, { rtl })
   return next === undefined ? undefined : themeModes[next].value
 }
 
@@ -54,6 +53,7 @@ export function openThemeMenu(menu: HTMLElement, trigger: HTMLElement, close: ()
       viewport: { width: window.innerWidth, height: window.innerHeight },
       side: 'bottom',
       align: 'end',
+      direction: directionOf(trigger),
       offset: OFFSET,
     })
     menu.dataset.side = side
@@ -78,8 +78,10 @@ export function openThemeMenu(menu: HTMLElement, trigger: HTMLElement, close: ()
       close()
       return
     }
+    // A menu runs down, so the other two arrows are not for it.
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') return
     const all = rows()
-    const next = moveTo(event.key, all.indexOf(document.activeElement as HTMLElement), all.length)
+    const next = nextChoice(event.key, all.indexOf(document.activeElement as HTMLElement), all.length)
     if (next === undefined) return
     event.preventDefault()
     all[next]?.focus()

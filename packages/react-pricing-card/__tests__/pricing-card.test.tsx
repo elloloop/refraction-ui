@@ -49,6 +49,11 @@ describe('PricingCard (SSR)', () => {
     }
   })
 
+  it('has no list, and no room for one, without features', () => {
+    expect(render({ features: [] })).not.toContain('<ul')
+    expect(render({ features: ['Twice', 'Twice'] }).match(/<li/g)).toHaveLength(2)
+  })
+
   it('outlines the card in the primary colour when featured', () => {
     const html = render({ featured: true })
     expect(html).toContain('[outline:1px_solid_var(--rfr-pricing-card-featured-border,hsl(var(--primary)))]')

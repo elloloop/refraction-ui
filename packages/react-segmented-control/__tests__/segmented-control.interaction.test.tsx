@@ -72,8 +72,8 @@ function click(el: HTMLElement, init: MouseEventInit = {}) {
   })
 }
 
-function keyDown(el: HTMLElement, key: string): KeyboardEvent {
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+function keyDown(el: HTMLElement, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { ...init, key, bubbles: true, cancelable: true })
   act(() => {
     el.dispatchEvent(event)
   })
@@ -257,6 +257,20 @@ describe('SegmentedControl (React) interaction - keyboard navigation', () => {
     render(<BasicControl defaultValue="day" />)
     const event = keyDown(item('day'), 'a')
     expect(checkedValue()).toBe('day')
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('an arrow goes the way it points where text runs right to left', () => {
+    container.style.direction = 'rtl'
+    render(<BasicControl defaultValue="week" />)
+    keyDown(item('week'), 'ArrowLeft')
+    expect(checkedValue()).toBe('month')
+  })
+
+  it.each(['ctrlKey', 'metaKey', 'altKey'])('leaves a key with %s to the browser', (modifier) => {
+    render(<BasicControl defaultValue="week" />)
+    const event = keyDown(item('week'), 'ArrowLeft', { [modifier]: true })
+    expect(checkedValue()).toBe('week')
     expect(event.defaultPrevented).toBe(false)
   })
 

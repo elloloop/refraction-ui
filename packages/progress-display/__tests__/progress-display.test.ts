@@ -7,6 +7,11 @@ import {
   badgeItemVariants,
   progressBarVariants,
   progressBarFillClass,
+  progressCircleFillClass,
+  progressCircleTrackClass,
+  progressCircleVariants,
+  progressLabelClass,
+  progressRootVariants,
   progressDisplayTokens,
   statCardIconClass,
   statCardLabelClass,
@@ -157,6 +162,18 @@ describe('createProgressBar', () => {
   })
 })
 
+describe('the circle of createProgressBar', () => {
+  it('draws the part that is done, without a dot where nothing is', () => {
+    expect(createProgressBar({ value: 45 }).circle).toEqual({ strokeDasharray: '45 100', strokeLinecap: 'round' })
+    expect(createProgressBar({ value: 0 }).circle).toEqual({ strokeDasharray: '0 100', strokeLinecap: 'butt' })
+  })
+
+  it('closes only when all is done', () => {
+    expect(createProgressBar({ value: 99 }).circle.strokeDasharray).toBe('96 100')
+    expect(createProgressBar({ value: 100 }).circle.strokeDasharray).toBe('100 100')
+  })
+})
+
 describe('progressDisplayTokens', () => {
   const classes = [
     statsGridVariants(),
@@ -175,6 +192,11 @@ describe('progressDisplayTokens', () => {
     badgeStatusClass,
     ...(['sm', 'md', 'lg'] as const).map((size) => progressBarVariants({ size })),
     progressBarFillClass,
+    ...(['linear', 'circular'] as const).map((type) => progressRootVariants({ type })),
+    progressLabelClass,
+    ...(['sm', 'md', 'lg'] as const).map((size) => progressCircleVariants({ size })),
+    progressCircleTrackClass,
+    progressCircleFillClass,
   ].join(' ')
 
   it.each(Object.entries(progressDisplayTokens.tokens))('%s is read with the fallback it declares', (_, token) => {

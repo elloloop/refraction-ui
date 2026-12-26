@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Keycap, KeyLegend, type KeycapPlatform } from '@refraction-ui/react-keycap'
+import { Keycap, KeyLegend, type KeyboardPlatform } from '@refraction-ui/react-keycap'
 
 export type KeycapExampleSection =
   | 'basic'
@@ -16,9 +16,9 @@ interface KeycapExamplesProps {
   section: KeycapExampleSection
 }
 
-const PLATFORMS: { platform: KeycapPlatform; title: string }[] = [
-  { platform: 'mac', title: 'macOS' },
-  { platform: 'windows', title: 'Windows / Linux' },
+const PLATFORMS: { platform: KeyboardPlatform; title: string }[] = [
+  { platform: 'apple', title: 'macOS' },
+  { platform: 'other', title: 'Windows / Linux' },
 ]
 
 const PLATFORM_KEYS = ['Mod', 'Alt', 'Ctrl', 'Shift', 'Enter', 'Escape', 'Backspace', 'Tab']

@@ -7,7 +7,8 @@ export const collapsibleTokens: TokenContract = {
   tokens: {
     ring: { variable: '--rfr-collapsible-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of the trigger' },
     duration: { variable: '--rfr-collapsible-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time the content takes to open' },
-    'trigger-radius': { variable: '--rfr-collapsible-trigger-radius', fallback: 'calc(var(--radius)-2px)', description: 'Corners of the trigger, seen on its focus ring' },
+    'trigger-bg-hover': { variable: '--rfr-collapsible-trigger-bg-hover', fallback: 'transparent', description: 'Fill of the trigger under the pointer' },
+    'trigger-radius': { variable: '--rfr-collapsible-trigger-radius', fallback: 'calc(var(--radius)-2px)', description: 'Corners of the trigger, seen on its fill and its focus ring' },
     'disabled-opacity': { variable: '--rfr-collapsible-disabled-opacity', fallback: 'var(--disabled-opacity,0.5)', description: 'Opacity of a disabled trigger' },
   },
 }
@@ -17,7 +18,7 @@ export const collapsibleTokens: TokenContract = {
  * more than one class: `:where()` counts for nothing.
  */
 export const collapsibleTriggerVariants = cva({
-  base: '[:where(&)]:cursor-pointer [:where(&)]:rounded-[var(--rfr-collapsible-trigger-radius,calc(var(--radius)-2px))] [:where(&)]:text-start [:where(&:focus-visible)]:[outline-offset:2px] [:where(&:focus-visible)]:[outline:2px_solid_var(--rfr-collapsible-ring,hsl(var(--ring)))] [:where(&:disabled)]:cursor-not-allowed [:where(&:disabled)]:opacity-[var(--rfr-collapsible-disabled-opacity,var(--disabled-opacity,0.5))]',
+  base: '[:where(&)]:cursor-pointer [:where(&)]:rounded-[var(--rfr-collapsible-trigger-radius,calc(var(--radius)-2px))] [:where(&)]:text-start [:where(&:enabled:hover)]:bg-[var(--rfr-collapsible-trigger-bg-hover,transparent)] [:where(&:focus-visible)]:[outline-offset:2px] [:where(&:focus-visible)]:[outline:2px_solid_var(--rfr-collapsible-ring,hsl(var(--ring)))] [:where(&:disabled)]:cursor-not-allowed [:where(&:disabled)]:opacity-[var(--rfr-collapsible-disabled-opacity,var(--disabled-opacity,0.5))]',
 })
 
 /**

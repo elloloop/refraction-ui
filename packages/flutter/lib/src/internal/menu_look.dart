@@ -7,6 +7,7 @@ import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import 'theme_measures.dart';
 
 /// What every menu of the package is drawn with: dropdown and context menu,
 /// command palettes, and the lists of a select. One place, so that they cannot
@@ -42,11 +43,13 @@ class MenuLook {
 
   /// A menu lies on top of other things, so it has an edge in a theme whose
   /// cards have none.
-  double get borderWidth =>
-      style?.borderWidth ?? math.max(1, theme.borderWidth);
+  double get borderWidth => style?.borderWidth ?? theme.lineWidth;
   BorderRadius get borderRadius =>
       style?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
-  List<BoxShadow>? get shadow => style?.shadow ?? theme.elevationMd;
+  List<BoxShadow>? get shadow => style?.shadow ?? theme.dropdownShadow;
+
+  /// The least width of a menu.
+  double get width => style?.width ?? 160;
 
   /// The room between the edge and the rows.
   EdgeInsets get padding => style?.padding ?? EdgeInsets.all(theme.spacingXs);
@@ -86,6 +89,7 @@ class MenuLook {
 
   /// Behind the active row when choosing it destroys something.
   Color get destructiveTint =>
+      style?.destructiveActiveBackground ??
       (style?.destructiveColor ?? theme.colors.destructiveText).withValues(
         alpha: 0.08,
       );
@@ -94,6 +98,10 @@ class MenuLook {
 
   Color get iconColor => style?.iconColor ?? theme.colors.mutedForeground;
   double get iconSize => style?.iconSize ?? 16;
+
+  /// The check or the dot of a chosen row. Without one it has the color of the
+  /// row's text.
+  Color? get indicatorColor => style?.indicatorColor;
 
   /// The letters of a row that match a search. A fill would be a second one
   /// beside the active row's, so they are only heavier.
@@ -118,43 +126,55 @@ class MenuLook {
   /// own at the sides, as the one of a [MenuAnchor].
   double get rowInset => padding.left + borderWidth;
 
-  BorderSide get _side => borderWidth == 0
+  BorderSide get _side => _sideOf(borderWidth);
+
+  BorderSide _sideOf(double width) => width == 0
       ? BorderSide.none
-      : BorderSide(color: borderColor, width: borderWidth);
+      : BorderSide(color: borderColor, width: width);
 
   /// The surface, for a box in the layout. The one of a [MenuAnchor] is
-  /// [menuStyle].
-  BoxDecoration surface({bool lifted = true}) => BoxDecoration(
-    color: background,
-    borderRadius: borderRadius,
-    border: borderWidth == 0 ? null : Border.fromBorderSide(_side),
-    boxShadow: lifted ? shadow : null,
-  );
+  /// [menuStyle]. An [edge] and a [shade] of its own take the place of the
+  /// menu's.
+  BoxDecoration surface({
+    bool lifted = true,
+    double? edge,
+    List<BoxShadow>? shade,
+  }) {
+    final width = edge ?? borderWidth;
+    return BoxDecoration(
+      color: background,
+      borderRadius: borderRadius,
+      border: width == 0 ? null : Border.fromBorderSide(_sideOf(width)),
+      boxShadow: shade ?? (lifted ? shadow : null),
+    );
+  }
 
   /// The surface of a [MenuAnchor], at least [width] wide. The anchor must not
   /// clip, or the shadow goes.
-  MenuStyle menuStyle(double width) => MenuStyle(
-    backgroundColor: WidgetStatePropertyAll(background),
-    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-    // A theme without shadows of its own still lifts a menu.
-    elevation: WidgetStatePropertyAll(shadow == null ? 4 : 0),
-    shape: WidgetStatePropertyAll(
-      _SurfaceShape(
-        borderRadius: borderRadius,
-        side: _side,
-        shadow: shadow ?? const [],
-      ),
-    ),
-    // The rows bring the room at the sides, so that a separator has none.
-    padding: WidgetStatePropertyAll(
-      EdgeInsets.only(
-        top: padding.top + borderWidth,
-        bottom: padding.bottom + borderWidth,
-      ),
-    ),
-    minimumSize: WidgetStatePropertyAll(Size(width, 0)),
-    visualDensity: VisualDensity.standard,
-  );
+  MenuStyle menuStyle(double width, {AlignmentGeometry? alignment}) =>
+      MenuStyle(
+        alignment: alignment,
+        backgroundColor: WidgetStatePropertyAll(background),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        // A theme without shadows of its own still lifts a menu.
+        elevation: WidgetStatePropertyAll(shadow == null ? 4 : 0),
+        shape: WidgetStatePropertyAll(
+          _SurfaceShape(
+            borderRadius: borderRadius,
+            side: _side,
+            shadow: shadow ?? const [],
+          ),
+        ),
+        // The rows bring the room at the sides, so that a separator has none.
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.only(
+            top: padding.top + borderWidth,
+            bottom: padding.bottom + borderWidth,
+          ),
+        ),
+        minimumSize: WidgetStatePropertyAll(Size(width, 0)),
+        visualDensity: VisualDensity.standard,
+      );
 }
 
 /// Hands the style of one menu to its rows and submenus.
@@ -250,7 +270,9 @@ class MenuRow extends StatelessWidget {
               Expanded(child: child),
               if (shortcut case final shortcut?)
                 Padding(
-                  padding: EdgeInsetsDirectional.only(start: look.itemGap),
+                  padding: EdgeInsetsDirectional.only(
+                    start: look.theme.spacingLg,
+                  ),
                   child: Text(
                     shortcut,
                     style: active
@@ -270,12 +292,20 @@ class MenuRow extends StatelessWidget {
 
 /// The heading of a group of rows.
 class MenuHeading extends StatelessWidget {
-  const MenuHeading(this.label, {super.key, this.inset = 0});
+  const MenuHeading(
+    this.label, {
+    super.key,
+    this.inset = 0,
+    this.indented = false,
+  });
 
   final String label;
 
   /// The same as the rows'.
   final double inset;
+
+  /// Whether it starts where the label of a row with an icon does.
+  final bool indented;
 
   /// The room around the text.
   static EdgeInsets room(MenuLook look) => EdgeInsets.fromLTRB(
@@ -289,13 +319,38 @@ class MenuHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = MenuLook.of(context);
     return Padding(
-      padding: room(look) + EdgeInsets.symmetric(horizontal: inset),
+      padding: EdgeInsets.symmetric(horizontal: inset)
+          .add(room(look))
+          .add(
+            EdgeInsetsDirectional.only(
+              start: indented ? look.iconSize + look.itemGap : 0,
+            ),
+          ),
       child: Semantics(
         header: true,
         child: Text(label, style: look.labelStyle),
       ),
     );
   }
+}
+
+/// The check or the dot of a chosen row, in the place of its icon.
+class MenuIndicator extends StatelessWidget {
+  const MenuIndicator(this.icon, {super.key, this.size});
+
+  final IconData icon;
+
+  /// The size. By default it is that of the icons.
+  final double? size;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    icon,
+    size: size,
+    color:
+        MenuLook.of(context).indicatorColor ??
+        DefaultTextStyle.of(context).style.color,
+  );
 }
 
 /// The line between groups.
@@ -317,25 +372,54 @@ class MenuSeparator extends StatelessWidget {
 
 /// What a list says when nothing in it matches.
 class MenuEmpty extends StatelessWidget {
-  const MenuEmpty(this.message, {super.key});
+  const MenuEmpty(
+    this.message, {
+    super.key,
+    this.color,
+    this.leading,
+    this.top,
+    this.bottom,
+  });
 
   final String message;
+
+  /// The color of the text. It is that of muted text by default.
+  final Color? color;
+
+  /// Before the message, such as a sign that something is on its way.
+  final Widget? leading;
+
+  /// The room above and below, where it stands next to rows. Alone it has more.
+  final double? top;
+  final double? bottom;
 
   @override
   Widget build(BuildContext context) {
     final look = MenuLook.of(context);
+    final words = Text(
+      message,
+      textAlign: TextAlign.center,
+      style: look.itemTextStyle.copyWith(
+        color: color ?? look.theme.colors.mutedForeground,
+      ),
+    );
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: look.theme.spacingLg,
-        vertical: look.theme.spacingXl,
+      padding: EdgeInsets.fromLTRB(
+        look.padding.left + look.itemPadding.left,
+        top ?? look.theme.spacingXl,
+        look.padding.right + look.itemPadding.right,
+        bottom ?? look.theme.spacingXl,
       ),
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-        style: look.itemTextStyle.copyWith(
-          color: look.theme.colors.mutedForeground,
-        ),
-      ),
+      child: leading == null
+          ? words
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: look.itemGap,
+              children: [
+                ?leading,
+                Flexible(child: words),
+              ],
+            ),
     );
   }
 }
@@ -348,6 +432,7 @@ class MenuButtonRow extends StatefulWidget {
     required this.label,
     this.icon,
     this.shortcut,
+    this.trailing,
     this.destructive = false,
     this.onPressed,
     this.submenu,
@@ -356,6 +441,10 @@ class MenuButtonRow extends StatefulWidget {
   final String label;
   final Widget? icon;
   final String? shortcut;
+
+  /// At the very end, such as the check of a chosen row. The arrow of a
+  /// [submenu] takes its place.
+  final Widget? trailing;
   final bool destructive;
 
   /// What choosing it does; without it, and without a [submenu], it is
@@ -370,9 +459,6 @@ class MenuButtonRow extends StatefulWidget {
 }
 
 class _MenuButtonRowState extends State<MenuButtonRow> {
-  /// The least width of a submenu.
-  static const double _submenuWidth = 160;
-
   bool _open = false;
 
   /// Whether the pointer brought the focus here. The keyboard's has a ring.
@@ -414,7 +500,7 @@ class _MenuButtonRowState extends State<MenuButtonRow> {
         showFocus: focused && !_pointed,
         inset: look.rowInset,
         trailing: widget.submenu == null
-            ? null
+            ? widget.trailing
             : const Icon(Icons.chevron_right),
         child: Text(widget.label),
       );
@@ -440,12 +526,12 @@ class _MenuButtonRowState extends State<MenuButtonRow> {
               onOpen: () => _onOpenChanged(true),
               onClose: () => _onOpenChanged(false),
               style: _style(look, enabled: submenu.isNotEmpty),
-              menuStyle: look.menuStyle(_submenuWidth),
+              menuStyle: look.menuStyle(look.width),
               clipBehavior: Clip.none,
               menuChildren: [
                 if (submenu.isNotEmpty) ...[
                   // The button's own anchor ignores the least width.
-                  const SizedBox(width: _submenuWidth),
+                  SizedBox(width: look.width),
                   ...submenu,
                 ],
               ],

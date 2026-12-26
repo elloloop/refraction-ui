@@ -23,3 +23,7 @@ export const Default = {
 export const Dropdown = {
   args: { ...Default.args, variant: 'dropdown' },
 }
+
+export const Translated = {
+  args: { ...Dropdown.args, labels: { theme: 'Thème', toggle: 'Changer de thème', light: 'Clair', dark: 'Sombre', system: 'Système' } },
+}

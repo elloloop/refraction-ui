@@ -15,7 +15,7 @@ function Labelled({ label, error, ...props }: TimePickerProps & { label: string;
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-foreground">{label}</label>
       <TimePicker
         id={id}
-        hourCycle={12}
+        use24HourClock={false}
         aria-invalid={error ? true : undefined}
         aria-describedby={error && `${id}-error`}
         {...props}
@@ -52,13 +52,13 @@ export const Everything = {
     <div className={grid}>
       <Open label="Starts" defaultValue={at(9, 30)} />
       <Open label="Ends" defaultValue={at(11)} start={at(10)} />
-      <Open label="Office hours" defaultValue={at(9)} min={at(9)} max={at(11)} step={60} hourCycle={24} />
+      <Open label="Office hours" defaultValue={at(9)} min={at(9)} max={at(11)} step={60} use24HourClock />
       <Labelled label="Reminder" placeholder="e.g. 9:30" />
       <Labelled label="Standup" defaultValue={at(9, 45)} />
       <Labelled label="Lunch" defaultValue={at(16)} error="Lunch is between 11:00 AM and 2:00 PM." />
       <Labelled label="Doors open" readOnly defaultValue={at(18, 30)} />
       <Labelled label="Closed on Sundays" disabled defaultValue={at(17)} />
-      <Labelled label="Always" className="w-28" locale="de-DE" hourCycle={undefined} defaultValue={at(21, 30)} />
+      <Labelled label="Always" className="w-28" locale="de-DE" use24HourClock={undefined} defaultValue={at(21, 30)} />
     </div>
   ),
 }

@@ -33,6 +33,7 @@ export const preCallLobbyTokens: TokenContract = {
     'level-fg': { variable: '--rfr-pre-call-lobby-level-fg', fallback: 'hsl(var(--primary))', description: 'Bars that are lit' },
     'toggle-icon-size': { variable: '--rfr-call-controls-icon-size', fallback: '1.25rem', description: 'Width and height of its icon' },
     'select-padding-x': { variable: '--rfr-select-padding-x', fallback: '0.75rem', description: 'Room left and right in it' },
+    'select-placeholder': { variable: '--rfr-select-placeholder', fallback: 'hsl(var(--placeholder,var(--muted-foreground)))', description: 'Text in it while no device is selected' },
     'button-height': { variable: '--rfr-button-height-lg', fallback: 'calc(var(--input-height,2.5rem) + 0.25rem)', description: 'Least height of Join' },
   },
 }
@@ -82,7 +83,7 @@ export const preCallDeviceLabelClass =
 export const preCallDeviceFieldClass = 'relative flex w-full min-w-0'
 
 /** The <select> element used for device selection. */
-export const preCallDeviceSelectClass = `${selectTriggerVariants()} cursor-pointer appearance-none text-ellipsis text-start pe-[calc(var(--rfr-select-padding-x,0.75rem)+1.5rem)]`
+export const preCallDeviceSelectClass = `${selectTriggerVariants()} cursor-pointer appearance-none text-ellipsis text-start pe-[calc(var(--rfr-select-padding-x,0.75rem)+1.5rem)] has-[option[value='']:checked]:text-[color:var(--rfr-select-placeholder,hsl(var(--placeholder,var(--muted-foreground))))]`
 
 /** Chevron of a device picker. */
 export const preCallDeviceIconClass = `${selectIconClass} absolute end-[var(--rfr-select-padding-x,0.75rem)] top-1/2 -translate-y-1/2`

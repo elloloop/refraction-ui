@@ -80,6 +80,57 @@ void main() {
     expect(await columnsAt(300), 1);
   });
 
+  testWidgets('four steps become two and two, never three and one', (
+    tester,
+  ) async {
+    const four = RefractionNumberedSteps(
+      items: [
+        ...items,
+        RefractionNumberedStepItem(title: Text('Done'), body: Text('Enjoy.')),
+      ],
+    );
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1000, 800);
+    addTearDown(tester.view.reset);
+    Future<List<Offset>> placesAt(double width) async {
+      await tester.pumpWidget(themed(four, width: width));
+      return [
+        for (final number in ['01', '02', '03', '04'])
+          tester.getTopLeft(find.text(number)),
+      ];
+    }
+
+    final wide = await placesAt(900);
+    expect({for (final place in wide) place.dy}, hasLength(1));
+    // There is room for three.
+    final narrow = await placesAt(700);
+    expect(narrow[1].dy, narrow[0].dy);
+    expect(narrow[2].dy, greaterThan(narrow[0].dy));
+    expect(narrow[2].dx, narrow[0].dx);
+    expect(narrow[3].dy, narrow[2].dy);
+  });
+
+  testWidgets('a list, whose titles are headings of the level you give', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionNumberedSteps(
+          items: items,
+          headingLevel: 3,
+          semanticLabel: 'How it works',
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('How it works'), findsOneWidget);
+    final step = tester.getSemantics(find.text('Connect'));
+    expect(step.label, '01\nConnect\nSign in.');
+    expect(step.headingLevel, 3);
+    semantics.dispose();
+  });
+
   testWidgets('the cards of a row are equally high', (tester) async {
     await tester.pumpWidget(
       themed(const RefractionNumberedSteps(items: items), width: 700),
@@ -102,6 +153,7 @@ void main() {
           background: brand,
           ordinalColor: brand,
           padding: EdgeInsets.all(30),
+          gap: 40,
         ),
       ],
     );
@@ -114,6 +166,12 @@ void main() {
     );
     expect((fill(), ink()), (brand, brand));
     expect(card().padding, const EdgeInsets.all(30));
+    Finder cardOf(String number) =>
+        find.ancestor(of: find.text(number), matching: find.byType(Container));
+    expect(
+      tester.getTopLeft(cardOf('02')).dx - tester.getTopRight(cardOf('01')).dx,
+      40,
+    );
 
     await tester.pumpWidget(
       themed(

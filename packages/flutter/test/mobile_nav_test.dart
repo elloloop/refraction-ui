@@ -110,6 +110,19 @@ void main() {
     );
   });
 
+  testWidgets('it has a name, and answers nothing without a callback', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(const RefractionMobileNav<String>(items: items)),
+    );
+    expect(find.bySemanticsLabel('Main navigation'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Home')),
+      isSemantics(label: 'Home', hasEnabledState: true, isEnabled: false),
+    );
+  });
+
   testWidgets('its own style wins over the theme, and the theme over the '
       'tokens', (tester) async {
     Future<(Color?, Color?)> look(

@@ -3,13 +3,56 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import '../internal/over_media.dart';
 
 /// The playback state of the video.
-enum RefractionVideoState { idle, loading, playing, paused, ended }
+enum RefractionVideoState {
+  /// It has not played yet.
+  idle,
+
+  /// It loads, or waits for more of itself to go on.
+  loading,
+
+  /// It plays.
+  playing,
+
+  /// It has been stopped where it is.
+  paused,
+
+  /// It has come to its end.
+  ended,
+
+  /// It cannot be loaded.
+  error,
+}
+
+/// How wide a [RefractionVideoPlayer] gets. It gives way where there is less
+/// room.
+enum RefractionVideoPlayerSize {
+  /// 384 pixels.
+  sm(384),
+
+  /// 672 pixels.
+  md(672),
+
+  /// 896 pixels.
+  lg(896),
+
+  /// As wide as its parent.
+  full(double.infinity);
+
+  const RefractionVideoPlayerSize(this.maxWidth);
+
+  /// The most it gets, in pixels.
+  final double maxWidth;
+}
+
+String _positionOf(String position, String duration) =>
+    '$position of $duration';
 
 /// The words a [RefractionVideoPlayer] shows and says.
 class RefractionVideoPlayerLabels {
@@ -31,14 +74,21 @@ class RefractionVideoPlayerLabels {
   /// Turns the sound on.
   final String unmute;
 
-  /// The name of the control that moves through the video.
+  /// The name of the slider that moves through the video.
   final String position;
+
+  /// What the slider says, from the time so far and the length, such as `0:12`
+  /// and `1:40`.
+  final String Function(String position, String duration) time;
 
   /// Said while the video loads.
   final String loading;
 
   /// Shown for a video that cannot be loaded.
   final String error;
+
+  /// Shown where there is no video yet.
+  final String empty;
 
   /// Creates the words of a player.
   const RefractionVideoPlayerLabels({
@@ -49,8 +99,10 @@ class RefractionVideoPlayerLabels {
     this.mute = 'Mute',
     this.unmute = 'Unmute',
     this.position = 'Position',
+    this.time = _positionOf,
     this.loading = 'Loading',
     this.error = 'This video cannot be played',
+    this.empty = 'Coming soon',
   });
 }
 
@@ -61,8 +113,8 @@ class RefractionVideoPlayerLabels {
 /// on a light picture and on a dark one. Keep that when you change it.
 class RefractionVideoPlayerStyle
     extends RefractionComponentStyle<RefractionVideoPlayerStyle> {
-  /// Behind a video that does not fill the player. Defaults to the darker of
-  /// [RefractionColors.background] and [RefractionColors.foreground].
+  /// Behind a video that does not fill the player. Defaults to
+  /// [RefractionColors.overlay].
   final Color? background;
 
   /// The corners.
@@ -71,7 +123,8 @@ class RefractionVideoPlayerStyle
   /// Over the picture while it does not play.
   final Color? shade;
 
-  /// The large button in the middle.
+  /// The large button in the middle, 56 pixels wide with an icon of 28. While
+  /// the video loads a spinner stands in it.
   final RefractionIconButtonStyle? playButton;
 
   /// The fill behind the controls below.
@@ -80,16 +133,27 @@ class RefractionVideoPlayerStyle
   /// The outline around those controls.
   final Color? barBorderColor;
 
+  /// How thick that outline is.
+  final double? barBorderWidth;
+
   /// The corners around those controls.
   final BorderRadius? barRadius;
 
   /// The shadow of those controls. An empty list leaves them flat.
   final List<BoxShadow>? barShadow;
 
-  /// The buttons beside the slider.
+  /// The height of the bar that holds those controls. Defaults to 40, and more
+  /// for large text.
+  final double? barHeight;
+
+  /// The room between that bar and the edges of the picture.
+  final EdgeInsetsGeometry? barMargin;
+
+  /// The buttons in the bar, 32 pixels wide with an icon of 20.
   final RefractionIconButtonStyle? barButton;
 
-  /// The slider that moves through the video.
+  /// The slider that moves through the video. Its track is 4 pixels high and
+  /// its thumb 14 wide.
   final RefractionSliderStyle? slider;
 
   /// The time beside the slider.
@@ -99,8 +163,16 @@ class RefractionVideoPlayerStyle
   /// Defaults to [RefractionColors.muted].
   final Color? emptyBackground;
 
+  /// The words of a player that has no video, or one that cannot be loaded.
+  /// The icon over them has their colour.
+  final TextStyle? emptyStyle;
+
+  /// How long the controls take to come and go.
+  final Duration? duration;
+
   /// The words of a player whose video cannot be loaded.
-  final TextStyle? errorStyle;
+  @Deprecated('Use emptyStyle')
+  TextStyle? get errorStyle => emptyStyle;
 
   /// Creates a style. Everything is optional.
   const RefractionVideoPlayerStyle({
@@ -110,14 +182,19 @@ class RefractionVideoPlayerStyle
     this.playButton,
     this.barBackground,
     this.barBorderColor,
+    this.barBorderWidth,
     this.barRadius,
     this.barShadow,
+    this.barHeight,
+    this.barMargin,
     this.barButton,
     this.slider,
     this.timeStyle,
     this.emptyBackground,
-    this.errorStyle,
-  });
+    TextStyle? emptyStyle,
+    @Deprecated('Use emptyStyle') TextStyle? errorStyle,
+    this.duration,
+  }) : emptyStyle = emptyStyle ?? errorStyle;
 
   @override
   RefractionVideoPlayerStyle merge(RefractionVideoPlayerStyle? other) {
@@ -129,40 +206,50 @@ class RefractionVideoPlayerStyle
       playButton: playButton?.merge(other.playButton) ?? other.playButton,
       barBackground: barBackground ?? other.barBackground,
       barBorderColor: barBorderColor ?? other.barBorderColor,
+      barBorderWidth: barBorderWidth ?? other.barBorderWidth,
       barRadius: barRadius ?? other.barRadius,
       barShadow: barShadow ?? other.barShadow,
+      barHeight: barHeight ?? other.barHeight,
+      barMargin: barMargin ?? other.barMargin,
       barButton: barButton?.merge(other.barButton) ?? other.barButton,
       slider: slider?.merge(other.slider) ?? other.slider,
       timeStyle: other.timeStyle?.merge(timeStyle) ?? timeStyle,
       emptyBackground: emptyBackground ?? other.emptyBackground,
-      errorStyle: other.errorStyle?.merge(errorStyle) ?? errorStyle,
+      emptyStyle: other.emptyStyle?.merge(emptyStyle) ?? emptyStyle,
+      duration: duration ?? other.duration,
     );
   }
 }
 
 /// A video with controls in the look of the theme, on the standard
-/// `video_player` plugin.
+/// `video_player` plugin: a play button over the picture, and a bar below with
+/// play, sound, a slider and the time.
 ///
 /// The controls hide while the video plays and nobody touches it. They come
 /// back with the pointer, a tap or the keyboard. The player has the shape of
-/// its video, and 16:9 until that is known.
+/// its video, and 16:9 until that is known. Without [src] and [controller] it
+/// says that a video is to come.
 class RefractionVideoPlayer extends StatefulWidget {
   /// The URL of the video to play.
   final String? src;
 
-  /// The poster image URL (optional) to show when the video is not yet playing.
+  /// The URL of the picture shown until the video first plays.
   final String? poster;
 
-  /// Whether the video should autoplay.
+  /// Whether the video starts by itself.
   final bool autoPlay;
 
-  /// Whether the video should start muted.
+  /// Whether the video starts without sound.
   final bool muted;
 
-  /// Whether to show the UI controls.
-  final bool showControls;
+  /// Whether to show the controls. Without them a tap on the picture is yours
+  /// to handle.
+  final bool controls;
 
-  /// Callback when video state changes.
+  /// How wide the player gets.
+  final RefractionVideoPlayerSize size;
+
+  /// Called when the video starts, waits, stops, ends or cannot be loaded.
   final ValueChanged<RefractionVideoState>? onStateChanged;
 
   /// An external controller. If provided, [src], [autoPlay], and [muted] are ignored
@@ -183,35 +270,67 @@ class RefractionVideoPlayer extends StatefulWidget {
     this.poster,
     this.autoPlay = false,
     this.muted = false,
-    this.showControls = true,
+    bool? controls,
+    @Deprecated('Use controls') bool? showControls,
+    this.size = RefractionVideoPlayerSize.full,
     this.onStateChanged,
     this.controller,
     this.labels = const RefractionVideoPlayerLabels(),
     this.style,
-  }) : assert(
-         src != null || controller != null,
-         'Either src or controller must be provided.',
-       );
+  }) : controls = controls ?? showControls ?? true;
+
+  /// Whether to show the controls.
+  @Deprecated('Use controls')
+  bool get showControls => controls;
 
   @override
   State<RefractionVideoPlayer> createState() => _RefractionVideoPlayerState();
 }
 
 class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
+  /// How long the controls stay over a playing video once nobody touches it.
+  static const _rest = Duration(seconds: 3);
+
+  /// How far one press of an arrow key goes.
+  static const _step = Duration(seconds: 5);
+
+  static const double _playSize = 56;
+
   VideoPlayerController? _internalController;
-  VideoPlayerController get _controller =>
-      widget.controller ?? _internalController!;
+  VideoPlayerController? get _controller =>
+      widget.controller ?? _internalController;
+
+  late final _sliderFocus = FocusNode(
+    debugLabel: 'RefractionVideoPlayer slider',
+    onKeyEvent: _onSliderKey,
+  );
 
   RefractionVideoState _state = RefractionVideoState.idle;
-  bool _showControlsOverlay = true;
-  Timer? _hideControlsTimer;
-  bool _isDragging = false;
-  bool _initialized = false;
-  bool _failed = false;
 
-  /// Whether the keyboard, not a pointer, has brought the focus to a control.
-  /// The controls then stay, or the focus could not be seen.
+  /// The state the app has heard of.
+  RefractionVideoState _told = RefractionVideoState.idle;
+
+  /// Whether a video is being taken up, which happens while Flutter builds.
+  bool _takingUp = false;
+  bool _initialized = false;
+
+  /// Whether the video has played, or moved, since it was loaded. The poster
+  /// is gone from then on.
+  bool _started = false;
+
+  /// How loud it was before the sound was turned off.
+  double _volume = 1;
+
+  /// Whether somebody has just touched the player.
+  bool _awake = false;
+  Timer? _sleep;
+  bool _isDragging = false;
+
+  /// Whether the keyboard, not a pointer, has brought the focus to the bar. It
+  /// then stays, or the focus could not be seen.
   bool _focused = false;
+
+  bool get _failed => _state == RefractionVideoState.error;
 
   @override
   void initState() {
@@ -220,20 +339,24 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
   }
 
   void _initController() {
+    _takingUp = true;
     _initialized = false;
-    _failed = false;
-    if (widget.controller == null) {
-      _loadSource();
-    } else {
-      _initialized = widget.controller!.value.isInitialized;
-      _controller.addListener(_videoListener);
+    _started = false;
+    if (widget.controller case final controller?) {
+      _initialized = controller.value.isInitialized;
+      controller.addListener(_videoListener);
       _updateState();
+    } else if (widget.src case final src?) {
+      _loadSource(src);
+    } else {
+      _setState(RefractionVideoState.idle);
     }
+    _takingUp = false;
   }
 
-  Future<void> _loadSource() async {
+  Future<void> _loadSource(String src) async {
     final controller = _internalController = VideoPlayerController.networkUrl(
-      Uri.parse(widget.src!),
+      Uri.parse(src),
     );
     // The player may be gone, or show another video, before this one is loaded.
     bool current() => mounted && controller == _internalController;
@@ -256,8 +379,9 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
       }
     } catch (_) {
       if (!current()) return;
-      _failed = !_initialized;
-      _setState(RefractionVideoState.idle);
+      _setState(
+        _initialized ? RefractionVideoState.idle : RefractionVideoState.error,
+      );
     }
   }
 
@@ -275,7 +399,7 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
 
   void _videoListener() {
     if (!mounted) return;
-    if (!_initialized && _controller.value.isInitialized) {
+    if (!_initialized && _controller!.value.isInitialized) {
       _initialized = true;
     }
     _updateState();
@@ -283,208 +407,258 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
   }
 
   void _updateState() {
-    final value = _controller.value;
-    _failed = value.hasError;
+    final value = _controller!.value;
+    _started |= value.isPlaying || value.position > Duration.zero;
     RefractionVideoState newState;
 
     if (value.hasError) {
-      newState = RefractionVideoState.idle;
+      newState = RefractionVideoState.error;
     } else if (!value.isInitialized) {
       newState = RefractionVideoState.loading;
-    } else if (value.isBuffering) {
+    } else if (value.isBuffering && value.isPlaying) {
       newState = RefractionVideoState.loading;
-    } else if (value.position >= value.duration &&
-        value.duration != Duration.zero) {
+    } else if (value.duration > Duration.zero &&
+        value.position >= value.duration) {
       newState = RefractionVideoState.ended;
     } else if (value.isPlaying) {
       newState = RefractionVideoState.playing;
     } else {
-      newState =
-          _state == RefractionVideoState.idle && value.position == Duration.zero
-          ? RefractionVideoState.idle
-          : RefractionVideoState.paused;
+      newState = _started
+          ? RefractionVideoState.paused
+          : RefractionVideoState.idle;
     }
 
     _setState(newState);
   }
 
   void _setState(RefractionVideoState newState) {
-    if (_state != newState) {
-      setState(() {
-        _state = newState;
-      });
-      widget.onStateChanged?.call(newState);
-
-      if (newState == RefractionVideoState.playing && !_isDragging) {
-        _startHideControlsTimer();
-      } else {
-        _cancelHideControlsTimer();
-        setState(() {
-          _showControlsOverlay = true;
-        });
-      }
+    if (_state == newState) return;
+    setState(() => _state = newState);
+    if (_takingUp) {
+      // The app can build again only after the frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tell());
+    } else {
+      _tell();
+    }
+    if (newState == RefractionVideoState.playing) {
+      _wake();
+    } else {
+      _sleep?.cancel();
     }
   }
 
-  void _startHideControlsTimer() {
-    _cancelHideControlsTimer();
-    _hideControlsTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted && _state == RefractionVideoState.playing && !_isDragging) {
-        setState(() {
-          _showControlsOverlay = false;
-        });
-      }
-    });
+  /// Tells the app of a new state, once.
+  void _tell() {
+    if (!mounted || _told == _state) return;
+    _told = _state;
+    widget.onStateChanged?.call(_state);
   }
 
-  void _cancelHideControlsTimer() {
-    _hideControlsTimer?.cancel();
+  /// Shows the controls, and hides them again once nobody touches the player.
+  void _wake() {
+    _sleep?.cancel();
+    if (!_awake) setState(() => _awake = true);
+    if (_state == RefractionVideoState.playing && !_isDragging) {
+      _sleep = Timer(_rest, _hide);
+    }
+  }
+
+  void _hide() {
+    if (!mounted || _isDragging) return;
+    _sleep?.cancel();
+    setState(() => _awake = false);
   }
 
   @override
   void dispose() {
-    _cancelHideControlsTimer();
-    _controller.removeListener(_videoListener);
+    _sleep?.cancel();
+    _controller?.removeListener(_videoListener);
     _internalController?.dispose();
+    _sliderFocus.dispose();
     super.dispose();
   }
 
   void _togglePlay() {
-    if (_controller.value.isPlaying) {
-      _controller.pause();
+    final controller = _controller!;
+    if (controller.value.isPlaying) {
+      controller.pause();
     } else {
       if (_state == RefractionVideoState.ended) {
-        _controller.seekTo(Duration.zero);
+        controller.seekTo(Duration.zero);
       }
-      _controller.play();
+      controller.play();
     }
   }
 
   void _toggleMute() {
-    if (_controller.value.volume == 0) {
-      _controller.setVolume(1.0);
-    } else {
-      _controller.setVolume(0.0);
-    }
+    final controller = _controller!;
+    final volume = controller.value.volume;
+    if (volume > 0) _volume = volume;
+    controller.setVolume(volume > 0 ? 0 : _volume);
   }
 
-  void _onInteraction() {
-    setState(() {
-      _showControlsOverlay = true;
-    });
-    if (_state == RefractionVideoState.playing) {
-      _startHideControlsTimer();
+  /// An arrow on the slider moves the thumb the way it points, by five seconds.
+  /// The other keys stay with the slider.
+  KeyEventResult _onSliderKey(FocusNode _, KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (event is KeyUpEvent ||
+        keyboard.isAltPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed) {
+      return KeyEventResult.ignored;
     }
+    final right = Directionality.of(context) == TextDirection.ltr
+        ? _step
+        : -_step;
+    // With a remote control, up and down lead to another widget.
+    final upAndDown =
+        MediaQuery.navigationModeOf(context) == NavigationMode.traditional;
+    final by = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowRight => right,
+      LogicalKeyboardKey.arrowLeft => -right,
+      LogicalKeyboardKey.arrowUp when upAndDown => _step,
+      LogicalKeyboardKey.arrowDown when upAndDown => -_step,
+      _ => null,
+    };
+    final value = _controller!.value;
+    if (by == null || value.duration <= Duration.zero) {
+      return KeyEventResult.ignored;
+    }
+    _wake();
+    final to = value.position + by;
+    _controller!.seekTo(
+      to < Duration.zero
+          ? Duration.zero
+          : to > value.duration
+          ? value.duration
+          : to,
+    );
+    return KeyEventResult.handled;
   }
 
   /// A tap on the picture plays and pauses. A finger has no way to call the
   /// controls back but a tap, so its first one does only that.
   void _onTap(TapUpDetails details) {
     final hidden = !_visible;
-    _onInteraction();
+    _wake();
     if (hidden && details.kind != PointerDeviceKind.mouse) return;
     _togglePlay();
   }
 
   bool get _visible =>
-      _showControlsOverlay ||
-      _focused ||
+      _state != RefractionVideoState.playing ||
+      _awake ||
       MediaQuery.accessibleNavigationOf(context);
 
   void _drag(bool dragging) {
     _isDragging = dragging;
     _focused = false;
-    if (dragging) {
-      _cancelHideControlsTimer();
-    } else {
-      _onInteraction();
-    }
+    _wake();
   }
 
-  String _formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, "0");
-    String twoDigitMinutes = twoDigits(duration.inMinutes.remainder(60).abs());
-    String twoDigitSeconds = twoDigits(duration.inSeconds.remainder(60).abs());
-    if (duration.inHours > 0) {
-      return "${duration.inHours}:$twoDigitMinutes:$twoDigitSeconds";
-    }
-    return "$twoDigitMinutes:$twoDigitSeconds";
+  /// `m:ss`, or `h:mm:ss` from one hour. A video without an end may say that it
+  /// is less than nothing long.
+  String _clock(Duration time) {
+    if (time.isNegative) return '0:00';
+    String two(int n) => n.toString().padLeft(2, '0');
+    final seconds = two(time.inSeconds % 60);
+    final minutes = time.inMinutes % 60;
+    return time.inHours > 0
+        ? '${time.inHours}:${two(minutes)}:$seconds'
+        : '$minutes:$seconds';
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final look = RefractionComponentStyle.resolve(context, widget.style);
-    final controls = widget.showControls && _initialized && !_failed;
-    final loading = _state == RefractionVideoState.loading;
-    final waiting =
-        _state == RefractionVideoState.idle ||
-        _state == RefractionVideoState.loading;
+    final labels = widget.labels;
+    final video = _controller;
+    final loaded = _initialized && !_failed;
+    final controls = widget.controls && loaded;
+    final poster = widget.poster;
 
-    return Semantics(
+    final player = Semantics(
       container: true,
       explicitChildNodes: true,
-      label: widget.labels.player,
+      label: labels.player,
       child: MouseRegion(
-        onHover: (_) => _onInteraction(),
+        onHover: (_) => _wake(),
+        onExit: (_) => _hide(),
         child: Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             borderRadius:
                 look?.borderRadius ?? BorderRadius.circular(theme.radiusLg),
-            color: _initialized && !_failed
-                ? look?.background ?? theme.mediaShade
+            color: loaded
+                ? look?.background ?? theme.colors.overlay
                 : look?.emptyBackground ?? theme.colors.muted,
           ),
           child: Stack(
             alignment: Alignment.center,
             children: [
-              if (_failed)
-                AspectRatio(aspectRatio: 16 / 9, child: _error(theme, look))
-              else if (_initialized)
+              if (loaded)
                 AspectRatio(
-                  aspectRatio: _controller.value.aspectRatio,
-                  child: VideoPlayer(_controller),
+                  aspectRatio: video!.value.aspectRatio,
+                  child: VideoPlayer(video),
                 )
               else
                 const AspectRatio(aspectRatio: 16 / 9),
-              if (widget.poster != null && waiting && !_failed)
+              if (poster != null && video != null && !_started && !_failed)
                 Positioned.fill(
                   child: Image.network(
-                    widget.poster!,
+                    poster,
                     fit: BoxFit.cover,
+                    excludeFromSemantics: true,
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
-              if (controls) ...[
+              if (_failed)
                 Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    excludeFromSemantics: true,
-                    onTapUp: _onTap,
-                    child: _fade(
+                  // Said as soon as it is there.
+                  child: Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: _message(
                       theme,
-                      shown: _state != RefractionVideoState.playing,
-                      child: ColoredBox(
-                        color:
-                            look?.shade ??
-                            theme.mediaShade.withValues(alpha: 0.25),
-                      ),
+                      look,
+                      Icons.videocam_off_outlined,
+                      labels.error,
                     ),
                   ),
+                )
+              else if (video == null)
+                Positioned.fill(
+                  child: _message(
+                    theme,
+                    look,
+                    Icons.videocam_outlined,
+                    labels.empty,
+                  ),
                 ),
-                Positioned.fill(child: _overControls(theme, look, loading)),
-              ] else if (loading && !_failed)
-                _spinner(theme),
+              if (controls || _state == RefractionVideoState.loading)
+                ..._overPicture(theme, look, controls: controls),
             ],
           ),
         ),
       ),
     );
+    if (widget.size == RefractionVideoPlayerSize.full) return player;
+    // A parent that gives it a width of its own leaves the rest of it free.
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: widget.size.maxWidth),
+        child: player,
+      ),
+    );
   }
 
   Widget _fade(
-    RefractionThemeData theme, {
+    RefractionThemeData theme,
+    RefractionVideoPlayerStyle? look, {
     required bool shown,
     required Widget child,
   }) => IgnorePointer(
@@ -493,69 +667,58 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
       opacity: shown ? 1 : 0,
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : theme.motionDuration,
+          : look?.duration ?? theme.motionDuration,
       curve: theme.motionCurve,
       child: child,
     ),
   );
 
-  Widget _error(RefractionThemeData theme, RefractionVideoPlayerStyle? look) {
-    final colors = theme.colors;
+  /// What stands where the video would be: an icon over a few words.
+  Widget _message(
+    RefractionThemeData theme,
+    RefractionVideoPlayerStyle? look,
+    IconData icon,
+    String words,
+  ) {
     final style = theme.resolvedTypography.body
-        .copyWith(color: colors.mutedForeground)
-        .merge(look?.errorStyle);
-    return Center(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Padding(
-          padding: EdgeInsets.all(theme.spacingMd),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: theme.spacingSm,
-            children: [
-              Icon(Icons.videocam_off_outlined, size: 24, color: style.color),
-              Text(widget.labels.error, style: style),
-            ],
+        .copyWith(
+          color: theme.colors.mutedForeground,
+          fontWeight: FontWeight.w500,
+          height: 20 / 14,
+        )
+        .merge(look?.emptyStyle);
+    return LayoutBuilder(
+      builder: (context, constraints) => Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Container(
+            width: constraints.maxWidth,
+            padding: EdgeInsets.symmetric(horizontal: theme.spacingLg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: theme.spacingSm,
+              children: [
+                Icon(icon, size: 24, color: style.color),
+                Text(words, textAlign: TextAlign.center, style: style),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  /// It has the disc of the play button, to be seen on any picture.
-  Widget _spinner(RefractionThemeData theme) => Container(
-    width: _playSize,
-    height: _playSize,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: theme.overMediaFill,
-      borderRadius: BorderRadius.circular(theme.radiusPill),
-      border: Border.all(
-        color: theme.overMediaEdge,
-        width: theme.overMediaEdgeWidth,
-      ),
-    ),
-    child: SizedBox.square(
-      dimension: 24,
-      child: CircularProgressIndicator(
-        strokeWidth: 2.5,
-        color: theme.colors.foreground,
-        semanticsLabel: widget.labels.loading,
-      ),
-    ),
-  );
-
-  static const double _playSize = 56;
-
-  /// The controls, with one place for the keyboard's focus to be seen in.
-  Widget _overControls(
+  /// What lies on the picture: the shade, the button in the middle and the bar,
+  /// or only a spinner where there are no [controls].
+  List<Widget> _overPicture(
     RefractionThemeData theme,
-    RefractionVideoPlayerStyle? look,
-    bool loading,
-  ) {
+    RefractionVideoPlayerStyle? look, {
+    required bool controls,
+  }) {
     final labels = widget.labels;
     final (icon, label) = switch (_state) {
-      RefractionVideoState.playing => (Icons.pause, labels.pause),
+      RefractionVideoState.playing ||
+      RefractionVideoState.loading => (Icons.pause, labels.pause),
       RefractionVideoState.ended => (Icons.replay, labels.replay),
       _ => (Icons.play_arrow, labels.play),
     };
@@ -566,72 +729,129 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
         )
         .merge(look?.timeStyle);
     final scaler = MediaQuery.textScalerOf(context);
-    final barHeight = math.max(
-      40.0,
-      scaler.scale(time.fontSize!) * (time.height ?? 1.4) + theme.spacingSm,
+    final barHeight =
+        look?.barHeight ??
+        math.max(
+          40.0,
+          scaler.scale(time.fontSize!) * (time.height ?? 1.4) + theme.spacingSm,
+        );
+    final margin = (look?.barMargin ?? EdgeInsets.all(theme.spacingSm)).resolve(
+      Directionality.of(context),
     );
-    final margin = theme.spacingSm;
-
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      includeSemantics: false,
-      onFocusChange: (focused) => setState(
-        () => _focused =
-            focused &&
-            !_isDragging &&
-            FocusManager.instance.highlightMode ==
-                FocusHighlightMode.traditional,
-      ),
-      onKeyEvent: (_, _) {
-        _onInteraction();
-        return KeyEventResult.ignored;
-      },
+    // The middle of the picture, clear of the bar.
+    final clear = barHeight + margin.bottom;
+    final middle = Positioned.fill(
+      top: clear,
+      bottom: clear,
       child: _fade(
         theme,
+        look,
         shown: _visible,
-        child: Stack(
-          children: [
-            // Centred on the picture, and smaller where the bar is close. The bar
-            // has the same button for the keyboard and for a screen reader.
-            Positioned.fill(
-              top: barHeight + margin,
-              bottom: barHeight + margin,
-              child: LayoutBuilder(
-                builder: (context, constraints) => Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: loading
-                        ? _spinner(theme)
-                        : constraints.maxHeight < _playSize / 2
-                        ? null
-                        : ExcludeFocus(
-                            child: ExcludeSemantics(
-                              child: RefractionIconButton(
-                                icon: Icon(icon),
-                                label: label,
-                                showTooltip: false,
-                                onPressed: _togglePlay,
-                                style: theme.overMediaButton(
-                                  look?.playButton,
-                                  dimension: _playSize,
-                                  iconSize: 32,
-                                ),
-                              ),
-                            ),
-                          ),
+        child: IgnorePointer(
+          ignoring: !controls,
+          child: _middle(theme, look, icon, label),
+        ),
+      ),
+    );
+    if (!controls) return [middle];
+
+    return [
+      Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTapUp: _onTap,
+          child: _fade(
+            theme,
+            look,
+            shown: _state != RefractionVideoState.playing,
+            child: ColoredBox(
+              color:
+                  look?.shade ?? theme.colors.overlay.withValues(alpha: 0.25),
+            ),
+          ),
+        ),
+      ),
+      middle,
+      Positioned(
+        left: margin.left,
+        right: margin.right,
+        bottom: margin.bottom,
+        height: barHeight,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          onFocusChange: (focused) => setState(
+            () => _focused =
+                focused &&
+                !_isDragging &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional,
+          ),
+          onKeyEvent: (_, _) {
+            _wake();
+            return KeyEventResult.ignored;
+          },
+          child: _fade(
+            theme,
+            look,
+            shown: _visible || _focused,
+            child: _bar(theme, look, time, scaler, icon, label),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /// The play button, or a spinner on the same disc. It gets smaller where the
+  /// bar is close, and the button goes where only a dot of it would be left. The
+  /// bar has the same button for the keyboard and for a screen reader.
+  Widget _middle(
+    RefractionThemeData theme,
+    RefractionVideoPlayerStyle? look,
+    IconData icon,
+    String label,
+  ) {
+    final loading = _state == RefractionVideoState.loading;
+    final size = look?.playButton?.dimension ?? _playSize;
+    final button = ExcludeFocus(
+      child: ExcludeSemantics(
+        child: RefractionIconButton(
+          icon: loading
+              ? Builder(
+                  builder: (context) => RefractionSpinner(
+                    label: '',
+                    color: IconTheme.of(context).color,
                   ),
-                ),
-              ),
-            ),
-            PositionedDirectional(
-              start: margin,
-              end: margin,
-              bottom: margin,
-              height: barHeight,
-              child: _bar(theme, look, time, scaler, icon, label),
-            ),
-          ],
+                )
+              : Icon(icon),
+          label: label,
+          showTooltip: false,
+          onPressed: _togglePlay,
+          style: theme.overMediaButton(
+            look?.playButton,
+            dimension: size,
+            iconSize: size / 2,
+            hover: (theme.colors.background, theme.colors.foreground),
+          ),
+        ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: loading
+              ? Semantics(
+                  container: true,
+                  liveRegion: true,
+                  label: widget.labels.loading,
+                  child: button,
+                )
+              : constraints.maxHeight < _playSize / 2
+              ? null
+              : button,
         ),
       ),
     );
@@ -645,7 +865,7 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
     IconData playIcon,
     String playLabel,
   ) {
-    final value = _controller.value;
+    final value = _controller!.value;
     final muted = value.volume == 0;
     Widget button(IconData icon, String label, VoidCallback onPressed) =>
         RefractionIconButton(
@@ -665,20 +885,22 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
         borderRadius: look?.barRadius ?? BorderRadius.circular(theme.radiusMd),
         border: Border.all(
           color: look?.barBorderColor ?? theme.overMediaEdge,
-          width: theme.overMediaEdgeWidth,
+          width: look?.barBorderWidth ?? theme.overMediaEdgeWidth,
         ),
         boxShadow: look?.barShadow ?? theme.elevationSm,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final length = value.duration;
+          final known = length > Duration.zero;
+          String clock(Duration position) => known
+              ? '${_clock(position)} / ${_clock(length)}'
+              : _clock(position);
           // The time goes first where the room is short, then the slider.
-          final clock =
-              '${_formatDuration(value.position)} / '
-              '${_formatDuration(value.duration)}';
           final clockWidth =
-              scaler.scale(time.fontSize!) * clock.length * 0.62 +
-              theme.spacingMd * 2;
-          final left = constraints.maxWidth - 2 * 40;
+              scaler.scale(time.fontSize!) * clock(length).length * 0.62 +
+              theme.spacingLg;
+          final left = constraints.maxWidth - 2 * 40 - theme.spacingLg;
           return Row(
             children: [
               button(playIcon, playLabel, _togglePlay),
@@ -687,18 +909,18 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
                 muted ? widget.labels.unmute : widget.labels.mute,
                 _toggleMute,
               ),
-              Expanded(
-                child: left < 64
-                    ? const SizedBox.shrink()
-                    : _buildProgressBar(theme, look),
-              ),
-              if (left - clockWidth >= 64)
+              if (left >= 48)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(end: theme.spacingLg),
+                    child: _slider(theme, look),
+                  ),
+                ),
+              if (left - clockWidth >= 48)
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: theme.spacingMd),
-                  child: Text(clock, maxLines: 1, style: time),
-                )
-              else
-                SizedBox(width: theme.spacingMd),
+                  padding: EdgeInsetsDirectional.only(end: theme.spacingLg),
+                  child: Text(clock(value.position), maxLines: 1, style: time),
+                ),
             ],
           );
         },
@@ -706,32 +928,33 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
     );
   }
 
-  Widget _buildProgressBar(
-    RefractionThemeData theme,
-    RefractionVideoPlayerStyle? look,
-  ) {
-    final position = _controller.value.position.inMilliseconds.toDouble();
-    final duration = _controller.value.duration.inMilliseconds.toDouble();
+  Widget _slider(RefractionThemeData theme, RefractionVideoPlayerStyle? look) {
+    final value = _controller!.value;
+    final duration = value.duration.inMilliseconds.toDouble();
+    final known = duration > 0;
 
     return Listener(
-      onPointerDown: (_) => _drag(true),
-      onPointerUp: (_) => _drag(false),
-      onPointerCancel: (_) => _drag(false),
-      child: MergeSemantics(
-        child: Semantics(
-          label: widget.labels.position,
-          child: RefractionSlider(
-            value: position.clamp(0.0, duration > 0 ? duration : 0.0),
-            max: duration > 0 ? duration : 1.0,
-            onChanged: (value) =>
-                _controller.seekTo(Duration(milliseconds: value.toInt())),
-            style: (look?.slider ?? const RefractionSliderStyle())
-                .merge(theme.componentStyle<RefractionSliderStyle>())
-                .merge(
-                  const RefractionSliderStyle(trackHeight: 4, thumbSize: 14),
-                ),
-          ),
+      onPointerDown: known ? (_) => _drag(true) : null,
+      onPointerUp: known ? (_) => _drag(false) : null,
+      onPointerCancel: known ? (_) => _drag(false) : null,
+      child: RefractionSlider(
+        value: known
+            ? value.position.inMilliseconds.toDouble().clamp(0.0, duration)
+            : 0,
+        max: known ? duration : 1.0,
+        semanticLabel: widget.labels.position,
+        semanticFormatterCallback: (position) => widget.labels.time(
+          _clock(Duration(milliseconds: position.round())),
+          _clock(value.duration),
         ),
+        focusNode: _sliderFocus,
+        onChanged: known
+            ? (position) =>
+                  _controller!.seekTo(Duration(milliseconds: position.round()))
+            : null,
+        style: (look?.slider ?? const RefractionSliderStyle())
+            .merge(theme.componentStyle<RefractionSliderStyle>())
+            .merge(const RefractionSliderStyle(trackHeight: 4, thumbSize: 14)),
       ),
     );
   }

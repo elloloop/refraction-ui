@@ -8,6 +8,7 @@ import {
   fileCardBodyClass,
   fileCardOpenControlClass,
   fileCardNameClass,
+  fileCardNameTextClass,
   fileCardDetailsClass,
   fileCardMetaClass,
   fileCardStatusVariants,
@@ -21,6 +22,7 @@ import {
   type FileCardLabelOverrides,
   type FileCardNumberFormatter,
   type FileCardStatus,
+  type FileKind,
 } from '@refraction-ui/file-card'
 import { IconButton } from '@refraction-ui/react-icon-button'
 import { cn } from '@refraction-ui/shared'
@@ -42,7 +44,11 @@ export interface FileCardProps
   name: string
   /** MIME type; decides the kind icon (falls back to the extension). */
   mimeType?: string
+  /** The kind, when the type and the name would tell it wrongly. */
+  kind?: FileKind
   /** Size in bytes. */
+  sizeBytes?: number
+  /** @deprecated Use `sizeBytes`. */
   size?: number
   /** Media duration in seconds; shown as `m:ss` / `h:mm:ss`. */
   duration?: number
@@ -78,6 +84,8 @@ export interface FileCardProps
   locale?: string
   /** Number formatter; overrides `locale`. */
   formatNumber?: FileCardNumberFormatter
+  /** Writes the size in place of `2.4 MB` in steps of 1024. */
+  formatSize?: (bytes: number) => string
   /** Translated strings (kind names, status text, action labels). */
   labels?: FileCardLabelOverrides
 }
@@ -86,10 +94,12 @@ const SPACE_KEY = ' '
 
 /** The visible (possibly truncated) name plus the full name for AT. */
 function FileCardName({ api, name }: { api: FileCardAPI; name: string }) {
-  if (!api.isTruncated) return <>{name}</>
+  if (!api.isTruncated) return <span className={fileCardNameTextClass}>{name}</span>
   return (
     <>
-      <span aria-hidden="true">{api.displayName}</span>
+      <span aria-hidden="true" className={fileCardNameTextClass}>
+        {api.displayName}
+      </span>
       <span className="sr-only">{name}</span>
     </>
   )
@@ -236,6 +246,8 @@ export const FileCard = React.forwardRef<HTMLDivElement, FileCardProps>(function
   {
     name,
     mimeType,
+    kind,
+    sizeBytes,
     size,
     duration,
     dimensions,
@@ -254,6 +266,7 @@ export const FileCard = React.forwardRef<HTMLDivElement, FileCardProps>(function
     maxNameLength,
     locale,
     formatNumber,
+    formatSize,
     labels,
     className,
     ...props
@@ -263,6 +276,8 @@ export const FileCard = React.forwardRef<HTMLDivElement, FileCardProps>(function
   const api = createFileCard({
     name,
     mimeType,
+    kind,
+    sizeBytes,
     size,
     duration,
     dimensions,
@@ -272,6 +287,7 @@ export const FileCard = React.forwardRef<HTMLDivElement, FileCardProps>(function
     maxNameLength,
     locale,
     formatNumber,
+    formatSize,
     labels,
   })
   const id = React.useId()
@@ -312,7 +328,6 @@ export const FileCard = React.forwardRef<HTMLDivElement, FileCardProps>(function
           </span>
           {api.status !== 'done' && <FileCardStatusLine api={api} />}
         </div>
-        {api.status === 'uploading' && <FileCardProgress api={api} />}
       </div>
       <FileCardActions
         api={api}
@@ -322,6 +337,7 @@ export const FileCard = React.forwardRef<HTMLDivElement, FileCardProps>(function
         onDownload={onDownload}
         actions={actions}
       />
+      {api.status === 'uploading' && <FileCardProgress api={api} />}
     </div>
   )
 })

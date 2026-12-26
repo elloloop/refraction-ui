@@ -44,6 +44,11 @@ describe('SectionHead (SSR)', () => {
     expect(html).toContain('data-align="left"')
   })
 
+  it('takes the level of its heading', () => {
+    expect(render({ title: 'Top', headingLevel: 1 })).toContain('<h1')
+    expect(render({ title: 'Deep', headingLevel: 4 })).toContain('<h4')
+  })
+
   it('renders a custom heading tag via the as prop', () => {
     const html = render({ title: 'Top', as: 'h1' })
     expect(html).toContain('<h1')

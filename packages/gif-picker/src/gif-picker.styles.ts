@@ -58,9 +58,12 @@ export const gifPickerTabListClass = 'flex w-full'
 /** Each tab trigger: equal widths. */
 export const gifPickerTabClass = 'flex-1'
 
+/** The room between the tabs and the results. */
+export const gifPickerTabsClass = 'flex flex-col gap-[var(--rfr-gif-picker-padding,0.5rem)]'
+
 /** The scrollable panel holding the grid and its states. */
 export const gifPickerPanelClass =
-  '-mx-0.5 mt-[var(--rfr-gif-picker-padding,0.5rem)] max-h-[var(--rfr-gif-picker-max-height,20rem)] min-h-[var(--rfr-gif-picker-min-height,10rem)] overflow-y-auto overscroll-contain [container-type:inline-size]'
+  '-mx-0.5 mt-0 max-h-[var(--rfr-gif-picker-max-height,20rem)] min-h-[var(--rfr-gif-picker-min-height,10rem)] overflow-y-auto overscroll-contain [container-type:inline-size]'
 
 /**
  * The results grid; its padding keeps the focus ring of a GIF from being cut
@@ -85,7 +88,7 @@ export const gifPickerImageClass = 'block h-full w-full object-cover'
 
 /** Per-item status pill, e.g. "In review" — text, never colour alone. */
 export const gifPickerBadgeClass =
-  'pointer-events-none absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] truncate rounded-[var(--rfr-gif-picker-badge-radius,var(--badge-radius,9999px))] bg-[var(--rfr-gif-picker-badge-bg,hsl(var(--background)))] px-2 py-0.5 text-[length:var(--rfr-menu-label-font-size,var(--font-size-xs,0.75rem))] font-medium leading-4 text-[color:var(--rfr-gif-picker-badge-fg,hsl(var(--foreground)))] [box-shadow:var(--rfr-gif-picker-badge-shadow,var(--shadow-sm))]'
+  'pointer-events-none absolute bottom-1 start-1 max-w-[calc(100%-0.5rem)] truncate rounded-[var(--rfr-gif-picker-badge-radius,var(--badge-radius,9999px))] bg-[var(--rfr-gif-picker-badge-bg,hsl(var(--background)))] px-2 py-0.5 text-[length:var(--rfr-menu-label-font-size,var(--font-size-xs,0.75rem))] font-medium leading-4 text-[color:var(--rfr-gif-picker-badge-fg,hsl(var(--foreground)))] [box-shadow:var(--rfr-gif-picker-badge-shadow,var(--shadow-sm))]'
 
 /** The grid of placeholders while the first page loads. */
 export const gifPickerSkeletonGridClass = 'grid gap-[var(--rfr-gif-picker-item-gap,0.25rem)] p-0.5'
@@ -117,7 +120,7 @@ export const gifPickerFooterClass =
   'flex items-center justify-between gap-2 px-1 text-[length:var(--rfr-menu-label-font-size,var(--font-size-xs,0.75rem))] leading-4 text-[color:var(--rfr-menu-label-fg,hsl(var(--muted-foreground)))]'
 
 /** Wrapper for the provider attribution (e.g. "Powered by …"). */
-export const gifPickerAttributionClass = 'ml-auto flex items-center gap-1'
+export const gifPickerAttributionClass = 'ms-auto flex items-center gap-1'
 
 /** Visually hidden but announced (live region). */
 export const gifPickerSrOnlyClass = 'sr-only'

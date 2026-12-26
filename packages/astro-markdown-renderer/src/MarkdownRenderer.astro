@@ -9,13 +9,25 @@ import {
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The Markdown. HTML in it is shown as it was written. */
   content: string
   components?: Record<string, ComponentDef>
+  /** Changes the address of each link, for example to a page of your own site. */
   linkResolver?: (url: string) => string
   /** Gives each heading an id made of its text, so that links and a `TableOfContents` can lead to it. */
   headingIds?: boolean
+  /**
+   * Starts a new line for each one in the text, as in a chat message. Without
+   * it, lines that follow each other are one paragraph.
+   */
+  lineBreaks?: boolean
+  /** Whether pictures are shown. Else each is a link of its description. */
+  images?: boolean
+  /** The size of the text, and of everything that follows it. */
   size?: 'sm' | 'default' | 'lg'
+  /** Draws emoji as pictures, the same on every device. */
   emojiArtwork?: boolean
+  /** The folder the pictures of emoji come from. */
   twemojiBaseUrl?: string
 }
 
@@ -24,6 +36,8 @@ const {
   components,
   linkResolver,
   headingIds,
+  lineBreaks,
+  images = true,
   size,
   emojiArtwork = false,
   twemojiBaseUrl,
@@ -31,7 +45,7 @@ const {
   ...props
 } = Astro.props
 
-const coreProps: CoreProps = { content, components, linkResolver, headingIds }
+const coreProps: CoreProps = { content, components, linkResolver, headingIds, lineBreaks, images, highlight: true }
 const api = createMarkdownRenderer(coreProps)
 const classes = cn(proseVariants({ size }), className)
 

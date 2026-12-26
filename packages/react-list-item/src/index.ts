@@ -5,6 +5,7 @@ export {
   type ListItemProps,
   type ListItemGroupProps,
   type ListItemActionProps,
+  type ListItemKind,
   type ListItemContext,
   type ListItemDensity,
 } from './list-item.js'

@@ -10,6 +10,7 @@ export const graphViewTokens = {
     radius: { variable: '--rfr-graph-view-radius', fallback: 'var(--card-radius,var(--radius))', description: 'Corners of the graph' },
     height: { variable: '--rfr-graph-view-height', fallback: '20rem', description: 'Height of a graph that is given none' },
     ring: { variable: '--rfr-graph-view-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of a node' },
+    'ring-width': { variable: '--rfr-graph-view-ring-width', fallback: '2px', description: 'Width of that ring' },
     duration: { variable: '--rfr-graph-view-duration', fallback: 'var(--transition-duration,150ms)', description: 'Hover changes' },
     edgeFg: { variable: '--rfr-graph-view-edge-fg', fallback: 'hsl(var(--muted-foreground)/0.5)', description: 'Lines between nodes, with their arrowheads' },
     edgeWidth: { variable: '--rfr-graph-view-edge-width', fallback: '1.5px', description: 'Width of those lines' },
@@ -65,7 +66,7 @@ export const graphCanvasClass =
 /** A graph drawn at its own size, which scrolls where there is less room. */
 export const graphScrollClass = [
   'min-w-0 flex-1 overflow-auto outline-none',
-  'focus-visible:[outline:2px_solid_var(--rfr-graph-view-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]',
+  'focus-visible:[outline:var(--rfr-graph-view-ring-width,2px)_solid_var(--rfr-graph-view-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]',
 ].join(' ')
 
 /**
@@ -109,7 +110,7 @@ export const graphNodeVariants = cva({
         'cursor-pointer after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-current after:opacity-0',
         'hover:after:opacity-[0.08] active:after:opacity-[0.16]',
         'after:transition-opacity after:duration-[var(--rfr-graph-view-duration,var(--transition-duration,150ms))] motion-reduce:after:transition-none',
-        'outline-none focus-visible:[outline:2px_solid_var(--rfr-graph-view-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',
+        'outline-none focus-visible:[outline:var(--rfr-graph-view-ring-width,2px)_solid_var(--rfr-graph-view-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',
       ].join(' '),
       false: '',
     },
@@ -129,7 +130,7 @@ export const graphEdgeClass =
 
 /** The panel of the legend, clear of the zoom buttons in the other corner. */
 export const graphLegendClass = [
-  'absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-9rem)] flex-wrap gap-x-4 gap-y-1.5 px-3 py-2',
+  'absolute bottom-3 start-3 z-10 flex max-w-[calc(100%-9rem)] [@media(pointer:coarse)]:max-w-[calc(100%-11.75rem)] flex-wrap gap-x-4 gap-y-1.5 px-3 py-2',
   'rounded-[var(--rfr-graph-view-legend-radius,var(--radius))] border-[length:var(--rfr-graph-view-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-graph-view-legend-border,hsl(var(--border)))]',
   'bg-[var(--rfr-graph-view-legend-bg,hsl(var(--card)))] [box-shadow:var(--rfr-graph-view-legend-shadow,var(--shadow-sm))]',
 ].join(' ')

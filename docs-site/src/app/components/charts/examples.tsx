@@ -125,7 +125,7 @@ export function ChartsExamples({ section }: ChartsExamplesProps) {
             tickSize={0}
           />
           <Line data={lastQuarter} x={(d) => d.week} y={(d) => d.signUps} yDomain={[0, 60]} stroke={lastColor} />
-          <Line data={thisQuarter} x={(d) => d.week} y={(d) => d.signUps} yDomain={[0, 60]} />
+          <Line data={thisQuarter} x={(d) => d.week} y={(d) => d.signUps} yDomain={[0, 60]} area />
           <Circles
             data={thisQuarter}
             cx={(d) => d.week}
@@ -161,14 +161,18 @@ export function ChartsExamples({ section }: ChartsExamplesProps) {
 
   return (
     <div className={`${panel} flex flex-wrap items-center justify-center gap-x-16 gap-y-8`}>
-      <PieChart
-        data={traffic}
-        value={(d) => d.visits}
-        label={(d) => d.source}
-        width={240}
-        height={240}
-        aria-label="Visits by source"
-      />
+      {[0, 70].map((holeRadius) => (
+        <PieChart
+          key={holeRadius}
+          data={traffic}
+          value={(d) => d.visits}
+          label={(d) => d.source}
+          width={240}
+          height={240}
+          holeRadius={holeRadius}
+          aria-label={holeRadius ? 'Visits by source, as a ring' : 'Visits by source'}
+        />
+      ))}
       <ul className="grid min-w-52 gap-3 text-sm">
         {traffic.map((d, i) => (
           <li key={d.source} className="flex items-center gap-2.5">

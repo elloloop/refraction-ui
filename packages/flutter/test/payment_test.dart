@@ -649,6 +649,201 @@ void main() {
     expect(find.textContaining('×'), findsOneWidget);
   });
 
+  testWidgets('its items stand as far apart as its style says', (tester) async {
+    Future<double> room([RefractionPaymentStyle? style]) async {
+      await tester.pumpWidget(
+        page(
+          RefractionPayment(
+            items: const [
+              RefractionPaymentItem(id: 'a', name: 'Plan', price: 10),
+              RefractionPaymentItem(id: 'b', name: 'Seats', price: 5),
+            ],
+            style: style,
+          ),
+        ),
+      );
+      return tester.getRect(find.text('Seats')).top -
+          tester.getRect(find.text('Plan')).bottom;
+    }
+
+    expect(await room(), 12);
+    expect(await room(const RefractionPaymentStyle(itemSpacing: 30)), 30);
+  });
+
+  testWidgets('its words and amounts are written in your own way', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      page(
+        RefractionPayment(
+          items: const [
+            RefractionPaymentItem(id: 'a', name: 'Plan', price: 10),
+          ],
+          taxAmount: 2,
+          shippingAmount: 3,
+          paymentMethods: const [
+            RefractionPaymentMethod(id: 'card', title: 'Karte'),
+          ],
+          submitButtonText: 'Zahlen',
+          formatAmount: (amount) =>
+              '${amount.toStringAsFixed(2).replaceAll('.', ',')} €',
+          labels: const RefractionPaymentLabels(
+            orderSummary: 'Übersicht',
+            paymentMethod: 'Zahlungsart',
+            subtotal: 'Zwischensumme',
+            tax: 'Steuer',
+            shipping: 'Versand',
+            total: 'Summe',
+          ),
+        ),
+      ),
+    );
+    for (final word in [
+      'Übersicht',
+      'Zahlungsart',
+      'Zwischensumme',
+      'Steuer',
+      'Versand',
+      'Summe',
+      '2,00 €',
+      '15,00 €',
+      'Zahlen - 15,00 €',
+    ]) {
+      expect(find.text(word), findsOneWidget, reason: word);
+    }
+  });
+
+  group('RefractionPaymentCard', () {
+    Widget card({
+      bool enabled = true,
+      VoidCallback? onPay,
+      RefractionPaymentStyle? style,
+    }) => RefractionPaymentCard(
+      title: 'Payment details',
+      description: 'Enter your card.',
+      enabled: enabled,
+      style: style,
+      footer: [
+        RefractionButton(onPressed: onPay ?? () {}, child: const Text('Pay')),
+        const Text('Cancel at any time.'),
+      ],
+      children: const [Text('Number'), Text('Expiry')],
+    );
+
+    Container surface(WidgetTester tester) => tester.widget<Container>(
+      find
+          .descendant(
+            of: find.byType(RefractionPaymentCard),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+
+    expectReadableInEveryTheme(
+      'a card around a checkout',
+      () => RefractionPaymentCard(
+        title: 'Checkout',
+        description: 'Pay by card or by transfer.',
+        children: [checkout()],
+      ),
+      size: const Size(480, 1200),
+    );
+
+    testWidgets('stands its parts apart as on the web', (tester) async {
+      tester.view.physicalSize = const Size(800, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(page(card()));
+      double above(String text) => tester.getTopLeft(find.text(text)).dy;
+      double below(String text) => tester.getBottomLeft(find.text(text)).dy;
+      final box = tester.getRect(
+        find.byWidgetPredicate((widget) => widget == surface(tester)),
+      );
+      expect(box.width, 448);
+      expect(above('Enter your card.') - below('Payment details'), 6);
+      expect(above('Number') - below('Enter your card.'), 24);
+      expect(above('Expiry') - below('Number'), 16);
+      expect(
+        tester.getTopLeft(find.byType(RefractionButton)).dy - below('Expiry'),
+        24,
+      );
+      expect(
+        above('Cancel at any time.') -
+            tester.getBottomLeft(find.byType(RefractionButton)).dy,
+        12,
+      );
+      expect(
+        tester.getSemantics(find.text('Payment details')),
+        isSemantics(isHeader: true),
+      );
+    });
+
+    testWidgets('lets nobody pay a second time while it is not enabled', (
+      tester,
+    ) async {
+      var paid = 0;
+      await tester.pumpWidget(page(card(onPay: () => paid++)));
+      await tester.tap(find.text('Pay'));
+      expect(paid, 1);
+
+      await tester.pumpWidget(page(card(enabled: false, onPay: () => paid++)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pay'), warnIfMissed: false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(paid, 1);
+      expect(
+        tester
+            .widget<AnimatedOpacity>(find.byType(AnimatedOpacity).first)
+            .opacity,
+        lessThan(1),
+      );
+    });
+
+    testWidgets('takes every part of its look from its style', (tester) async {
+      await tester.pumpWidget(
+        page(
+          card(
+            enabled: false,
+            style: const RefractionPaymentStyle(
+              background: Color(0xFF112233),
+              borderColor: Color(0xFF445566),
+              borderWidth: 3,
+              borderRadius: BorderRadius.all(Radius.circular(28)),
+              shadow: [],
+              padding: EdgeInsets.all(32),
+              width: 300,
+              disabledOpacity: 0.25,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final decoration = surface(tester).decoration! as BoxDecoration;
+      expect(decoration.color, const Color(0xFF112233));
+      expect(
+        decoration.border,
+        Border.all(color: const Color(0xFF445566), width: 3),
+      );
+      expect(decoration.borderRadius, BorderRadius.circular(28));
+      expect(decoration.boxShadow, isEmpty);
+      expect(
+        tester
+            .getSize(
+              find.byWidgetPredicate((widget) => widget == surface(tester)),
+            )
+            .width,
+        300,
+      );
+      expect(
+        tester
+            .widget<AnimatedOpacity>(find.byType(AnimatedOpacity).first)
+            .opacity,
+        0.25,
+      );
+    });
+  });
+
   testWidgets('stops at the methods once, and the arrow keys choose', (
     tester,
   ) async {

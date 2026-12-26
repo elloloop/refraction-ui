@@ -141,13 +141,19 @@ export function clampMessageRowToolbarIndex(index: number, count: number): numbe
  * horizontal). Arrows wrap; Home/End jump to the ends; any other key returns
  * `current` unchanged so the adapter leaves it alone.
  */
-export function getNextMessageRowToolbarIndex(current: number, key: string, count: number): number {
+export function getNextMessageRowToolbarIndex(
+  current: number,
+  key: string,
+  count: number,
+  direction: 'ltr' | 'rtl' = 'ltr',
+): number {
   if (count <= 0) return current
+  const right = direction === 'rtl' ? -1 : 1
   switch (key) {
     case 'ArrowRight':
-      return (current + 1) % count
+      return (current + right + count) % count
     case 'ArrowLeft':
-      return (current - 1 + count) % count
+      return (current - right + count) % count
     case 'Home':
       return 0
     case 'End':
@@ -288,6 +294,8 @@ export function getMessageRowAvatarGutter(avatarSize: number | undefined): strin
 export interface MessageRowStateInput {
   continuation: boolean
   tombstone: boolean
+  /** The reader's own message, which stands at the end of the line. */
+  outgoing?: boolean
   highlightPhase: MessageRowHighlightPhase
   /** Hovered or focus inside; reveals the continuation timestamp. */
   active: boolean
@@ -309,5 +317,6 @@ export function createMessageRow(input: MessageRowStateInput): MessageRowAPI {
   }
   if (input.continuation) dataAttributes['data-continuation'] = ''
   if (input.tombstone) dataAttributes['data-tombstone'] = ''
+  if (input.outgoing) dataAttributes['data-outgoing'] = ''
   return { dataAttributes }
 }

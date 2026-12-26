@@ -7,6 +7,7 @@ const meta = {
     provider: { control: 'select', options: ['google', 'github', 'microsoft', 'apple'] },
     lastUsed: { control: 'boolean' },
     loading: { control: 'boolean' },
+    loadingLabel: { control: 'text' },
     disabled: { control: 'boolean' },
   },
 }

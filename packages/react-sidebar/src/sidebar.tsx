@@ -148,7 +148,7 @@ export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
     )
 
     return (
-      <aside ref={ref} className={classes} {...api.ariaProps} {...props}>
+      <aside ref={ref} data-slot="sidebar" className={classes} {...api.ariaProps} {...props}>
         <div className={sidebarBodyClass}>
           {api.visibleSections.map((section, sIdx) => (
             <div key={section.title ?? sIdx}>

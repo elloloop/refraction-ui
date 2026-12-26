@@ -9,6 +9,7 @@ import {
   brandNetworkCellBodyClass,
   brandNetworkCellLinkRowClass,
   brandNetworkCellLinkClass,
+  brandNetworkCellLinkNameClass,
 } from '@refraction-ui/brand-network-cell'
 import { cn } from '@refraction-ui/shared'
 
@@ -23,9 +24,9 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   domain: string
   /** Supporting description text. */
   body: string
-  /** When provided, renders a link at the bottom of the card. */
+  /** Where the product is. The whole cell leads there; without it the cell leads nowhere. */
   href?: string
-  /** Label for the link. Defaults to "Visit →". */
+  /** Text of the link at the bottom of the cell. Defaults to "Visit →". */
   linkLabel?: string
   /** Marks this cell as the current/active product in the network. */
   current?: boolean
@@ -77,7 +78,7 @@ const glyphStyle = `${glyphBg ? `background:${glyphBg};` : ''}${glyphColor ? `co
   {href && (
     <div class={brandNetworkCellLinkRowClass}>
       <a href={href} class={brandNetworkCellLinkClass}>
-        {linkLabel ?? 'Visit →'}
+        {linkLabel ?? 'Visit →'}<span class={brandNetworkCellLinkNameClass}>{` ${domain}`}</span>
       </a>
     </div>
   )}

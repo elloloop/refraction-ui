@@ -1,4 +1,4 @@
-import type * as React from 'react'
+import * as React from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { Button } from '@refraction-ui/react-button'
 
@@ -17,6 +17,8 @@ const meta: Meta<typeof Button> = {
     touchTarget: { control: 'boolean' },
     disabled: { control: 'boolean' },
     loading: { control: 'boolean' },
+    loadingLabel: { control: 'text' },
+    shortcut: { control: 'text' },
     children: { control: 'text' },
   },
 }
@@ -50,6 +52,26 @@ export const TouchTarget: Story = {
   render: (args) => <Button {...args} />,
 }
 
+function SavesFor2Seconds(props: React.ComponentProps<typeof Button>) {
+  const [saving, setSaving] = React.useState(false)
+  React.useEffect(() => {
+    if (!saving) return
+    const done = setTimeout(() => setSaving(false), 2000)
+    return () => clearTimeout(done)
+  }, [saving])
+  return <Button {...props} loading={saving} onClick={() => setSaving(true)} />
+}
+
+/** Press them: neither changes its width, for the words of the second are no wider than its usual ones. */
+export const Loading: Story = {
+  render: () => (
+    <div className="flex gap-3">
+      <SavesFor2Seconds>Save changes</SavesFor2Seconds>
+      <SavesFor2Seconds loadingLabel="Saving…">Save changes</SavesFor2Seconds>
+    </div>
+  ),
+}
+
 const variants = ['default', 'destructive', 'outline', 'secondary', 'soft', 'tertiary', 'ghost', 'link'] as const
 const sizes = ['xs', 'sm', 'default', 'lg'] as const
 
@@ -67,7 +89,8 @@ export const Everything: Story = {
         <div key={variant} className="flex flex-wrap items-center gap-3">
           {sizes.map((size) => <Button key={size} variant={variant} size={size}>{variant}</Button>)}
           <Button variant={variant}><Star />With icon</Button>
-          <Button variant={variant} loading>Saving</Button>
+          <Button variant={variant} loading>Save</Button>
+          <Button variant={variant} loading loadingLabel="Saving…">Save</Button>
           <Button variant={variant} disabled>Disabled</Button>
           <Button variant={variant} size="icon" aria-label="Star"><Star /></Button>
           <Button variant={variant} size="icon" loading aria-label="Star"><Star /></Button>

@@ -101,7 +101,69 @@ void main() {
       'Mastery progress',
       'Level 3, 60%',
     );
+    await expectSaid(
+      const RefractionMasteryBar(
+        value: 60,
+        leadingLabel: 'Fr',
+        semanticLabel: 'French',
+      ),
+      'French',
+      '60%',
+    );
     semantics.dispose();
+  });
+
+  testWidgets('a style corrects one size and the pace', (tester) async {
+    for (final (size, height) in [
+      (RefractionMasteryBarSize.sm, 6.0),
+      (RefractionMasteryBarSize.md, 3.0),
+      (RefractionMasteryBarSize.lg, 16.0),
+    ]) {
+      await tester.pumpWidget(
+        buildTestApp(
+          RefractionMasteryBar(
+            value: 40,
+            size: size,
+            style: const RefractionMasteryBarStyle(
+              sizes: {
+                RefractionMasteryBarSize.md: RefractionMasteryBarStyle(
+                  height: 3,
+                ),
+                RefractionMasteryBarSize.lg: RefractionMasteryBarStyle(
+                  height: 16,
+                ),
+              },
+              duration: Duration(seconds: 1),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(ClipRRect)).height, height);
+    }
+    expect(
+      tester
+          .widget<TweenAnimationBuilder<double>>(
+            find.byType(TweenAnimationBuilder<double>),
+          )
+          .duration,
+      const Duration(seconds: 1),
+    );
+  });
+
+  testWidgets('a new value takes twice as long as a change of state', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(const RefractionMasteryBar(value: 40)),
+    );
+    expect(
+      tester
+          .widget<TweenAnimationBuilder<double>>(
+            find.byType(TweenAnimationBuilder<double>),
+          )
+          .duration,
+      const Duration(milliseconds: 300),
+    );
   });
 
   testWidgets('style beats the theme, which beats the tokens', (tester) async {

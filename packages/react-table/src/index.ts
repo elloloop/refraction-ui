@@ -7,6 +7,7 @@ export {
   TableCell,
   TableCaption,
   type TableProps,
+  type TableRowProps,
   type TableHeadProps,
   type TableCellProps,
   type TableAlign,
@@ -14,4 +15,4 @@ export {
   type TableHeadTone,
 } from './table.js'
 
-export { tableTokens, tableCellVariants, tableHeadVariants, tableRootVariants } from '@refraction-ui/table'
+export { tableTokens, tableCellVariants, tableHeadVariants, tableRootVariants, tableRowVariants } from '@refraction-ui/table'

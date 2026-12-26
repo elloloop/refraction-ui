@@ -13,11 +13,13 @@ import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** All of the settings below in one object, as in React. One given by itself wins. */
-  config?: AppShellConfig
+  config?: Omit<AppShellConfig, 'onChange'>
   /** Sidebar width when expanded (default '16rem') */
   sidebarWidth?: string
   /** Sidebar width when collapsed (default '4rem') */
   sidebarCollapsedWidth?: string
+  /** Width of the second sidebar, at the other side of the page (default '16rem') */
+  rightSidebarWidth?: string
   /** Header height (default '3.5rem') */
   headerHeight?: string
   /** Breakpoint below which layout is mobile (default 768) */
@@ -40,6 +42,7 @@ const {
   config,
   sidebarWidth = config?.sidebarWidth,
   sidebarCollapsedWidth = config?.sidebarCollapsedWidth,
+  rightSidebarWidth = config?.rightSidebarWidth,
   headerHeight = config?.headerHeight,
   mobileBreakpoint = config?.mobileBreakpoint,
   tabletBreakpoint = config?.tabletBreakpoint,
@@ -56,6 +59,7 @@ const {
 const api = createAppShell({
   sidebarWidth,
   sidebarCollapsedWidth,
+  rightSidebarWidth,
   headerHeight,
   mobileBreakpoint,
   tabletBreakpoint,
@@ -96,6 +100,7 @@ const configJSON = JSON.stringify(api.config)
         breakpoint: '',
         sidebarOpen: false,
         sidebarCollapsed: config.sidebarDefaultCollapsed,
+        rightSidebarOpen: false,
       }
       // What a tablet's rail gives back when the window is no longer a tablet's.
       var collapsedElsewhere = state.sidebarCollapsed
@@ -106,30 +111,43 @@ const configJSON = JSON.stringify(api.config)
         })
       }
 
-      function applyState() {
+      // The sidebars: beside the page, or on a phone a drawer over it. atEnd is the side a line ends on.
+      function applyDrawer(name, atEnd, open) {
         var isMobile = state.breakpoint === 'mobile'
-        var collapsed = !isMobile && state.sidebarCollapsed
         var rtl = getComputedStyle(shell).direction === 'rtl'
-        shell.style.setProperty('--shell-sidebar-width', collapsed ? config.sidebarCollapsedWidth : config.sidebarWidth)
-
-        parts('sidebar').forEach(function (sidebar) {
-          var closed = isMobile && !state.sidebarOpen
+        var closed = isMobile && !open
+        parts(name).forEach(function (sidebar) {
           Object.assign(sidebar.style, {
             position: isMobile ? 'fixed' : '',
             top: isMobile ? '0' : '',
             zIndex: isMobile ? '40' : '',
             maxWidth: isMobile ? '85vw' : '',
-            transform: closed ? 'translateX(' + (right === rtl ? '-' : '') + '100%)' : '',
+            transform: closed ? 'translateX(' + (atEnd === rtl ? '-' : '') + '100%)' : '',
             // Hidden, not only moved away: nothing in a closed drawer takes the keyboard.
             visibility: closed ? 'hidden' : '',
             boxShadow: isMobile && !closed ? 'var(--rfr-app-shell-drawer-shadow,var(--shadow-lg))' : '',
           })
-          sidebar.style[right ? 'insetInlineEnd' : 'insetInlineStart'] = isMobile ? '0' : ''
+          sidebar.style[atEnd ? 'insetInlineEnd' : 'insetInlineStart'] = isMobile ? '0' : ''
+          sidebar.toggleAttribute('data-drawer', isMobile)
+          sidebar.toggleAttribute('data-open', open)
+          // The drawer itself can hold the focus, so that the next Tab goes to the first thing in it.
+          if (isMobile) sidebar.setAttribute('tabindex', '-1')
+          else sidebar.removeAttribute('tabindex')
+        })
+      }
+
+      function applyState() {
+        var isMobile = state.breakpoint === 'mobile'
+        var collapsed = !isMobile && state.sidebarCollapsed
+        shell.style.setProperty('--shell-sidebar-width', collapsed ? config.sidebarCollapsedWidth : config.sidebarWidth)
+
+        applyDrawer('sidebar', right, state.sidebarOpen)
+        applyDrawer('right-sidebar', !right, state.rightSidebarOpen)
+        parts('sidebar').forEach(function (sidebar) {
           sidebar.toggleAttribute('data-collapsed', collapsed)
-          sidebar.toggleAttribute('data-open', state.sidebarOpen)
         })
         parts('overlay').forEach(function (overlay) {
-          overlay.style.display = isMobile && state.sidebarOpen ? '' : 'none'
+          overlay.style.display = isMobile && isOpen() ? '' : 'none'
         })
         parts('mobile-nav').forEach(function (nav) {
           nav.style.display = isMobile && config.mobileNavPosition !== 'none' ? '' : 'none'
@@ -140,9 +158,11 @@ const configJSON = JSON.stringify(api.config)
           }
         })
         parts('toggle').forEach(function (button) {
-          var sidebar = parts('sidebar')[0]
-          if (button.getAttribute('data-rfr-shell-toggle') === 'mobile') button.style.display = isMobile && sidebar ? '' : 'none'
-          button.setAttribute('aria-expanded', String(isMobile ? state.sidebarOpen : !state.sidebarCollapsed))
+          var kind = button.getAttribute('data-rfr-shell-toggle')
+          var sidebar = parts(kind === 'right' ? 'right-sidebar' : 'sidebar')[0]
+          if (kind === 'mobile') button.style.display = isMobile && sidebar ? '' : 'none'
+          var expanded = kind === 'right' ? !isMobile || state.rightSidebarOpen : isMobile ? state.sidebarOpen : !state.sidebarCollapsed
+          button.setAttribute('aria-expanded', String(expanded))
           if (sidebar && sidebar.id) button.setAttribute('aria-controls', sidebar.id)
         })
       }
@@ -161,29 +181,45 @@ const configJSON = JSON.stringify(api.config)
           }
         }
         state.breakpoint = breakpoint
-        if (breakpoint !== 'mobile') state.sidebarOpen = false
+        if (breakpoint !== 'mobile') state.sidebarOpen = state.rightSidebarOpen = false
         applyState()
       }
 
-      // What had the focus when the drawer was opened.
+      // What had the focus when the first drawer was opened.
       var opener = null
 
+      function isOpen() {
+        return state.sidebarOpen || state.rightSidebarOpen
+      }
+
+      // A drawer takes the focus.
+      function open(key, name) {
+        if (!isOpen()) opener = document.activeElement
+        state[key] = true
+        applyState()
+        var drawer = parts(name)[0]
+        if (drawer) drawer.focus({ preventScroll: true })
+      }
+
       function toggleSidebar() {
-        if (state.breakpoint === 'mobile') {
-          if (state.sidebarOpen) return closeSidebar()
-          opener = document.activeElement
-          state.sidebarOpen = true
-        } else if (config.sidebarCollapsible) state.sidebarCollapsed = !state.sidebarCollapsed
+        if (state.breakpoint === 'mobile') return state.sidebarOpen ? closeSidebars() : open('sidebarOpen', 'sidebar')
+        if (config.sidebarCollapsible) state.sidebarCollapsed = !state.sidebarCollapsed
         applyState()
       }
 
-      function closeSidebar() {
-        if (!state.sidebarOpen) return
-        state.sidebarOpen = false
+      function toggleRightSidebar() {
+        if (state.breakpoint !== 'mobile') return
+        if (state.rightSidebarOpen) closeSidebars()
+        else open('rightSidebarOpen', 'right-sidebar')
+      }
+
+      function closeSidebars() {
+        if (!isOpen()) return
+        state.sidebarOpen = state.rightSidebarOpen = false
         applyState()
         // What has the focus in a closed drawer is hidden; the focus stays with anything else.
         var focused = document.activeElement
-        var hidden = parts('sidebar').some(function (sidebar) {
+        var hidden = parts('sidebar').concat(parts('right-sidebar')).some(function (sidebar) {
           return sidebar.contains(focused)
         })
         if (focused !== document.body && !hidden) return
@@ -197,27 +233,29 @@ const configJSON = JSON.stringify(api.config)
         if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
         // A dialog over the shell closes by itself.
         if (e.target !== document.body && !shell.contains(e.target)) return
-        closeSidebar()
+        closeSidebars()
       }
 
       shell.addEventListener('click', function (e) {
         if (e.target.closest('[data-rfr-shell]') !== shell) return
-        if (e.target.closest('[data-rfr-shell-toggle]')) toggleSidebar()
-        else if (e.target.closest('[data-rfr-shell-overlay]')) closeSidebar()
+        var toggle = e.target.closest('[data-rfr-shell-toggle]')
+        if (toggle && toggle.getAttribute('data-rfr-shell-toggle') === 'right') toggleRightSidebar()
+        else if (toggle) toggleSidebar()
+        else if (e.target.closest('[data-rfr-shell-overlay]')) closeSidebars()
       })
       document.addEventListener('keydown', onKeyDown)
       window.addEventListener('resize', updateBreakpoint)
       updateBreakpoint()
 
       // For scripts of the page: the first shell on it.
-      if (document.querySelector('[data-rfr-shell]') === shell) window.__rfr_shell = { toggleSidebar: toggleSidebar, closeSidebar: closeSidebar, state: state }
+      if (document.querySelector('[data-rfr-shell]') === shell) window.__rfr_shell = { toggleSidebar: toggleSidebar, closeSidebar: closeSidebars, toggleRightSidebar: toggleRightSidebar, state: state }
 
       var header = parts('header')[0]
       var main = parts('main')[0]
-      if (header && main && !main.contains(header)) {
+      if (header && main && !main.contains(header) && !shell.querySelector(':scope > [data-rfr-shell-body]')) {
         console.warn(
           '[refraction-ui] <AppShellHeader> should be placed inside <AppShellMain>, ' +
-          'not as a direct child of <AppShell>. The current placement collapses ' +
+          'or above an <AppShellBody> that holds the sidebar and <AppShellMain>. The current placement collapses ' +
           'the header into a vertical sliver. See: https://github.com/elloloop/refraction-ui/tree/main/packages/astro-app-shell#readme'
         )
       }

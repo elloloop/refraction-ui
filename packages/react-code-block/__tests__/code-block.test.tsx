@@ -91,3 +91,41 @@ describe('CodeBlock composition (React)', () => {
     expect(html).toContain('export {}')
   })
 })
+
+describe('CodeBlock with its code (React)', () => {
+  const render = (props: React.ComponentProps<typeof CodeBlock>) => renderToString(React.createElement(CodeBlock, props))
+
+  it('draws the header, the copy button and the coloured code', () => {
+    const html = render({ code: 'return 1', language: 'js' })
+    expect(html).toContain('data-slot="code-block-header"')
+    expect(html).toMatch(/<span class="min-w-0 truncate[^"]*">js<\/span>/)
+    expect(html).toContain('>Copy</span>')
+    expect(html).toContain('<span class="token keyword">return</span> <span class="token number">1</span></pre>')
+  })
+
+  it('names the code for a screen reader', () => {
+    expect(render({ code: 'x', language: 'js' })).toContain('role="group" aria-label="js"')
+    expect(render({ code: 'x', language: 'js', 'aria-label': 'Install' })).toContain('aria-label="Install"')
+    expect(render({ code: 'x' })).toContain('aria-label="Code"')
+  })
+
+  it('has no header without a language and a copy button', () => {
+    expect(render({ code: 'x', showCopyButton: false })).not.toContain('code-block-header')
+    expect(render({ code: 'x', language: 'js', showCopyButton: false })).not.toContain('<button')
+  })
+
+  it('puts a header of your own in place of the language, which still colours the code', () => {
+    const html = render({ code: 'return', language: 'js', header: 'index.js' })
+    expect(html).toContain('index.js')
+    expect(html).not.toContain('>js<')
+    expect(html).toContain('token keyword')
+  })
+
+  it('shows markup in the code as text', () => {
+    expect(render({ code: '<img src=x>' })).toContain('&lt;img src=x&gt;')
+  })
+
+  it('reads from left to right on every page', () => {
+    expect(render({ code: 'x' })).toMatch(/<pre[^>]* dir="ltr"/)
+  })
+})

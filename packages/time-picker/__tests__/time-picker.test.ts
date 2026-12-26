@@ -334,6 +334,14 @@ describe('getTimePickerKeyAction', () => {
     }
   })
 
+  it.each(['shiftKey', 'ctrlKey', 'metaKey'])('leaves an arrow with %s to the text', (modifier) => {
+    for (const open of [true, false]) {
+      expect(getTimePickerKeyAction('ArrowUp', { open, [modifier]: true })).toBeNull()
+      expect(getTimePickerKeyAction('ArrowDown', { open, [modifier]: true })).toBeNull()
+    }
+    expect(getTimePickerKeyAction('Enter', { open: true, [modifier]: true })).toBe('commit')
+  })
+
   it('leaves other keys to the text field', () => {
     expect(getTimePickerKeyAction('a', { open: true })).toBeNull()
     expect(getTimePickerKeyAction('Home', { open: true })).toBeNull()

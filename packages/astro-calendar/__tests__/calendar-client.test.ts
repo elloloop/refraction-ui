@@ -138,6 +138,57 @@ it('sets up a calendar once', () => {
   expect(onSelect).toHaveBeenCalledOnce()
 })
 
+describe('other ways to choose', () => {
+  const chosen = () => days().filter((cell) => cell.getAttribute('aria-selected') === 'true').map((cell) => cell.textContent)
+  const listen = () => {
+    const details: unknown[] = []
+    calendar().addEventListener(CALENDAR_SELECT_EVENT, (event) => details.push((event as CustomEvent).detail))
+    return details
+  }
+
+  it('clears the day where that is allowed', () => {
+    mount()
+    calendar().dataset.rfrCalendarAllowDeselect = ''
+    calendar().dispatchEvent(new Event(CALENDAR_REFRESH_EVENT))
+    const details = listen()
+    day('June 23').click()
+    day('June 23').click()
+    expect(chosen()).toEqual([])
+    expect(details[1]).toEqual({ date: undefined, iso: undefined })
+  })
+
+  it('takes several days', () => {
+    mount()
+    calendar().dataset.rfrCalendarMode = 'multiple'
+    calendar().dispatchEvent(new Event(CALENDAR_REFRESH_EVENT))
+    const details = listen()
+    day('June 23').click()
+    day('June 4').click()
+    day('June 23').click()
+    expect(chosen()).toEqual(['4'])
+    expect(details.at(-1)).toEqual({ date: june(23), iso: june(23).toISOString(), dates: [june(4)] })
+  })
+
+  it('takes a range', () => {
+    mount()
+    calendar().dataset.rfrCalendarMode = 'range'
+    calendar().dispatchEvent(new Event(CALENDAR_REFRESH_EVENT))
+    const details = listen()
+    day('June 9').click()
+    expect(chosen()).toEqual(['9'])
+    day('June 11').click()
+    expect(chosen()).toEqual(['9', '10', '11'])
+    expect(details.at(-1)).toMatchObject({ range: { start: june(9), end: june(11) } })
+  })
+
+  it('hides the days beside the month where they are not wanted', () => {
+    mount()
+    calendar().dataset.rfrCalendarHideOutsideDays = ''
+    calendar().dispatchEvent(new Event(CALENDAR_REFRESH_EVENT))
+    expect(days().filter((cell) => !cell.hidden)).toHaveLength(30)
+  })
+})
+
 describe('a change from outside', () => {
   it('shows after a refresh what the attributes say', () => {
     mount()

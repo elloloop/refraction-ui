@@ -13,5 +13,6 @@ export {
   inputIconVariants,
   inputLeadingIconPadding,
   inputTrailingIconPadding,
+  inputTrailingIconsPadding,
   inputTokens,
 } from './input.styles.js'

@@ -32,12 +32,15 @@ List<FunnelFigures> funnelFigures(List<num> values, double minBarPercent) => [
     ),
 ];
 
-/// [value] with commas between the thousands and at most three decimals.
-String groupThousands(num value) {
-  var text = value.toStringAsFixed(3);
-  text = text.replaceFirst(RegExp(r'\.?0+$'), '');
-  return text.replaceAllMapped(
-    RegExp(r'(?<=\d)(?=(\d{3})+(?:\.|$))'),
+/// [value] with commas between the thousands and at most [decimals] decimals.
+String groupThousands(num value, {int decimals = 3}) {
+  var text = value.toStringAsFixed(decimals);
+  if (text.contains('.')) text = text.replaceFirst(RegExp(r'\.?0+$'), '');
+  if (text == '-0') return '0';
+  final whole = text.split('.').first;
+  final grouped = whole.replaceAllMapped(
+    RegExp(r'(?<=\d)(?=(\d{3})+$)'),
     (_) => ',',
   );
+  return grouped + text.substring(whole.length);
 }

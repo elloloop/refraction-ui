@@ -784,8 +784,471 @@ void main() {
             data: const ['Alice'],
             loading: true,
           ),
+          RefractionDataTable<String>(
+            columns: columns,
+            data: const ['Alice', 'Bob', 'Charlie'],
+            size: RefractionDataTableSize.sm,
+            selectable: true,
+            initialSelectedIds: const {0},
+            pageSize: 2,
+            // Long enough to be the most of what is dark beside the line.
+            caption: 'People who work here',
+          ),
         ],
       );
     });
   });
+
+  group('RefractionDataTable with rows to select', () {
+    testWidgets(
+      'keeps the selection itself, also of rows that a filter hides',
+      (tester) async {
+        final told = <Set<Object>>[];
+        await tester.pumpWidget(
+          _people(
+            selectable: true,
+            initialSelectedIds: const {'Dana'},
+            onSelectedIdsChanged: told.add,
+          ),
+        );
+        await tester.tap(_box('Select Bob'));
+        await tester.pump();
+        expect(told.last, {'Dana', 'Bob'});
+
+        await tester.enterText(find.byType(TextField), 'li');
+        await tester.pump();
+        await tester.tap(_box('Select all rows'));
+        await tester.pump();
+        expect(told.last, {'Dana', 'Bob', 'Alice', 'Charlie'});
+        await tester.tap(_box('Select all rows'));
+        await tester.pump();
+        expect(told.last, {'Dana', 'Bob'});
+      },
+    );
+
+    testWidgets(
+      'the box in the header says how many of its rows are selected',
+      (tester) async {
+        RefractionCheckbox all() =>
+            tester.widget<RefractionCheckbox>(_box('Select all rows'));
+        Future<void> pump(Set<Object> selected) =>
+            tester.pumpWidget(_people(selectable: true, selectedIds: selected));
+        await pump(const {'x'});
+        expect((all().value, all().indeterminate), (false, false));
+        await pump(const {'Bob'});
+        expect(all().indeterminate, isTrue);
+        await pump(const {'Alice', 'Bob', 'Charlie', 'Dana'});
+        expect((all().value, all().indeterminate), (true, false));
+
+        await tester.pumpWidget(_people(selectable: true, data: const []));
+        expect(all().disabled, isTrue);
+      },
+    );
+
+    testWidgets('shows what it is given when its owner keeps the selection', (
+      tester,
+    ) async {
+      Set<Object>? told;
+      await tester.pumpWidget(
+        _people(
+          selectable: true,
+          selectedIds: const {'Alice'},
+          onSelectedIdsChanged: (ids) => told = ids,
+        ),
+      );
+      await tester.tap(_box('Select Alice'));
+      await tester.pump();
+      expect(told, isEmpty);
+      expect(
+        tester.widget<RefractionCheckbox>(_box('Select Alice')).value,
+        isTrue,
+      );
+    });
+
+    testWidgets('knows a row by its place in the data without a key, also one '
+        'that is there twice', (tester) async {
+      final told = <Set<Object>>[];
+      await tester.pumpWidget(
+        _people(
+          keyed: false,
+          data: const ['Bob', 'Alice', 'Bob'],
+          sortBy: 'name',
+          selectable: true,
+          onSelectedIdsChanged: told.add,
+        ),
+      );
+      await tester.tap(_box('Select Bob').last);
+      await tester.pump();
+      expect(told.last, {2});
+      await tester.tap(_box('Select Alice'));
+      await tester.pump();
+      expect(told.last, {2, 1});
+    });
+
+    testWidgets('a press beside the box ticks it, and is none on the row', (
+      tester,
+    ) async {
+      final opened = <String>[];
+      final told = <Set<Object>>[];
+      await tester.pumpWidget(
+        _people(
+          selectable: true,
+          onSelectedIdsChanged: told.add,
+          onRowTap: opened.add,
+        ),
+      );
+      final alice = tester.getCenter(find.text('Alice'));
+      final left = tester.getTopLeft(find.byType(Table)).dx;
+      await tester.tapAt(Offset(left + 2, alice.dy));
+      await tester.pump();
+      expect(told, [
+        {'Alice'},
+      ]);
+      expect(opened, isEmpty);
+      await tester.tap(find.text('Alice'));
+      expect(opened, ['Alice']);
+      expect(told, hasLength(1));
+    });
+
+    testWidgets('fills a selected row, and tells a screen reader', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      Color? fill(int row) =>
+          (tester.widget<Table>(find.byType(Table)).children[row].decoration!
+                  as BoxDecoration)
+              .color;
+      await tester.pumpWidget(
+        _people(
+          selectable: true,
+          selectedIds: const {'Alice'},
+          selectRowLabel: (row) => 'Pick $row',
+          selectAllLabel: 'Pick everybody',
+          onRowTap: (_) {},
+        ),
+      );
+      final light = RefractionThemeData.light();
+      expect(fill(2), light.colors.muted);
+      expect(fill(3), Colors.transparent);
+      expect(
+        tester.getSemantics(_box('Pick Alice')),
+        isSemantics(label: 'Pick Alice', isChecked: true, hasTapAction: true),
+      );
+      expect(find.bySemanticsLabel('Pick everybody'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('Alice')),
+        isSemantics(label: 'Alice', isButton: true, isSelected: true),
+      );
+
+      const own = Color(0xFF112233);
+      await tester.pumpWidget(
+        _people(
+          selectable: true,
+          selectedIds: const {'Alice'},
+          style: const RefractionDataTableStyle(selectedBackground: own),
+        ),
+      );
+      expect(fill(2), own);
+      semantics.dispose();
+    });
+  });
+
+  group('RefractionDataTable with pages', () {
+    List<String> names(WidgetTester tester) => [
+      for (final name in ['Alice', 'Bob', 'Charlie', 'Dana'])
+        if (find.text(name).evaluate().isNotEmpty) name,
+    ];
+    Finder next() => find.widgetWithText(RefractionButton, 'Next');
+
+    testWidgets('shows a page, and the first one again when it is sorted or '
+        'filtered', (tester) async {
+      final told = <int>[];
+      await tester.pumpWidget(_people(pageSize: 3, onPageChanged: told.add));
+      expect(names(tester), ['Alice', 'Bob', 'Charlie']);
+      await tester.tap(next());
+      await tester.pump();
+      expect(names(tester), ['Dana']);
+
+      await tester.tap(find.text('Name'));
+      await tester.pump();
+      expect(names(tester), ['Alice', 'Bob', 'Charlie']);
+      expect(told, [2, 1]);
+
+      await tester.tap(next());
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'bo');
+      await tester.pump();
+      expect(names(tester), ['Bob']);
+      expect(told, [2, 1, 2, 1]);
+      expect(find.byType(RefractionPagination), findsNothing);
+    });
+
+    testWidgets('goes back to the first page when it is sorted from outside', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_people(pageSize: 3, initialPage: 2));
+      expect(names(tester), ['Dana']);
+      await tester.pumpWidget(
+        _people(pageSize: 3, initialPage: 2, sortBy: 'name'),
+      );
+      expect(names(tester), ['Alice', 'Bob', 'Charlie']);
+    });
+
+    testWidgets('shows the page it is given when its owner keeps it', (
+      tester,
+    ) async {
+      final told = <int>[];
+      Widget table(int page) =>
+          _people(pageSize: 2, page: page, onPageChanged: told.add);
+      await tester.pumpWidget(table(1));
+      await tester.tap(next());
+      await tester.pump();
+      expect(told, [2]);
+      expect(names(tester), ['Alice', 'Bob']);
+      await tester.pumpWidget(table(2));
+      expect(names(tester), ['Charlie', 'Dana']);
+      await tester.pumpWidget(table(9));
+      expect(names(tester), ['Charlie', 'Dana']);
+    });
+
+    testWidgets('selects the rows of its page', (tester) async {
+      Set<Object>? told;
+      await tester.pumpWidget(
+        _people(
+          pageSize: 3,
+          selectable: true,
+          initialSelectedIds: const {'Dana'},
+          onSelectedIdsChanged: (ids) => told = ids,
+        ),
+      );
+      await tester.tap(_box('Select all rows on this page'));
+      expect(told, {'Dana', 'Alice', 'Bob', 'Charlie'});
+    });
+
+    testWidgets('one page has no pages under it', (tester) async {
+      await tester.pumpWidget(_people(pageSize: 4));
+      expect(find.byType(RefractionPagination), findsNothing);
+    });
+  });
+
+  group('RefractionDataTable', () {
+    testWidgets('has three sizes, whose parts line up', (tester) async {
+      Future<(double, double, double)> measure(
+        RefractionDataTableSize size,
+      ) async {
+        await tester.pumpWidget(_people(size: size));
+        final header = tester.getTopLeft(find.text('Name')).dx;
+        final cell = tester.getTopLeft(find.text('Alice')).dx;
+        expect(header, cell);
+        expect(tester.getTopLeft(find.byType(RefractionInput)).dx, cell);
+        final rows =
+            tester.getCenter(find.text('Bob')).dy -
+            tester.getCenter(find.text('Alice')).dy;
+        final text = tester.widget<Text>(find.text('Alice')).style!.fontSize!;
+        return (text, cell, rows);
+      }
+
+      final sm = await measure(RefractionDataTableSize.sm);
+      final md = await measure(RefractionDataTableSize.md);
+      final lg = await measure(RefractionDataTableSize.lg);
+      expect((sm.$1, md.$1, lg.$1), (12, 14, 16));
+      expect((sm.$2, md.$2, lg.$2), (8, 12, 16));
+      expect(sm.$3, lessThan(md.$3));
+      expect(md.$3, lessThan(lg.$3));
+    });
+
+    testWidgets('a style can correct one size', (tester) async {
+      const style = RefractionDataTableStyle(
+        cellPadding: EdgeInsets.all(20),
+        sizes: {
+          RefractionDataTableSize.sm: RefractionDataTableStyle(
+            cellPadding: EdgeInsets.all(6),
+          ),
+        },
+      );
+      await tester.pumpWidget(_people(style: style));
+      expect(tester.getTopLeft(find.text('Alice')).dx, 20);
+      await tester.pumpWidget(
+        _people(style: style, size: RefractionDataTableSize.sm),
+      );
+      expect(tester.getTopLeft(find.text('Alice')).dx, 6);
+    });
+
+    testWidgets('has a caption that names it', (tester) async {
+      await tester.pumpWidget(_people(caption: 'Members'));
+      final table = tester.getRect(find.byType(Table));
+      final caption = tester.getRect(find.text('Members'));
+      expect(caption.top, table.bottom + 12);
+      final widget = tester.widget<RefractionDataTable<String>>(
+        find.byType(RefractionDataTable<String>),
+      );
+      expect(widget.semanticLabel, 'Members');
+    });
+
+    testWidgets('takes widgets for a header and for no rows, and the texts of '
+        'its filters', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _people(
+          data: const [],
+          headerCell: (context) => const Icon(Icons.person),
+          emptyChild: const Text('Ask somebody in'),
+          filterLabel: (column) => 'Search by ${column.id}',
+          filterPlaceholder: 'Search…',
+        ),
+      );
+      expect(find.byIcon(Icons.person), findsOneWidget);
+      expect(find.text('Name'), findsNothing);
+      expect(find.text('Ask somebody in'), findsOneWidget);
+      expect(find.text('No data available'), findsNothing);
+      expect(find.text('Search…'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Search by name')), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('tells a screen reader which way it is sorted', (tester) async {
+      final semantics = tester.ensureSemantics();
+      String value() => tester.getSemantics(find.text('Name')).value;
+      await tester.pumpWidget(_people());
+      expect(value(), isEmpty);
+      await tester.tap(find.text('Name'));
+      await tester.pump();
+      expect(value(), 'sorted ascending');
+      await tester.pumpWidget(
+        _people(sortLabel: (direction) => 'nach ${direction.name}'),
+      );
+      expect(value(), 'nach asc');
+      semantics.dispose();
+    });
+
+    testWidgets('shows that a header sorts where nothing hovers', (
+      tester,
+    ) async {
+      double arrow() => tester
+          .widget<AnimatedOpacity>(
+            find.ancestor(
+              of: find.byIcon(Icons.arrow_upward),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity;
+      await tester.pumpWidget(_people(platform: TargetPlatform.iOS));
+      expect(arrow(), 0.6);
+      await tester.pumpWidget(_people(platform: TargetPlatform.macOS));
+      await tester.pumpAndSettle();
+      expect(arrow(), 0);
+    });
+
+    testWidgets(
+      'what is typed in a cell stays with its row when it is sorted',
+      (tester) async {
+        Widget table(String? sortBy) => _people(
+          sortBy: sortBy,
+          data: const ['Bob', 'Alice'],
+          cell: (context, row) => SizedBox(
+            width: 100,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(row),
+                TextField(key: ValueKey('note of $row')),
+              ],
+            ),
+          ),
+        );
+        Finder note(String name) => find.byKey(ValueKey('note of $name'));
+        await tester.pumpWidget(table(null));
+        await tester.enterText(note('Bob'), 'call back');
+        await tester.pumpWidget(table('name'));
+        await tester.pump();
+        expect(
+          find.descendant(of: note('Bob'), matching: find.text('call back')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getTopLeft(find.text('Alice')).dy,
+          lessThan(tester.getTopLeft(find.text('Bob')).dy),
+        );
+      },
+    );
+  });
 }
+
+/// The box that a screen reader calls [label].
+Finder _box(String label) => find.descendant(
+  of: find.byWidgetPredicate(
+    (widget) => widget is Semantics && widget.properties.label == label,
+  ),
+  matching: find.byType(RefractionCheckbox),
+);
+
+/// A table with one column of names, each known by itself.
+Widget _people({
+  List<String> data = const ['Alice', 'Bob', 'Charlie', 'Dana'],
+  bool keyed = true,
+  RefractionDataTableSize size = RefractionDataTableSize.md,
+  String? sortBy,
+  bool selectable = false,
+  Set<Object>? selectedIds,
+  Set<Object> initialSelectedIds = const {},
+  ValueChanged<Set<Object>>? onSelectedIdsChanged,
+  String Function(String row)? selectRowLabel,
+  String? selectAllLabel,
+  int? pageSize,
+  int? page,
+  int initialPage = 1,
+  ValueChanged<int>? onPageChanged,
+  String? caption,
+  WidgetBuilder? headerCell,
+  Widget Function(BuildContext context, String row)? cell,
+  Widget? emptyChild,
+  String Function(DataTableColumn<String> column)? filterLabel,
+  String filterPlaceholder = 'Filter...',
+  String Function(SortDirection direction)? sortLabel,
+  void Function(String row)? onRowTap,
+  RefractionDataTableStyle? style,
+  TargetPlatform? platform,
+}) => MaterialApp(
+  theme: ThemeData(platform: platform),
+  home: RefractionTheme(
+    data: RefractionThemeData.light(),
+    child: Scaffold(
+      body: SingleChildScrollView(
+        child: RefractionDataTable<String>(
+          columns: [
+            DataTableColumn(
+              id: 'name',
+              header: 'Name',
+              headerCell: headerCell,
+              accessor: (row) => row,
+              cell: cell,
+              sortable: true,
+              filterable: true,
+            ),
+          ],
+          data: data,
+          getRowKey: keyed ? (row) => row : null,
+          size: size,
+          sortBy: sortBy,
+          selectable: selectable,
+          selectedIds: selectedIds,
+          initialSelectedIds: initialSelectedIds,
+          onSelectedIdsChanged: onSelectedIdsChanged,
+          selectRowLabel: selectRowLabel,
+          selectAllLabel: selectAllLabel,
+          pageSize: pageSize,
+          page: page,
+          initialPage: initialPage,
+          onPageChanged: onPageChanged,
+          caption: caption,
+          emptyChild: emptyChild,
+          filterLabel: filterLabel,
+          filterPlaceholder: filterPlaceholder,
+          sortLabel: sortLabel,
+          onRowTap: onRowTap,
+          style: style,
+        ),
+      ),
+    ),
+  ),
+);

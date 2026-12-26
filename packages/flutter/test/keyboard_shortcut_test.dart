@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -306,8 +307,7 @@ void main() {
           const RefractionKeyboardShortcut(keys: [], forceMacDisplay: false),
         ),
       );
-      expect(find.byType(Container), findsWidgets);
-      expect(find.text('+'), findsNothing);
+      expect(find.byType(Text), findsNothing);
     });
 
     testWidgets('empty keys Mac (25)', (tester) async {
@@ -327,10 +327,8 @@ void main() {
       );
       final container = tester.firstWidget<Container>(find.byType(Container));
       final decoration = container.decoration as BoxDecoration;
-      expect(
-        decoration.borderRadius,
-        BorderRadius.circular(4.0),
-      ); // minimalLight default 8/2 = 4
+      // Two less than the 8 of the theme.
+      expect(decoration.borderRadius, BorderRadius.circular(6));
     });
 
     testWidgets('uses Wrap for non-mac display (27)', (tester) async {
@@ -544,5 +542,82 @@ void main() {
       plain.colors.mutedForeground,
       20,
     ));
+  });
+
+  group('a badge', () {
+    const apple = RefractionKeyPlatform.apple;
+    const other = RefractionKeyPlatform.other;
+
+    testWidgets('writes the keys of the keyboard that is asked for', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _build(
+          const RefractionShortcutBadge(
+            keys: ['Mod', 'shift', 'k'],
+            platform: apple,
+          ),
+        ),
+      );
+      expect(find.text('⌘⇧K'), findsOneWidget);
+
+      await tester.pumpWidget(
+        _build(
+          const RefractionShortcutBadge(keys: ['Mod', 'esc'], platform: other),
+        ),
+      );
+      expect(find.text('Ctrl'), findsOneWidget);
+      expect(find.text('Esc'), findsOneWidget);
+    });
+
+    testWidgets(
+      'is for the platform that the app runs on',
+      (tester) async {
+        await tester.pumpWidget(
+          _build(const RefractionShortcutBadge(keys: ['Mod', 'K'])),
+        );
+        final mac = defaultTargetPlatform == TargetPlatform.macOS;
+        expect(find.text('⌘K'), mac ? findsOneWidget : findsNothing);
+        expect(find.text('Ctrl'), mac ? findsNothing : findsOneWidget);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+      }),
+    );
+
+    testWidgets('is a picture, unless it has something to say', (tester) async {
+      final semantics = tester.ensureSemantics();
+      Future<void> show(String? label) => tester.pumpWidget(
+        _build(
+          RefractionShortcutBadge(
+            keys: const ['Mod', 'K'],
+            platform: apple,
+            semanticLabel: label,
+          ),
+        ),
+      );
+      await show(null);
+      expect(find.bySemanticsLabel(RegExp('K')), findsNothing);
+      await show('Command K');
+      expect(find.bySemanticsLabel('Command K'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('is read as the names of its keys by its older name', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _build(
+          const RefractionKeyboardShortcut(
+            keys: ['Meta', 'Shift', 'k'],
+            forceMacDisplay: true,
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('Command Shift K'), findsOneWidget);
+      semantics.dispose();
+    });
   });
 }

@@ -1,6 +1,135 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import '../components/avatar.dart' show RefractionAvatarStyle;
+
+import '../components/avatar.dart'
+    show RefractionAvatarShape, RefractionAvatarSize, RefractionAvatarStyle;
+import '../components/presence_indicator.dart';
 import '../theme/refraction_theme.dart';
+import 'corrected_style.dart';
+
+/// The size of an avatar and the style that holds for it. Shared with the
+/// avatars of a group.
+class AvatarLook {
+  final double size;
+  final RefractionAvatarStyle? style;
+
+  const AvatarLook._(this.size, this.style);
+
+  /// Of an avatar that is [size] pixels wide, or as wide as the [sizeName] says,
+  /// with its own [style] before the theme's.
+  factory AvatarLook.of(
+    BuildContext context, {
+    RefractionAvatarStyle? style,
+    double? size,
+    RefractionAvatarSize? sizeName,
+  }) {
+    // A number of pixels is no named size, so it takes no corrections for one.
+    final name = sizeName ?? (size == null ? RefractionAvatarSize.md : null);
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionAvatarStyle>();
+    double? named(RefractionAvatarStyle? from) =>
+        from?.sizes[name]?.size ??
+        // The plain size is that of an avatar that is given none.
+        (name == RefractionAvatarSize.md ? from?.size : null);
+    return AvatarLook._(
+      size ??
+          named(style) ??
+          named(themed) ??
+          (name ?? RefractionAvatarSize.md).pixels,
+      correctedStyle(context, style, (each) => each.of(name)),
+    );
+  }
+
+  /// The width and height of the presence dot.
+  double get presenceSize => style?.presenceSize ?? math.max(7.0, size / 4);
+
+  /// How far from the edges of an avatar with these [corners] the presence dot
+  /// stands. A square reaches into its corner, so there it stands over the edge.
+  double presenceInset(BorderRadius corners) =>
+      corners.bottomRight.x * 2 >= size ? 0 : -2;
+
+  /// The corners of an avatar of this [shape], or of its own [radius].
+  BorderRadius corners(
+    BuildContext context, {
+    RefractionAvatarShape shape = RefractionAvatarShape.circle,
+    double? radius,
+  }) {
+    final data = RefractionTheme.of(context).data;
+    if (radius != null) return BorderRadius.circular(radius);
+    return switch (shape) {
+      RefractionAvatarShape.circle =>
+        style?.borderRadius ?? BorderRadius.circular(data.avatarRadius),
+      RefractionAvatarShape.square =>
+        style?.squareRadius ?? BorderRadius.circular(data.radiusSm),
+    };
+  }
+}
+
+/// The dot at the lower corner of an avatar that says whether somebody is
+/// there, with an outline that parts it from the avatar.
+class AvatarPresence extends StatelessWidget {
+  final RefractionPresenceStatus status;
+
+  /// The words for [status].
+  final String? label;
+
+  /// The look of the avatar.
+  final AvatarLook look;
+
+  /// The outline's color where the look has none.
+  final Color? borderColor;
+
+  const AvatarPresence({
+    super.key,
+    required this.status,
+    required this.look,
+    this.label,
+    this.borderColor,
+  });
+
+  static String _wordsFor(RefractionPresenceStatus status, String? label) =>
+      label ?? RefractionPresenceIndicator.defaultLabels[status]!;
+
+  /// What a screen reader calls an avatar with a dot: "Ada Lovelace (Away)".
+  static String join(
+    String name,
+    RefractionPresenceStatus? status,
+    String? label,
+  ) => status == null ? name : '$name (${_wordsFor(status, label)})';
+
+  @override
+  Widget build(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final style = look.style;
+    final size = look.presenceSize;
+    return Semantics(
+      label: _wordsFor(status, label),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color:
+              data
+                  .componentStyle<RefractionPresenceIndicatorStyle>()
+                  ?.dotColors[status] ??
+              RefractionPresenceIndicator.colorFor(data.colors, status),
+          borderRadius:
+              style?.presenceRadius ?? BorderRadius.circular(data.radiusPill),
+          boxShadow: [
+            BoxShadow(
+              color:
+                  style?.presenceBorderColor ??
+                  borderColor ??
+                  data.colors.background,
+              spreadRadius: style?.presenceBorderWidth ?? data.spacingXs / 2,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Draws an avatar: a photo over initials. Shared with the "+N" that ends a
 /// group, so that the two always match.
@@ -32,11 +161,12 @@ class AvatarFrame extends StatelessWidget {
     this.imageUrl,
   });
 
-  /// The share of the size that initials are high. Two capitals then leave
-  /// some room to the edge of a circle.
-  static const double _textScale = 0.36;
+  /// How high initials are in an avatar of [size]: 10 in one of 24 and 20 in
+  /// one of 64. Two capitals then leave some room to the edge of a circle.
+  static double _textSize(double size) => 4 + size / 4;
 
-  /// The same for an icon, whose drawing leaves some room at its own edge.
+  /// The share of the size that an icon has, whose drawing leaves some room at
+  /// its own edge.
   static const double _iconScale = 0.5;
 
   @override
@@ -45,7 +175,7 @@ class AvatarFrame extends StatelessWidget {
     final radius =
         borderRadius ??
         style?.borderRadius ??
-        BorderRadius.circular(theme.radiusPill);
+        BorderRadius.circular(theme.avatarRadius);
 
     final foreground = style?.foreground ?? theme.colors.mutedForeground;
     final fallback = Center(
@@ -62,7 +192,7 @@ class AvatarFrame extends StatelessWidget {
                 maxLines: 1,
                 style: theme.resolvedTypography.label
                     .copyWith(
-                      fontSize: size * _textScale,
+                      fontSize: _textSize(size),
                       height: 1,
                       letterSpacing: 0,
                     )

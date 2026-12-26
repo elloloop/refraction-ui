@@ -42,7 +42,7 @@ export const Branded = {
           '--rfr-mascot-scute-bg': 'color-mix(in srgb, hsl(var(--primary)), white 45%)',
           '--rfr-mascot-scute-alt-bg': 'color-mix(in srgb, hsl(var(--primary)), white 25%)',
           '--rfr-mascot-skin-bg': '#f6d9b8',
-          '--rfr-mascot-skin-d-bg': '#dcb68c',
+          '--rfr-mascot-back-leg-bg': '#dcb68c',
           '--rfr-mascot-belly-bg': '#fff4e4',
           '--rfr-mascot-leaf-bg': '#ff9f6b',
           '--rfr-mascot-cheek-bg': '#f08a7a',

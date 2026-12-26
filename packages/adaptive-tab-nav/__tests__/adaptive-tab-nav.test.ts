@@ -148,10 +148,39 @@ describe('adaptiveTabNavItemVariants', () => {
     const item = classes(adaptiveTabNavItemVariants())
     expect(item).toEqual(
       expect.arrayContaining([
-        'focus-visible:[outline:2px_solid_var(--rfr-nav-ring,hsl(var(--ring)))]',
+        'focus-visible:[outline:var(--rfr-nav-ring-width,2px)_solid_var(--rfr-nav-ring,hsl(var(--ring)))]',
         'motion-reduce:transition-none',
       ]),
     )
+  })
+})
+
+describe('docked by the caller', () => {
+  const variants = [
+    ['the bar', adaptiveTabNavVariants],
+    ['a tab', adaptiveTabNavItemVariants],
+  ] as const
+  const undocked = (list: string[]) => list.filter((name) => !name.startsWith(DOCKED))
+
+  it.each(variants)('%s has in any window what it has below 768px', (_, look) => {
+    const docked = classes(look({ docked: 'true' }))
+    for (const name of classes(look()).filter((name) => name.startsWith(DOCKED))) {
+      expect(docked).toContain(name.slice(DOCKED.length))
+    }
+    expect(docked.join(' ')).not.toContain('@media')
+  })
+
+  it.each(variants)('%s is a row in any window when it is not', (_, look) => {
+    expect(classes(look({ docked: 'false' })).sort()).toEqual(undocked(classes(look())).sort())
+  })
+
+  it('draws one count, in the place for it', () => {
+    const slot = exported.adaptiveTabNavCountSlotVariants
+    const shown = (docked: 'true' | 'false', icon: 'true' | 'false') =>
+      (['corner', 'inline'] as const).filter((placement) => !classes(slot({ placement, icon, docked })).includes('hidden'))
+    expect(shown('true', 'true')).toEqual(['corner'])
+    expect(shown('false', 'true')).toEqual(['inline'])
+    expect(classes(slot({ placement: 'inline', icon: 'false', docked: 'true' }))).toContain('[&>*]:order-first')
   })
 })
 
@@ -185,7 +214,7 @@ describe('the count of a tab', () => {
   })
 
   it('can be said in other words', () => {
-    const api = createAdaptiveTabNav([{ ...items[1], formatCountLabel: (count) => `${count} neue` }], null)
+    const api = createAdaptiveTabNav([{ ...items[1], countLabel: (count) => `${count} neue` }], null)
     expect(api.itemAttributes(0)['aria-label']).toBe('Inbox, 120 neue')
   })
 

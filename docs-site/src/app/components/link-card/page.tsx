@@ -6,6 +6,21 @@ import { InstallCommand } from '@/components/install-command'
 const linkCardProps = [
   { name: 'href', type: 'string', description: 'Where the card leads.' },
   {
+    name: 'title',
+    type: 'string',
+    description: 'The main line of the card. With content of your own it is the tooltip of the link instead, as on any element.',
+  },
+  { name: 'description', type: 'ReactNode', description: 'A line or two under the title. A string in Astro.' },
+  { name: 'url', type: 'string', description: 'Where the card leads, in words, on one line at the bottom.' },
+  { name: 'icon', type: 'ReactNode', description: 'Stands before the words. In Astro it is the slot named `icon`.' },
+  { name: 'children', type: 'ReactNode', description: 'Content of your own, in place of all of the above.' },
+  {
+    name: 'disabled',
+    type: 'boolean',
+    default: 'false',
+    description: 'Dims the card and takes its link away. With `asChild`, leave the address off your own link as well.',
+  },
+  {
     name: 'asChild',
     type: 'boolean',
     default: 'false',
@@ -23,12 +38,11 @@ const usageCode = `import { LinkCard } from '@refraction-ui/react'
 
 export function GettingStarted() {
   return (
-    <LinkCard href="/start">
-      <span className="block font-semibold">Getting started</span>
-      <span className="mt-1 block text-sm text-muted-foreground">
-        Install, sign in and make your first project.
-      </span>
-    </LinkCard>
+    <LinkCard
+      href="/start"
+      title="Getting started"
+      description="Install, sign in and make your first project."
+    />
   )
 }`
 
@@ -36,12 +50,11 @@ const astroUsageCode = `---
 import { LinkCard } from '@refraction-ui/astro'
 ---
 
-<LinkCard href="/start">
-  <span class="block font-semibold">Getting started</span>
-  <span class="mt-1 block text-sm text-muted-foreground">
-    Install, sign in and make your first project.
-  </span>
-</LinkCard>`
+<LinkCard
+  href="/start"
+  title="Getting started"
+  description="Install, sign in and make your first project."
+/>`
 
 const routerCode = `import Link from 'next/link'
 import { LinkCard } from '@refraction-ui/react'
@@ -80,7 +93,7 @@ export default function LinkCardPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Where to go next</h2>
         <p className="text-sm text-muted-foreground">
-          Put anything in it that is not a link or a button itself: an icon, a title, a line of text.
+          Give it a title, and a description, an address and an icon to go with it.
         </p>
         <LinkCardExamples section="basic" />
       </section>
@@ -96,9 +109,10 @@ export default function LinkCardPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Words only</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Content of your own</h2>
         <p className="text-sm text-muted-foreground">
-          In a <code className={code}>CardGrid</code> all cards of a row are as tall as the tallest.
+          Or put anything in it that is not a link or a button itself. In a{' '}
+          <code className={code}>CardGrid</code> all cards of a row are as tall as the tallest.
         </p>
         <LinkCardExamples section="list" />
       </section>

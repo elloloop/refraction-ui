@@ -78,6 +78,33 @@ export const moving = {
   except: '[role=status]',
 } satisfies Pair
 
+/** A header and a footer of your own, and other words for the cards left out. */
+export const ownParts = (
+  <KanbanColumn def={columns[1]} header={<h3>Done this week</h3>} footer={<p>Nothing to add</p>}>
+    <KanbanCard>Order paper</KanbanCard>
+  </KanbanColumn>
+)
+
+export const inOtherWords = {
+  react: (
+    <KanbanBoard
+      columns={columns}
+      cards={cards}
+      cardCap={1}
+      labels={{ more: 'noch {count}' }}
+      getCardColumnId={(card) => card.columnId}
+      getCardKey={(card) => card.title}
+      renderCard={(card) => (
+        <KanbanCard>
+          <p className="font-medium">{card.title}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{card.subtitle}</p>
+        </KanbanCard>
+      )}
+    />
+  ),
+  astro: <AstroKanbanBoard columns={columns} cards={cards} cardCap={1} labels={{ more: 'noch {count}' }} />,
+} satisfies Pair
+
 export const scrolling = (
   <KanbanColumn def={{ id: 'todo', title: 'To do', limit: 5 }} headingLevel={4} scrollCards>
     <KanbanCard>Order paper</KanbanCard>

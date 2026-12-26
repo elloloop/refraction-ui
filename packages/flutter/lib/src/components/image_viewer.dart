@@ -1,11 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import '../internal/announce.dart';
 import '../internal/focus_ring.dart';
 import '../internal/image_view_math.dart';
 import '../internal/overlay_surface.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
@@ -36,11 +39,11 @@ class RefractionImageViewerStyle
   /// The width of the two lines.
   final double? borderWidth;
 
-  /// The width of the edge around the viewer. One that [RefractionImageViewer.show]
-  /// opens on a small screen fills it, and has neither edge nor corners.
+  /// The width of the edge around a viewer that is placed in a page. One that
+  /// [RefractionImageViewer.show] opens has neither edge nor corners.
   final double? outlineWidth;
 
-  /// The corners of the viewer.
+  /// The corners of a viewer that is placed in a page.
   final BorderRadius? borderRadius;
 
   /// Which image of how many, the zoom, and the words in place of an image that
@@ -56,7 +59,8 @@ class RefractionImageViewerStyle
   /// The previous and next buttons, which lie over the image.
   final RefractionIconButtonStyle? moveButton;
 
-  /// Over the page behind a viewer that [RefractionImageViewer.show] opens.
+  /// Over the page while a viewer that [RefractionImageViewer.show] opens fades
+  /// in.
   final Color? scrimColor;
 
   /// How long a zoom by a button, a key or a double tap takes.
@@ -126,7 +130,7 @@ class RefractionImageViewerImage {
 }
 
 /// The words that a [RefractionImageViewer] shows and says.
-class RefractionImageViewerMessages {
+class RefractionImageViewerLabels {
   /// The viewer's name.
   final String dialog;
 
@@ -155,7 +159,7 @@ class RefractionImageViewerMessages {
   final String Function(int percent) zoom;
 
   /// Creates a set of words, English unless said otherwise.
-  const RefractionImageViewerMessages({
+  const RefractionImageViewerLabels({
     this.dialog = 'Image viewer',
     this.close = 'Close',
     this.zoomIn = 'Zoom in',
@@ -171,6 +175,10 @@ class RefractionImageViewerMessages {
 
   static String _zoom(int percent) => 'Zoom $percent%';
 }
+
+/// The old name of [RefractionImageViewerLabels].
+@Deprecated('Use RefractionImageViewerLabels')
+typedef RefractionImageViewerMessages = RefractionImageViewerLabels;
 
 /// Looks at images: zoom, pan and go through a set of them.
 ///
@@ -212,8 +220,12 @@ class RefractionImageViewer extends StatefulWidget {
   /// More controls after the zoom buttons, for the image at an index.
   final List<Widget> Function(BuildContext context, int index)? actions;
 
-  /// The words that it shows.
-  final RefractionImageViewerMessages messages;
+  /// The words that it shows and says.
+  final RefractionImageViewerLabels labels;
+
+  /// The old name of [labels].
+  @Deprecated('Use labels')
+  RefractionImageViewerLabels get messages => labels;
 
   /// The look of this one viewer, before the theme's own image viewer style.
   final RefractionImageViewerStyle? style;
@@ -228,13 +240,13 @@ class RefractionImageViewer extends StatefulWidget {
     this.onIndexChanged,
     this.loop = false,
     this.actions,
-    this.messages = const RefractionImageViewerMessages(),
+    RefractionImageViewerLabels? labels,
+    @Deprecated('Use labels') RefractionImageViewerLabels? messages,
     this.style,
-  });
+  }) : labels = labels ?? messages ?? const RefractionImageViewerLabels();
 
-  /// Opens a viewer over the page. It closes on Escape, on the close button
-  /// and, where the window has room around it, on a press outside; the focus
-  /// goes back to what had it.
+  /// Opens a viewer that fills the window. It closes on Escape and on the close
+  /// button, and the focus goes back to what had it.
   static Future<void> show(
     BuildContext context, {
     required List<RefractionImageViewerImage> images,
@@ -242,11 +254,12 @@ class RefractionImageViewer extends StatefulWidget {
     ValueChanged<int>? onIndexChanged,
     bool loop = false,
     List<Widget> Function(BuildContext context, int index)? actions,
-    RefractionImageViewerMessages messages =
-        const RefractionImageViewerMessages(),
+    RefractionImageViewerLabels? labels,
+    @Deprecated('Use labels') RefractionImageViewerLabels? messages,
     RefractionImageViewerStyle? style,
   }) {
     assert(images.isNotEmpty, 'there must be an image to show');
+    final words = labels ?? messages ?? const RefractionImageViewerLabels();
     final theme = RefractionTheme.of(context).data;
     final look = RefractionComponentStyle.resolve<RefractionImageViewerStyle>(
       context,
@@ -256,20 +269,21 @@ class RefractionImageViewer extends StatefulWidget {
       context: context,
       barrierColor: look?.scrimColor ?? overlayScrim(theme),
       barrierDismissible: true,
-      barrierLabel: messages.close,
+      barrierLabel: words.close,
       transitionDuration: motionOf(context),
       transitionBuilder: (context, animation, _, child) =>
           dialogTransition(theme, animation, child),
-      pageBuilder: (context, _, _) {
-        final roomy = MediaQuery.sizeOf(context).shortestSide >= 600;
-        final viewer = SafeArea(
-          child: Padding(
-            padding: EdgeInsets.all(roomy ? 32 : 0),
+      pageBuilder: (context, _, _) => RefractionTheme(
+        data: theme,
+        // It also lies behind the notch and the home bar.
+        child: ColoredBox(
+          color: look?.barBackground ?? theme.colors.background,
+          child: SafeArea(
             child: Semantics(
               scopesRoute: true,
               namesRoute: true,
               explicitChildNodes: true,
-              label: messages.dialog,
+              label: words.dialog,
               child: RefractionImageViewer(
                 images: images,
                 initialIndex: initialIndex,
@@ -277,28 +291,16 @@ class RefractionImageViewer extends StatefulWidget {
                 onClose: () => Navigator.of(context).pop(),
                 loop: loop,
                 actions: actions,
-                messages: messages,
-                style: roomy
-                    ? style
-                    : const RefractionImageViewerStyle(
-                        outlineWidth: 0,
-                        borderRadius: BorderRadius.zero,
-                      ).merge(style),
+                labels: words,
+                style: const RefractionImageViewerStyle(
+                  outlineWidth: 0,
+                  borderRadius: BorderRadius.zero,
+                ).merge(style),
               ),
             ),
           ),
-        );
-        return RefractionTheme(
-          data: theme,
-          // On a small screen it also lies behind the notch and the home bar.
-          child: roomy
-              ? viewer
-              : ColoredBox(
-                  color: look?.barBackground ?? theme.colors.background,
-                  child: viewer,
-                ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -307,6 +309,9 @@ class RefractionImageViewer extends StatefulWidget {
 }
 
 class _RefractionImageViewerState extends State<RefractionImageViewer> {
+  /// What a finger needs, around a button that is drawn smaller.
+  static const double _tapTarget = 44;
+
   final _focus = FocusNode(debugLabel: 'RefractionImageViewer');
   late int _ownIndex = widget.initialIndex;
   ImageView _view = fittedView;
@@ -317,6 +322,9 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
   Size _stage = Size.zero;
   Size? _loaded;
   bool _broken = false;
+
+  /// What was said last, for a platform that cannot be told to say something.
+  String _said = '';
   ImageStream? _stream;
   late final ImageStreamListener _listener = ImageStreamListener(
     (info, _) {
@@ -393,15 +401,14 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
     _stream = stream..addListener(_listener);
   }
 
-  void _say(String message) => SemanticsService.sendAnnouncement(
-    View.of(context),
-    message,
-    Directionality.of(context),
-  );
+  void _say(String message) {
+    announce(context, message);
+    if (needsLiveRegion(context)) setState(() => _said = message);
+  }
 
   void _sayPosition() {
     if (!mounted || _count < 2) return;
-    _say(widget.messages.position(_index + 1, _count));
+    _say(widget.labels.position(_index + 1, _count));
   }
 
   /// A control that turns off drops the focus, and the keys must still work.
@@ -417,7 +424,7 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
       _view = view;
       _glides = glides;
     });
-    if (_percent != before) _say(widget.messages.zoom(_percent));
+    if (_percent != before) _say(widget.labels.zoom(_percent));
     _keepFocus();
   }
 
@@ -555,10 +562,10 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
       widget.style,
     );
     final caption = _image.caption;
-    final outline = look?.outlineWidth ?? theme.borderWidth;
+    final outline = look?.outlineWidth ?? theme.lineWidth;
     final edge = look?.borderColor ?? colors.border;
     final line = SizedBox(
-      height: look?.borderWidth ?? theme.borderWidth,
+      height: look?.borderWidth ?? theme.lineWidth,
       child: ColoredBox(color: edge),
     );
 
@@ -579,38 +586,41 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
               : BorderSide(color: edge, width: outline),
         ),
         child: LayoutBuilder(
-          builder: (context, constraints) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _toolbar(context, look),
-              line,
-              Expanded(child: _frame(context, look)),
-              if (caption != null) ...[
+          builder: (context, constraints) {
+            final roomy = constraints.maxWidth >= _roomyWidth;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _toolbar(context, look, roomy: roomy),
                 line,
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: constraints.maxHeight / 4,
-                  ),
-                  child: SingleChildScrollView(
-                    primary: false,
-                    padding:
-                        look?.captionPadding ??
-                        EdgeInsets.symmetric(
-                          horizontal: theme.spacingXl,
-                          vertical: theme.spacingMd,
-                        ),
-                    child: DefaultTextStyle.merge(
-                      style: theme.textStyle
-                          .copyWith(color: colors.foreground)
-                          .merge(look?.captionStyle),
-                      textAlign: TextAlign.center,
-                      child: Center(heightFactor: 1, child: caption),
+                Expanded(child: _frame(context, look, roomy: roomy)),
+                if (caption != null) ...[
+                  line,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight / 4,
+                    ),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      padding:
+                          look?.captionPadding ??
+                          EdgeInsets.symmetric(
+                            horizontal: theme.spacingXl,
+                            vertical: theme.spacingMd,
+                          ),
+                      child: DefaultTextStyle.merge(
+                        style: theme.textStyle
+                            .copyWith(color: colors.foreground)
+                            .merge(look?.captionStyle),
+                        textAlign: TextAlign.center,
+                        child: Center(heightFactor: 1, child: caption),
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -626,9 +636,13 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
         .merge(look?.metaStyle);
   }
 
-  Widget _toolbar(BuildContext context, RefractionImageViewerStyle? look) {
+  Widget _toolbar(
+    BuildContext context,
+    RefractionImageViewerStyle? look, {
+    required bool roomy,
+  }) {
     final theme = context.refractionTheme;
-    final messages = widget.messages;
+    final labels = widget.labels;
     final meta = _metaStyle(context, look);
     final scale = _shown.scale;
     final zoomed = isZoomed(_shown);
@@ -661,15 +675,12 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
         children: [
           Row(
             mainAxisSize: MainAxisSize.min,
-            spacing: theme.spacingXs,
+            spacing: theme.spacingSm,
             children: [
-              button(Icons.close, messages.close, widget.onClose),
+              button(Icons.close, labels.close, widget.onClose),
               if (_count > 1)
                 Flexible(
-                  child: Text(
-                    messages.position(_index + 1, _count),
-                    style: meta,
-                  ),
+                  child: Text(labels.position(_index + 1, _count), style: meta),
                 ),
             ],
           ),
@@ -678,31 +689,33 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
             children: [
               button(
                 Icons.zoom_out,
-                messages.zoomOut,
+                labels.zoomOut,
                 zoomed ? () => _zoomTo(scale / imageViewerZoomStep) : null,
               ),
               // Said when it changes, so not read a second time. Its room holds
-              // three figures, so that the buttons beside it stay in place.
-              ExcludeSemantics(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 44),
-                  child: Text(
-                    '$_percent%',
-                    textAlign: TextAlign.center,
-                    style: meta,
+              // three figures, so that the buttons beside it stay in place. It
+              // gives way on a narrow screen.
+              if (roomy)
+                ExcludeSemantics(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 44),
+                    child: Text(
+                      '$_percent%',
+                      textAlign: TextAlign.center,
+                      style: meta,
+                    ),
                   ),
                 ),
-              ),
               button(
                 Icons.zoom_in,
-                messages.zoomIn,
+                labels.zoomIn,
                 scale < imageViewerMaxZoom && !_broken
                     ? () => _zoomTo(scale * imageViewerZoomStep)
                     : null,
               ),
               button(
                 Icons.restart_alt,
-                messages.resetZoom,
+                labels.resetZoom,
                 zoomed ? () => _show(fittedView, glides: true) : null,
               ),
               ...?widget.actions?.call(context, _index),
@@ -713,9 +726,13 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
     );
   }
 
-  Widget _frame(BuildContext context, RefractionImageViewerStyle? look) {
+  Widget _frame(
+    BuildContext context,
+    RefractionImageViewerStyle? look, {
+    required bool roomy,
+  }) {
     final theme = context.refractionTheme;
-    final messages = widget.messages;
+    final labels = widget.labels;
     final usual = RefractionIconButtonStyle(
       button: RefractionButtonStyle(
         background: theme.colors.background.withValues(alpha: 0.9),
@@ -725,12 +742,17 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
     );
     final style = look?.moveButton?.merge(usual) ?? usual;
 
+    // What a button has around it for a finger is part of its place.
+    final edge =
+        (roomy ? theme.spacingLg : theme.spacingSm) -
+        math.max(0, (_tapTarget - theme.controlHeightMd) / 2);
     Widget move(IconData icon, String label, int by) => Padding(
-      padding: EdgeInsets.all(theme.spacingSm),
+      padding: EdgeInsets.all(math.max(0, edge)),
       child: RefractionIconButton(
         icon: Icon(icon),
         label: label,
         variant: RefractionButtonVariant.outline,
+        minTapTarget: _tapTarget,
         style: style,
         onPressed: _canGo(by) ? () => _go(by) : null,
       ),
@@ -745,13 +767,23 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
           if (_count > 1) ...[
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: move(Icons.chevron_left, messages.previous, -1),
+              child: move(Icons.chevron_left, labels.previous, -1),
             ),
             Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: move(Icons.chevron_right, messages.next, 1),
+              child: move(Icons.chevron_right, labels.next, 1),
             ),
           ],
+          if (needsLiveRegion(context))
+            Align(
+              alignment: AlignmentDirectional.topStart,
+              child: Semantics(
+                container: true,
+                liveRegion: true,
+                label: _said,
+                child: const SizedBox.square(dimension: 1),
+              ),
+            ),
         ],
       ),
     );
@@ -842,6 +874,10 @@ class _RefractionImageViewerState extends State<RefractionImageViewer> {
     );
   }
 }
+
+/// From this width on the zoom is written out, and the previous and next
+/// buttons keep farther from the sides.
+const double _roomyWidth = 640;
 
 /// A ring that turns while an image loads. It waits a little, so that an image
 /// that is there almost at once does not flash it.

@@ -97,7 +97,7 @@ void main() {
       tester,
       builder,
       'empty_state_use_cases',
-      const Size(440, 900),
+      const Size(440, 1520),
     );
   });
 }

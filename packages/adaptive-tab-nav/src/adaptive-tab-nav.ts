@@ -22,6 +22,9 @@ import {
  */
 export const ADAPTIVE_TAB_NAV_DOCK_MEDIA_QUERY = '(max-width: 767px)'
 
+/** What a screen reader calls the nav, unless it has a name of its own. */
+export const ADAPTIVE_TAB_NAV_LABEL = 'Main navigation'
+
 /** One section: a stable id the caller selects by, and its visible name. */
 export interface AdaptiveTabNavEntry<Id extends string = string> {
   id: Id
@@ -29,6 +32,8 @@ export interface AdaptiveTabNavEntry<Id extends string = string> {
   /** How many things wait there, in a badge. None at zero; above 99 it reads "99+". */
   count?: number
   /** How a screen reader says the count after the label. Default: "3 unread". */
+  countLabel?: NavItemCountLabelFormatter
+  /** @deprecated Use `countLabel`. */
   formatCountLabel?: NavItemCountLabelFormatter
 }
 

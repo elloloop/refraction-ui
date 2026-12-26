@@ -1,9 +1,10 @@
-export { AvatarGroup, type AvatarGroupProps } from './avatar-group.js'
+export { AvatarGroup, type AvatarGroupProps, type AvatarGroupUser } from './avatar-group.js'
 
 export {
   type AvatarGroupProps as CoreAvatarGroupProps,
   type AvatarGroupAPI,
   type AvatarUser,
+  type AvatarShape,
   type AvatarSize,
   type PresenceStatus,
   type AvatarImageStatus,

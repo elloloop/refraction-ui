@@ -8,6 +8,7 @@ const tooltipProps = [
   { name: 'defaultOpen', type: 'boolean', default: 'false', description: 'Whether it shows at first.' },
   { name: 'onOpenChange', type: '(open: boolean) => void', description: 'React only. Called when it shows or hides.' },
   { name: 'placement', type: "'top' | 'bottom' | 'left' | 'right'", default: "'top'", description: 'Side of the trigger it shows on; the other side when only there is space. In Astro it is the `side` of `TooltipContent`, which React takes too.' },
+  { name: 'sideOffset', type: 'number', default: '6', description: 'On `TooltipContent`. Pixels between the tip and the trigger.' },
   { name: 'delayDuration', type: 'number', default: '300', description: 'Milliseconds the pointer or the focus rests on the trigger before it shows.' },
   { name: 'closeOnEscape', type: 'boolean', default: 'true', description: 'Whether Escape hides it, wherever the focus is.' },
   { name: 'children', type: 'ReactNode', description: 'A `TooltipTrigger` around the control, and a `TooltipContent` with the words.' },

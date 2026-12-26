@@ -6,6 +6,7 @@ import {
   getPrevIndex,
   canAdvance,
   wizardProgress,
+  showStep,
   wizardConnectorVariants,
   wizardContentClass,
   wizardFooterClass,
@@ -187,5 +188,26 @@ describe('the look of a wizard', () => {
       expect(classes).toContain('h-[var(--rfr-button-height,')
       expect(classes).toContain('focus-visible:[outline:')
     }
+  })
+})
+
+describe('showStep', () => {
+  const box = (left: number, width: number) => ({ getBoundingClientRect: () => ({ left, width }) })
+  const railOf = (scrollWidth: number) =>
+    ({ ...box(0, 200), scrollWidth, clientWidth: 200, scrollLeft: 0, children: [box(0, 100), box(100, 100), box(200, 100)] }) as unknown as HTMLElement
+
+  it('puts a step in the middle of a rail that scrolls', () => {
+    const rail = railOf(300)
+    showStep(rail, 2)
+    expect(rail.scrollLeft).toBe(150)
+  })
+
+  it('leaves a rail alone that has room for its steps, and one without that step', () => {
+    const wide = railOf(200)
+    showStep(wide, 2)
+    expect(wide.scrollLeft).toBe(0)
+    const narrow = railOf(300)
+    showStep(narrow, 7)
+    expect(narrow.scrollLeft).toBe(0)
   })
 })

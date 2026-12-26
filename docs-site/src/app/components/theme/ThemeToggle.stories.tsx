@@ -37,6 +37,17 @@ export const Dropdown = {
   ),
 }
 
+/** Its words in another language, in a menu that is open. */
+export const Translated = {
+  render: () => (
+    <Themed>
+      <Opened>
+        <ThemeToggle variant="dropdown" labels={{ theme: 'Thème', toggle: 'Changer de thème', light: 'Clair', dark: 'Sombre', system: 'Système' }} />
+      </Opened>
+    </Themed>
+  ),
+}
+
 /** Both looks on the page, on a card and at the end of a bar. */
 export const Everything = {
   render: () => (

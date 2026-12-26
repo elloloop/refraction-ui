@@ -1,22 +1,11 @@
 /**
- * Tests for @refraction-ui/react-rich-editor.
- *
- * The React adapter (`src/index.ts`) is currently an empty stub — the docs site
- * marks Rich Editor as "Coming Soon" and no component exports exist yet. The
- * suite below therefore covers the surface the package has today:
- *
- *   1. the adapter module itself (loads, exports nothing yet), and
- *   2. the headless core (`@refraction-ui/rich-editor`, a declared dependency
- *      of this package) whose API the React adapter will wrap — editor
- *      creation, mark toggling (toolbar-button semantics), markdown keyboard
- *      shortcuts, history, and serialization.
- *
- * When the React component lands, add SSR (`renderToString`) structure/ARIA
- * tests per the repo's adapter-test conventions.
+ * The engine as this package hands it on, for an editor that somebody draws:
+ * creation, marks, the Markdown keys, history and serialization. The component
+ * has its tests in rich-editor.test.tsx.
  */
 import { describe, it, expect, vi } from 'vitest'
+import { createEditor } from '../src/index.js'
 import {
-  createEditor,
   createSelection,
   createPosition,
   toggleMark,
@@ -30,15 +19,6 @@ function type(editor: ReturnType<typeof createEditor>, text: string) {
   for (const ch of text) editor.insertText(ch)
 }
 
-describe('react-rich-editor adapter module', () => {
-  it('exports the shared look, and no component yet (coming soon)', async () => {
-    const mod = await import('../src/index.js')
-    // The adapter has no component; when one lands, real adapter tests
-    // replace this one.
-    expect(Object.keys(mod).sort()).toEqual(['richEditorTokens', 'richEditorVariants'])
-  })
-})
-
 describe('createEditor (headless core integration)', () => {
   it('creates an empty editor', () => {
     const editor = createEditor()
@@ -49,8 +29,6 @@ describe('createEditor (headless core integration)', () => {
   })
 
   it('accepts a placeholder config value', () => {
-    // Placeholder is config-only in the core today — the React adapter will
-    // render it. Assert the factory accepts it and still starts empty.
     const editor = createEditor({ placeholder: 'Start typing...' })
     expect(editor.isEmpty()).toBe(true)
   })
@@ -241,7 +219,7 @@ describe('history (undo/redo shortcut semantics)', () => {
   })
 })
 
-describe('serialization (content the adapter will render)', () => {
+describe('serialization', () => {
   it('getHTML renders bold and italic marks', () => {
     const editor = createEditor({ initialContent: '**bold** and *italic*' })
     const html = editor.getHTML()

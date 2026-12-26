@@ -77,6 +77,8 @@ describe('names', () => {
     expect(getKeyLegendName('Alt', 'windows')).toBe('Alt')
     expect(getKeyLegendName('Mod', 'mac')).toBe('Command')
     expect(getKeyLegendName('Mod', 'windows')).toBe('Ctrl')
+    expect(getKeyLegendName('Meta', 'windows')).toBe('Windows')
+    expect(getKeyLegendGlyph('Meta', 'windows')).toBe('Win')
     expect(getKeyLegendName('Enter', 'mac')).toBe('Return')
     expect(getKeyLegendName('ArrowLeft', 'windows')).toBe('Left Arrow')
     expect(getKeyLegendName(' ', 'mac')).toBe('Space')
@@ -118,6 +120,11 @@ describe('createKeyLegend', () => {
     expect(createKeyLegend({ word: 'Alt', platform: 'windows', show: 'both' }).text).toBe('Alt')
   })
 
+  it('puts only a sign beside the word, not its short form', () => {
+    expect(createKeyLegend({ word: 'Escape', platform: 'windows', show: 'both' }).text).toBe('Escape')
+    expect(createKeyLegend({ word: 'Enter', platform: 'windows', show: 'both' }).text).toBe('↵ Enter')
+  })
+
   it('omits sideText without a side', () => {
     expect(createKeyLegend({ word: 'K', platform: 'windows' }).sideText).toBeUndefined()
   })
@@ -131,6 +138,13 @@ describe('platform', () => {
   it('injected platform wins over detection', () => {
     vi.stubGlobal('navigator', { platform: 'MacIntel', userAgent: 'Macintosh' })
     expect(resolveKeycapPlatform('windows')).toBe('windows')
+  })
+
+  it('takes apple and other as well as the older mac and windows', () => {
+    expect(resolveKeycapPlatform('apple')).toBe('mac')
+    expect(resolveKeycapPlatform('other')).toBe('windows')
+    expect(createKeyLegend({ word: 'Mod', platform: 'apple' }).text).toBe('⌘')
+    expect(createKeyLegend({ word: 'Mod', platform: 'other' }).text).toBe('Ctrl')
   })
 
   it('detects macOS from navigator', () => {
@@ -202,8 +216,12 @@ describe('styles', () => {
   it('pressed changes shape, not only colour', () => {
     const pressed = keycapVariants({ pressed: 'true' })
     expect(pressed).toContain('translate-y-px')
-    expect(pressed).not.toContain('border-b-[length:var(--rfr-keycap-lip-width,2px)]')
-    expect(keycapVariants({ pressed: 'false' })).toContain('border-b-[length:var(--rfr-keycap-lip-width,2px)]')
+    expect(pressed).not.toContain('--rfr-keycap-lip-width')
+    expect(keycapVariants({ pressed: 'false' })).toContain('border-b-[length:var(--rfr-keycap-lip-width,')
+  })
+
+  it('stands on a lip a pixel thicker than the outline of the theme', () => {
+    expect(keycapVariants()).toContain('--rfr-keycap-lip-width,calc(max(1px,var(--border-width,1px))+1px)')
   })
 
   it('highlighted adds a ring', () => {

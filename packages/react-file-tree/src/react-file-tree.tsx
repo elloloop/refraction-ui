@@ -1,23 +1,32 @@
 import * as React from 'react'
-import { cn } from '@refraction-ui/shared'
+import { cn, directionOf } from '@refraction-ui/shared'
 import {
   createFileTree,
   fileTreeVariants,
   fileTreeListClass,
   fileTreeItemVariants,
   fileTreeGlyphClass,
+  fileTreeOwnGlyphClass,
   fileTreeChevronVariants,
   fileTreeChevronSpaceClass,
   fileTreeLabelClass,
   fileTreeIndent,
   fileTreeIconPaths,
   type FileTreeAPI,
-  type FileTreeNode,
+  type FileTreeNode as FileTreeCoreNode,
   type FileTreeState,
   type VisibleTreeItem,
 } from '@refraction-ui/file-tree'
 
-export type { FileTreeNode }
+/** A file or a folder of the tree. */
+export interface FileTreeNode extends Omit<FileTreeCoreNode, 'children'> {
+  /** What is in it. A node with a list is a folder, also when the list is empty; a file has none. */
+  children?: FileTreeNode[]
+  /** An icon in place of the drawn folder or file. It is as large as those, and has their colour. */
+  icon?: React.ReactNode
+}
+
+const NO_NODES: FileTreeNode[] = []
 
 export interface FileTreeProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onSelect'> {
@@ -81,7 +90,7 @@ function TreeItems({ nodes, depth, api, state, tabStopId }: TreeItemsProps) {
   return (
     <>
       {nodes.map((node) => {
-        const hasChildren = Boolean(node.children && node.children.length > 0)
+        const hasChildren = node.children !== undefined
         const isExpanded = hasChildren && state.expandedIds.includes(node.id)
         const isSelected = state.selectedId === node.id
         const item: VisibleTreeItem = {
@@ -114,13 +123,19 @@ function TreeItems({ nodes, depth, api, state, tabStopId }: TreeItemsProps) {
               ) : (
                 <span aria-hidden="true" className={fileTreeChevronSpaceClass} />
               )}
-              <Icon name={node.children ? (isExpanded ? 'folderOpen' : 'folder') : 'file'} className={fileTreeGlyphClass} />
+              {node.icon != null ? (
+                <span aria-hidden="true" className={fileTreeOwnGlyphClass}>
+                  {node.icon}
+                </span>
+              ) : (
+                <Icon name={hasChildren ? (isExpanded ? 'folderOpen' : 'folder') : 'file'} className={fileTreeGlyphClass} />
+              )}
               <span className={fileTreeLabelClass}>
                 {/* Keeps the dot of `.env` in front in a page that reads right to left. */}
                 <bdi>{node.label}</bdi>
               </span>
             </div>
-            {hasChildren && isExpanded && (
+            {isExpanded && node.children!.length > 0 && (
               <ul role="group" className={fileTreeListClass}>
                 <TreeItems
                   nodes={node.children!}
@@ -151,7 +166,7 @@ export const FileTree = React.forwardRef<HTMLDivElement, FileTreeProps>(
   function FileTree(
     {
       className,
-      nodes = [],
+      nodes = NO_NODES,
       expandedIds: controlledExpandedIds,
       defaultExpandedIds,
       selectedId: controlledSelectedId,
@@ -195,10 +210,6 @@ export const FileTree = React.forwardRef<HTMLDivElement, FileTreeProps>(
       if (controlledSelectedId !== undefined) api.setSelectedId(controlledSelectedId)
     }, [api, controlledSelectedId])
 
-    const visible = api.getVisibleItems()
-    // The focused row may have gone with a folder that closed over it.
-    const tabStopId = (visible.find((item) => item.isFocused) ?? visible[0])?.node.id
-
     return (
       <div ref={ref} className={cn(fileTreeVariants(), className)} {...props}>
         <ul
@@ -208,7 +219,7 @@ export const FileTree = React.forwardRef<HTMLDivElement, FileTreeProps>(
             if (!HANDLED_KEYS.has(event.key) || event.metaKey || event.ctrlKey || event.altKey) return
             event.preventDefault()
             const before = api.getState().focusedId
-            api.handleKey(event.key)
+            api.handleKey(event.key, { rtl: directionOf(event.currentTarget) === 'rtl' })
             const { focusedId } = api.getState()
             if (focusedId === before) return
             // A key that moves the focus opens and closes nothing, so the rows
@@ -222,7 +233,7 @@ export const FileTree = React.forwardRef<HTMLDivElement, FileTreeProps>(
             depth={1}
             api={api}
             state={state}
-            tabStopId={tabStopId}
+            tabStopId={api.getTabStopId()}
           />
         </ul>
       </div>

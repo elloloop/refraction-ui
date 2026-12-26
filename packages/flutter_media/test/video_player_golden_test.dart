@@ -16,7 +16,7 @@ Widget _defaultVideoPlayer(BuildContext context) {
     controller: VideoPlayerController.networkUrl(
       Uri.parse('https://example.com/video.mp4'),
     ),
-    showControls: false,
+    controls: false,
   );
 }
 

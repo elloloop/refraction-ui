@@ -1,5 +1,7 @@
 export {
   createInlineEditor,
+  INLINE_EDITOR_DEFAULT_LABELS,
+  type InlineEditorLabels,
   type InlineEditorProps,
   type InlineEditorState,
   type InlineEditorAPI,
@@ -16,6 +18,7 @@ export {
   editorPanesClass,
   editorTextareaClass,
   editorPreviewPaneClass,
+  previewPlaceholderClass,
   previewVariants,
   editorFooterClass,
   editorButtonVariants,

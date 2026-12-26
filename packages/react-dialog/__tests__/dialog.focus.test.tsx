@@ -140,6 +140,19 @@ it('closes only the innermost portal and restores focus to its trigger', async (
   expect(document.querySelector('[role="dialog"]')).toBeNull()
 })
 
+it('stays open on Escape when it is told to, and so does the one around it', async () => {
+  const changed = vi.fn()
+  await show(<Dialog defaultOpen onOpenChange={changed}><DialogContent><DialogTitle>Outer</DialogTitle>
+    <Dialog closeOnEscape={false}><DialogTrigger>Inner</DialogTrigger><DialogContent>
+      <DialogTitle>Inner</DialogTitle><DialogClose>Done</DialogClose>
+    </DialogContent></Dialog>
+  </DialogContent></Dialog>)
+  await open()
+  await press('Escape')
+  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2)
+  expect(changed).not.toHaveBeenCalled()
+})
+
 it('allows child portals to own focus and cancel their native Escape', async () => {
   function Menu() {
     return createPortal(<button onKeyDown={event => event.nativeEvent.preventDefault()}>Menu item</button>, document.body)

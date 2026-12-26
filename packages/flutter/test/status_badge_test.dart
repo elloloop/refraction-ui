@@ -102,6 +102,54 @@ void main() {
     expect(icon.size, 12);
   });
 
+  testWidgets('a mark lies a little nearer to the end than a label does', (
+    tester,
+  ) async {
+    Future<(double, double)> room(
+      Widget child, {
+      TextDirection direction = TextDirection.ltr,
+    }) async {
+      await tester.pumpWidget(themed(child, direction: direction));
+      final badge = tester.getRect(find.byType(RefractionBadge));
+      final row = tester.getRect(
+        find.descendant(
+          of: find.byType(RefractionBadge),
+          matching: find.byType(Row),
+        ),
+      );
+      return (row.left - badge.left, badge.right - row.right);
+    }
+
+    final dot = RefractionStatusBadge(
+      label: 'On',
+      dotColor: theme.colors.success,
+    );
+    expect(await room(const RefractionStatusBadge(label: 'On')), (10, 10));
+    expect(await room(dot), (8, 10));
+    expect(await room(dot, direction: TextDirection.rtl), (10, 8));
+
+    // Also beside a padding of the badge's own.
+    const style = RefractionStatusBadgeStyle(
+      paddingStart: 3,
+      badge: RefractionBadgeStyle(padding: EdgeInsets.all(20)),
+    );
+    expect(
+      await room(
+        RefractionStatusBadge(
+          label: 'On',
+          dotColor: theme.colors.success,
+          style: style,
+        ),
+      ),
+      (4, 21),
+    );
+  });
+
+  testWidgets('leaves out the spaces around its label', (tester) async {
+    await tester.pumpWidget(app(const RefractionStatusBadge(label: ' Off ')));
+    expect(find.text('Off'), findsOneWidget);
+  });
+
   testWidgets('cuts a long label short instead of overflowing', (tester) async {
     await tester.pumpWidget(
       app(
@@ -127,9 +175,8 @@ void main() {
         ),
       ),
     );
-    final style = DefaultTextStyle.of(
-      tester.element(find.text('Online')),
-    ).style;
+    final style = DefaultTextStyle.of(tester.element(find.text('Online')))
+        .style;
     expect(style.fontFamily, 'Example Sans');
     expect(style.fontSize, 12);
   });

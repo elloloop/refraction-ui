@@ -133,7 +133,16 @@ describe('ARIA props', () => {
   it('avatar aria-label includes status when present', () => {
     const api = createAvatarGroup({ users })
     const props = api.getAvatarAriaProps(users[0])
-    expect(props['aria-label']).toContain('online')
+    expect(props['aria-label']).toBe('Alice Smith (Online)')
+    const dnd = api.getAvatarAriaProps({ id: '6', name: 'Finn', status: 'dnd' })
+    expect(dnd['aria-label']).toBe('Finn (Do Not Disturb)')
+  })
+
+  it('takes its own words for a status and for the count', () => {
+    const api = createAvatarGroup({ users, max: 3, overflowLabel: 'und zwei weitere' })
+    const props = api.getAvatarAriaProps({ ...users[0], statusLabel: 'Erreichbar' })
+    expect(props['aria-label']).toBe('Alice Smith (Erreichbar)')
+    expect(api.overflowBadgeProps['aria-label']).toBe('und zwei weitere')
   })
 
   it('avatar aria-label excludes status when absent', () => {
@@ -194,6 +203,13 @@ describe('styles', () => {
   it('exports avatar variants', () => {
     const md = avatarVariants({ size: 'md' })
     expect(md).toContain('rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))]')
+  })
+
+  it('a square avatar has the corners of a square, and the count stays round', () => {
+    const square = avatarVariants({ size: 'md', shape: 'square' })
+    expect(square).toContain('--rfr-avatar-square-radius')
+    expect(square).not.toContain('--rfr-avatar-radius,')
+    expect(avatarOverflowBadgeVariants({ size: 'md' })).toContain('--rfr-avatar-radius,')
   })
 
   it('exports overflow badge variants', () => {

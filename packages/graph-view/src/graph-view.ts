@@ -35,8 +35,12 @@ export interface GraphBounds {
   height: number
 }
 
-/** The words a graph says itself: one for each state, and the name of the legend. */
-export type GraphViewLabels = Record<GraphNodeState | 'legend', string>
+/**
+ * The words a graph says itself: one for each state, the name of the legend,
+ * and the names of the zoom buttons, which the canvas has words for too.
+ */
+export type GraphViewLabels = Record<GraphNodeState | 'legend', string> &
+  Partial<Record<'zoomControls' | 'zoomOut' | 'zoomIn' | 'fit', string>>
 
 export const GRAPH_VIEW_DEFAULT_LABELS: Readonly<GraphViewLabels> = Object.freeze({
   mastered: 'Mastered',

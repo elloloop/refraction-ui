@@ -39,9 +39,8 @@ void main() {
         textDirection: direction,
         child: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
             child: Scaffold(body: Center(child: child)),
           ),
         ),
@@ -223,6 +222,61 @@ void main() {
     );
   });
 
+  testWidgets('a style can give it a height, a least height and a ring', (
+    tester,
+  ) async {
+    const ring = Color(0xFF123456);
+    Future<double> height(RefractionHierarchyCanvasStyle style) async {
+      await tester.pumpWidget(
+        app(
+          SingleChildScrollView(
+            child: RefractionHierarchyCanvas(
+              items: items,
+              style: style,
+              itemBuilder: (context, id) => Text(id),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.getSize(find.byType(RefractionHierarchyCanvas)).height;
+    }
+
+    expect(
+      await height(const RefractionHierarchyCanvasStyle(height: 420)),
+      420,
+    );
+    expect(
+      await height(const RefractionHierarchyCanvasStyle(height: 200)),
+      360,
+    );
+    expect(
+      await height(
+        const RefractionHierarchyCanvasStyle(
+          height: 200,
+          minHeight: 0,
+          focusRingColor: ring,
+        ),
+      ),
+      200,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final rings = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(RefractionHierarchyCanvas),
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>()
+        .map((look) => look.border)
+        .whereType<Border>()
+        .map((border) => border.top.color);
+    expect(rings, contains(ring));
+  });
+
   testWidgets('says each card and its level', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(app(canvas(width: 700, height: 600)));
@@ -324,6 +378,34 @@ void main() {
         paints..path(color: const Color(0xFF445566), strokeWidth: 3),
       );
       expect(theme.merge(null), same(theme));
+
+      // How strong a layer of lines is, whatever their colour.
+      Future<double> strength(RefractionHierarchyCanvasStyle? style) async {
+        await tester.pumpWidget(styled(style: style));
+        var seen = 0.0;
+        expect(
+          lines(),
+          paints..something((method, arguments) {
+            if (method != #saveLayer) return false;
+            seen = (arguments[1] as Paint).color.a;
+            return true;
+          }),
+        );
+        return seen;
+      }
+
+      expect(await strength(null), closeTo(0.5, 0.01));
+      const own = Color(0xFF445566);
+      expect(
+        await strength(const RefractionHierarchyCanvasStyle(lineColor: own)),
+        1,
+      );
+      expect(
+        await strength(
+          const RefractionHierarchyCanvasStyle(lineColor: own, lineOpacity: .2),
+        ),
+        closeTo(0.2, 0.01),
+      );
     });
   });
 

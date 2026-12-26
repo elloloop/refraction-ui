@@ -46,6 +46,14 @@ describe('computeComboboxPlacement', () => {
     expect(place({ anchor, align: 'center' }).style.left).toBe(350)
   })
 
+  it('starts at the right edge where the text runs from right to left', () => {
+    const content = { width: 300, height: 300 }
+    const anchor = boxAt(400, 50, 100, 36)
+    expect(place({ anchor, content, rtl: true }).style.left).toBe(200)
+    expect(place({ anchor, content, rtl: true, align: 'end' }).style.left).toBe(400)
+    expect(place({ anchor, content, rtl: true, align: 'center' }).style.left).toBe(300)
+  })
+
   it('aligns a list narrower than its anchor by the width it will have', () => {
     expect(place({ content: { width: 50, height: 300 }, align: 'end' }).style.left).toBe(100)
   })

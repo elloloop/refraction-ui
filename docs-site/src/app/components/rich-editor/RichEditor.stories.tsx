@@ -1,81 +1,8 @@
 import * as React from 'react'
-// The site does not depend on the headless core, which is where the looks are.
-import {
-  richEditorActionClass,
-  richEditorContentClass,
-  richEditorCountClass,
-  richEditorIconClass,
-  richEditorIconPaths,
-  richEditorSeparatorClass,
-  richEditorToolbarClass,
-  richEditorVariants,
-} from '../../../../../packages/rich-editor/src/rich-editor.styles'
+import { RichEditor } from '@refraction-ui/react-rich-editor'
 
 const meta = { title: 'Chat & AI/RichEditor' }
 export default meta
-
-const groups = [
-  { bold: 'Bold', italic: 'Italic', strikethrough: 'Strikethrough', code: 'Code' },
-  { heading: 'Heading', blockquote: 'Blockquote', 'list-item': 'List' },
-  { undo: 'Undo', redo: 'Redo' },
-]
-
-/** What the Astro component draws: React has no component of its own yet. */
-function Drawing({ label, content = '', placeholder = 'Start typing...', readOnly, pressed = [], count }: {
-  label: string
-  content?: string
-  placeholder?: string
-  readOnly?: boolean
-  pressed?: string[]
-  count?: [string, string]
-}) {
-  return (
-    <div className={richEditorVariants({ state: readOnly ? 'readOnly' : 'editable' })}>
-      {!readOnly && (
-        <div role="toolbar" aria-label={`Formatting of ${label}`} className={richEditorToolbarClass}>
-          {groups.map((group, i) => (
-            <React.Fragment key={i}>
-              {i > 0 && <span aria-hidden="true" className={richEditorSeparatorClass} />}
-              {Object.entries(group).map(([action, name]) => (
-                <button
-                  key={action}
-                  type="button"
-                  aria-label={name}
-                  title={name}
-                  aria-pressed={i < 2 ? pressed.includes(action) : undefined}
-                  className={richEditorActionClass}
-                >
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className={richEditorIconClass}>
-                    <path d={richEditorIconPaths[action]} />
-                  </svg>
-                </button>
-              ))}
-            </React.Fragment>
-          ))}
-        </div>
-      )}
-      <div
-        role="textbox"
-        aria-label={label}
-        aria-multiline="true"
-        aria-readonly={readOnly}
-        contentEditable={!readOnly}
-        suppressContentEditableWarning
-        tabIndex={0}
-        data-placeholder={placeholder}
-        data-empty={content === '' ? '' : undefined}
-        className={richEditorContentClass}
-        dangerouslySetInnerHTML={{ __html: content }}
-      />
-      {count && (
-        <div className={richEditorCountClass}>
-          <span>{count[0]}</span>
-          <span>{count[1]}</span>
-        </div>
-      )}
-    </div>
-  )
-}
 
 const notes =
   '<h2>Release notes</h2>' +
@@ -86,16 +13,47 @@ const notes =
   '<pre>git push</pre>'
 const unbroken = '<p>https://example.com/reports/a-very-long-address-that-has-no-place-to-break-0123456789012345678901234567890123456789</p>'
 
-/** Every kind of text, an empty editor, one that can only be read, and little room. */
+/** Puts the caret in the element that matches, so the toolbar shows its formats, and presses a button. */
+function Caret({ at, press, children }: { at: string; press?: string; children: React.ReactNode }) {
+  const around = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    const words = around.current?.querySelector(`[role=textbox] ${at}`)
+    if (words) document.getSelection()?.setBaseAndExtent(words, 0, words, words.childNodes.length)
+    const timer = setTimeout(() => around.current?.querySelector<HTMLElement>(`[aria-label="${press}"]`)?.click(), 100)
+    return () => clearTimeout(timer)
+  }, [at, press])
+  return <div ref={around}>{children}</div>
+}
+
+/** Every kind of text, an empty editor, one that can only be read, one from right to left, and little room. */
 export const Everything = {
   render: () => (
     <div className="grid grid-cols-[3fr_2fr] items-start gap-4">
-      <Drawing label="Notes" content={notes} pressed={['bold', 'heading']} count={['196 chars', '36 words']} />
+      <Caret at="strong">
+        <RichEditor aria-label="Notes" defaultValue={notes} showCount />
+      </Caret>
       <div className="space-y-4">
-        <Drawing label="Comment" placeholder="Write a comment" count={['0 chars', '0 words']} />
-        <Drawing label="Address" content={unbroken} />
-        <Drawing label="Agreement" readOnly content="<p>You may cancel at any time. <strong>Nothing</strong> is charged after that.</p>" />
+        <RichEditor aria-label="Comment" placeholder="Write a comment" showCount />
+        <RichEditor aria-label="Address" defaultValue={unbroken} />
+        <RichEditor aria-label="Agreement" readOnly defaultValue="<p>You may cancel at any time. <strong>Nothing</strong> is charged after that.</p>" />
+        <div dir="rtl">
+          <RichEditor aria-label="From right to left" defaultValue="<ul><li>خبز طازج</li><li>قهوة</li></ul>" showCount />
+        </div>
       </div>
+    </div>
+  ),
+}
+
+/** The row for a link's address, wide and narrow. */
+export const LinkAddress = {
+  render: () => (
+    <div className="grid max-w-3xl grid-cols-[3fr_12rem] items-start gap-4">
+      <Caret at="a" press="Link">
+        <RichEditor aria-label="Notes" defaultValue='<p>Read <a href="https://example.com/guide">the guide</a> first.</p>' />
+      </Caret>
+      <Caret at="p" press="Link">
+        <RichEditor aria-label="Narrow notes" defaultValue="<p>Read the guide first.</p>" />
+      </Caret>
     </div>
   ),
 }
@@ -122,27 +80,13 @@ export const Branded = {
         '--rfr-rich-editor-shadow': 'none',
       } as React.CSSProperties}
     >
-      <Drawing
-        label="Notes"
-        pressed={['bold']}
-        content='<p>Tell us about <strong>your project</strong>, or read <a href="#guide">the guide</a>.</p>'
-        count={['41 chars', '8 words']}
-      />
-    </div>
-  ),
-}
-
-export const ComingSoon = {
-  render: () => (
-    <div className="max-w-md space-y-3 rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6">
-      <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-        Coming soon
-      </span>
-      <h3 className="text-lg font-semibold tracking-tight text-foreground">Rich Editor for React</h3>
-      <p className="text-sm text-muted-foreground leading-relaxed">
-        A rich text editor with a formatting toolbar. The Astro component and the headless core are there; the React component is
-        not yet.
-      </p>
+      <Caret at="strong">
+        <RichEditor
+          aria-label="Notes"
+          defaultValue='<p>Tell us about <strong>your project</strong>, or read <a href="#guide">the guide</a>.</p>'
+          showCount
+        />
+      </Caret>
     </div>
   ),
 }

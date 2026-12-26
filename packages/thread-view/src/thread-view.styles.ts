@@ -21,17 +21,20 @@ export const threadViewTokens: TokenContract = {
     'line-height': { variable: '--rfr-thread-view-line-height', fallback: '1.25rem', description: 'Height of a line of the message and of the name' },
     'author-fg': { variable: '--rfr-thread-view-author-fg', fallback: 'hsl(var(--foreground))', description: 'Name of the author' },
     'author-font-weight': { variable: '--rfr-thread-view-author-font-weight', fallback: '600', description: 'Weight of the name' },
-    'meta-fg': { variable: '--rfr-thread-view-meta-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Time, "(edited)" and the number of replies' },
+    'meta-fg': { variable: '--rfr-thread-view-meta-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Time, "(edited)" and the size of a file' },
     'meta-font-size': { variable: '--rfr-thread-view-meta-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of those' },
     'avatar-size': { variable: '--rfr-thread-view-avatar-size', fallback: '2.25rem', description: 'Width and height of the avatar' },
+    'avatar-gap': { variable: '--rfr-thread-view-avatar-gap', fallback: '0.75rem', description: 'Room between the avatar and the words' },
+    indent: { variable: '--rfr-thread-view-indent', fallback: 'calc(var(--rfr-thread-view-avatar-size,2.25rem) + var(--rfr-thread-view-avatar-gap,0.75rem))', description: 'How far the answers to a message step in; the answers to answers take half of it' },
+    'replies-fg': { variable: '--rfr-thread-view-replies-fg', fallback: 'hsl(var(--primary-text,var(--primary)))', description: 'Number of answers, which opens them' },
     'reaction-height': { variable: '--rfr-thread-view-reaction-height', fallback: '1.5rem', description: 'Height of a reaction' },
     'reaction-radius': { variable: '--rfr-thread-view-reaction-radius', fallback: 'var(--radius-pill,9999px)', description: 'Corners of a reaction' },
     'reaction-bg': { variable: '--rfr-thread-view-reaction-bg', fallback: 'hsl(var(--background))', description: 'Fill of a reaction' },
     'reaction-fg': { variable: '--rfr-thread-view-reaction-fg', fallback: 'hsl(var(--foreground))', description: 'Text of a reaction' },
     'reaction-border': { variable: '--rfr-thread-view-reaction-border', fallback: 'hsl(var(--border))', description: 'Outline of a reaction' },
     'reaction-bg-hover': { variable: '--rfr-thread-view-reaction-bg-hover', fallback: 'hsl(var(--muted))', description: 'Fill of a reaction under the pointer' },
-    'reaction-bg-pressed': { variable: '--rfr-thread-view-reaction-bg-pressed', fallback: 'hsl(var(--primary-soft,var(--accent)))', description: 'Fill of a reaction the reader added' },
-    'reaction-fg-pressed': { variable: '--rfr-thread-view-reaction-fg-pressed', fallback: 'hsl(var(--primary-soft-foreground,var(--accent-foreground)))', description: 'Text of a reaction the reader added' },
+    'reaction-bg-pressed': { variable: '--rfr-thread-view-reaction-bg-pressed', fallback: 'linear-gradient(hsl(var(--primary)/0.08) 0 0) var(--rfr-thread-view-reaction-bg,hsl(var(--background)))', description: 'Fill of a reaction the reader added: a tint over the usual fill, as in a reaction bar' },
+    'reaction-fg-pressed': { variable: '--rfr-thread-view-reaction-fg-pressed', fallback: 'hsl(var(--primary-text,var(--primary)))', description: 'Text of a reaction the reader added' },
     'reaction-border-pressed': { variable: '--rfr-thread-view-reaction-border-pressed', fallback: 'hsl(var(--primary))', description: 'Outline of a reaction the reader added' },
     'action-radius': { variable: '--rfr-thread-view-action-radius', fallback: 'var(--button-radius,calc(var(--radius) - 2px))', description: 'Corners of the Reply button' },
     'action-bg': { variable: '--rfr-thread-view-action-bg', fallback: 'hsl(var(--background))', description: 'Fill of the Reply button' },
@@ -72,7 +75,7 @@ export const threadContainerStyles =
   'flex flex-col gap-[var(--rfr-thread-view-gap,0.25rem)]'
 
 export const threadMessageStyles =
-  `group relative flex gap-3 px-[var(--rfr-thread-view-padding-x,1rem)] py-[var(--rfr-thread-view-padding-y,0.5rem)] rounded-[var(--rfr-thread-view-radius,var(--radius))] hover:bg-[var(--rfr-thread-view-bg-hover,hsl(var(--muted)/0.5))] transition-[background-color] ${threadMotionStyles}`
+  `group relative flex gap-[var(--rfr-thread-view-avatar-gap,0.75rem)] px-[var(--rfr-thread-view-padding-x,1rem)] py-[var(--rfr-thread-view-padding-y,0.5rem)] rounded-[var(--rfr-thread-view-radius,var(--radius))] hover:bg-[var(--rfr-thread-view-bg-hover,hsl(var(--muted)/0.5))] transition-[background-color] ${threadMotionStyles}`
 
 /** An Avatar, centred on the first two lines, the name and the start of the message. */
 export const threadAvatarStyles =
@@ -103,23 +106,66 @@ export const threadBodyStyles =
 export const threadReactionsStyles =
   'flex flex-wrap gap-1 mt-1.5'
 
-/** A reaction pill; `reacted` marks the reactions the current user added. */
+/**
+ * A reaction pill; `reacted` marks the reactions the current user added. One that
+ * is not `interactive` is shown only, and does not answer to the pointer.
+ */
 export const threadReactionVariants = cva({
-  base: `inline-flex h-[var(--rfr-thread-view-reaction-height,1.5rem)] cursor-pointer items-center rounded-[var(--rfr-thread-view-reaction-radius,var(--radius-pill,9999px))] ${threadOutlineStyles} px-2 text-[length:var(--rfr-thread-view-meta-font-size,var(--font-size-xs,0.75rem))] font-medium tabular-nums transition-[background-color,border-color] ${threadMotionStyles} ${threadFocusRingStyles}`,
+  base: `inline-flex h-[var(--rfr-thread-view-reaction-height,1.5rem)] items-center rounded-[var(--rfr-thread-view-reaction-radius,var(--radius-pill,9999px))] ${threadOutlineStyles} px-2 text-[length:var(--rfr-thread-view-meta-font-size,var(--font-size-xs,0.75rem))] font-medium tabular-nums transition-[background-color,border-color] ${threadMotionStyles} ${threadFocusRingStyles}`,
   variants: {
     reacted: {
-      true: 'border-[color:var(--rfr-thread-view-reaction-border-pressed,hsl(var(--primary)))] bg-[var(--rfr-thread-view-reaction-bg-pressed,hsl(var(--primary-soft,var(--accent))))] text-[color:var(--rfr-thread-view-reaction-fg-pressed,hsl(var(--primary-soft-foreground,var(--accent-foreground))))]',
-      false: 'border-[color:var(--rfr-thread-view-reaction-border,hsl(var(--border)))] bg-[var(--rfr-thread-view-reaction-bg,hsl(var(--background)))] text-[color:var(--rfr-thread-view-reaction-fg,hsl(var(--foreground)))] hover:bg-[var(--rfr-thread-view-reaction-bg-hover,hsl(var(--muted)))]',
+      true: 'border-[color:var(--rfr-thread-view-reaction-border-pressed,hsl(var(--primary)))] [background:var(--rfr-thread-view-reaction-bg-pressed,linear-gradient(hsl(var(--primary)/0.08)_0_0)_var(--rfr-thread-view-reaction-bg,hsl(var(--background))))] text-[color:var(--rfr-thread-view-reaction-fg-pressed,hsl(var(--primary-text,var(--primary))))]',
+      false: 'border-[color:var(--rfr-thread-view-reaction-border,hsl(var(--border)))] bg-[var(--rfr-thread-view-reaction-bg,hsl(var(--background)))] text-[color:var(--rfr-thread-view-reaction-fg,hsl(var(--foreground)))]',
+    },
+    interactive: {
+      true: 'cursor-pointer',
+      false: 'cursor-default',
     },
   },
+  compoundVariants: [
+    { reacted: 'false', interactive: 'true', class: 'hover:bg-[var(--rfr-thread-view-reaction-bg-hover,hsl(var(--muted)))]' },
+  ],
   defaultVariants: {
     reacted: 'false',
+    interactive: 'true',
   },
 })
 
 /** Says how many replies there are. It opens nothing, so it does not look like a link. */
 export const threadReplyIndicatorStyles =
   `flex items-center gap-1.5 mt-1.5 font-medium leading-4 ${threadMetaStyles}`
+
+/** The button that says how many answers a message has, and shows or hides them. */
+export const threadRepliesToggleStyles =
+  `inline-flex items-center gap-0.5 mt-1 py-0.5 cursor-pointer rounded-[calc(var(--radius)_-_2px)] font-medium leading-4 tabular-nums underline-offset-2 hover:underline text-[length:var(--rfr-thread-view-meta-font-size,var(--font-size-xs,0.75rem))] text-[color:var(--rfr-thread-view-replies-fg,hsl(var(--primary-text,var(--primary))))] ${threadFocusRingStyles}`
+
+/** The arrow after it, which turns round while the answers show. */
+export const threadRepliesIconVariants = cva({
+  base: `size-4 shrink-0 transition-transform ${threadMotionStyles}`,
+  variants: {
+    open: {
+      true: 'rotate-180',
+      false: 'rotate-0',
+    },
+  },
+  defaultVariants: {
+    open: 'false',
+  },
+})
+
+/** The answers to a message, under the words they answer. */
+export const threadRepliesVariants = cva({
+  base: 'flex flex-col gap-[var(--rfr-thread-view-gap,0.25rem)] [&[hidden]]:hidden',
+  variants: {
+    nested: {
+      true: 'ms-[calc(var(--rfr-thread-view-indent,calc(var(--rfr-thread-view-avatar-size,2.25rem)_+_var(--rfr-thread-view-avatar-gap,0.75rem)))_/_2)]',
+      false: 'ms-[var(--rfr-thread-view-indent,calc(var(--rfr-thread-view-avatar-size,2.25rem)_+_var(--rfr-thread-view-avatar-gap,0.75rem)))]',
+    },
+  },
+  defaultVariants: {
+    nested: 'false',
+  },
+})
 
 /** The drawn icons, beside the number of replies and the name of an attachment. */
 export const threadIconStyles =
@@ -145,6 +191,18 @@ export const threadAttachmentStyles =
 export const threadAttachmentLinkStyles =
   `cursor-pointer no-underline underline-offset-2 hover:underline hover:bg-[var(--rfr-thread-view-attachment-bg-hover,hsl(var(--muted)))] transition-[background-color] ${threadMotionStyles} ${threadFocusRingStyles}`
 
+/** Around an attachment that is a picture. */
+export const threadAttachmentImageLinkStyles =
+  `block w-fit max-w-full mt-1.5 rounded-[var(--rfr-thread-view-attachment-radius,calc(var(--radius)_-_2px))] ${threadFocusRingStyles}`
+
+/** That picture. */
+export const threadAttachmentImageStyles =
+  `block h-auto max-h-80 w-auto max-w-[min(100%,20rem)] object-cover rounded-[var(--rfr-thread-view-attachment-radius,calc(var(--radius)_-_2px))] ${threadOutlineStyles} border-[color:var(--rfr-thread-view-attachment-border,hsl(var(--border)))]`
+
+/** The size of a file, after its name. */
+export const threadAttachmentSizeStyles =
+  `shrink-0 tabular-nums ${threadMetaStyles}`
+
 export const threadEditedStyles =
   `shrink-0 whitespace-nowrap ${threadMetaStyles}`
 
@@ -153,4 +211,5 @@ export const threadIconPaths = {
   reply: 'M7.9 20A9 9 0 1 0 4 16.1L2 22Z',
   attachment:
     'm21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48',
+  replies: 'm6 9 6 6 6-6',
 } as const

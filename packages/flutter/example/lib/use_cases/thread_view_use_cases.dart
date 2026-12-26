@@ -43,7 +43,14 @@ Widget defaultThreadView(BuildContext context) {
     currentUserId: 'u1',
     onReply: (_) {},
     onReact: (_, _) {},
+    onAttachmentTap: (_) {},
   );
+}
+
+/// Without callbacks: no Reply button, and the reactions are shown only.
+@widgetbook.UseCase(name: 'Shown only', type: RefractionThreadView)
+Widget shownThreadView(BuildContext context) {
+  return RefractionThreadView(messages: _messages);
 }
 
 @widgetbook.UseCase(name: 'Empty', type: RefractionThreadView)

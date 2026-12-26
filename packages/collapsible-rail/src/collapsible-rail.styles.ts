@@ -12,13 +12,14 @@ export const collapsibleRailTokens: TokenContract = {
     'overlay-bg': { variable: '--rfr-collapsible-rail-overlay-bg', fallback: 'hsl(var(--card))', description: 'Fill of the rail while it lies over the page, unless it has a class for it' },
     'overlay-fg': { variable: '--rfr-collapsible-rail-overlay-fg', fallback: 'hsl(var(--card-foreground))', description: 'Text of the rail while it lies over the page, unless it has a class for it' },
     'overlay-shadow': { variable: '--rfr-collapsible-rail-overlay-shadow', fallback: 'var(--shadow-lg)', description: 'Shadow of the rail while it lies over the page' },
-    'backdrop-bg': { variable: '--rfr-collapsible-rail-backdrop-bg', fallback: 'hsl(var(--neutral-foreground,var(--foreground))/var(--overlay-opacity,0.5))', description: 'Shade over the page beside the open rail' },
+    'backdrop-bg': { variable: '--rfr-collapsible-rail-backdrop-bg', fallback: 'hsl(var(--overlay,var(--neutral-foreground,var(--foreground)))/var(--overlay-opacity,0.5))', description: 'Shade over the page beside the open rail' },
     duration: { variable: '--rfr-collapsible-rail-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time a change of width or colour takes' },
     'toggle-size': { variable: '--rfr-collapsible-rail-toggle-size', fallback: '1.5rem', description: 'Side of the round control on the edge' },
     'toggle-radius': { variable: '--rfr-collapsible-rail-toggle-radius', fallback: '9999px', description: 'Corners of that control' },
     'toggle-border-width': { variable: '--rfr-collapsible-rail-toggle-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Outline width of that control' },
     'toggle-shadow': { variable: '--rfr-collapsible-rail-toggle-shadow', fallback: 'var(--shadow-sm)', description: 'Shadow of that control' },
     'toggle-ring': { variable: '--rfr-collapsible-rail-toggle-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of that control' },
+    'toggle-ring-width': { variable: '--rfr-collapsible-rail-toggle-ring-width', fallback: '2px', description: 'Width of that ring' },
     'toggle-bg': { variable: '--rfr-collapsible-rail-toggle-bg', fallback: 'hsl(var(--card))', description: 'Fill of that control, default' },
     'toggle-fg': { variable: '--rfr-collapsible-rail-toggle-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Its chevron, default' },
     'toggle-border': { variable: '--rfr-collapsible-rail-toggle-border', fallback: 'hsl(var(--border))', description: 'Its outline, default' },
@@ -80,11 +81,11 @@ export const collapsibleRailVariants = cva({
  */
 export const railEdgeToggleVariants = cva({
   base:
-    "absolute -end-3 top-3 z-10 flex size-[var(--rfr-collapsible-rail-toggle-size,1.5rem)] cursor-pointer items-center justify-center p-0 before:absolute before:-inset-2 before:content-[''] " +
+    "absolute end-[calc(var(--rfr-collapsible-rail-toggle-size,1.5rem)/-2)] top-3 z-10 flex size-[var(--rfr-collapsible-rail-toggle-size,1.5rem)] cursor-pointer items-center justify-center p-0 before:absolute before:-inset-2 before:content-[''] " +
     'rounded-[var(--rfr-collapsible-rail-toggle-radius,9999px)] border-solid border-[length:var(--rfr-collapsible-rail-toggle-border-width,max(1px,var(--border-width,1px)))] ' +
     '[box-shadow:var(--rfr-collapsible-rail-toggle-shadow,var(--shadow-sm))] ' +
     'transition-[background-color,border-color,color] duration-[var(--rfr-collapsible-rail-duration,var(--transition-duration,150ms))] motion-reduce:transition-none ' +
-    'focus-visible:[outline:2px_solid_var(--rfr-collapsible-rail-toggle-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',
+    'focus-visible:[outline:var(--rfr-collapsible-rail-toggle-ring-width,2px)_solid_var(--rfr-collapsible-rail-toggle-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',
   variants: {
     tone: {
       default:
@@ -118,7 +119,7 @@ export const railEdgeToggleIconVariants = cva({
  */
 export const railBackdropVariants = cva({
   base:
-    'fixed inset-0 z-40 cursor-pointer border-0 p-0 [:where(&)]:bg-[var(--rfr-collapsible-rail-backdrop-bg,hsl(var(--neutral-foreground,var(--foreground))/var(--overlay-opacity,0.5)))] ' +
+    'fixed inset-0 z-40 cursor-pointer border-0 p-0 [:where(&)]:bg-[var(--rfr-collapsible-rail-backdrop-bg,hsl(var(--overlay,var(--neutral-foreground,var(--foreground)))/var(--overlay-opacity,0.5)))] ' +
     'transition-opacity duration-[var(--rfr-collapsible-rail-duration,var(--transition-duration,150ms))] ease-out starting:opacity-0 motion-reduce:transition-none ' +
     '[-webkit-tap-highlight-color:transparent] [@media(min-width:768px)]:hidden',
 })

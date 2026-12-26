@@ -1,6 +1,27 @@
 import { COUNTRIES, LANGUAGES } from '@refraction-ui/i18n'
 import { generateId } from '@refraction-ui/shared'
 
+/** A country or a language to choose. */
+export interface LocationOption {
+  /** What tells it from the others, such as `US`. */
+  code: string
+  /** The name shown. */
+  name: string
+}
+
+/** The words of a location selector. */
+export interface LocationSelectorLabels {
+  /** The label of the first field. */
+  country: string
+  /** The label of the second field. */
+  language: string
+}
+
+export const LOCATION_SELECTOR_DEFAULT_LABELS: LocationSelectorLabels = {
+  country: 'Country',
+  language: 'Language',
+}
+
 export interface LocationSelectorState {
   country: string
   language: string

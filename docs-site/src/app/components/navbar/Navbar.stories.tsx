@@ -45,6 +45,15 @@ export const Variants = {
   ),
 }
 
+/** Drawn as on a phone in every window. */
+export const Compact = {
+  render: () => (
+    <div className={`${frame} h-72 max-w-sm`}>
+      <Navbar forceMobileLayout links={linksWithIcons} currentPath="/docs" logo={logo} actions={<Button size="sm">Book</Button>} />
+    </div>
+  ),
+}
+
 /** Each variant over text that scrolls behind it; with and without a logo and actions, and with icons. */
 export const Everything = {
   render: () => (

@@ -4,13 +4,13 @@ import { fileUploadDropZoneVariants, type FileEntry, type FileStatus } from '@re
 import { initFileUploads } from '../src/file-upload-client.js'
 
 // The markup FileUploadItem.astro and FileUpload.astro render, without looks.
-const ROW = (status: FileStatus, id = '') => `
+const ROW = (status: FileStatus, id = '', label = '') => `
   <li tabindex="-1" data-status="${status}" ${id && `data-rfr-file-upload-id="${id}"`}>
     <div><bdi data-rfr-file-upload-name></bdi></div>
     <span data-rfr-file-upload-size></span>
     ${status === 'uploading' ? '<span data-rfr-file-upload-percent></span><div role="progressbar"><div></div></div>' : ''}
-    ${status === 'error' ? '<div role="alert" hidden data-rfr-file-upload-reason></div><button data-rfr-file-upload-retry></button>' : ''}
-    <button data-rfr-file-upload-remove></button>
+    ${status === 'error' ? '<div role="alert" data-rfr-file-upload-reason="Fehlgeschlagen"></div><button data-rfr-file-upload-retry></button>' : ''}
+    <button data-rfr-file-upload-remove ${label && `data-rfr-file-upload-label="${label}"`}></button>
   </li>`
 
 const UPLOAD = (attrs = '', files: FileEntry[] = []) => `
@@ -52,7 +52,7 @@ const zone = () => document.querySelector<HTMLElement>('[data-rfr-file-upload-dr
 const list = () => document.querySelector<HTMLElement>('[data-rfr-file-upload-list]')!
 const rows = () => [...list().children] as HTMLElement[]
 const names = () => rows().map((row) => row.querySelector('bdi')!.textContent)
-const button = (label: string) => document.querySelector<HTMLElement>(`[aria-label="${label}"]`)!
+const button = (label: string) => [...document.querySelectorAll<HTMLElement>('[aria-label]')].find((element) => element.getAttribute('aria-label') === label)!
 
 function start(attrs?: string, files?: FileEntry[]) {
   document.body.innerHTML = UPLOAD(attrs, files)
@@ -129,7 +129,9 @@ describe('a list the page keeps', () => {
     set([entry('a', { status: 'error', error: 'The connection was lost' }), entry('b')])
     expect(rows().map((row) => row.dataset.status)).toEqual(['error', 'pending'])
     const reason = rows()[0].querySelector<HTMLElement>('[role="alert"]')!
-    expect([reason.textContent, reason.hidden]).toEqual(['The connection was lost', false])
+    expect(reason.textContent).toBe('The connection was lost')
+    set([entry('a', { status: 'error' }), entry('b')])
+    expect(reason.textContent).toBe('Fehlgeschlagen')
     expect(document.activeElement).toBe(button('Remove a.txt'))
   })
 
@@ -161,7 +163,33 @@ describe('a list the page keeps', () => {
   })
 })
 
+describe('words of the page', () => {
+  it('has the name of the file in them', () => {
+    start()
+    const pattern = document.querySelector('template[data-rfr-file-upload-item="pending"]')!
+    pattern.innerHTML = ROW('pending', '', '{name} entfernen')
+    set([entry('$& a')])
+    expect(button('$& a.txt entfernen')).toBeDefined()
+  })
+})
+
 describe('the drop zone', () => {
+  it('takes no files while disabled', () => {
+    start('data-rfr-file-upload-disabled="true"', [entry('a')])
+    let opened = 0
+    document.querySelector('input')!.click = () => void opened++
+    drag('dragenter')
+    expect(zone().className).toBe('idle')
+    drag('drop', [file('b.txt')])
+    zone().click()
+    zone().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(opened).toBe(0)
+    expect(sent).toEqual([])
+    set([entry('a')])
+    button('Remove a.txt').click()
+    expect(sent.map(([name]) => name)).toEqual(['change'])
+  })
+
   it('stays lit while files are moved over what is inside it', () => {
     start()
     drag('dragenter')

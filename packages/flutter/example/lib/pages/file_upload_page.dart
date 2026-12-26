@@ -122,10 +122,18 @@ class _FileUploadPageState extends State<FileUploadPage> {
                 borderRadius: BorderRadius.circular(theme.borderRadius),
               ),
               child: RefractionFileUpload(
+                accept: 'image/*',
+                maxSize: 2 * 1024 * 1024,
                 files: _files,
                 isDragging: _isDragging,
                 onTapDropZone: _addFile,
                 onRemoveFile: _removeFile,
+                onRetryFile: (_) => _simulateUpload(),
+                onFilesChange: (files) => setState(
+                  () => _files
+                    ..clear()
+                    ..addAll(files),
+                ),
               ),
             ),
             const SizedBox(height: 24),

@@ -14,6 +14,7 @@ import {
   eventCalendarSlotVariants,
   eventCalendarSrOnlyClass,
   eventCalendarTimedPlaceholderClass,
+  eventCalendarTimeGridBodyClass,
   eventCalendarTimeGridClass,
   eventCalendarTimeGridHeadClass,
   EVENT_CALENDAR_MINUTES_PER_HOUR,
@@ -58,12 +59,19 @@ export interface EventCalendarTimeGridProps {
   cursor: EventCalendarCursor
   wiring: EventCalendarEventWiring
   drag: EventCalendarDragApi
+  /** Whether a press on an empty time asks for a new event. */
+  creates: boolean
   onCursorChange: (cursor: EventCalendarCursor) => void
   onGridKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
 }
 
 function percent(fraction: number): string {
   return `${fraction * PERCENT}%`
+}
+
+/** The height of `count` slots. A percentage leaves out the line of 1px on top of each. */
+function slotsHigh(count: number, less = '0px'): string {
+  return `calc(${percent(count)} + ${count}px - ${less})`
 }
 
 /** End minute of a create preview within its day (an end at next-day midnight is the day's end). */
@@ -88,11 +96,13 @@ export function EventCalendarTimeGrid({
   cursor,
   wiring,
   drag,
+  creates,
   onCursorChange,
   onGridKeyDown,
 }: EventCalendarTimeGridProps) {
   const { grid, days, slots } = model
   const scrollRef = React.useRef<HTMLDivElement>(null)
+  const headRef = React.useRef<HTMLDivElement>(null)
   const bodyRef = React.useRef<HTMLDivElement>(null)
   const slotRowStyle = {
     '--slot-hours': grid.slotMinutes / EVENT_CALENDAR_MINUTES_PER_HOUR,
@@ -109,6 +119,12 @@ export function EventCalendarTimeGrid({
     if (!container || !cell) return
     container.scrollTop = Math.max(0, cell.offsetTop - container.clientHeight * NOW_SCROLL_ANCHOR)
   }, [firstDay, hasNow])
+
+  // The head lies over the hours. A time that takes the focus scrolls to below it.
+  React.useEffect(() => {
+    const container = scrollRef.current
+    if (container && headRef.current) container.style.scrollPaddingTop = `${headRef.current.offsetHeight}px`
+  })
 
   const timedByCell = React.useMemo(() => {
     const map = new Map<string, EventCalendarPositionedSegment[]>()
@@ -139,9 +155,10 @@ export function EventCalendarTimeGrid({
     if (!cell) return
     const date = cell.dataset.date as string
     const minutes = Number(cell.dataset.slot)
+    onCursorChange({ date, minutes })
+    if (!creates) return
     // Capture so the drag keeps tracking when the pointer leaves the column.
     event.currentTarget.setPointerCapture?.(event.pointerId)
-    onCursorChange({ date, minutes })
     drag.begin({ kind: 'slot', date, anchor: minutes, current: minutes })
   }
 
@@ -154,7 +171,8 @@ export function EventCalendarTimeGrid({
     const cell = (event.target as Element).closest<HTMLElement>('[data-all-day]')
     if (!cell) return
     const date = cell.dataset.date as string
-    drag.begin({ kind: 'day', anchor: date, current: date })
+    onCursorChange({ ...cursor, date })
+    if (creates) drag.begin({ kind: 'day', anchor: date, current: date })
   }
 
   const handleAllDayPointerOver = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -182,7 +200,7 @@ export function EventCalendarTimeGrid({
       className={eventCalendarTimeGridClass}
       onKeyDown={onGridKeyDown}
     >
-      <div role="rowgroup" className={eventCalendarTimeGridHeadClass}>
+      <div ref={headRef} role="rowgroup" className={eventCalendarTimeGridHeadClass}>
         <div role="row" className={eventCalendarRowClass}>
           <div role="columnheader" className={eventCalendarGutterClass}>
             <span className={eventCalendarSrOnlyClass}>{model.labels.time}</span>
@@ -224,7 +242,10 @@ export function EventCalendarTimeGrid({
               data-all-day=""
               data-date={day.date}
               aria-label={`${model.labels.allDay}, ${day.label}`}
-              className={eventCalendarAllDayCellVariants({ preview: isInDayDrag(day.date) ? 'true' : 'false' })}
+              className={eventCalendarAllDayCellVariants({
+                preview: isInDayDrag(day.date) ? 'true' : 'false',
+                creates: creates ? 'true' : 'false',
+              })}
               style={{ height: allDayHeight }}
             >
               {model.allDay.segments
@@ -244,7 +265,7 @@ export function EventCalendarTimeGrid({
                       continuesAfter={segment.continuesAfter}
                       style={{
                         top: `${segment.row * ALL_DAY_ROW_REM + ALL_DAY_ROOM_REM}rem`,
-                        left: EVENT_GAP,
+                        insetInlineStart: EVENT_GAP,
                         width: `calc(${span * PERCENT}% - 2 * ${EVENT_GAP})`,
                       }}
                     />
@@ -255,7 +276,7 @@ export function EventCalendarTimeGrid({
         </div>
       </div>
 
-      <div aria-hidden="true" className={eventCalendarRowClass}>
+      <div aria-hidden="true" className={cn(eventCalendarRowClass, eventCalendarTimeGridBodyClass)}>
         <div className={eventCalendarGutterClass} />
         {days.map((day) => (
           <div key={day.date} className={eventCalendarGridStartClass} />
@@ -265,6 +286,7 @@ export function EventCalendarTimeGrid({
       <div
         ref={bodyRef}
         role="rowgroup"
+        className={eventCalendarTimeGridBodyClass}
         onPointerDown={handleBodyPointerDown}
         onPointerMove={handleBodyPointerMove}
       >
@@ -289,7 +311,10 @@ export function EventCalendarTimeGrid({
                   data-date={day.date}
                   data-slot={slot.minutes}
                   aria-label={`${day.label}, ${slot.label}`}
-                  className={eventCalendarSlotVariants({ hour: slot.isHour ? 'true' : 'false' })}
+                  className={eventCalendarSlotVariants({
+                    hour: slot.isHour ? 'true' : 'false',
+                    creates: creates ? 'true' : 'false',
+                  })}
                   onFocus={(event) => {
                     // Focus bubbling up from an event inside the cell does not move the cursor.
                     if (event.target === event.currentTarget && !isCursor) {
@@ -307,9 +332,9 @@ export function EventCalendarTimeGrid({
                       date={day.date}
                       wiring={wiring}
                       style={{
-                        top: percent((segment.startMinutes - slot.minutes) / grid.slotMinutes),
-                        height: `calc(${percent((segment.endMinutes - segment.startMinutes) / grid.slotMinutes)} - ${EVENT_GAP})`,
-                        left: `calc(${percent(segment.lane.left)} + ${EVENT_GAP})`,
+                        top: slotsHigh((segment.startMinutes - slot.minutes) / grid.slotMinutes),
+                        height: slotsHigh((segment.endMinutes - segment.startMinutes) / grid.slotMinutes, EVENT_GAP),
+                        insetInlineStart: `calc(${percent(segment.lane.left)} + ${EVENT_GAP})`,
                         width: `calc(${percent(segment.lane.width)} - 2 * ${EVENT_GAP})`,
                       }}
                     />
@@ -322,8 +347,8 @@ export function EventCalendarTimeGrid({
                         data-placeholder=""
                         className={eventCalendarTimedPlaceholderClass}
                         style={{
-                          top: percent((startMinutes - slot.minutes) / grid.slotMinutes),
-                          height: `calc(${percent((endMinutes - startMinutes) / grid.slotMinutes)} - ${EVENT_GAP})`,
+                          top: slotsHigh((startMinutes - slot.minutes) / grid.slotMinutes),
+                          height: slotsHigh((endMinutes - startMinutes) / grid.slotMinutes, EVENT_GAP),
                         }}
                       />
                     ))}
@@ -333,7 +358,7 @@ export function EventCalendarTimeGrid({
                       data-now-line=""
                       className={eventCalendarNowLineClass}
                       style={{
-                        top: percent((model.now.minutes - slot.minutes) / grid.slotMinutes),
+                        top: slotsHigh((model.now.minutes - slot.minutes) / grid.slotMinutes),
                       }}
                     />
                   )}
@@ -344,7 +369,7 @@ export function EventCalendarTimeGrid({
                       className={eventCalendarPreviewClass}
                       style={{
                         top: 0,
-                        height: percent((previewEnd(slotPreview, day.date) - slot.minutes) / grid.slotMinutes),
+                        height: slotsHigh((previewEnd(slotPreview, day.date) - slot.minutes) / grid.slotMinutes),
                       }}
                     />
                   )}

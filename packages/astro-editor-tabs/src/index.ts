@@ -1,3 +1,11 @@
 export { default as EditorTabs } from './EditorTabs.astro'
 
-export { editorTabVariants, editorTabsTokens, editorTabsVariants } from '@refraction-ui/editor-tabs'
+export {
+  editorTabCloseButtonClass,
+  editorTabDirtyDotClass,
+  editorTabFrameClass,
+  editorTabIconClass,
+  editorTabsTokens,
+  editorTabsVariants,
+  editorTabVariants,
+} from '@refraction-ui/editor-tabs'

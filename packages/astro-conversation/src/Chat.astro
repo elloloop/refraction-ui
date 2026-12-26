@@ -110,7 +110,7 @@ const activeConv = state.conversations.find((c) => c.id === state.activeConversa
 
 /** Render markdown to sanitized HTML (mirrors react-markdown-renderer). */
 function renderMarkdown(content: string): string {
-  const html = createMarkdownRenderer({ content }).html
+  const html = createMarkdownRenderer({ content, lineBreaks: true, highlight: true }).html
   return html
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
     .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')

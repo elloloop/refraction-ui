@@ -63,8 +63,9 @@ export const Everything: Story = {
     <div className="space-y-8">
       <LocationSelector className="w-[28rem]" />
       <LocationSelector defaultCountry="GB" defaultLanguage="es" className="w-[28rem]" />
-      <LocationSelector defaultCountry="FR" defaultLanguage="fr" className="w-60 sm:flex-col!" />
+      <LocationSelector defaultCountry="FR" defaultLanguage="fr" className="w-60" />
       <LocationSelector defaultCountry="GB" className="w-52" />
+      <LocationSelector disabled className="w-[28rem]" />
     </div>
   ),
 }
@@ -75,6 +76,7 @@ export const Branded: Story = {
     <div
       className="w-[36rem]"
       style={{
+        '--rfr-location-selector-gap': '2rem',
         '--rfr-location-selector-radius': '0px',
         '--rfr-location-selector-height': '3rem',
         '--rfr-location-selector-padding-x': '1rem',

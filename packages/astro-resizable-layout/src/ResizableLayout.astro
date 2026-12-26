@@ -2,8 +2,12 @@
 /**
  * ResizableLayout — flex container with resizable panes separated by draggable dividers.
  * Includes a client-side script that resizes them with the pointer and the keyboard.
+ *
+ * Events, from the layout: `rfr-sizes-change` with `{ sizes }` when a divider
+ * moves, `rfr-collapsed-change` with `{ collapsed }` when a pane closes or opens.
+ * A button in it with `data-rfr-pane-toggle="0"` closes and opens the pane at that index.
  */
-import { createResizableLayout, resizableLayoutVariants } from '@refraction-ui/resizable-layout'
+import { createResizableLayout, resizableLayoutVariants, type ResizablePaneOptions } from '@refraction-ui/resizable-layout'
 import { cn } from '@refraction-ui/shared'
 import type { Orientation } from '@refraction-ui/shared'
 
@@ -16,33 +20,53 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   minSizes?: number[]
   /** Maximum size for each pane (percentage) */
   maxSizes?: number[]
-  /** localStorage key for persisting sizes */
+  /**
+   * Sizes in px, and panes that collapse: one entry for each pane, in their
+   * order. What an entry sets goes before the three lists of percentages.
+   */
+  panes?: ResizablePaneOptions[]
+  /** The panes that are closed at first */
+  defaultCollapsed?: boolean[]
+  /** localStorage key for persisting sizes, and which panes are closed */
   persistKey?: string
+  /** What a divider without an `aria-label` is called for a screen reader (default 'Resize') */
+  dividerLabel?: string
 }
 
 const {
   orientation = 'horizontal',
-  defaultSizes = [50, 50],
-  minSizes = [],
-  maxSizes = [],
+  defaultSizes,
+  minSizes,
+  maxSizes,
+  panes,
+  defaultCollapsed,
   persistKey,
+  dividerLabel,
   class: className,
   style,
   ...props
 } = Astro.props
 
-const config = { orientation, defaultSizes, minSizes, maxSizes }
+const config = { orientation, defaultSizes, minSizes, maxSizes, panes, defaultCollapsed, dividerLabel }
 const api = createResizableLayout(config)
 const sizes = api.getCSSVariables()
-// A divider is drawn without knowing the sizes around it, so its place is filled in here.
-const parts = ((await Astro.slots.render('default')) ?? '').replace(
-  /data-rfr-divider-value="(\d+)"/g,
-  (_, index) =>
+// The parts are drawn without knowing the sizes, so their places are filled in here.
+const name = api.dividerLabel.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+const parts = ((await Astro.slots.render('default')) ?? '')
+  .replace(/data-rfr-divider-value="(\d+)"/g, (_, index) =>
     Object.entries(api.getDividerAriaProps(Number(index)))
-      .filter(([name]) => name.startsWith('aria-value'))
-      .map(([name, value]) => `${name}="${value}"`)
+      .filter(([attribute]) => attribute.startsWith('aria-value'))
+      .map(([attribute, value]) => `${attribute}="${value}"`)
       .join(' '),
-)
+  )
+  .replace(/data-rfr-divider-name="\d+"/g, () => `aria-label="${name}"`)
+  .replace(/data-rfr-pane-state="(\d+)"/g, (_, index) => (api.collapsed[Number(index)] ? 'data-collapsed="true"' : ''))
+  .replace(/--rfr-pane-place:(\d+)/g, (_, index) =>
+    Object.entries(api.getPaneStyle(Number(index)))
+      .filter(([, value]) => value !== '')
+      .map(([property, value]) => `${property.replace(/[A-Z]/g, (capital) => `-${capital.toLowerCase()}`)}:${value}`)
+      .join(';'),
+  )
 ---
 
 <div
@@ -57,7 +81,7 @@ const parts = ((await Astro.slots.render('default')) ?? '').replace(
 </div>
 
 <script>
-  import { createResizableLayout } from '@refraction-ui/resizable-layout'
+  import { createResizableLayout, getPaneLengths } from '@refraction-ui/resizable-layout'
 
   function initResizableLayouts() {
     document.querySelectorAll<HTMLElement>('[data-rfr-resizable-layout]').forEach((layout) => {
@@ -69,7 +93,7 @@ const parts = ((await Astro.slots.render('default')) ?? '').replace(
       let drag: { start: number; room: number } | undefined
 
       // A layout inside a pane has dividers of its own.
-      const isOwn = (divider: HTMLElement) => divider.closest('[data-rfr-resizable-layout]') === layout
+      const isOwn = (part: Element) => part.parentElement?.closest('[data-rfr-resizable-layout]') === layout
       const indexOf = (divider: HTMLElement) => Number(divider.getAttribute('data-rfr-divider-index'))
       const dividerOf = (event: Event) => {
         const divider = (event.target as Element).closest<HTMLElement>('[data-rfr-divider-index]')
@@ -77,8 +101,17 @@ const parts = ((await Astro.slots.render('default')) ?? '').replace(
       }
 
       const show = () => {
-        // The panes take their size from these variables.
         for (const [name, size] of Object.entries(api.getCSSVariables())) layout.style.setProperty(name, size)
+        for (const pane of layout.querySelectorAll<HTMLElement>('[data-rfr-pane-index]')) {
+          if (!isOwn(pane)) continue
+          const index = Number(pane.getAttribute('data-rfr-pane-index'))
+          Object.assign(pane.style, api.getPaneStyle(index))
+          pane.toggleAttribute('data-collapsed', false)
+          if (api.collapsed[index]) pane.setAttribute('data-collapsed', 'true')
+        }
+        for (const button of layout.querySelectorAll<HTMLElement>('[data-rfr-pane-toggle]')) {
+          if (isOwn(button)) button.setAttribute('aria-expanded', String(!api.collapsed[Number(button.dataset.rfrPaneToggle)]))
+        }
         for (const divider of layout.querySelectorAll<HTMLElement>('[data-rfr-divider-index]')) {
           if (!isOwn(divider)) continue
           for (const [name, value] of Object.entries(api.getDividerAriaProps(indexOf(divider)))) {
@@ -86,26 +119,53 @@ const parts = ((await Astro.slots.render('default')) ?? '').replace(
           }
         }
       }
+      const say = (name: string, detail: object) => layout.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }))
+      /** Shows a change, and tells the page about it. */
+      const change = (collapsedBefore: boolean[]) => {
+        show()
+        say('rfr-sizes-change', { sizes: [...api.sizes] })
+        if (api.collapsed.some((closed, index) => closed !== collapsedBefore[index])) {
+          say('rfr-collapsed-change', { collapsed: [...api.collapsed] })
+        }
+      }
+      const measure = () => {
+        const lengths = getPaneLengths(layout, api.orientation)
+        api.measure(lengths)
+        return lengths.reduce((total, length) => total + length, 0)
+      }
       // The sizes a person left it with, which the server does not know.
       show()
+      if (api.needsMeasuring) {
+        // A size in px says nothing about percentages until the panes are drawn.
+        let known = ''
+        const observer = new ResizeObserver(() => {
+          const lengths = getPaneLengths(layout, api.orientation).join()
+          if (lengths === known) return
+          known = lengths
+          measure()
+          show()
+        })
+        for (const child of Array.from(layout.children)) observer.observe(child)
+      }
 
       layout.addEventListener('pointerdown', (event) => {
         const divider = dividerOf(event)
         if (!divider) return
         event.preventDefault()
         divider.setPointerCapture(event.pointerId)
-        const box = layout.getBoundingClientRect()
+        const room = measure()
         // Sizes count from the start, which is on the right in a right-to-left
         // page: there a move to the right makes the pane before it smaller.
-        const width = getComputedStyle(divider).direction === 'rtl' ? -box.width : box.width
-        drag = { start: horizontal ? event.clientX : event.clientY, room: horizontal ? width : box.height }
+        const reversed = horizontal && getComputedStyle(divider).direction === 'rtl'
+        drag = { start: horizontal ? event.clientX : event.clientY, room: reversed ? -room : room }
         api.startResize(indexOf(divider))
       })
 
       layout.addEventListener('pointermove', (event) => {
         if (!drag) return
+        const before = [...api.collapsed]
         api.onResize((((horizontal ? event.clientX : event.clientY) - drag.start) / drag.room) * 100)
-        show()
+        change(before)
       })
 
       const end = () => {
@@ -120,9 +180,18 @@ const parts = ((await Astro.slots.render('default')) ?? '').replace(
         const divider = dividerOf(event)
         // Only the divider's own keys: something inside it may be typed in.
         if (!divider || event.target !== divider) return
+        measure()
+        const before = [...api.collapsed]
         if (!api.resizeWithKey(indexOf(divider), event, getComputedStyle(divider).direction === 'rtl')) return
         event.preventDefault()
-        show()
+        change(before)
+      })
+
+      layout.addEventListener('click', (event) => {
+        const button = (event.target as Element).closest<HTMLElement>('[data-rfr-pane-toggle]')
+        if (!button || !isOwn(button)) return
+        const before = [...api.collapsed]
+        if (api.toggleCollapsed(Number(button.dataset.rfrPaneToggle))) change(before)
       })
     })
   }

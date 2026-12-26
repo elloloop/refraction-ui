@@ -18,6 +18,7 @@ import {
   videoTileInitialsSvg,
   videoTileTopStartClass,
   videoTileTopEndClass,
+  videoTileMenuClass,
   videoTileBadgeVariants,
   videoTileReactionBadgeClass,
   videoTileIcons,
@@ -40,7 +41,7 @@ export interface VideoTileProps
   speaking?: boolean
   /** Whether the tile is pinned: a primary edge and a pin badge. */
   pinned?: boolean
-  /** Whether the participant has raised their hand: a hand badge at the top-left. */
+  /** Whether the participant has raised their hand: a hand badge at the top start corner. */
   handRaised?: boolean
   /**
    * Whether the tile carries a shared screen. The name chip gains a screen
@@ -61,11 +62,15 @@ export interface VideoTileProps
    * omitted, an avatar fallback is shown.
    */
   mediaSlot?: React.ReactNode
-  /** Optional emoji/reaction badge rendered at the top-right of the tile. */
+  /**
+   * Optional emoji/reaction badge rendered at the top end corner of the tile.
+   * It is decoration: a screen reader does not hear it.
+   */
   reaction?: React.ReactNode
   /**
-   * Tile options slot, rendered at the top-right corner above the media —
-   * typically a menu trigger (pin, maximise, mute for me). Interactive
+   * Tile options slot, rendered at the top end corner above the media —
+   * typically a menu trigger (pin, maximise, mute for me). A ghost Button or
+   * IconButton gets a fill here, to be seen on any picture. Interactive
    * content stays keyboard reachable; the slot adds no behaviour of its own.
    */
   menu?: React.ReactNode
@@ -113,11 +118,11 @@ function Icon({ name }: { name: VideoTileIcon }) {
  * with initials is centred on a muted background.
  *
  * Overlays:
- * - Name chip (bottom-left) with the speaking sound-wave, mic-muted indicator
+ * - Name chip (bottom start) with the speaking sound-wave, mic-muted indicator
  *   and the "Presenting" qualifier for a shared screen
  * - Inset edge: success when speaking, primary when pinned
- * - Raised-hand badge (top-left)
- * - Reaction, pin badge and the `menu` slot (top-right)
+ * - Raised-hand badge (top start)
+ * - Reaction, pin badge and the `menu` slot (top end)
  *
  * Logic and styles come from the headless `@refraction-ui/video-tile` core.
  */
@@ -229,11 +234,11 @@ export const VideoTile = React.forwardRef<HTMLDivElement, VideoTileProps>(
                 <Icon name="pin" />
               </span>
             )}
-            {menu}
+            {menu != null && <div className={videoTileMenuClass}>{menu}</div>}
           </div>
         )}
 
-        {/* Name chip (bottom-left) */}
+        {/* Name chip (bottom start) */}
         <div className={videoTileNameChipClass}>
           {speaking && (
             <span className={videoTileSpeakingIconClass} role="img" aria-label={labels.speaking}>

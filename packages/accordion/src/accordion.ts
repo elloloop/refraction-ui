@@ -16,7 +16,7 @@ export type AccordionValue = string | string[]
 export interface AccordionConfig {
   /** Expansion mode (default `'single'`). */
   type?: AccordionType
-  /** When `type="single"`, allows the open item to be toggled fully closed. */
+  /** When `type="single"`: whether the open item can be closed again (default `true`). */
   collapsible?: boolean
   /** Controlled open item(s). Pair with `onValueChange`. */
   value?: AccordionValue
@@ -75,11 +75,11 @@ function valueEquals(a: AccordionValue, b: AccordionValue): boolean {
  * Supports controlled (`value`) and uncontrolled (`defaultValue`) usage.
  * `single` mode holds one open item id (`''` when all closed); `multiple`
  * holds an array of open ids. In `single` mode, re-toggling the open item
- * closes it only when `collapsible` is set.
+ * closes it unless `collapsible` is `false`.
  */
 export function createAccordion(config: AccordionConfig = {}): AccordionAPI {
   let type: AccordionType = config.type ?? 'single'
-  let collapsible: boolean = config.collapsible ?? false
+  let collapsible: boolean = config.collapsible ?? true
   let onValueChange = config.onValueChange
 
   let uncontrolledValue: AccordionValue =

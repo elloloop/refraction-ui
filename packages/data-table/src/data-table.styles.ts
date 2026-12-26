@@ -30,6 +30,7 @@ export const dataTableTokens: TokenContract = {
     'head-fg-hover': { variable: '--rfr-data-table-head-fg-hover', fallback: 'hsl(var(--foreground))', description: 'Text of a header that sorts, under the pointer and while it does' },
     'head-border': { variable: '--rfr-data-table-head-border', fallback: 'hsl(var(--border))', description: 'Line under the header' },
     'head-height': { variable: '--rfr-data-table-head-height', fallback: '2.5rem', description: 'Least height of the header' },
+    'head-height-sm': { variable: '--rfr-data-table-head-height-sm', fallback: '2rem', description: 'Least height of the header, sm' },
     'head-font-size': { variable: '--rfr-data-table-head-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the header' },
     'head-font-weight': { variable: '--rfr-data-table-head-font-weight', fallback: '500', description: 'Text weight of the header' },
     'filter-bg': { variable: '--rfr-data-table-filter-bg', fallback: 'hsl(var(--background))', description: 'Fill of a filter' },
@@ -51,6 +52,7 @@ export const dataTableTokens: TokenContract = {
     'caption-fg': { variable: '--rfr-data-table-caption-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Text of the caption' },
     'caption-font-size': { variable: '--rfr-data-table-caption-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the caption' },
     'caption-gap': { variable: '--rfr-data-table-caption-gap', fallback: '0.75rem', description: 'Room between the last row and the caption' },
+    'caption-align': { variable: '--rfr-data-table-caption-align', fallback: 'center', description: 'Where the caption stands: `start`, `center` or `end`' },
   },
 }
 
@@ -58,13 +60,26 @@ export const dataTableTokens: TokenContract = {
 export const dataTableContainerClass =
   'relative w-full overflow-auto focus-visible:[outline:2px_solid_var(--rfr-data-table-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]'
 
+/**
+ * Gives the header, the filters, the caption and the pagination the room left
+ * and right that the cells of this size have, so that all of them line up. The
+ * header of a small table is lower too.
+ */
+export const dataTableSizeClass = {
+  sm: '[--rfr-data-table-padding-x:var(--rfr-data-table-padding-x-sm,0.5rem)] [--rfr-data-table-head-height:var(--rfr-data-table-head-height-sm,2rem)]',
+  md: '',
+  lg: '[--rfr-data-table-padding-x:var(--rfr-data-table-padding-x-lg,1rem)]',
+} as const
+
+export type DataTableSize = keyof typeof dataTableSizeClass
+
 export const tableVariants = cva({
   base: 'w-full caption-bottom border-collapse text-[color:var(--rfr-data-table-fg,inherit)]',
   variants: {
     size: {
-      sm: 'text-[length:var(--rfr-data-table-font-size-sm,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)]',
+      sm: `${dataTableSizeClass.sm} text-[length:var(--rfr-data-table-font-size-sm,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)]`,
       md: 'text-[length:var(--rfr-data-table-font-size,var(--font-size-sm,0.875rem))] leading-[calc(1.25/0.875)]',
-      lg: 'text-[length:var(--rfr-data-table-font-size-lg,var(--font-size-base,1rem))] leading-normal',
+      lg: `${dataTableSizeClass.lg} text-[length:var(--rfr-data-table-font-size-lg,var(--font-size-base,1rem))] leading-normal`,
     },
   },
   defaultVariants: {
@@ -170,7 +185,7 @@ export const dataTableEmptyClass =
 
 /** Caption under the table. */
 export const dataTableCaptionClass =
-  'px-[var(--rfr-data-table-padding-x,0.75rem)] pt-[var(--rfr-data-table-caption-gap,0.75rem)] text-[length:var(--rfr-data-table-caption-font-size,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)] text-[color:var(--rfr-data-table-caption-fg,hsl(var(--muted-foreground)))]'
+  '[text-align:var(--rfr-data-table-caption-align,center)] px-[var(--rfr-data-table-padding-x,0.75rem)] pt-[var(--rfr-data-table-caption-gap,0.75rem)] text-[length:var(--rfr-data-table-caption-font-size,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)] text-[color:var(--rfr-data-table-caption-fg,hsl(var(--muted-foreground)))]'
 
 /** Rows with a row action: pointer, pressed fill and a focus ring inside the row. */
 export const dataTableActionRowClass =

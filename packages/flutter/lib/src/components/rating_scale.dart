@@ -1,15 +1,18 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+
 import '../internal/choice_area.dart';
 import '../internal/choice_keys.dart';
+import '../internal/corrected_style.dart';
 import '../internal/focus_ring.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
 
 /// The look of a [RefractionRatingScale], down to the pixel. What a field
-/// leaves out comes from the theme's tokens.
+/// leaves out comes from the theme's tokens. [sizes] corrects single sizes, and
+/// wins over the fields beside it.
 class RefractionRatingScaleStyle
     extends RefractionComponentStyle<RefractionRatingScaleStyle> {
   /// The fill of a point.
@@ -60,7 +63,14 @@ class RefractionRatingScaleStyle
   final double? padding;
 
   /// The room between two points.
+  final double? itemGap;
+
+  /// The old name of [itemGap].
+  @Deprecated('Use itemGap')
   final double? gap;
+
+  /// The room between the points and the labels at the ends.
+  final double? labelGap;
 
   /// The points, on top of the theme's. Their colors are [foreground] and
   /// [selectedForeground].
@@ -69,6 +79,15 @@ class RefractionRatingScaleStyle
   /// The labels at the ends, on top of the theme's caption. Their color is
   /// [labelColor].
   final TextStyle? labelStyle;
+
+  /// How long a change of color takes.
+  final Duration? duration;
+
+  /// The opacity of a scale that is off.
+  final double? disabledOpacity;
+
+  /// Corrections for single sizes.
+  final Map<RefractionRatingScaleSize, RefractionRatingScaleStyle> sizes;
 
   /// Creates a style. Everything is optional.
   const RefractionRatingScaleStyle({
@@ -87,9 +106,14 @@ class RefractionRatingScaleStyle
     this.borderRadius,
     this.size,
     this.padding,
-    this.gap,
+    this.itemGap,
+    @Deprecated('Use itemGap') this.gap,
+    this.labelGap,
     this.textStyle,
     this.labelStyle,
+    this.duration,
+    this.disabledOpacity,
+    this.sizes = const {},
   });
 
   @override
@@ -115,11 +139,20 @@ class RefractionRatingScaleStyle
       borderRadius: borderRadius ?? other.borderRadius,
       size: size ?? other.size,
       padding: padding ?? other.padding,
-      gap: gap ?? other.gap,
+      itemGap: itemGap ?? gap ?? other.itemGap ?? other.gap,
+      labelGap: labelGap ?? other.labelGap,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
+      duration: duration ?? other.duration,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+      sizes: sizes.isEmpty ? other.sizes : sizes,
     );
   }
+
+  /// The style of one scale: its size's corrections, then the fields that hold
+  /// for every size.
+  RefractionRatingScaleStyle of(RefractionRatingScaleSize size) =>
+      sizes[size]?.merge(this) ?? this;
 }
 
 /// Visual size of a [RefractionRatingScale].
@@ -145,8 +178,9 @@ class RefractionRatingScalePoint {
 
 /// A single-select ordinal rating / Likert control.
 ///
-/// Mirrors the React/Astro `RatingScale` component. Supports controlled (`value`)
-/// and uncontrolled (`defaultValue`) usage. Supports custom points or count-based auto points.
+/// Mirrors the React/Astro `RatingScale` component. Supports controlled ([value])
+/// and uncontrolled ([initialValue]) usage, and custom or counted points. In a
+/// [RefractionField] it has the label of that for its name.
 ///
 /// It is a group of radios: Tab stops at it once, the arrow keys choose the point
 /// beside, and Home and End those at the ends.
@@ -157,7 +191,7 @@ class RefractionRatingScalePoint {
 /// ```dart
 /// RefractionRatingScale(
 ///   value: rating,
-///   onValueChange: (val) => setState(() => rating = val),
+///   onChanged: (value) => setState(() => rating = value),
 ///   minLabel: const Text('Low'),
 ///   maxLabel: const Text('High'),
 /// )
@@ -166,10 +200,19 @@ class RefractionRatingScale extends StatefulWidget {
   /// Controlled selected value.
   final int? value;
 
-  /// Initial value for uncontrolled usage.
+  /// The value selected at first, when the scale keeps it by itself. Not read
+  /// with a [value].
+  final int? initialValue;
+
+  /// The old name of [initialValue].
+  @Deprecated('Use initialValue')
   final int? defaultValue;
 
-  /// Called when the selected value changes.
+  /// Called with the newly selected value.
+  final ValueChanged<int>? onChanged;
+
+  /// The old name of [onChanged].
+  @Deprecated('Use onChanged')
   final ValueChanged<int>? onValueChange;
 
   /// Number of points (1..count). Ignored when [points] is provided.
@@ -190,6 +233,10 @@ class RefractionRatingScale extends StatefulWidget {
   /// Disables the whole scale.
   final bool disabled;
 
+  /// What is rated, for a screen reader, such as "How was your stay?". In a
+  /// [RefractionField] it is the label of the field.
+  final String? semanticLabel;
+
   /// The look of this one scale, before the theme's own rating scale style.
   final RefractionRatingScaleStyle? style;
 
@@ -197,14 +244,17 @@ class RefractionRatingScale extends StatefulWidget {
   const RefractionRatingScale({
     super.key,
     this.value,
-    this.defaultValue,
-    this.onValueChange,
+    this.initialValue,
+    @Deprecated('Use initialValue') this.defaultValue,
+    this.onChanged,
+    @Deprecated('Use onChanged') this.onValueChange,
     this.count = 5,
     this.points,
     this.minLabel,
     this.maxLabel,
     this.size = RefractionRatingScaleSize.md,
     this.disabled = false,
+    this.semanticLabel,
     this.style,
   });
 
@@ -213,7 +263,7 @@ class RefractionRatingScale extends StatefulWidget {
 }
 
 class _RefractionRatingScaleState extends State<RefractionRatingScale> {
-  int? _internalValue;
+  late int? _internalValue = widget.initialValue ?? widget.defaultValue;
   final _keys = ChoiceKeys();
 
   bool get _isControlled => widget.value != null;
@@ -225,12 +275,6 @@ class _RefractionRatingScaleState extends State<RefractionRatingScale> {
     }
     final cnt = widget.count < 0 ? 0 : widget.count;
     return List.generate(cnt, (i) => RefractionRatingScalePoint(value: i + 1));
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _internalValue = widget.defaultValue;
   }
 
   @override
@@ -246,15 +290,19 @@ class _RefractionRatingScaleState extends State<RefractionRatingScale> {
         _internalValue = val;
       });
     }
-    widget.onValueChange?.call(val);
+    (widget.onChanged ?? widget.onValueChange)?.call(val);
   }
 
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
-    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final style = correctedStyle(
+      context,
+      widget.style,
+      (style) => style.of(widget.size),
+    );
     final points = _resolvedPoints;
-    final gap = style?.gap ?? 6;
+    final gap = style?.itemGap ?? style?.gap ?? 6;
     _keys.update(
       count: points.length,
       chosen: points.indexWhere((point) => point.value == _selected),
@@ -267,11 +315,9 @@ class _RefractionRatingScaleState extends State<RefractionRatingScale> {
       child: label,
     );
 
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
+    return RefractionFieldControl.group(
       role: SemanticsRole.radioGroup,
-      label: 'Rating Scale',
+      label: widget.semanticLabel ?? 'Rating Scale',
       child: ChoiceKeyListener(
         onKeyEvent: (_, event) => _keys.onKey(
           event,
@@ -282,10 +328,12 @@ class _RefractionRatingScaleState extends State<RefractionRatingScale> {
           upIsMore: true,
         ),
         child: Opacity(
-          opacity: widget.disabled ? data.disabledOpacity : 1,
+          opacity: widget.disabled
+              ? style?.disabledOpacity ?? data.disabledOpacity
+              : 1,
           child: Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: data.spacingMd,
+            spacing: style?.labelGap ?? data.spacingMd,
             runSpacing: data.spacingSm,
             children: [
               if (widget.minLabel case final label?) end(label),
@@ -350,7 +398,8 @@ class _Point extends StatelessWidget {
     final colors = data.colors;
     final type = data.resolvedTypography;
     final size = style?.size ?? (isSm ? 32 : 40);
-    final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusSm);
+    final radius =
+        style?.borderRadius ?? BorderRadius.circular(data.buttonRadius);
 
     final Color fill, line, ink;
     if (selected) {
@@ -381,11 +430,12 @@ class _Point extends StatelessWidget {
     }
 
     return AnimatedContainer(
-      duration: motionOf(context),
+      duration: motionOf(context, style?.duration),
       curve: data.motionCurve,
       constraints: BoxConstraints(minWidth: size, minHeight: size),
       padding: EdgeInsets.symmetric(
-        horizontal: style?.padding ?? data.spacingSm,
+        horizontal: style?.padding ?? (isSm ? 6 : 10),
+        vertical: data.spacingXs,
       ),
       decoration: BoxDecoration(
         color: fill,
@@ -394,7 +444,7 @@ class _Point extends StatelessWidget {
           color: line,
           // The outline is what says that a point can be pressed, also in a
           // theme that draws none elsewhere.
-          width: style?.borderWidth ?? math.max(1, data.borderWidth),
+          width: style?.borderWidth ?? data.lineWidth,
         ),
       ),
       foregroundDecoration: focusRing(

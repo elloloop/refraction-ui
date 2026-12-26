@@ -78,6 +78,8 @@ export const Everything: Story = {
           <Input size={size} aria-label="Leading icon" leadingIcon={<MailIcon />} placeholder="you@example.com" />
           <Input size={size} aria-label="Valid" validationState="valid" defaultValue="ada@example.com" />
           <Input size={size} aria-label="Valid with icon" validationState="valid" leadingIcon={<MailIcon />} defaultValue={longText} />
+          <Input size={size} aria-label="Trailing icon" trailingIcon={<MailIcon />} defaultValue={longText} />
+          <Input size={size} aria-label="Valid with both icons" validationState="valid" leadingIcon={<MailIcon />} trailingIcon={<MailIcon />} defaultValue={longText} />
           <Input size={size} aria-label="Invalid" validationState="invalid" defaultValue="ada@" />
           <Input size={size} aria-label="Marked invalid" aria-invalid placeholder="Required" />
           <Input size={size} aria-label="Read-only" readOnly value="Read-only value" />

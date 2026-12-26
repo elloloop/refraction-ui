@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../internal/canvas_frame.dart';
 import '../internal/canvas_layer.dart';
 import '../internal/card_surface.dart';
 import '../internal/focus_ring.dart';
@@ -44,6 +45,46 @@ class GraphEdge {
   });
 }
 
+/// The words of a [RefractionGraphView]: its states, its legend and the names of
+/// its zoom buttons.
+class RefractionGraphViewLabels extends RefractionInfiniteCanvasLabels {
+  /// The name of [GraphNodeState.mastered].
+  final String mastered;
+
+  /// The name of [GraphNodeState.inProgress].
+  final String inProgress;
+
+  /// The name of [GraphNodeState.notStarted].
+  final String notStarted;
+
+  /// The name of [GraphNodeState.highlight].
+  final String highlight;
+
+  /// The name of the legend, which only a screen reader says.
+  final String legend;
+
+  /// Creates the words of a graph, in English unless told otherwise.
+  const RefractionGraphViewLabels({
+    super.zoomControls,
+    super.zoomOut,
+    super.zoomIn,
+    super.fit,
+    this.mastered = 'Mastered',
+    this.inProgress = 'In Progress',
+    this.notStarted = 'Not Started',
+    this.highlight = 'Highlight',
+    this.legend = 'Graph legend',
+  });
+
+  /// The name of [state].
+  String of(GraphNodeState state) => switch (state) {
+    GraphNodeState.mastered => mastered,
+    GraphNodeState.inProgress => inProgress,
+    GraphNodeState.notStarted => notStarted,
+    GraphNodeState.highlight => highlight,
+  };
+}
+
 /// The colours of a node in one state. What is left out comes from the theme.
 class GraphNodeColors {
   /// The fill.
@@ -74,6 +115,13 @@ class RefractionGraphViewStyle
 
   /// The corners of the graph.
   final BorderRadius? borderRadius;
+
+  /// How high the graph is in a page that scrolls. Elsewhere it is as high as
+  /// there is room.
+  final double? height;
+
+  /// How long a node takes from one look to the next.
+  final Duration? duration;
 
   /// The grid and the zoom buttons.
   final RefractionInfiniteCanvasStyle? canvas;
@@ -141,6 +189,8 @@ class RefractionGraphViewStyle
     this.borderColor,
     this.borderWidth,
     this.borderRadius,
+    this.height,
+    this.duration,
     this.canvas,
     this.edgeColor,
     this.edgeWidth,
@@ -171,6 +221,8 @@ class RefractionGraphViewStyle
       borderColor: borderColor ?? other.borderColor,
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
+      height: height ?? other.height,
+      duration: duration ?? other.duration,
       canvas: canvas?.merge(other.canvas) ?? other.canvas,
       edgeColor: edgeColor ?? other.edgeColor,
       edgeWidth: edgeWidth ?? other.edgeWidth,
@@ -211,6 +263,12 @@ class RefractionGraphView extends StatelessWidget {
   /// Show a legend summarising mastery-state counts.
   final bool showLegend;
 
+  /// What a screen reader calls the graph.
+  final String semanticLabel;
+
+  /// The names of the states, of the legend and of the zoom buttons.
+  final RefractionGraphViewLabels labels;
+
   /// The look of this one graph. What it leaves out comes from the
   /// [RefractionGraphViewStyle] of the theme, and then from its tokens.
   final RefractionGraphViewStyle? style;
@@ -221,6 +279,8 @@ class RefractionGraphView extends StatelessWidget {
     required this.edges,
     this.onNodeClick,
     this.showLegend = false,
+    this.semanticLabel = 'Knowledge graph',
+    this.labels = const RefractionGraphViewLabels(),
     this.style,
   });
 
@@ -252,9 +312,8 @@ class RefractionGraphView extends StatelessWidget {
     final text = TextPainter(
       text: TextSpan(
         text: ' ',
-        style: DefaultTextStyle.of(
-          context,
-        ).style.merge(_nodeTextStyle(theme, style)),
+        style: DefaultTextStyle.of(context).style
+            .merge(_nodeTextStyle(theme, style)),
       ),
       textDirection: direction,
       textScaler: MediaQuery.textScalerOf(context),
@@ -262,7 +321,7 @@ class RefractionGraphView extends StatelessWidget {
     final height =
         text.height +
         _nodePadding(style).resolve(direction).vertical +
-        (style?.borderWidth ?? theme.borderWidth) * 2;
+        (style?.borderWidth ?? CanvasFrame.lineWidth(context)) * 2;
     text.dispose();
     return height / 2 + _glow;
   }
@@ -272,20 +331,16 @@ class RefractionGraphView extends StatelessWidget {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
     final background = style?.background ?? colors.background;
     final bounds = _bounds();
 
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: background, borderRadius: radius),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: radius,
-        border: Border.all(
-          color: style?.borderColor ?? colors.border,
-          width: style?.borderWidth ?? theme.borderWidth,
-        ),
-      ),
+    return CanvasFrame(
+      semanticLabel: semanticLabel,
+      background: background,
+      borderColor: style?.borderColor,
+      borderWidth: style?.borderWidth ?? CanvasFrame.lineWidth(context),
+      borderRadius: style?.borderRadius,
+      height: style?.height ?? 320,
       child: Stack(
         children: [
           Positioned.fill(
@@ -293,6 +348,7 @@ class RefractionGraphView extends StatelessWidget {
               showGrid: true,
               showControls: true,
               contentBounds: bounds,
+              labels: labels,
               style:
                   style?.canvas?.merge(
                     RefractionInfiniteCanvasStyle(background: background),
@@ -318,6 +374,7 @@ class RefractionGraphView extends StatelessWidget {
                         translation: const Offset(-0.5, -0.5),
                         child: _GraphNodeChip(
                           node: node,
+                          state: labels.of(node.state),
                           style: style,
                           onPressed: onNodeClick == null
                               ? null
@@ -334,7 +391,9 @@ class RefractionGraphView extends StatelessWidget {
               bottom: theme.spacingMd,
               start: theme.spacingMd,
               // Clear of the zoom buttons in the other corner.
-              end: theme.spacingMd * 2 + 144,
+              end:
+                  theme.spacingMd +
+                  (CanvasFrame.usesFinger(context) ? 164 : 120),
               child: Align(
                 alignment: AlignmentDirectional.bottomStart,
                 heightFactor: 1,
@@ -359,6 +418,8 @@ class RefractionGraphView extends StatelessWidget {
         )
         .merge(style?.legendCountStyle);
 
+    final lineWidth = style?.borderWidth ?? CanvasFrame.lineWidth(context);
+
     Widget entry(GraphNodeState state, int count) {
       final look = _GraphNodeLook.of(context, state, style);
       return MergeSemantics(
@@ -371,14 +432,11 @@ class RefractionGraphView extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: look.background,
-                border: Border.all(
-                  color: look.border,
-                  width: style?.borderWidth ?? theme.borderWidth,
-                ),
+                border: _line(look.border, lineWidth),
               ),
             ),
             const SizedBox(width: 6),
-            Flexible(child: Text(_stateLabel(state), style: text)),
+            Flexible(child: Text(labels.of(state), style: text)),
             const SizedBox(width: 6),
             Text('$count', style: countText),
           ],
@@ -386,30 +444,36 @@ class RefractionGraphView extends StatelessWidget {
       );
     }
 
-    return DecoratedBox(
-      decoration: cardSurface(
-        theme,
-        background: style?.legendBackground,
-        borderColor: style?.legendBorderColor,
-        borderRadius:
-            style?.legendBorderRadius ??
-            BorderRadius.circular(theme.radiusMd + 2),
-        shadow: style?.legendShadow,
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: theme.spacingMd,
-          vertical: theme.spacingSm,
+    return Semantics(
+      container: true,
+      label: labels.legend,
+      explicitChildNodes: true,
+      child: DecoratedBox(
+        decoration: cardSurface(
+          theme,
+          background: style?.legendBackground,
+          borderColor: style?.legendBorderColor,
+          borderWidth: lineWidth,
+          borderRadius:
+              style?.legendBorderRadius ??
+              BorderRadius.circular(theme.borderRadius),
+          shadow: style?.legendShadow ?? theme.elevationSm,
         ),
-        child: Wrap(
-          spacing: theme.spacingLg,
-          runSpacing: 6,
-          children: [
-            for (final state in GraphNodeState.values)
-              if (nodes.where((node) => node.state == state).length
-                  case final count when count > 0)
-                entry(state, count),
-          ],
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: theme.spacingMd + lineWidth,
+            vertical: theme.spacingSm + lineWidth,
+          ),
+          child: Wrap(
+            spacing: theme.spacingLg,
+            runSpacing: 6,
+            children: [
+              for (final state in GraphNodeState.values)
+                if (nodes.where((node) => node.state == state).length
+                    case final count when count > 0)
+                  entry(state, count),
+            ],
+          ),
         ),
       ),
     );
@@ -431,12 +495,9 @@ EdgeInsetsGeometry _nodePadding(RefractionGraphViewStyle? style) =>
     style?.nodePadding ??
     const EdgeInsets.symmetric(horizontal: 10, vertical: 5);
 
-String _stateLabel(GraphNodeState state) => switch (state) {
-  GraphNodeState.mastered => 'Mastered',
-  GraphNodeState.inProgress => 'In Progress',
-  GraphNodeState.notStarted => 'Not Started',
-  GraphNodeState.highlight => 'Highlight',
-};
+/// A line of no width is still drawn, one device pixel thin, so it is left out.
+Border? _line(Color color, double width) =>
+    width > 0 ? Border.all(color: color, width: width) : null;
 
 /// The colours of a state, from the style or else the theme.
 class _GraphNodeLook {
@@ -492,21 +553,24 @@ class _GraphNodeLook {
 
 class _GraphNodeChip extends StatelessWidget {
   final GraphNode node;
+
+  /// The name of its state.
+  final String state;
   final RefractionGraphViewStyle? style;
   final VoidCallback? onPressed;
 
   const _GraphNodeChip({
     required this.node,
+    required this.state,
     required this.style,
     required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    final chip = onPressed == null
+    return onPressed == null
         ? MergeSemantics(child: _chip(context, false, false, false))
         : PressLook(onPressed: onPressed, builder: _chip);
-    return chip;
   }
 
   Widget _chip(BuildContext context, bool hovered, bool focused, bool pressed) {
@@ -515,7 +579,7 @@ class _GraphNodeChip extends StatelessWidget {
     final radius =
         style?.nodeBorderRadius ?? BorderRadius.circular(theme.radiusSm);
     return AnimatedContainer(
-      duration: motionOf(context),
+      duration: motionOf(context, style?.duration),
       curve: theme.motionCurve,
       padding: _nodePadding(style),
       decoration: BoxDecoration(
@@ -527,9 +591,9 @@ class _GraphNodeChip extends StatelessWidget {
               )
             : look.background,
         borderRadius: radius,
-        border: Border.all(
-          color: look.border,
-          width: style?.borderWidth ?? theme.borderWidth,
+        border: _line(
+          look.border,
+          style?.borderWidth ?? CanvasFrame.lineWidth(context),
         ),
         boxShadow: node.state == GraphNodeState.highlight
             ? style?.highlightShadow ??
@@ -548,7 +612,7 @@ class _GraphNodeChip extends StatelessWidget {
         borderRadius: radius,
       ),
       child: Semantics(
-        value: _stateLabel(node.state),
+        value: state,
         child: Text(
           node.label,
           maxLines: 1,

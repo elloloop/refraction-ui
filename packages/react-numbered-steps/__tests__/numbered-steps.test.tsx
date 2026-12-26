@@ -53,6 +53,14 @@ describe('NumberedSteps (SSR)', () => {
     expect(html).toContain('Third description.')
   })
 
+  it('takes elements as titles and bodies', () => {
+    const html = renderToString(
+      <NumberedSteps items={[{ title: <em>Connect</em>, body: <a href="/start">Start here</a> }]} />,
+    )
+    expect(html).toContain('<em>Connect</em>')
+    expect(html).toContain('<a href="/start">Start here</a>')
+  })
+
   it('has titles of the level the page needs, with the look they have as paragraphs', () => {
     const titles = (html: string, tag: string) => html.match(new RegExp(`<${tag} class="[^"]*">Step \\w+</${tag}>`, 'g'))
     const headings = titles(render({ items: ITEMS_3, as: 'h3' }), 'h3')

@@ -10,6 +10,7 @@ export const statGridTokens: TokenContract = {
   tokens: {
     gap: { variable: '--rfr-stat-grid-gap', fallback: '2rem', description: 'Room between plain stats' },
     'card-gap': { variable: '--rfr-stat-grid-card-gap', fallback: '0.75rem', description: 'Room between cards' },
+    'item-gap': { variable: '--rfr-stat-grid-item-gap', fallback: '0.25rem', description: 'Room between a value, its label and its description' },
     'item-width': { variable: '--rfr-stat-grid-item-width', fallback: '12rem', description: 'Least width of a stat when `columns` is `auto`' },
     'card-bg': { variable: '--rfr-stat-grid-card-bg', fallback: 'hsl(var(--card))', description: 'Fill of a card' },
     'card-border': { variable: '--rfr-stat-grid-card-border', fallback: 'hsl(var(--border))', description: 'Outline of a card' },
@@ -21,7 +22,7 @@ export const statGridTokens: TokenContract = {
     'value-font-size': { variable: '--rfr-stat-grid-value-font-size', fallback: '1.875rem', description: 'Text size of the value of a plain stat' },
     'card-value-fg': { variable: '--rfr-stat-grid-card-value-fg', fallback: 'hsl(var(--card-foreground))', description: 'Value in a card' },
     'card-value-font-size': { variable: '--rfr-stat-grid-card-value-font-size', fallback: '1.5rem', description: 'Text size of the value in a card' },
-    'value-font-weight': { variable: '--rfr-stat-grid-value-font-weight', fallback: '600', description: 'Weight of the value' },
+    'value-font-weight': { variable: '--rfr-stat-grid-value-font-weight', fallback: 'var(--heading-weight,600)', description: 'Weight of the value' },
     'value-positive-fg': { variable: '--rfr-stat-grid-value-positive-fg', fallback: 'hsl(var(--success-text,var(--success)))', description: 'Value with the positive tone' },
     'value-negative-fg': { variable: '--rfr-stat-grid-value-negative-fg', fallback: 'hsl(var(--destructive-text,var(--destructive)))', description: 'Value with the negative tone' },
     'value-caution-fg': { variable: '--rfr-stat-grid-value-caution-fg', fallback: 'hsl(var(--warning-text,var(--warning)))', description: 'Value with the caution tone' },
@@ -61,7 +62,7 @@ export const statGridVariants = cva({
 
 /** Individual stat item container (role="listitem"). */
 export const statItemVariants = cva({
-  base: 'flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]',
+  base: 'flex min-w-0 flex-col gap-[var(--rfr-stat-grid-item-gap,0.25rem)] [overflow-wrap:anywhere]',
   variants: {
     variant: {
       plain: '',
@@ -75,7 +76,7 @@ export const statItemVariants = cva({
 
 /** The value of a stat, by variant and tone. */
 export const statValueVariants = cva({
-  base: 'leading-tight tracking-tight tabular-nums [font-weight:var(--rfr-stat-grid-value-font-weight,600)]',
+  base: 'leading-[var(--heading-line-height,1.2)] tracking-[var(--heading-letter-spacing,-0.02em)] tabular-nums [font-weight:var(--rfr-stat-grid-value-font-weight,var(--heading-weight,600))]',
   variants: {
     variant: {
       plain: 'text-[length:var(--rfr-stat-grid-value-font-size,1.875rem)]',

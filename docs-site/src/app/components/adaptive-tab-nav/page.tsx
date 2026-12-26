@@ -6,9 +6,9 @@ import { InstallCommand } from '@/components/install-command'
 const navProps = [
   {
     name: 'items',
-    type: 'readonly { id: string; label: string; icon?: ReactNode; count?: number; formatCountLabel? }[]',
+    type: 'readonly { id: string; label: string; icon?: ReactNode; count?: number; countLabel? }[]',
     description:
-      'The sections, in order, with unique ids. The label names the tab; the icon is decorative and hidden from assistive tech. `count` is a badge after the label, and on the icon when docked: none at zero, "99+" above 99. `formatCountLabel(count, display)` is how a screen reader says it, "3 unread" by default.',
+      'The sections, in order, with unique ids. The label names the tab; the icon is decorative and hidden from assistive tech. `count` is a badge after the label, and on the icon when docked: none at zero, "99+" above 99. `countLabel(count, display)` is how a screen reader says it, "3 unread" by default.',
   },
   {
     name: 'active',
@@ -22,9 +22,15 @@ const navProps = [
       'Called with the chosen id, including the current one. Navigate here, with your router or by setting `active`.',
   },
   {
+    name: 'docked',
+    type: 'boolean',
+    description: 'Whether it is the bar at the bottom of the screen. Left out, the window decides: it is below 768px.',
+  },
+  {
     name: 'aria-label',
     type: 'string',
-    description: 'Names the navigation landmark, such as “Sections”. Recommended when the page has more than one nav.',
+    default: "'Main navigation'",
+    description: 'Names the navigation landmark, such as “Sections”. Give one where the page has more than one main nav.',
   },
   { name: 'className', type: 'string', description: 'Merged onto the `nav`.' },
 ]

@@ -27,3 +27,29 @@ Widget preselectedTabs(BuildContext context) {
     ],
   );
 }
+
+@widgetbook.UseCase(name: 'Icons, disabled', type: RefractionTabs)
+Widget iconTabs(BuildContext context) => RefractionTabs.items(items: _sections);
+
+@widgetbook.UseCase(name: 'Vertical', type: RefractionTabs)
+Widget verticalTabs(BuildContext context) =>
+    RefractionTabs.items(orientation: Axis.vertical, items: _sections);
+
+const _sections = [
+  RefractionTabItem(
+    label: 'Profile',
+    icon: Icon(Icons.person_outline),
+    child: Text('Your picture, your name and what others see of you.'),
+  ),
+  RefractionTabItem(
+    label: 'Security',
+    icon: Icon(Icons.lock_outline),
+    child: Text('Your password, and the devices where you are signed in.'),
+  ),
+  RefractionTabItem(
+    label: 'Invoices',
+    icon: Icon(Icons.receipt_long_outlined),
+    enabled: false,
+    child: Text('Only the owner of the team sees these.'),
+  ),
+];

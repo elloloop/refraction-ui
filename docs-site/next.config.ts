@@ -71,6 +71,7 @@ const nextConfig: NextConfig = {
     '@refraction-ui/card',
     '@refraction-ui/input',
     '@refraction-ui/dialog',
+    '@refraction-ui/sheet',
     '@refraction-ui/badge',
     '@refraction-ui/toast',
     '@refraction-ui/tabs',

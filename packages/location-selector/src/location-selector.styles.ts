@@ -8,6 +8,7 @@ import { nativeSelectIconClass, nativeSelectVariants } from '@refraction-ui/nati
 export const locationSelectorTokens: TokenContract = {
   name: 'location-selector',
   tokens: {
+    gap: { variable: '--rfr-location-selector-gap', fallback: '1rem', description: 'Room between the two fields' },
     bg: { variable: '--rfr-location-selector-bg', fallback: 'hsl(var(--background))', description: 'Fill' },
     fg: { variable: '--rfr-location-selector-fg', fallback: 'hsl(var(--foreground))', description: 'Text' },
     placeholder: { variable: '--rfr-location-selector-placeholder', fallback: 'hsl(var(--placeholder,var(--muted-foreground)))', description: 'Text while nothing is picked' },
@@ -29,11 +30,11 @@ export const locationSelectorTokens: TokenContract = {
   },
 }
 
-/** Country and language, one above the other on a phone, side by side elsewhere. */
-export const locationSelectorClass = 'flex flex-col gap-4 sm:flex-row'
+/** Country and language, side by side where each has room for a name, else one above the other. */
+export const locationSelectorClass = 'flex flex-wrap gap-[var(--rfr-location-selector-gap,1rem)]'
 
 /** One of the two, with its label above it. */
-export const locationSelectorFieldClass = 'flex min-w-0 flex-1 flex-col gap-1.5'
+export const locationSelectorFieldClass = 'flex min-w-[min(100%,12rem)] flex-1 flex-col gap-1.5'
 
 export const locationSelectorLabelClass =
   'text-[length:var(--rfr-location-selector-label-font-size,var(--font-size-sm,0.875rem))] leading-5 text-[color:var(--rfr-location-selector-label-fg,hsl(var(--foreground)))] [font-weight:var(--rfr-location-selector-label-font-weight,500)]'

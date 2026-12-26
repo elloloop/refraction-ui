@@ -28,6 +28,12 @@ describe('actionListItemVariants', () => {
     )
   })
 
+  it('is high enough for a finger, and has no line under a link', () => {
+    const classes = actionListItemVariants({ density: 'compact' }).split(' ')
+    expect(classes).toContain('[@media(pointer:coarse)]:min-h-11')
+    expect(classes).toContain('no-underline')
+  })
+
   it('reads every custom property it declares, with the fallback it declares', () => {
     const classes = [
       ...Object.values(exported).filter((value) => typeof value === 'string'),

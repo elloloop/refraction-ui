@@ -107,13 +107,13 @@ void main() {
     });
   });
 
-  group('RefractionPasswordField', () {
+  group('RefractionPasswordInput', () {
     testWidgets('toggles obscureText when the eye is tapped', (tester) async {
       await tester.pumpWidget(
         _app(
           const SizedBox(
             width: 300,
-            child: RefractionPasswordField(placeholder: 'Password'),
+            child: RefractionPasswordInput(placeholder: 'Password'),
           ),
         ),
       );
@@ -136,7 +136,7 @@ void main() {
         _app(
           SizedBox(
             width: 300,
-            child: RefractionPasswordField(onChanged: (v) => value = v),
+            child: RefractionPasswordInput(onChanged: (v) => value = v),
           ),
         ),
       );
@@ -206,7 +206,8 @@ void main() {
       expect(find.text('Last used'), findsOneWidget);
     });
 
-    testWidgets('loading hides the label and ignores taps', (tester) async {
+    testWidgets('loading keeps its name and ignores taps', (tester) async {
+      final handle = tester.ensureSemantics();
       var taps = 0;
       await tester.pumpWidget(
         _app(
@@ -229,6 +230,7 @@ void main() {
       );
       await tester.tap(find.byType(RefractionSocialAuthButton));
       expect(taps, 0);
+      handle.dispose();
     });
   });
 
@@ -289,11 +291,7 @@ void main() {
 
     testWidgets('ConfirmationCard defaults to bordered', (tester) async {
       await tester.pumpWidget(
-        _app(
-          const RefractionConfirmationCard(
-            title: Text('Check your email'),
-          ),
-        ),
+        _app(const RefractionConfirmationCard(title: Text('Check your email'))),
       );
       expect(find.text('Check your email'), findsOneWidget);
       expect(

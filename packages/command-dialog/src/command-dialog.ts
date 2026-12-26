@@ -5,6 +5,7 @@
  * Everything here is pure and deterministic: the adapter owns state and
  * time, this module only derives what to show from what it is given.
  */
+import type { Direction } from '@refraction-ui/shared'
 
 /** Id of the implicit chip that shows every scope. */
 export const COMMAND_DIALOG_ALL_FILTER = 'all'
@@ -29,11 +30,14 @@ const SHORTCUT_SEPARATOR = '+'
  */
 export type CommandDialogPlatform = 'mac' | 'other'
 
+/** Whose keyboard it is, as the caller says it: `'apple'` and `'mac'` are the same. */
+export type CommandDialogKeyboard = CommandDialogPlatform | 'apple'
+
 /** Platform assumed until (or unless) the real one is known, e.g. during SSR. */
 export const DEFAULT_COMMAND_DIALOG_PLATFORM: CommandDialogPlatform = 'other'
 
 /** What `Mod` expands to on each platform. */
-const MOD_EXPANSION: Record<CommandDialogPlatform, string> = { mac: 'Meta', other: 'Ctrl' }
+const MOD_EXPANSION: Record<CommandDialogKeyboard, string> = { apple: 'Meta', mac: 'Meta', other: 'Ctrl' }
 
 /** Apple platform names as they appear in `navigator.platform` / the user agent (iPadOS reports `MacIntel`). */
 const APPLE_PLATFORM_PATTERN = /Mac|iPhone|iPad|iPod/i
@@ -204,22 +208,28 @@ export function resolveCommandDialogActiveFilter(
 
 /**
  * Next chip index for a key press in the chip radiogroup (WAI-ARIA radio
- * pattern: arrows wrap, Home/End jump). `undefined` means "not handled".
+ * pattern: arrows wrap, Home/End jump). An arrow moves the way it points, also
+ * where the text runs right to left. `undefined` means "not handled".
  */
 export function getCommandDialogFilterKeyTarget(
   key: string,
   currentIndex: number,
   count: number,
+  direction: Direction = 'ltr',
 ): number | undefined {
   if (count <= 0) return undefined
   const current = Math.min(Math.max(currentIndex, 0), count - 1)
+  const next = (current + 1) % count
+  const previous = (current - 1 + count) % count
   switch (key) {
     case 'ArrowRight':
-    case 'ArrowDown':
-      return (current + 1) % count
+      return direction === 'rtl' ? previous : next
     case 'ArrowLeft':
+      return direction === 'rtl' ? next : previous
+    case 'ArrowDown':
+      return next
     case 'ArrowUp':
-      return (current - 1 + count) % count
+      return previous
     case 'Home':
       return 0
     case 'End':
@@ -286,13 +296,13 @@ export function detectCommandDialogPlatform(
 
 /**
  * Expand a shortcut string into the key list `useShortcut` understands.
- * `Mod` becomes `Meta` on `mac` and `Ctrl` elsewhere, so `Mod+K` is
+ * `Mod` becomes `Meta` on `apple` (or `mac`) and `Ctrl` elsewhere, so `Mod+K` is
  * `['Meta','K']` or `['Ctrl','K']`; explicit `Ctrl`/`Meta` are kept as
  * written. `false` or an empty string disables the shortcut (`[]`).
  */
 export function expandCommandDialogShortcut(
   shortcut: string | false | undefined,
-  platform: CommandDialogPlatform = DEFAULT_COMMAND_DIALOG_PLATFORM,
+  platform: CommandDialogKeyboard = DEFAULT_COMMAND_DIALOG_PLATFORM,
 ): string[] {
   if (shortcut === false) return []
   const source = shortcut ?? DEFAULT_COMMAND_DIALOG_SHORTCUT

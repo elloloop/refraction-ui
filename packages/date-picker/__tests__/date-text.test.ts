@@ -47,6 +47,17 @@ describe('how a date is written', () => {
     expect(show({ format: 'YYYY-MM-DD HH:mm', showTime: true })).toBe('2026-12-24 21:05')
   })
 
+  it('takes a function of yours, and is still typed in the form of the locale', () => {
+    const formatDate = (date: Date) => date.toLocaleDateString('en-GB', { dateStyle: 'long' })
+    expect(show({ formatDate })).toBe('24 December 2026')
+    expect(show({ formatDate, format: 'DD/MM/YYYY', showTime: true })).toBe('24 December 2026')
+    const text = createDateText({ formatDate })
+    expect(text.placeholder).toBe('MM/DD/YYYY')
+    expect(read('12/24/2026', { formatDate })).toBe('2026-12-24')
+    expect(text.isWhole('24 December 2026', new Date(2026, 11, 24))).toBe(true)
+    expect(text.invalidMessage('out-of-range', { today: TODAY, minDate: TODAY })).toBe('Choose a date from 18 June 2026 on.')
+  })
+
   it('is asked for in the letters of the language', () => {
     const placeholder = (options: DateTextOptions) => createDateText(options).placeholder
     expect(placeholder({})).toBe('MM/DD/YYYY')

@@ -16,10 +16,14 @@ enum RefractionCalloutVariant {
   warning,
 
   /// Indicates an error or destructive condition.
-  error,
+  destructive,
 
   /// Specific informational variant (often blue or brand color).
-  info,
+  info;
+
+  /// The old name of [destructive].
+  @Deprecated('Use destructive')
+  static const error = destructive;
 }
 
 /// The look of a [RefractionCallout], down to the pixel.
@@ -55,6 +59,9 @@ class RefractionCalloutStyle
   /// The room between the icon, the text and what follows it.
   final double? gap;
 
+  /// The room between the title and the text under it.
+  final double? titleGap;
+
   /// The size of the icon.
   final double? iconSize;
 
@@ -79,6 +86,7 @@ class RefractionCalloutStyle
     this.shadow,
     this.padding,
     this.gap,
+    this.titleGap,
     this.iconSize,
     this.titleStyle,
     this.descriptionStyle,
@@ -98,6 +106,7 @@ class RefractionCalloutStyle
       shadow: shadow ?? other.shadow,
       padding: padding ?? other.padding,
       gap: gap ?? other.gap,
+      titleGap: titleGap ?? other.titleGap,
       iconSize: iconSize ?? other.iconSize,
       titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
       descriptionStyle:
@@ -117,19 +126,20 @@ class RefractionCalloutStyle
     RefractionCalloutStyle? own,
     RefractionCalloutVariant variant,
   ) {
-    final themed = RefractionTheme.of(
-      context,
-    ).data.componentStyle<RefractionCalloutStyle>()?.of(variant);
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionCalloutStyle>()
+        ?.of(variant);
     return own?.of(variant).merge(themed) ?? themed;
   }
 }
 
-/// A stylized, prominent banner used for hints, warnings, or highlights.
+/// A block for a hint, a warning or a highlight among other content.
 ///
-/// Displays an icon that tells its [variant] without color, an optional
-/// [title], a required [description], and an optional trailing [action].
+/// It has a [title], a [description] or a [child], or a title with one of
+/// them, and an optional [action]. The icon of a status tells it without color.
 class RefractionCallout extends StatelessWidget {
   /// Leading icon in place of the one of the [variant], and tinted like it.
+  /// [RefractionCalloutVariant.standard] has none of its own.
   final Widget? icon;
 
   /// Whether there is an icon at all. Without one, say the status in words,
@@ -139,15 +149,28 @@ class RefractionCallout extends StatelessWidget {
   /// Optional headline displayed in bold.
   final String? title;
 
+  /// The level of the [title] as a heading for a screen reader, from 1 to 6.
+  /// Defaults to 5; pick the one that fits the outline of the page.
+  final int headingLevel;
+
   /// The main content of the callout.
-  final String description;
+  final String? description;
+
+  /// The main content as a widget, in place of [description]: words with a
+  /// link in them, or a list. Text in it has the look of a description.
+  final Widget? child;
 
   /// Color palette applied to the callout. Defaults to
   /// [RefractionCalloutVariant.standard].
   final RefractionCalloutVariant variant;
 
-  /// Optional trailing widget, typically a button.
+  /// Optional trailing widget, typically a button. It goes below the text
+  /// where the two do not fit side by side.
   final Widget? action;
+
+  /// Whether a screen reader says the callout when it appears, title and text
+  /// as one. Defaults to true for [RefractionCalloutVariant.destructive] alone.
+  final bool? liveRegion;
 
   /// The look of this one callout, before the theme's own callout style.
   final RefractionCalloutStyle? style;
@@ -158,11 +181,25 @@ class RefractionCallout extends StatelessWidget {
     this.icon,
     this.showIcon = true,
     this.title,
-    required this.description,
+    this.headingLevel = 5,
+    this.description,
     this.variant = RefractionCalloutVariant.standard,
     this.action,
+    this.liveRegion,
     this.style,
-  });
+    this.child,
+  }) : assert(
+         title != null || description != null || child != null,
+         'A callout needs a title, a description or a child',
+       ),
+       assert(
+         description == null || child == null,
+         'A callout has a description or a child, not both',
+       ),
+       assert(
+         headingLevel >= 1 && headingLevel <= 6,
+         'headingLevel must be from 1 to 6',
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -170,49 +207,47 @@ class RefractionCallout extends StatelessWidget {
     final colors = data.colors;
     final style = RefractionCalloutStyle.resolve(context, this.style, variant);
     final (look, defaultIcon) = switch (variant) {
-      RefractionCalloutVariant.standard => (
-        plainNotice(data),
-        Icons.lightbulb_outline,
-      ),
+      RefractionCalloutVariant.standard => (plainNotice(data), null),
       RefractionCalloutVariant.success => (
         statusNotice(colors.success, colors.successText),
-        Icons.check_circle_outline,
+        const Icon(Icons.check_circle_outline),
       ),
       RefractionCalloutVariant.warning => (
         statusNotice(colors.warning, colors.warningText),
-        Icons.warning_amber_rounded,
+        const Icon(Icons.warning_amber_rounded),
       ),
-      RefractionCalloutVariant.error => (
+      RefractionCalloutVariant.destructive => (
         statusNotice(colors.destructive, colors.destructiveText),
-        Icons.cancel_outlined,
+        const Icon(Icons.cancel_outlined),
       ),
       RefractionCalloutVariant.info => (
         statusNotice(colors.info, colors.infoText),
-        Icons.info_outline,
+        const Icon(Icons.info_outline),
       ),
     };
 
-    return Semantics(
-      container: true,
-      child: NoticePanel(
-        data: data,
-        background: style?.background ?? look.background,
-        foreground: style?.foreground ?? look.foreground,
-        borderColor: style?.borderColor ?? look.border,
-        descriptionColor: style?.descriptionColor,
-        borderWidth: style?.borderWidth,
-        borderRadius: style?.borderRadius,
-        shadow: style?.shadow,
-        padding: style?.padding,
-        gap: style?.gap,
-        iconSize: style?.iconSize,
-        titleStyle: style?.titleStyle,
-        descriptionStyle: style?.descriptionStyle,
-        icon: showIcon ? icon ?? Icon(defaultIcon) : null,
-        title: title,
-        description: description,
-        action: action,
-      ),
+    return NoticePanel(
+      data: data,
+      background: style?.background ?? look.background,
+      foreground: style?.foreground ?? look.foreground,
+      borderColor: style?.borderColor ?? look.border,
+      descriptionColor: style?.descriptionColor,
+      borderWidth: style?.borderWidth,
+      borderRadius: style?.borderRadius,
+      shadow: style?.shadow,
+      padding: style?.padding,
+      gap: style?.gap,
+      titleGap: style?.titleGap,
+      iconSize: style?.iconSize,
+      titleStyle: style?.titleStyle,
+      descriptionStyle: style?.descriptionStyle,
+      announced: liveRegion ?? variant == RefractionCalloutVariant.destructive,
+      headingLevel: headingLevel,
+      icon: showIcon ? icon ?? defaultIcon : null,
+      title: title,
+      description: description,
+      action: action,
+      child: child,
     );
   }
 }

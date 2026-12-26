@@ -3,9 +3,10 @@ import type { TokenContract } from '@refraction-ui/shared'
 
 /**
  * Every custom property a code block reads. A brand sets any of them; each
- * falls back to the theme's tokens. The syntax colours paint what a
- * highlighter puts into the block: Prism's and highlight.js's class names, and
- * the variables of Shiki's `css-variables` theme.
+ * falls back to the theme's tokens. The syntax colours paint what the block
+ * makes of its `code`, and what another highlighter puts into it: Prism's and
+ * highlight.js's class names, and the variables of Shiki's `css-variables`
+ * theme.
  */
 export const codeBlockTokens: TokenContract = {
   name: 'code-block',
@@ -26,6 +27,12 @@ export const codeBlockTokens: TokenContract = {
     'header-fg': { variable: '--rfr-code-block-header-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Text of the header' },
     'header-height': { variable: '--rfr-code-block-header-height', fallback: '2.5rem', description: 'Least height of the header' },
     'header-font-size': { variable: '--rfr-code-block-header-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the header' },
+    'header-font-weight': { variable: '--rfr-code-block-header-font-weight', fallback: '500', description: 'Weight of the language in the header' },
+    'copy-fg': { variable: '--rfr-code-block-copy-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Copy button' },
+    'copy-fg-hover': { variable: '--rfr-code-block-copy-fg-hover', fallback: 'hsl(var(--accent-foreground))', description: 'Copy button under the pointer' },
+    'copy-bg-hover': { variable: '--rfr-code-block-copy-bg-hover', fallback: 'hsl(var(--accent))', description: 'Fill of the copy button under the pointer' },
+    'copy-radius': { variable: '--rfr-code-block-copy-radius', fallback: 'calc(var(--radius)-2px)', description: 'Corners of the copy button' },
+    'copied-fg': { variable: '--rfr-code-block-copied-fg', fallback: 'hsl(var(--success-text,var(--success)))', description: 'Copy button once the code is copied' },
     'syntax-comment': { variable: '--rfr-code-block-syntax-comment', fallback: 'hsl(var(--muted-foreground))', description: 'Comments' },
     'syntax-keyword': { variable: '--rfr-code-block-syntax-keyword', fallback: 'hsl(var(--primary-text,var(--primary)))', description: 'Keywords and tags' },
     'syntax-string': { variable: '--rfr-code-block-syntax-string', fallback: 'hsl(var(--success-text,var(--success)))', description: 'Strings' },
@@ -43,6 +50,19 @@ export const codeBlockVariants = cva({
 export const codeBlockHeaderVariants = cva({
   base: 'flex items-center justify-between gap-3 min-h-[var(--rfr-code-block-header-height,2.5rem)] border-0 border-solid border-b-[length:var(--rfr-code-block-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-code-block-border,hsl(var(--border)))] bg-[var(--rfr-code-block-header-bg,transparent)] px-[var(--rfr-code-block-padding-x,1rem)] text-[length:var(--rfr-code-block-header-font-size,var(--font-size-xs,0.75rem))] text-[color:var(--rfr-code-block-header-fg,hsl(var(--muted-foreground)))]',
 })
+
+/** The language at the start of the header. A long one ends in an ellipsis. */
+export const codeBlockLanguageClass = 'min-w-0 truncate [font-weight:var(--rfr-code-block-header-font-weight,500)]'
+
+/**
+ * The copy button, `data-copied` once it did its work. Its fill reaches past
+ * the edge of the code, its text does not.
+ */
+export const codeBlockCopyButtonClass =
+  'ms-auto -me-2 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-[var(--rfr-code-block-copy-radius,calc(var(--radius)-2px))] border-0 bg-transparent px-2 text-[length:var(--rfr-code-block-header-font-size,var(--font-size-xs,0.75rem))] font-medium text-[color:var(--rfr-code-block-copy-fg,hsl(var(--muted-foreground)))] transition-colors motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-code-block-ring,hsl(var(--ring)))] [&:not([data-copied]):hover]:bg-[var(--rfr-code-block-copy-bg-hover,hsl(var(--accent)))] [&:not([data-copied]):hover]:text-[color:var(--rfr-code-block-copy-fg-hover,hsl(var(--accent-foreground)))] data-[copied]:text-[color:var(--rfr-code-block-copied-fg,hsl(var(--success-text,var(--success))))]'
+
+/** The icon in the copy button. */
+export const codeBlockCopyIconClass = 'size-3.5 shrink-0'
 
 /** What Prism and highlight.js mark up. */
 const markedCode =

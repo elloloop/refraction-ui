@@ -3,9 +3,22 @@ import {
   createButton,
   getButtonType,
   resolveButtonVariant,
+  isSquareButtonSize,
   BUTTON_VARIANT_ALIASES,
+  type ButtonSize,
 } from '../src/button.js'
-import { buttonVariants } from '../src/button.styles.js'
+import {
+  buttonLoadingClass,
+  buttonSpinnerClass,
+  buttonSpinnerIconClass,
+  buttonStackPartVariants,
+  buttonStackVariants,
+  buttonTokens,
+  buttonVariants,
+} from '../src/button.styles.js'
+
+const SQUARES: ButtonSize[] = ['icon', 'icon-sm', 'icon-xs']
+const WITH_WORDS: ButtonSize[] = ['xs', 'sm', 'default', 'lg']
 
 describe('createButton', () => {
   it('returns interactive state by default', () => {
@@ -30,6 +43,25 @@ describe('createButton', () => {
   it('looks the same while it loads as while it is disabled', () => {
     const faded = 'opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))]'
     expect(buttonVariants().split(' ')).toEqual(expect.arrayContaining([`disabled:${faded}`, `data-[loading]:${faded}`]))
+  })
+
+  it('is named by its loading words only while it loads', () => {
+    const name = (loading: boolean) => createButton({ loading, loadingLabel: 'Saving…' }).ariaProps['aria-label']
+    expect(name(true)).toBe('Saving…')
+    expect(name(false)).toBeUndefined()
+  })
+
+  it('has no words beside the spinner in a square', () => {
+    const words = (size: ButtonSize) => createButton({ size, loadingLabel: 'Saving…' }).loadingWords
+    expect(SQUARES.map(words)).toEqual([undefined, undefined, undefined])
+    expect(WITH_WORDS.map(words)).toEqual(['Saving…', 'Saving…', 'Saving…', 'Saving…'])
+    expect(createButton().loadingWords).toBeUndefined()
+    expect(createButton({ loadingLabel: '' }).loadingWords).toBeUndefined()
+  })
+
+  it('knows which sizes are square', () => {
+    expect(SQUARES.every(isSquareButtonSize)).toBe(true)
+    expect([undefined, ...WITH_WORDS].some(isSquareButtonSize)).toBe(false)
   })
 
   it('prevents keyboard interaction when disabled', () => {
@@ -73,10 +105,37 @@ describe('buttonVariants', () => {
     expect(buttonVariants({ size: 'icon' })).toContain('[:where(&)]:w-[var(--rfr-button-height,var(--input-height,2.5rem))]')
   })
 
-  it('shows only the spinner while an icon button loads', () => {
-    const hidden = '[&[data-loading]_svg~*]:hidden'
-    for (const size of ['icon', 'icon-sm', 'icon-xs'] as const) expect(buttonVariants({ size })).toContain(hidden)
-    for (const size of ['xs', 'sm', 'default', 'lg'] as const) expect(buttonVariants({ size })).not.toContain(hidden)
+  it('hides its words, icons and underline while it loads, but not the spinner over them', () => {
+    expect(buttonLoadingClass.split(' ')).toEqual([
+      '[-webkit-text-fill-color:transparent]',
+      '[text-decoration-color:transparent]',
+      '[&>:not([data-button-spinner])]:opacity-0',
+    ])
+    expect(buttonSpinnerClass).toContain('absolute inset-0')
+  })
+
+  it('gives the spinner, and an icon without a width, one size', () => {
+    const size = 'size-[var(--rfr-button-icon-size,1rem)]'
+    expect(buttonVariants().split(' ')).toContain(`[:where(&>svg:not([width]))]:${size}`)
+    expect(buttonStackPartVariants().split(' ')).toContain(`[:where(&>svg:not([width]))]:${size}`)
+    expect(buttonSpinnerIconClass.split(' ')).toEqual(expect.arrayContaining([size, 'motion-reduce:animate-none']))
+  })
+
+  it('puts the content and the loading words in one place, and makes no box at rest', () => {
+    expect(buttonStackVariants()).toBe('contents')
+    expect(buttonStackPartVariants().split(' ')).toContain('contents')
+    expect(buttonStackVariants({ loading: 'true' })).toContain('grid')
+    const content = buttonStackPartVariants({ loading: 'true' }).split(' ')
+    const words = buttonStackPartVariants({ part: 'words', loading: 'true' }).split(' ')
+    for (const part of [content, words]) expect(part).toEqual(expect.arrayContaining(['col-start-1', 'row-start-1']))
+    expect(content).toContain('invisible')
+    expect(words).not.toContain('invisible')
+  })
+
+  it('writes the text of a large one as large as in a large input', () => {
+    const size = 'var(--font-size-base,1rem)'
+    expect(buttonTokens.tokens['font-size-lg'].fallback).toBe(size)
+    expect(buttonVariants({ size: 'lg' })).toContain(`text-[length:var(--rfr-button-font-size-lg,${size})]`)
   })
 
   it('appends custom className', () => {

@@ -1,10 +1,16 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/focus_ring.dart';
+import '../internal/pane_sizes.dart';
+import '../internal/theme_measures.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'resizable_pane_options.dart';
 
 /// The look of a [RefractionResizableLayout]. What a field leaves out comes
 /// from the theme's tokens.
@@ -19,11 +25,20 @@ class RefractionResizableLayoutStyle
   /// The width of the line.
   final double? dividerWidth;
 
-  /// The width of the line under the pointer and while it is dragged.
+  /// The width of the line under the pointer and while it is dragged. It takes
+  /// no room.
   final double? dividerActiveWidth;
 
-  /// The room between two panels. All of it can be grabbed.
+  /// The room between two panels, with the line in the middle. Never less than
+  /// the line, which is all there is by default.
   final double? dividerExtent;
+
+  /// The width of the part that can be grabbed, which lies over the panels and
+  /// takes no room. At least 24 on a phone or a tablet unless it is set here.
+  final double? dividerGrabExtent;
+
+  /// How long the line takes to change under the pointer.
+  final Duration? dividerDuration;
 
   /// The ring around the line that has the keyboard's focus.
   final Color? focusRingColor;
@@ -38,6 +53,8 @@ class RefractionResizableLayoutStyle
     this.dividerWidth,
     this.dividerActiveWidth,
     this.dividerExtent,
+    this.dividerGrabExtent,
+    this.dividerDuration,
     this.focusRingColor,
     this.focusRingWidth,
   });
@@ -51,25 +68,42 @@ class RefractionResizableLayoutStyle
       dividerWidth: dividerWidth ?? other.dividerWidth,
       dividerActiveWidth: dividerActiveWidth ?? other.dividerActiveWidth,
       dividerExtent: dividerExtent ?? other.dividerExtent,
+      dividerGrabExtent: dividerGrabExtent ?? other.dividerGrabExtent,
+      dividerDuration: dividerDuration ?? other.dividerDuration,
       focusRingColor: focusRingColor ?? other.focusRingColor,
       focusRingWidth: focusRingWidth ?? other.focusRingWidth,
     );
   }
 }
 
-/// A split-view layout with draggable handles to resize the panels.
-/// Supports both horizontal and vertical orientations.
+/// Panels side by side, or one above the other, with a line between them that is
+/// dragged to resize them.
 ///
-/// With the keyboard, the arrow keys step a handle and Home and End take it as
-/// far as it goes.
+/// With the keyboard, the arrow keys step a line, Home and End take it as far
+/// as it goes, and Enter closes or opens a panel beside it that can collapse.
+///
+/// ```dart
+/// RefractionResizableLayout(
+///   defaultSizes: const [30, 70],
+///   minSizes: const [20, 40],
+///   children: const [NoteList(), Note()],
+/// )
+/// ```
+///
+/// Sizes in pixels and panels that collapse are said in [panes].
+///
+/// A panel may come and go: the others share its room while it is away, and it
+/// has its former size when it returns. Give such children a [Key], so that they
+/// are known again.
 class RefractionResizableLayout extends StatefulWidget {
   /// The widgets to display within the resizable panels.
   final List<Widget> children;
 
-  /// The orientation of the layout (horizontal or vertical).
-  final Axis direction;
+  /// Whether the panels stand side by side or one above the other.
+  final Axis orientation;
 
-  /// Initial sizes in percentages (0.0 to 100.0). Should sum to 100.
+  /// Initial sizes in percentages (0.0 to 100.0). Should sum to 100. The panels
+  /// are equal without them, or when there is not one for each panel.
   final List<double>? defaultSizes;
 
   /// Minimum sizes in percentages (0.0 to 100.0) for each panel.
@@ -78,31 +112,64 @@ class RefractionResizableLayout extends StatefulWidget {
   /// Maximum sizes in percentages (0.0 to 100.0) for each panel.
   final List<double>? maxSizes;
 
-  /// Callback when a resize operation changes the sizes.
-  final ValueChanged<List<double>>? onResize;
+  /// Sizes in pixels, and panels that collapse: one entry for each panel, in
+  /// their order. What an entry sets goes before the three lists of percentages.
+  final List<RefractionResizablePaneOptions>? panes;
 
-  /// What a screen reader calls a handle; it adds the size of the panel before
-  /// it.
+  /// Which panels are closed, one entry for each, when the app keeps track of
+  /// it itself. Change it in [onCollapsedChanged].
+  final List<bool>? collapsed;
+
+  /// The panels that are closed at first, when [collapsed] is not given.
+  final List<bool>? initialCollapsed;
+
+  /// Called when a panel was closed or opened: by its line, or with the Enter
+  /// key on it.
+  final ValueChanged<List<bool>>? onCollapsedChanged;
+
+  /// Called with the new sizes whenever a line moves: pixels for a panel whose
+  /// size is in pixels, percentages for the others, and 0 for a closed one.
+  final ValueChanged<List<double>>? onSizesChanged;
+
+  /// What a screen reader calls a line; it adds the size of the panel before it.
   final String dividerLabel;
+
+  /// What it calls each line, where there are several: the first is between the
+  /// first two panels. A line that has none is called [dividerLabel].
+  final List<String>? dividerLabels;
 
   /// The look of this one layout. What it leaves out comes from the
   /// [RefractionResizableLayoutStyle] of the theme, and then from its tokens.
   final RefractionResizableLayoutStyle? style;
 
+  /// Creates a layout with a line between each two of its [children].
   const RefractionResizableLayout({
     super.key,
     required this.children,
-    this.direction = Axis.horizontal,
+    Axis? orientation,
+    @Deprecated('Use orientation') Axis? direction,
     this.defaultSizes,
     this.minSizes,
     this.maxSizes,
-    this.onResize,
+    this.panes,
+    this.collapsed,
+    this.initialCollapsed,
+    this.onCollapsedChanged,
+    ValueChanged<List<double>>? onSizesChanged,
+    @Deprecated('Use onSizesChanged') ValueChanged<List<double>>? onResize,
     this.dividerLabel = 'Resize',
+    this.dividerLabels,
     this.style,
-  }) : assert(
-         children.length >= 2,
-         'RefractionResizableLayout requires at least 2 children.',
-       );
+  }) : orientation = orientation ?? direction ?? Axis.horizontal,
+       onSizesChanged = onSizesChanged ?? onResize;
+
+  /// The former name of [orientation].
+  @Deprecated('Use orientation')
+  Axis get direction => orientation;
+
+  /// The former name of [onSizesChanged].
+  @Deprecated('Use onSizesChanged')
+  ValueChanged<List<double>>? get onResize => onSizesChanged;
 
   @override
   State<RefractionResizableLayout> createState() =>
@@ -110,175 +177,376 @@ class RefractionResizableLayout extends StatefulWidget {
 }
 
 class _RefractionResizableLayoutState extends State<RefractionResizableLayout> {
-  static const double _dividerExtent = 8;
+  late PaneSizes _sizes;
 
-  /// How far one press of an arrow key moves a handle, in percent.
+  /// Which panel is which: its key, or its place among the children.
+  late List<Object> _ids;
+
+  /// What the panels that have gone had, for when they return.
+  final Map<Object, KeptPane> _gone = {};
+
+  /// Whether a line was moved. Until then the sizes are the ones that the app
+  /// gives, also when a panel comes or goes.
+  bool _moved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ids = _readIds();
+    _sizes = _readSizes();
+  }
+
+  @override
+  void didUpdateWidget(covariant RefractionResizableLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final ids = _readIds();
+    final rules = _readRules();
+    final same = ids.length == _ids.length && ids.indexed.every(_isInPlace);
+    if (!same) {
+      _sizes = _moved ? _carryOver(ids, rules) : _readSizes();
+      _ids = ids;
+    } else if (rules.indexed.any(
+      (rule) => rule.$2.size.inPixels != _sizes.panes[rule.$1].size.inPixels,
+    )) {
+      _sizes = _readSizes();
+    } else {
+      _sizes = _sizes.withRules(rules);
+    }
+    // One that does not collapse any more opens.
+    _sizes = _sizes.withCollapsed(_sizes.collapsed);
+  }
+
+  bool _isInPlace((int, Object) id) => _ids[id.$1] == id.$2;
+
+  List<Object> _readIds() {
+    final known = <Object>{};
+    return [
+      for (final (index, child) in widget.children.indexed)
+        // The same key twice names neither of them.
+        if (child.key case final key? when known.add(key)) key else index,
+    ];
+  }
+
+  List<PaneRule> _readRules() => paneRules(
+    widget.children.length,
+    panes: widget.panes,
+    defaultSizes: widget.defaultSizes,
+    minSizes: widget.minSizes,
+    maxSizes: widget.maxSizes,
+  );
+
+  PaneSizes _readSizes() => PaneSizes.initial(
+    _readRules(),
+    widget.collapsed ?? widget.initialCollapsed ?? const [],
+  );
+
+  PaneSizes _carryOver(List<Object> ids, List<PaneRule> rules) {
+    final before = {
+      for (final (index, id) in _ids.indexed) id: _sizes.keptAt(index),
+    };
+    final carried = PaneSizes.carriedOver(
+      rules,
+      kept: [for (final id in ids) before[id] ?? _gone[id]],
+      coming: [for (final id in ids) !before.containsKey(id)],
+      room: _sizes.room,
+    );
+    _gone
+      ..addAll(before)
+      ..removeWhere((id, _) => ids.contains(id));
+    return carried;
+  }
+
+  void _change(PaneSizes next) {
+    final before = _sizes.collapsed;
+    setState(() {
+      _sizes = next;
+      _moved = true;
+    });
+    widget.onSizesChanged?.call([...next.sizes]);
+    if (next.collapsed.indexed.any((pane) => pane.$2 != before[pane.$1])) {
+      widget.onCollapsedChanged?.call([...next.collapsed]);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Also after a drag that the app did not go along with.
+    if (widget.collapsed case final collapsed?) {
+      _sizes = _sizes.withCollapsed(collapsed);
+    }
+    final theme = context.refractionTheme;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final line = style?.dividerWidth ?? theme.lineWidth;
+    final extent = math.max(line, style?.dividerExtent ?? 0);
+    final grabbed =
+        style?.dividerGrabExtent ??
+        [
+          line + 8,
+          extent,
+          if (TouchArea.byFinger(context)) 24.0,
+        ].reduce(math.max);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final whole = widget.orientation == Axis.horizontal
+            ? constraints.maxWidth
+            : constraints.maxHeight;
+        assert(
+          whole.isFinite,
+          'A RefractionResizableLayout shares the room that it is given, so it '
+          'cannot stand where there is no end to it. Give it a width and a '
+          'height.',
+        );
+        final count = _ids.length;
+        _sizes = _sizes.inRoom(math.max(0, whole - (count - 1) * extent));
+        final lengths = _sizes.place();
+        final starts = [0.0];
+        for (final length in lengths) {
+          starts.add(starts.last + length + extent);
+        }
+
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (final (index, id) in _ids.indexed)
+              _at(
+                start: starts[index],
+                length: lengths[index],
+                key: ValueKey(id),
+                child: Visibility(
+                  // Nobody tabs into what has no room.
+                  visible:
+                      !_sizes.collapsed[index] ||
+                      _sizes.panes[index].rail.value > 0,
+                  maintainState: true,
+                  child: widget.children[index],
+                ),
+              ),
+            // Over the panels, so that a line is easy to grab.
+            for (var index = 0; index < count - 1; index++)
+              _buildDivider(
+                index,
+                center: starts[index + 1] - extent / 2,
+                grabbed: math.min(grabbed, whole),
+                whole: whole,
+                line: line,
+                style: style,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// [child] with a place along the layout, as wide or high as the layout.
+  Widget _at({
+    required double start,
+    required double length,
+    required Key key,
+    required Widget child,
+  }) => widget.orientation == Axis.horizontal
+      ? PositionedDirectional(
+          key: key,
+          start: start,
+          width: length,
+          top: 0,
+          bottom: 0,
+          child: child,
+        )
+      : PositionedDirectional(
+          key: key,
+          top: start,
+          height: length,
+          start: 0,
+          end: 0,
+          child: child,
+        );
+
+  Widget _buildDivider(
+    int index, {
+    required double center,
+    required double grabbed,
+    required double whole,
+    required double line,
+    required RefractionResizableLayoutStyle? style,
+  }) {
+    // At an edge of the layout all of it stays within reach.
+    final start = (center - grabbed / 2).clamp(0.0, whole - grabbed);
+    final before = center - start;
+    final after = start + grabbed - center;
+    final around = math.min(before, after);
+    return _at(
+      start: start,
+      length: grabbed,
+      key: ValueKey(('divider', index)),
+      child: _ResizableDivider(
+        index: index,
+        sizes: _sizes,
+        onChanged: _change,
+        orientation: widget.orientation,
+        label:
+            widget.dividerLabels?.elementAtOrNull(index) ?? widget.dividerLabel,
+        width: line,
+        around: widget.orientation == Axis.horizontal
+            ? EdgeInsetsDirectional.only(
+                start: before - around,
+                end: after - around,
+              )
+            : EdgeInsets.only(top: before - around, bottom: after - around),
+        style: style,
+      ),
+    );
+  }
+}
+
+/// The line between two panels with the part around it that can be grabbed.
+class _ResizableDivider extends StatefulWidget {
+  final int index;
+  final PaneSizes sizes;
+  final ValueChanged<PaneSizes> onChanged;
+  final Axis orientation;
+  final String label;
+
+  /// The width of the line at rest.
+  final double width;
+
+  /// What puts the line in its place where that is not the middle.
+  final EdgeInsetsGeometry around;
+  final RefractionResizableLayoutStyle? style;
+
+  const _ResizableDivider({
+    required this.index,
+    required this.sizes,
+    required this.onChanged,
+    required this.orientation,
+    required this.label,
+    required this.width,
+    required this.around,
+    required this.style,
+  });
+
+  @override
+  State<_ResizableDivider> createState() => _ResizableDividerState();
+}
+
+class _ResizableDividerState extends State<_ResizableDivider> {
+  /// How far one press of an arrow key moves the line, in percent.
   static const double _keyStep = 5;
 
-  late List<double> _sizes;
-  int? _resizingIndex;
-  int? _hoveredIndex;
-  int? _focusedIndex;
+  bool _hovered = false;
+  bool _focused = false;
 
-  /// The sizes when the drag began, and how far it has gone since. A pointer
-  /// that comes back from beyond a limit then meets the line where it left it.
-  List<double> _sizesBefore = const [];
+  /// The sizes when the drag began, null when there is none, and how far it has
+  /// gone since. A pointer that comes back from beyond a limit then meets the
+  /// line where it left it.
+  PaneSizes? _before;
   double _dragged = 0;
 
-  bool get _horizontal => widget.direction == Axis.horizontal;
+  bool get _horizontal => widget.orientation == Axis.horizontal;
 
   /// Sizes count from the start: on the right when read from right to left.
   bool get _reversed =>
       _horizontal && Directionality.of(context) == TextDirection.rtl;
 
   @override
-  void initState() {
-    super.initState();
-    _initSizes();
+  void didUpdateWidget(covariant _ResizableDivider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Other panels than those that the drag began with.
+    if (widget.sizes.panes.length != oldWidget.sizes.panes.length) {
+      _before = null;
+    }
   }
+
+  void _startDrag(DragStartDetails _) => setState(() {
+    _before = widget.sizes;
+    _dragged = 0;
+  });
+
+  void _drag(DragUpdateDetails details) {
+    final before = _before;
+    if (before == null || before.room <= 0) return;
+    _dragged += _reversed ? -details.primaryDelta! : details.primaryDelta!;
+    widget.onChanged(before.moved(widget.index, _dragged / before.room * 100));
+  }
+
+  void _endDrag() => setState(() => _before = null);
+
+  void _step(double percent) =>
+      widget.onChanged(widget.sizes.stepped(widget.index, percent));
+
+  void _goTo({required bool end}) =>
+      widget.onChanged(widget.sizes.movedToLimit(widget.index, end: end));
+
+  void _toggle() => widget.onChanged(widget.sizes.toggledAt(widget.index));
+
+  String _said(PaneSizes sizes) => '${sizes.percentAt(widget.index).round()}%';
 
   @override
-  void didUpdateWidget(covariant RefractionResizableLayout oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.defaultSizes != oldWidget.defaultSizes ||
-        widget.children.length != oldWidget.children.length) {
-      if (widget.children.length != _sizes.length) {
-        _initSizes();
-      }
-    }
-  }
-
-  void _initSizes() {
-    int length = widget.children.length;
-    if (widget.defaultSizes != null && widget.defaultSizes!.length == length) {
-      _sizes = List.from(widget.defaultSizes!);
-    } else {
-      double equalSize = 100.0 / length;
-      _sizes = List.filled(length, equalSize);
-    }
-  }
-
-  double _getMinSize(int index) {
-    if (widget.minSizes != null && widget.minSizes!.length > index) {
-      return widget.minSizes![index];
-    }
-    return 0.0;
-  }
-
-  double _getMaxSize(int index) {
-    if (widget.maxSizes != null && widget.maxSizes!.length > index) {
-      return widget.maxSizes![index];
-    }
-    return 100.0;
-  }
-
-  double _clamp(double value, double min, double max) {
-    if (value < min) return min;
-    if (value > max) return max;
-    return value;
-  }
-
-  void _onPanStart(int index) {
-    _sizesBefore = List.of(_sizes);
-    _dragged = 0;
-    setState(() => _resizingIndex = index);
-  }
-
-  void _onPanUpdate(DragUpdateDetails details, int index, double totalSize) {
-    if (_resizingIndex == null || totalSize <= 0) return;
-    final delta = _horizontal ? details.delta.dx : details.delta.dy;
-    _dragged += _reversed ? -delta : delta;
-    _move(index, _sizesBefore, _dragged / totalSize * 100);
-  }
-
-  /// The sizes [from] with [delta] percent more for the panel before a handle,
-  /// as far as the limits of both panels allow.
-  List<double> _resized(int index, List<double> from, double delta) {
-    final total = from[index] + from[index + 1];
-    final wanted = _clamp(
-      from[index] + delta,
-      _getMinSize(index),
-      _getMaxSize(index),
-    );
-    final after = _clamp(
-      total - wanted,
-      _getMinSize(index + 1),
-      _getMaxSize(index + 1),
-    );
-    return List.of(from)
-      ..[index] = total - after
-      ..[index + 1] = after;
-  }
-
-  void _move(int index, List<double> from, double delta) {
-    setState(() => _sizes = _resized(index, from, delta));
-    widget.onResize?.call(_sizes);
-  }
-
-  void _step(int index, double delta) => _move(index, _sizes, delta);
-
-  void _onPanEnd() => setState(() => _resizingIndex = null);
-
-  Widget _buildDivider(BuildContext context, int index, double totalSize) {
+  Widget build(BuildContext context) {
     final theme = context.refractionTheme;
-    final style = RefractionComponentStyle.resolve(context, widget.style);
-    final active = _hoveredIndex == index || _resizingIndex == index;
-    final extent = style?.dividerExtent ?? _dividerExtent;
-    final line = style?.dividerWidth ?? math.max(1.0, theme.borderWidth);
-    final width = active ? style?.dividerActiveWidth ?? line + 2 : line;
+    final style = widget.style;
+    final active = _hovered || _before != null;
+    final width = active
+        ? style?.dividerActiveWidth ?? widget.width + 2
+        : widget.width;
     final (less, more) = !_horizontal
         ? (LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowDown)
         : _reversed
         ? (LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowLeft)
         : (LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight);
-    String stands(double delta) =>
-        '${_resized(index, _sizes, delta)[index].round()}%';
+    final collapses = widget.sizes.collapsibleAt(widget.index) != null;
 
     return MouseRegion(
       cursor: _horizontal
           ? SystemMouseCursors.resizeLeftRight
           : SystemMouseCursors.resizeUpDown,
-      onEnter: (_) => setState(() => _hoveredIndex = index),
-      onExit: (_) => setState(() => _hoveredIndex = null),
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
       child: Semantics(
         slider: true,
-        label: widget.dividerLabel,
-        value: '${_sizes[index].round()}%',
-        increasedValue: stands(_keyStep),
-        decreasedValue: stands(-_keyStep),
-        onIncrease: () => _step(index, _keyStep),
-        onDecrease: () => _step(index, -_keyStep),
+        label: widget.label,
+        value: _said(widget.sizes),
+        increasedValue: _said(widget.sizes.stepped(widget.index, _keyStep)),
+        decreasedValue: _said(widget.sizes.stepped(widget.index, -_keyStep)),
+        onIncrease: () => _step(_keyStep),
+        onDecrease: () => _step(-_keyStep),
+        onTap: collapses ? _toggle : null,
         child: CallbackShortcuts(
           bindings: {
-            SingleActivator(less): () => _step(index, -_keyStep),
-            SingleActivator(more): () => _step(index, _keyStep),
+            SingleActivator(less): () => _step(-_keyStep),
+            SingleActivator(more): () => _step(_keyStep),
             const SingleActivator(LogicalKeyboardKey.home): () =>
-                _step(index, -100),
+                _goTo(end: false),
             const SingleActivator(LogicalKeyboardKey.end): () =>
-                _step(index, 100),
+                _goTo(end: true),
+            if (collapses)
+              const SingleActivator(
+                LogicalKeyboardKey.enter,
+                includeRepeats: false,
+              ): _toggle,
           },
           child: FocusableActionDetector(
             mouseCursor: MouseCursor.defer,
-            onShowFocusHighlight: (shown) => setState(
-              () => _focusedIndex = shown
-                  ? index
-                  : _focusedIndex == index
-                  ? null
-                  : _focusedIndex,
-            ),
+            onShowFocusHighlight: (shown) => setState(() => _focused = shown),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               excludeFromSemantics: true,
-              onPanStart: (_) => _onPanStart(index),
-              onPanUpdate: (details) => _onPanUpdate(details, index, totalSize),
-              onPanEnd: (_) => _onPanEnd(),
-              onPanCancel: _onPanEnd,
-              child: SizedBox(
-                width: _horizontal ? extent : double.infinity,
-                height: _horizontal ? double.infinity : extent,
+              // The line stays under the pointer, also when the drag had to be
+              // told from a scroll first.
+              dragStartBehavior: DragStartBehavior.down,
+              onHorizontalDragStart: _horizontal ? _startDrag : null,
+              onHorizontalDragUpdate: _horizontal ? _drag : null,
+              onHorizontalDragEnd: _horizontal ? (_) => _endDrag() : null,
+              onHorizontalDragCancel: _horizontal ? _endDrag : null,
+              onVerticalDragStart: _horizontal ? null : _startDrag,
+              onVerticalDragUpdate: _horizontal ? null : _drag,
+              onVerticalDragEnd: _horizontal ? null : (_) => _endDrag(),
+              onVerticalDragCancel: _horizontal ? null : _endDrag,
+              child: Padding(
+                padding: widget.around,
                 child: Center(
                   child: AnimatedContainer(
-                    duration: motionOf(context),
+                    duration: motionOf(context, style?.dividerDuration),
                     curve: theme.motionCurve,
                     width: _horizontal ? width : double.infinity,
                     height: _horizontal ? double.infinity : width,
@@ -286,7 +554,7 @@ class _RefractionResizableLayoutState extends State<RefractionResizableLayout> {
                         ? style?.dividerActiveColor ?? theme.colors.primary
                         : style?.dividerColor ?? theme.colors.border,
                     foregroundDecoration: focusRing(
-                      shown: _focusedIndex == index,
+                      shown: _focused,
                       color: style?.focusRingColor ?? theme.colors.ring,
                       width: style?.focusRingWidth ?? theme.focusRingWidth,
                       gap: 0,
@@ -298,58 +566,6 @@ class _RefractionResizableLayoutState extends State<RefractionResizableLayout> {
           ),
         ),
       ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final double maxConstraint = widget.direction == Axis.horizontal
-            ? constraints.maxWidth
-            : constraints.maxHeight;
-
-        final double dividerSize =
-            RefractionComponentStyle.resolve(
-              context,
-              widget.style,
-            )?.dividerExtent ??
-            _dividerExtent;
-        final int numDividers = widget.children.length - 1;
-        final double totalSizeForChildren =
-            maxConstraint - (numDividers * dividerSize);
-
-        List<Widget> flexChildren = [];
-        for (int i = 0; i < widget.children.length; i++) {
-          flexChildren.add(
-            Flexible(
-              flex: (_sizes[i] * 1000).toInt().clamp(
-                1,
-                double.maxFinite.toInt(),
-              ),
-              child: SizedBox(
-                width: widget.direction == Axis.horizontal
-                    ? double.infinity
-                    : null,
-                height: widget.direction == Axis.vertical
-                    ? double.infinity
-                    : null,
-                child: widget.children[i],
-              ),
-            ),
-          );
-
-          if (i < widget.children.length - 1) {
-            flexChildren.add(_buildDivider(context, i, totalSizeForChildren));
-          }
-        }
-
-        return Flex(
-          direction: widget.direction,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: flexChildren,
-        );
-      },
     );
   }
 }

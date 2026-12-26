@@ -1,6 +1,8 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show Assertiveness;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -38,7 +40,12 @@ void main() {
 
   /// The toast itself: the box around [title].
   Finder toast(String title) => find
-      .ancestor(of: find.text(title), matching: find.byType(Container))
+      .ancestor(
+        of: find.text(title),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Container && widget.decoration != null,
+        ),
+      )
       .first;
 
   BoxDecoration boxOf(WidgetTester tester, String title) =>
@@ -206,13 +213,15 @@ void main() {
       expect(boxOf(tester, title).color?.a, 1);
       final mark = find.descendant(
         of: toast(title),
-        matching: find.byType(Icon),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Icon && widget.icon != Icons.close,
+        ),
       );
       if (icon == null) {
         expect(mark, findsNothing);
       } else {
         expect(tester.widget<Icon>(mark).icon, icon);
-        expect(tester.widget<Icon>(mark).color, color);
+        expect(IconTheme.of(tester.element(mark)).color, color);
       }
     }
   });
@@ -232,7 +241,7 @@ void main() {
 
     // As high as a toast without an action, and room for a finger all the same.
     expect(tester.getSize(toast('Deleted')).height, lessThan(52));
-    final button = find.byType(RefractionButton);
+    final button = find.widgetWithText(RefractionButton, 'Undo');
     expect(
       tester.getSemantics(button),
       isSemantics(label: 'Undo', isButton: true, hasTapAction: true),
@@ -281,8 +290,158 @@ void main() {
       onAction: () {},
     );
     await tester.pump();
-    expect(tester.getSize(toast('Saved')).width, 320);
+    expect(tester.getSize(toast('Saved')).width, 384);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a person closes it with its cross, or with Escape inside it', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final context = await page(tester, still: true);
+    void show(String title) => RefractionToast.show(
+      context: context,
+      title: title,
+      duration: Duration.zero,
+      dismissLabel: 'Close $title',
+    );
+    Finder cross(String title) => find.descendant(
+      of: toast(title),
+      matching: find.widgetWithIcon(RefractionButton, Icons.close),
+    );
+    show('First');
+    show('Second');
+    await tester.pump();
+    expect(
+      tester.getSemantics(cross('First')),
+      isSemantics(label: 'Close First', isButton: true, hasTapAction: true),
+    );
+    // Beside the first line, 8 pixels from the edge.
+    expect(
+      tester.getCenter(cross('First')).dy,
+      tester.getCenter(find.text('First')).dy,
+    );
+    expect(
+      tester.getRect(toast('First')).right - 1 - 8,
+      tester.getRect(cross('First')).right,
+    );
+
+    await tester.tap(cross('First'));
+    await tester.pumpAndSettle();
+    expect(find.text('First'), findsNothing);
+    expect(find.text('Second'), findsOneWidget);
+
+    Focus.of(tester.element(find.byIcon(Icons.close))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Second'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('stays without a duration, until the app closes it', (
+    tester,
+  ) async {
+    final context = await page(tester);
+    final waiting = RefractionToast.show(
+      context: context,
+      title: 'Offline',
+      duration: Duration.zero,
+    );
+    await tester.pump(const Duration(minutes: 5));
+    expect(find.text('Offline'), findsOneWidget);
+    waiting.dismiss();
+    await tester.pumpAndSettle();
+    expect(find.text('Offline'), findsNothing);
+    waiting.dismiss();
+
+    // Closed before it was ever on the screen.
+    RefractionToast.show(context: context, title: 'Never').dismiss();
+    await tester.pumpAndSettle();
+    expect(find.text('Never'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a description alone is the message, and an icon can be another '
+      'or none', (tester) async {
+    final context = await page(tester, still: true);
+    final colors = RefractionThemeData.light().colors;
+    RefractionToast.show(context: context, description: 'Copied');
+    RefractionToast.show(
+      context: context,
+      title: 'Sent',
+      variant: RefractionToastVariant.success,
+      icon: const Icon(Icons.send),
+    );
+    RefractionToast.show(
+      context: context,
+      title: 'Error: not sent',
+      variant: RefractionToastVariant.error,
+      showIcon: false,
+    );
+    await tester.pump();
+    final message = tester.widget<Text>(find.text('Copied')).style!;
+    expect(message.color, colors.popoverForeground);
+    expect(message.fontWeight, isNot(FontWeight.w600));
+    expect(find.byIcon(Icons.send), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_outline), findsNothing);
+    expect(find.byIcon(Icons.cancel_outlined), findsNothing);
+  });
+
+  testWidgets('an error interrupts a screen reader, a success does not', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final context = await page(tester, still: true);
+    RefractionToast.show(
+      context: context,
+      title: 'Not saved',
+      description: 'You are offline.',
+      variant: RefractionToastVariant.error,
+      actionLabel: 'Retry',
+      onAction: () {},
+    );
+    RefractionToast.show(
+      context: context,
+      title: 'Saved',
+      variant: RefractionToastVariant.success,
+    );
+    await tester.pump();
+    final said = tester.takeAnnouncements();
+    expect(said.single.message, 'Not saved. You are offline. Retry');
+    expect(said.single.assertiveness, Assertiveness.assertive);
+    bool live(String title) =>
+        tester.getSemantics(find.text(title)).flagsCollection.isLiveRegion;
+    // Said once, and not again by its region.
+    expect(live('Not saved'), isFalse);
+    expect(live('Saved'), isTrue);
+    handle.dispose();
+  });
+
+  testWidgets('its cross and its movement take a style', (tester) async {
+    const ink = Color(0xFF112233);
+    final context = await page(tester);
+    RefractionToast.show(
+      context: context,
+      title: 'Saved',
+      style: const RefractionToastStyle(
+        closeColor: ink,
+        closeSize: 12,
+        duration: Duration(milliseconds: 40),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    final fade = find.ancestor(
+      of: find.text('Saved'),
+      matching: find.byType(FadeTransition),
+    );
+    expect(tester.widget<FadeTransition>(fade.first).opacity.value, 1);
+    final cross = IconTheme.of(tester.element(find.byIcon(Icons.close)));
+    expect(cross.color, ink);
+    expect(cross.size, 12);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a style can correct one variant and the action', (tester) async {
@@ -323,9 +482,9 @@ void main() {
     for (final (title, color) in [('Themed', themed), ('Own', own)]) {
       expect(boxOf(tester, title).color, color);
       expect(
-        DefaultTextStyle.of(
-          tester.element(find.text('Retry $title')),
-        ).style.color,
+        DefaultTextStyle.of(tester.element(find.text('Retry $title')))
+            .style
+            .color,
         color,
       );
     }

@@ -34,6 +34,19 @@
       "dependsOn": [],
       "outputs": []
     },
+    "@refraction-ui/tailwind-config#test": {
+      "dependsOn": ["build", "^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/theme-tokens.mjs",
+        "$TURBO_ROOT$/.storybook/tokens.css",
+        "$TURBO_ROOT$/docs-site/src/app/globals.css",
+        "$TURBO_ROOT$/packages/react-meta/src/styles.css",
+        "$TURBO_ROOT$/packages/flutter-docs-site/src/app/globals.css",
+        "$TURBO_ROOT$/packages/flutter/lib/src/theme/**"
+      ],
+      "outputs": ["coverage/**"]
+    },
     "test:coverage": {
       "dependsOn": ["build", "^build"],
       "outputs": ["coverage/**"]

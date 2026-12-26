@@ -47,6 +47,20 @@ it('takes no press and sends no form while it loads', () => {
   expect(heard).toHaveBeenCalled()
 })
 
+it('keeps what is in it when it starts to load', () => {
+  for (const loadingLabel of [undefined, 'Saving…']) {
+    const element = (loading: boolean) => (
+      <Button key={loadingLabel} loading={loading} loadingLabel={loadingLabel}>
+        <span data-inside="">Save</span>
+      </Button>
+    )
+    show(element(false))
+    const inside = host.querySelector('[data-inside]')
+    show(element(true))
+    expect(host.querySelector('[data-inside]')).toBe(inside)
+  }
+})
+
 it('holds back a link that loads', () => {
   const heard = vi.fn()
   show(

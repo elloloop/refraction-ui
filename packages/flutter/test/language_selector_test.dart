@@ -275,6 +275,181 @@ void main() {
     expect(both.color, branded);
   });
 
+  testWidgets('keeps the choice itself, from the one it starts at', (
+    tester,
+  ) async {
+    final told = <Object>[];
+    Widget field({List<String>? value, bool starts = true}) => themed(
+      RefractionLanguageSelector(
+        options: languages,
+        value: value,
+        initialValue: starts && value == null ? ['cy'] : null,
+        onChanged: told.add,
+      ),
+    );
+    await tester.pumpWidget(field());
+    expect(find.text('Welsh'), findsOneWidget);
+    await tester.tap(find.byType(RefractionLanguageSelector));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('French'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuRow), findsNothing);
+    expect(find.text('French'), findsOneWidget);
+    expect(told, [
+      ['fr'],
+    ]);
+    // One given from outside goes first, and leaves nothing chosen when it goes.
+    await tester.pumpWidget(field(value: ['cy']));
+    expect(find.text('Welsh'), findsOneWidget);
+    await tester.pumpWidget(field(starts: false));
+    expect(find.text('Select language...'), findsOneWidget);
+  });
+
+  testWidgets('has a small and a large size, each with a least width', (
+    tester,
+  ) async {
+    final data = RefractionThemeData.minimalLight();
+    for (final (size, expected) in [
+      (RefractionSelectSize.sm, Size(120, data.controlHeightSm)),
+      (null, Size(160, data.controlHeightMd)),
+      (RefractionSelectSize.defaultSize, Size(160, data.controlHeightMd)),
+      (RefractionSelectSize.lg, Size(200, data.controlHeightLg)),
+    ]) {
+      await tester.pumpWidget(
+        themed(
+          RefractionLanguageSelector(
+            options: languages,
+            value: ['cy'],
+            size: size,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byType(RefractionLanguageSelector)),
+        expected,
+        reason: '$size',
+      );
+    }
+  });
+
+  testWidgets('a style can say what is different in one size', (tester) async {
+    for (final (size, height) in [
+      (RefractionSelectSize.sm, 24.0),
+      (RefractionSelectSize.lg, 60.0),
+    ]) {
+      await tester.pumpWidget(
+        themed(
+          RefractionLanguageSelector(
+            options: languages,
+            size: size,
+            style: const RefractionLanguageSelectorStyle(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              height: 60,
+              sizes: {
+                RefractionSelectSize.sm: RefractionLanguageSelectorStyle(
+                  height: 24,
+                ),
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byType(RefractionLanguageSelector)).height,
+        height,
+      );
+    }
+  });
+
+  testWidgets('its list has room for its rows under a narrow field', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(const RefractionLanguageSelector(options: languages), width: 90),
+    );
+    await tester.tap(find.byType(RefractionLanguageSelector));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSize(find.byType(MenuRow).first).width,
+      inInclusiveRange(140, 160),
+    );
+  });
+
+  testWidgets('is dimmed and stays closed while disabled', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionLanguageSelector(
+          options: languages,
+          disabled: true,
+          style: RefractionLanguageSelectorStyle(disabledOpacity: 0.3),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(RefractionLanguageSelector));
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuRow), findsNothing);
+    final faded = tester.widget<Opacity>(
+      find
+          .descendant(
+            of: find.byType(RefractionLanguageSelector),
+            matching: find.byType(Opacity),
+          )
+          .first,
+    );
+    expect(faded.opacity, 0.3);
+  });
+
+  testWidgets('a wrong choice has its own outline', (tester) async {
+    final data = RefractionThemeData.minimalLight();
+    for (final (style, color) in [
+      (null, data.colors.destructiveText),
+      (
+        const RefractionLanguageSelectorStyle(invalidColor: Color(0xFF123456)),
+        const Color(0xFF123456),
+      ),
+    ]) {
+      await tester.pumpWidget(
+        themed(
+          RefractionLanguageSelector(
+            options: languages,
+            value: ['cy'],
+            invalid: true,
+            style: style,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        look(drawnBox(tester, find.text('Welsh'))).border!.top.color,
+        color,
+      );
+    }
+  });
+
+  testWidgets('a screen reader hears what it is for', (tester) async {
+    final handle = tester.ensureSemantics();
+    const field = RefractionLanguageSelector(
+      options: languages,
+      initialValue: ['cy'],
+    );
+    await tester.pumpWidget(themed(field));
+    expect(
+      tester.getSemantics(find.text('Welsh')),
+      isSemantics(label: 'Language\nWelsh', isButton: true),
+    );
+    // The label over it says it better.
+    await tester.pumpWidget(
+      themed(const RefractionField(label: 'Of the page', child: field)),
+    );
+    expect(
+      tester.getSemantics(find.text('Welsh')),
+      isSemantics(label: 'Of the page\nWelsh', isButton: true),
+    );
+    handle.dispose();
+  });
+
   expectReadableInEveryTheme(
     'a language selector, empty and chosen',
     () => const Column(

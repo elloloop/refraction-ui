@@ -211,6 +211,30 @@ describe('VoiceNote (interaction, jsdom)', () => {
     expect(media.currentTime).toBe(0)
   })
 
+  it('runs from right to left in a right-to-left language', () => {
+    renderReady()
+    slider().style.direction = 'rtl'
+    press('ArrowLeft')
+    expect(media.currentTime).toBe(5)
+    press('ArrowRight')
+    expect(media.currentTime).toBe(0)
+
+    vi.spyOn(slider(), 'getBoundingClientRect').mockReturnValue({
+      left: 100, width: 200, top: 0, height: 44, right: 300, bottom: 44, x: 100, y: 0, toJSON: () => ({}),
+    })
+    pointer('pointerdown', 250)
+    expect(media.currentTime).toBe(11.25)
+  })
+
+  it('does not seek while the length is unknown', () => {
+    media.duration = Number.NaN
+    renderReady()
+    media.currentTime = 12
+    expect(press('ArrowRight').defaultPrevented).toBe(false)
+    pointer('pointerdown', 150)
+    expect(media.currentTime).toBe(12)
+  })
+
   it('leaves unhandled keys alone', () => {
     renderReady()
     media.currentTime = 7
@@ -263,6 +287,14 @@ describe('VoiceNote (interaction, jsdom)', () => {
     click(speed())
     expect(audio().playbackRate).toBe(1)
     expect(speed().textContent).toBe('Playback speed 1×')
+  })
+
+  it('goes through its own list of speeds', () => {
+    const onPlaybackRateChange = vi.fn()
+    renderReady({ playbackRates: [1, 1.25], onPlaybackRateChange })
+    click(speed())
+    click(speed())
+    expect(onPlaybackRateChange.mock.calls).toEqual([[1.25], [1]])
   })
 
   it('keeps a controlled playbackRate until the parent changes it', () => {

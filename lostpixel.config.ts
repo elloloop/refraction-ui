@@ -7,14 +7,18 @@ export const config = {
   // Concurrent route builds animate the Next badge on every open page.
   // Preserve the badge/error UI, but capture only after this route is idle.
   shotConcurrency: 1,
-  // Use Chromium's web-test baseline path instead of CPU-specific blur optimizations.
+  // Use Chromium's web-test baseline path instead of CPU-specific blur optimizations, and
+  // draw every tile whole: redrawing a part of one leaves a shade that depends on the order.
   browserLaunchOptions: {
-    chromium: { args: ['--disable-skia-runtime-opts'] },
+    chromium: { args: ['--disable-skia-runtime-opts', '--disable-partial-raster'] },
   },
   beforeScreenshot: async (page: Page) => {
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    // A full-page shot grows the window, which can change what is current on the page.
-    // Without this the shot may catch that change of colour half way.
+    // A full-page shot grows the window for a moment. The page must not answer to that, as
+    // the shot may be taken before, during or after: "On this page" would mark a section.
+    await page.evaluate(() => {
+      window.addEventListener('resize', (event) => event.stopImmediatePropagation(), true)
+    })
     await page.addStyleTag({ content: '*, ::before, ::after { transition: none !important }' })
     await page.locator('nextjs-portal [data-next-mark-loading="false"]').first().waitFor()
     if (await page.locator('nextjs-portal [data-next-badge][data-error="true"]').count()) {

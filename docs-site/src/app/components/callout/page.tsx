@@ -9,7 +9,7 @@ const calloutProps = [
     type: "'default' | 'destructive' | 'success' | 'warning' | 'info'",
     default: "'default'",
     description:
-      'Visual tone of the callout. `destructive` also sets `role="alert"` for assistive tech; the others get no landmark role unless you name the callout with `aria-label`/`aria-labelledby` (then `role="region"`). An explicit `role` always wins.',
+      'Visual tone of the callout. `destructive` also sets `role="alert"` for assistive tech; the others get no landmark role unless you name the callout with `aria-label`/`aria-labelledby` (then `role="region"`). An explicit `role` always wins: `role="alert"` has any other variant said when it appears.',
   },
   {
     name: 'icon',

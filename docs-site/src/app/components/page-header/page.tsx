@@ -26,7 +26,7 @@ const props = [
   },
   {
     name: "as",
-    type: "'h1' | 'h2' | 'h3'",
+    type: "'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'",
     default: "'h1'",
     description: "Heading element for the title.",
   },

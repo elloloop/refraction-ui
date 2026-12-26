@@ -14,6 +14,7 @@ export const emptyStateTokens: TokenContract = {
     shadow: { variable: '--rfr-empty-state-shadow', fallback: 'none', description: 'Shadow, bordered' },
     'icon-size': { variable: '--rfr-empty-state-icon-size', fallback: '3rem', description: 'Width and height of the chip around the icon' },
     'icon-radius': { variable: '--rfr-empty-state-icon-radius', fallback: 'var(--radius-pill,9999px)', description: 'Corners of the chip' },
+    'glyph-size': { variable: '--rfr-empty-state-glyph-size', fallback: '1.5rem', description: 'Width and height of the icon in the chip, for an `svg` without a width of its own' },
     'icon-gap': { variable: '--rfr-empty-state-icon-gap', fallback: '1rem', description: 'Room between the chip and the title' },
     'icon-bg': { variable: '--rfr-empty-state-icon-bg', fallback: 'hsl(var(--muted))', description: 'Chip, neutral' },
     'icon-fg': { variable: '--rfr-empty-state-icon-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Icon, neutral' },
@@ -56,7 +57,7 @@ export const emptyStateVariants = cva({
  * source of truth (no scattered inline literals in the adapters).
  */
 export const emptyStateIconChipVariants = cva({
-  base: 'mb-[var(--rfr-empty-state-icon-gap,1rem)] flex size-[var(--rfr-empty-state-icon-size,3rem)] shrink-0 items-center justify-center rounded-[var(--rfr-empty-state-icon-radius,var(--radius-pill,9999px))]',
+  base: 'mb-[var(--rfr-empty-state-icon-gap,1rem)] flex size-[var(--rfr-empty-state-icon-size,3rem)] shrink-0 items-center justify-center rounded-[var(--rfr-empty-state-icon-radius,var(--radius-pill,9999px))] [:where(&>svg:not([width]))]:size-[var(--rfr-empty-state-glyph-size,1.5rem)]',
   variants: {
     tone: {
       neutral: 'bg-[var(--rfr-empty-state-icon-bg,hsl(var(--muted)))] text-[color:var(--rfr-empty-state-icon-fg,hsl(var(--muted-foreground)))]',
@@ -72,7 +73,7 @@ export const emptyStateIconChipVariants = cva({
 
 /** Class helpers for the title/description/actions slots. */
 export const emptyStateTitleClass =
-  'max-w-full text-balance text-[length:var(--rfr-empty-state-title-font-size,var(--font-size-lg,1.125rem))] leading-snug [font-weight:var(--rfr-empty-state-title-font-weight,var(--heading-weight,600))] text-[color:var(--rfr-empty-state-title-fg,hsl(var(--foreground)))]'
+  'max-w-full text-balance text-[length:var(--rfr-empty-state-title-font-size,var(--font-size-lg,1.125rem))] leading-[var(--heading-line-height,1.2)] tracking-[var(--heading-letter-spacing,-0.02em)] [font-weight:var(--rfr-empty-state-title-font-weight,var(--heading-weight,600))] text-[color:var(--rfr-empty-state-title-fg,hsl(var(--foreground)))]'
 export const emptyStateDescriptionClass =
   'mt-[var(--rfr-empty-state-description-gap,0.25rem)] w-full max-w-[var(--rfr-empty-state-description-width,26rem)] text-pretty text-[length:var(--rfr-empty-state-description-font-size,var(--font-size-sm,0.875rem))] leading-normal text-[color:var(--rfr-empty-state-description-fg,hsl(var(--muted-foreground)))]'
 export const emptyStateActionsClass =

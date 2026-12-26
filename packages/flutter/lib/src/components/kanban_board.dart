@@ -2,11 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+
 import '../internal/card_surface.dart';
 import '../internal/focus_ring.dart';
 import '../internal/kanban_moves.dart';
 import '../internal/kanban_mover.dart';
+import '../internal/keyboard_scroll_region.dart';
+import '../internal/press_actions.dart';
 import '../internal/pressable.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -48,11 +52,20 @@ class RefractionKanbanBoardStyle
   /// The fill of a column.
   final Color? columnBackground;
 
+  /// The outline of a column, once it has a [columnBorderWidth].
+  final Color? columnBorderColor;
+
+  /// The width of the outline of a column. It has none by default.
+  final double? columnBorderWidth;
+
   /// The corners of a column.
   final BorderRadius? columnBorderRadius;
 
   /// The room inside a column, around its header, note and cards.
   final double? columnPadding;
+
+  /// The room above and below in a column. Defaults to [columnPadding].
+  final double? columnVerticalPadding;
 
   /// The title of a column, on top of the theme's label.
   final TextStyle? titleTextStyle;
@@ -92,6 +105,9 @@ class RefractionKanbanBoardStyle
 
   /// The outline of a card.
   final Color? cardBorderColor;
+
+  /// The outline of a clickable card under the pointer.
+  final Color? cardHoverBorderColor;
 
   /// The width of the outline of a card.
   final double? cardBorderWidth;
@@ -133,11 +149,24 @@ class RefractionKanbanBoardStyle
   /// of the theme's caption.
   final TextStyle? moreTextStyle;
 
+  /// The least height of those buttons.
+  final double? moreHeight;
+
+  /// The corners of those buttons.
+  final BorderRadius? moreBorderRadius;
+
+  /// The text of those buttons under the pointer. Defaults to the color of
+  /// [moreTextStyle].
+  final Color? moreHoverForeground;
+
   /// The fill of those buttons under the pointer.
   final Color? moreHoverBackground;
 
   /// The focus ring of a card and of those buttons.
   final Color? focusRingColor;
+
+  /// How long a card takes to change its colors.
+  final Duration? duration;
 
   /// Creates a style. Everything is optional.
   const RefractionKanbanBoardStyle({
@@ -145,8 +174,11 @@ class RefractionKanbanBoardStyle
     this.gap,
     this.columnWidth,
     this.columnBackground,
+    this.columnBorderColor,
+    this.columnBorderWidth,
     this.columnBorderRadius,
     this.columnPadding,
+    this.columnVerticalPadding,
     this.titleTextStyle,
     this.countBackground,
     this.countBorderRadius,
@@ -160,6 +192,7 @@ class RefractionKanbanBoardStyle
     this.cardBackground,
     this.cardHoverBackground,
     this.cardBorderColor,
+    this.cardHoverBorderColor,
     this.cardBorderWidth,
     this.cardBorderRadius,
     this.cardShadow,
@@ -173,8 +206,12 @@ class RefractionKanbanBoardStyle
     this.draggedShadow,
     this.draggedOpacity,
     this.moreTextStyle,
+    this.moreHeight,
+    this.moreBorderRadius,
+    this.moreHoverForeground,
     this.moreHoverBackground,
     this.focusRingColor,
+    this.duration,
   });
 
   @override
@@ -185,8 +222,12 @@ class RefractionKanbanBoardStyle
       gap: gap ?? other.gap,
       columnWidth: columnWidth ?? other.columnWidth,
       columnBackground: columnBackground ?? other.columnBackground,
+      columnBorderColor: columnBorderColor ?? other.columnBorderColor,
+      columnBorderWidth: columnBorderWidth ?? other.columnBorderWidth,
       columnBorderRadius: columnBorderRadius ?? other.columnBorderRadius,
       columnPadding: columnPadding ?? other.columnPadding,
+      columnVerticalPadding:
+          columnVerticalPadding ?? other.columnVerticalPadding,
       titleTextStyle:
           other.titleTextStyle?.merge(titleTextStyle) ?? titleTextStyle,
       countBackground: countBackground ?? other.countBackground,
@@ -202,6 +243,7 @@ class RefractionKanbanBoardStyle
       cardBackground: cardBackground ?? other.cardBackground,
       cardHoverBackground: cardHoverBackground ?? other.cardHoverBackground,
       cardBorderColor: cardBorderColor ?? other.cardBorderColor,
+      cardHoverBorderColor: cardHoverBorderColor ?? other.cardHoverBorderColor,
       cardBorderWidth: cardBorderWidth ?? other.cardBorderWidth,
       cardBorderRadius: cardBorderRadius ?? other.cardBorderRadius,
       cardShadow: cardShadow ?? other.cardShadow,
@@ -215,8 +257,12 @@ class RefractionKanbanBoardStyle
       draggedShadow: draggedShadow ?? other.draggedShadow,
       draggedOpacity: draggedOpacity ?? other.draggedOpacity,
       moreTextStyle: other.moreTextStyle?.merge(moreTextStyle) ?? moreTextStyle,
+      moreHeight: moreHeight ?? other.moreHeight,
+      moreBorderRadius: moreBorderRadius ?? other.moreBorderRadius,
+      moreHoverForeground: moreHoverForeground ?? other.moreHoverForeground,
       moreHoverBackground: moreHoverBackground ?? other.moreHoverBackground,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
     );
   }
 
@@ -240,10 +286,21 @@ class RefractionKanbanBoardStyle
 class _BoardScope extends InheritedWidget {
   final RefractionKanbanBoardStyle? style;
 
-  const _BoardScope({required this.style, required super.child});
+  /// Whether each card is a button.
+  final bool opens;
+
+  const _BoardScope({
+    required this.style,
+    required this.opens,
+    required super.child,
+  });
+
+  static bool opensCards(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_BoardScope>()?.opens ?? false;
 
   @override
-  bool updateShouldNotify(_BoardScope old) => style != old.style;
+  bool updateShouldNotify(_BoardScope old) =>
+      style != old.style || opens != old.opens;
 }
 
 /// A single column definition for the Kanban board.
@@ -254,8 +311,13 @@ class KanbanColumnDef {
   /// Display title of the column (e.g. stage name).
   final String title;
 
-  /// Optional accent color applied via [_parseColor] (hex code like `#00FF00`).
+  /// The color of the bar under the title, as a hex code like `#00FF00`. Give
+  /// [accentColor] instead where you have a [Color].
   final String? accent;
+
+  /// The color of the bar under the title, such as one of the theme's own. It
+  /// goes before [accent].
+  final Color? accentColor;
 
   /// Optional note or gate description shown below the column header.
   final String? note;
@@ -268,6 +330,7 @@ class KanbanColumnDef {
     required this.id,
     required this.title,
     this.accent,
+    this.accentColor,
     this.note,
     this.limit,
   }) : assert(limit == null || limit >= 0, 'limit must not be negative');
@@ -313,6 +376,9 @@ class RefractionKanbanBoardLabels {
   /// so that someone who says what they see can press it.
   final String Function(String column) addCardTo;
 
+  /// The button for the cards a column leaves out, as many as it is given.
+  final String Function(int count) more;
+
   /// Creates the words of a board, in English unless told otherwise.
   const RefractionKanbanBoardLabels({
     this.card = 'card',
@@ -326,6 +392,7 @@ class RefractionKanbanBoardLabels {
     this.overLimit = 'over the limit',
     this.addCard = 'Add card',
     this.addCardTo = _addCardTo,
+    this.more = _more,
   });
 
   static String _move(String card) => 'Move $card';
@@ -338,6 +405,8 @@ class RefractionKanbanBoardLabels {
   static String _limit(int count, int limit) => '$count of $limit';
 
   static String _addCardTo(String column) => 'Add card to $column';
+
+  static String _more(int count) => '+$count more';
 }
 
 /// The card surface inside a column.
@@ -348,13 +417,20 @@ class RefractionKanbanCard extends StatelessWidget {
   /// Content of the card.
   final Widget child;
 
-  /// Optional accent color for a top border treatment (hex color value).
+  /// The color of the top edge, as a hex code like `#00FF00`. Give
+  /// [accentColor] instead where you have a [Color].
   final String? accent;
 
-  /// Whether the card should show hover/click affordance.
+  /// The color of the top edge, such as one of the theme's own. It goes before
+  /// [accent].
+  final Color? accentColor;
+
+  /// Whether the card answers to the pointer. On a board with `onCardTap` every
+  /// card does.
   final bool clickable;
 
-  /// Called when the card is tapped.
+  /// Called when a [clickable] card is tapped. A board tells of all its cards
+  /// with `onCardTap`.
   final VoidCallback? onTap;
 
   /// The look of this one card, before the board's own style.
@@ -364,6 +440,7 @@ class RefractionKanbanCard extends StatelessWidget {
     super.key,
     required this.child,
     this.accent,
+    this.accentColor,
     this.clickable = false,
     this.onTap,
     this.style,
@@ -372,33 +449,34 @@ class RefractionKanbanCard extends StatelessWidget {
   Widget _surface(BuildContext context, bool hovered, bool focused) {
     final theme = context.refractionTheme;
     final style = RefractionKanbanBoardStyle._of(context, this.style);
-    final accentColor = _parseColor(accent);
+    final accentColor = this.accentColor ?? _parseColor(accent);
     final background = style?.cardBackground ?? theme.colors.card;
     final borderRadius =
-        style?.cardBorderRadius ?? BorderRadius.circular(theme.radiusMd);
+        style?.cardBorderRadius ?? BorderRadius.circular(theme.radiusSm);
     final padding = style?.cardPadding ?? EdgeInsets.all(theme.spacingMd);
     final buttonRoom = KanbanMoverCard.roomOf(context);
 
     return AnimatedContainer(
-      duration: motionOf(context),
+      duration: motionOf(context, style?.duration),
       curve: theme.motionCurve,
       decoration: cardSurface(
         theme,
         background: hovered
             ? style?.cardHoverBackground ?? cardHover(theme, background)
             : background,
-        borderColor: style?.cardBorderColor,
-        borderWidth: style?.cardBorderWidth,
+        borderColor: hovered
+            ? style?.cardHoverBorderColor ?? cardHoverBorder(theme)
+            : style?.cardBorderColor,
+        borderWidth: style?.cardBorderWidth ?? theme.lineWidth,
         borderRadius: borderRadius,
-        shadow: style?.cardShadow,
+        shadow: style?.cardShadow ?? theme.elevationSm,
       ),
-      foregroundDecoration: focused
-          ? cardRing(
-              theme,
-              color: style?.focusRingColor ?? theme.colors.ring,
-              borderRadius: borderRadius,
-            )
-          : null,
+      foregroundDecoration: cardFocusRing(
+        theme,
+        shown: focused,
+        color: style?.focusRingColor,
+        borderRadius: borderRadius,
+      ),
       // The accent ends where the corners begin.
       clipBehavior: accentColor == null ? Clip.none : Clip.antiAlias,
       child: Column(
@@ -438,6 +516,10 @@ class RefractionKanbanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final opens = _CardOpens.of(context);
+    if (opens != null && onTap == null) {
+      return _surface(context, opens.hovered, false);
+    }
     if (!clickable) return _surface(context, false, false);
     if (onTap == null) {
       return _Hover(
@@ -470,9 +552,103 @@ class _HoverState extends State<_Hover> {
   );
 }
 
+/// Tells a card that a press on it opens it, and whether the pointer is there.
+class _CardOpens extends InheritedWidget {
+  final bool hovered;
+
+  const _CardOpens({required this.hovered, required super.child});
+
+  static _CardOpens? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_CardOpens>();
+
+  @override
+  bool updateShouldNotify(_CardOpens old) => hovered != old.hovered;
+}
+
+/// Makes a button of whatever stands on a card. What can be pressed inside it
+/// keeps its own presses, and stays a control of its own for a screen reader.
+class _OpenCard extends StatefulWidget {
+  /// The name of the button. Without one a screen reader reads what the card
+  /// shows.
+  final String? label;
+  final VoidCallback onOpen;
+  final Widget child;
+
+  const _OpenCard({
+    required this.label,
+    required this.onOpen,
+    required this.child,
+  });
+
+  @override
+  State<_OpenCard> createState() => _OpenCardState();
+}
+
+class _OpenCardState extends State<_OpenCard> {
+  final _focus = FocusNode(debugLabel: 'RefractionKanbanBoard card');
+  bool _hovered = false;
+  bool _ringShown = false;
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.refractionTheme;
+    final style = RefractionKanbanBoardStyle._of(context, null);
+    return Semantics(
+      container: true,
+      explicitChildNodes: widget.label != null,
+      button: true,
+      label: widget.label,
+      focusable: true,
+      focused: _focus.hasPrimaryFocus,
+      onTap: widget.onOpen,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: FocusableActionDetector(
+          focusNode: _focus,
+          includeFocusSemantics: false,
+          mouseCursor: MouseCursor.defer,
+          onFocusChange: (_) => setState(() {}),
+          onShowFocusHighlight: (shown) => setState(() => _ringShown = shown),
+          actions: pressActions(widget.onOpen),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: widget.onOpen,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration:
+                  cardFocusRing(
+                    theme,
+                    shown: _ringShown && _focus.hasPrimaryFocus,
+                    color: style?.focusRingColor,
+                    borderRadius:
+                        style?.cardBorderRadius ??
+                        BorderRadius.circular(theme.radiusSm),
+                  ) ??
+                  const BoxDecoration(),
+              child: _CardOpens(hovered: _hovered, child: widget.child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A single stage column with a header and optional note bar.
+///
+/// It needs a height from what is around it: its cards scroll between its title
+/// and its [footer], which stay.
 class RefractionKanbanColumn extends StatelessWidget {
-  /// Column definition (id, title, accent, note).
+  /// Column definition (id, title, accent, note, limit).
   final KanbanColumnDef def;
 
   /// Card count shown in the header badge. If omitted, derived from children.
@@ -481,13 +657,20 @@ class RefractionKanbanColumn extends StatelessWidget {
   /// Card elements placed inside the column.
   final List<Widget> children;
 
-  /// What stands below the cards, and stays when they scroll.
+  /// What stands above the cards instead of the title and the number of cards.
+  final Widget? header;
+
+  /// What stands below the cards, and stays when they scroll. It takes the
+  /// place of the button of [onAddCard].
   final Widget? footer;
+
+  /// Shows a button below the cards that adds one.
+  final VoidCallback? onAddCard;
 
   /// The level of the title among the headings of the page, from 1 to 6.
   final int headingLevel;
 
-  /// What a screen reader says of a count with a limit.
+  /// What the column says and shows, for another language.
   final RefractionKanbanBoardLabels labels;
 
   /// The look of this one column, before the board's own style.
@@ -498,7 +681,9 @@ class RefractionKanbanColumn extends StatelessWidget {
     required this.def,
     this.count,
     required this.children,
+    this.header,
     this.footer,
+    this.onAddCard,
     this.headingLevel = 3,
     this.labels = const RefractionKanbanBoardLabels(),
     this.style,
@@ -578,13 +763,33 @@ class RefractionKanbanColumn extends StatelessWidget {
     final text = theme.resolvedTypography;
     final style = RefractionKanbanBoardStyle._of(context, this.style);
     final padding = style?.columnPadding ?? theme.spacingMd;
+    final verticalPadding = style?.columnVerticalPadding ?? padding;
+    final borderWidth = style?.columnBorderWidth ?? 0;
     final note = def.note;
-    final footer = this.footer;
+    final onAddCard = this.onAddCard;
+    final footer =
+        this.footer ??
+        (onAddCard == null
+            ? null
+            : _QuietButton(
+                style: this.style,
+                icon: Icons.add,
+                text: labels.addCard,
+                semanticLabel: labels.addCardTo(def.title),
+                onPressed: onAddCard,
+              ));
+    final cardGap = style?.cardGap ?? theme.spacingSm;
 
     return Container(
       width: style?.columnWidth ?? 280,
       decoration: BoxDecoration(
         color: style?.columnBackground ?? colors.muted.withValues(alpha: 0.5),
+        border: borderWidth > 0
+            ? Border.all(
+                color: style?.columnBorderColor ?? colors.border,
+                width: borderWidth,
+              )
+            : null,
         borderRadius:
             style?.columnBorderRadius ?? BorderRadius.circular(theme.radiusLg),
       ),
@@ -594,34 +799,11 @@ class RefractionKanbanColumn extends StatelessWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(
               padding,
+              verticalPadding,
               padding,
-              padding,
-              theme.spacingSm,
+              theme.spacingXs * 1.5,
             ),
-            child: Row(
-              spacing: theme.spacingSm,
-              children: [
-                Expanded(
-                  child: Semantics(
-                    container: true,
-                    header: true,
-                    headingLevel: headingLevel,
-                    child: Text(
-                      def.title,
-                      style: text.label
-                          .copyWith(
-                            color: colors.foreground,
-                            fontWeight: FontWeight.w600,
-                          )
-                          .merge(style?.titleTextStyle),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-                _count(context, style),
-              ],
-            ),
+            child: header ?? _title(context, style),
           ),
           // Without an accent the bar keeps its room, so that the cards of all
           // columns start on one line.
@@ -630,6 +812,7 @@ class RefractionKanbanColumn extends StatelessWidget {
             margin: EdgeInsets.symmetric(horizontal: padding),
             decoration: BoxDecoration(
               color:
+                  def.accentColor ??
                   _parseColor(def.accent) ??
                   style?.accentColor ??
                   Colors.transparent,
@@ -640,8 +823,8 @@ class RefractionKanbanColumn extends StatelessWidget {
             Container(
               margin: EdgeInsets.fromLTRB(padding, theme.spacingSm, padding, 0),
               padding: EdgeInsets.symmetric(
-                horizontal: theme.spacingSm,
-                vertical: theme.spacingXs,
+                horizontal: theme.spacingXs * 2.5,
+                vertical: theme.spacingXs * 1.5,
               ),
               decoration: BoxDecoration(
                 color:
@@ -649,7 +832,7 @@ class RefractionKanbanColumn extends StatelessWidget {
                     colors.foreground.withValues(alpha: 0.05),
                 borderRadius:
                     style?.noteBorderRadius ??
-                    BorderRadius.circular(theme.radiusMd),
+                    BorderRadius.circular(theme.radiusSm),
               ),
               child: Text(
                 note,
@@ -658,25 +841,66 @@ class RefractionKanbanColumn extends StatelessWidget {
                     .merge(style?.noteTextStyle),
               ),
             ),
-          Expanded(
-            child: ListView(
-              controller: KanbanMoverColumn.scrollOf(context),
-              padding: _bodyPadding(theme, style),
-              children: children,
+          Flexible(
+            child: _ColumnCards(
+              name: def.title,
+              padding: _bodyPadding(
+                theme,
+                style,
+              ).copyWith(bottom: footer == null ? null : cardGap),
+              ringColor: style?.focusRingColor,
+              children: [
+                for (final (i, child) in children.indexed)
+                  Padding(
+                    // A card that changes its place keeps its state.
+                    key: child.key == null ? null : ValueKey(child.key),
+                    padding: EdgeInsets.only(top: i == 0 ? 0 : cardGap),
+                    child: child,
+                  ),
+              ],
             ),
           ),
           if (footer != null)
             Padding(
               padding: EdgeInsets.fromLTRB(
                 padding,
-                theme.spacingXs,
+                0,
                 padding,
-                padding,
+                verticalPadding,
               ),
               child: footer,
             ),
         ],
       ),
+    );
+  }
+
+  /// The title of the column and the number of its cards.
+  Widget _title(BuildContext context, RefractionKanbanBoardStyle? style) {
+    final theme = context.refractionTheme;
+    return Row(
+      spacing: theme.spacingSm,
+      children: [
+        Expanded(
+          child: Semantics(
+            container: true,
+            header: true,
+            headingLevel: headingLevel,
+            child: Text(
+              def.title,
+              style: theme.resolvedTypography.label
+                  .copyWith(
+                    color: theme.colors.foreground,
+                    fontWeight: FontWeight.w600,
+                  )
+                  .merge(style?.titleTextStyle),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+        _count(context, style),
+      ],
     );
   }
 }
@@ -687,7 +911,62 @@ EdgeInsets _bodyPadding(
   RefractionKanbanBoardStyle? style,
 ) {
   final padding = style?.columnPadding ?? theme.spacingMd;
-  return EdgeInsets.fromLTRB(padding, theme.spacingSm, padding, padding);
+  return EdgeInsets.fromLTRB(
+    padding,
+    theme.spacingSm,
+    padding,
+    style?.columnVerticalPadding ?? padding,
+  );
+}
+
+/// The cards of a column. They are as high as they need, and scroll once there
+/// is no room for them. The arrow keys scroll them too, as cards may hold
+/// nothing that takes the focus.
+class _ColumnCards extends StatefulWidget {
+  /// What a screen reader calls them once they have the focus.
+  final String name;
+  final EdgeInsets padding;
+  final Color? ringColor;
+  final List<Widget> children;
+
+  const _ColumnCards({
+    required this.name,
+    required this.padding,
+    required this.ringColor,
+    required this.children,
+  });
+
+  @override
+  State<_ColumnCards> createState() => _ColumnCardsState();
+}
+
+class _ColumnCardsState extends State<_ColumnCards> {
+  final _own = ScrollController();
+
+  @override
+  void dispose() {
+    _own.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final moving = KanbanMoverColumn.scrollOf(context);
+    final list = ListView(
+      controller: moving ?? _own,
+      shrinkWrap: true,
+      padding: widget.padding,
+      children: widget.children,
+    );
+    // The buttons on the cards bring the keyboard to all of them.
+    if (moving != null || _BoardScope.opensCards(context)) return list;
+    return KeyboardScrollRegion(
+      vertical: _own,
+      semanticLabel: widget.name,
+      ringColor: widget.ringColor,
+      child: list,
+    );
+  }
 }
 
 /// A generic multi-column stage board.
@@ -733,8 +1012,8 @@ class RefractionKanbanBoard<T> extends StatefulWidget {
   /// Selector returning a unique key/id for a card.
   final String Function(T card) getCardKey;
 
-  /// The name of a card, for the button that moves it and for a screen reader.
-  /// Give it to a board with [onCardMove].
+  /// The name of a card, for its buttons and for what is said when it moves.
+  /// Give it to a board with [onCardTap] or [onCardMove].
   final String Function(T card)? getCardLabel;
 
   /// Render a single card inside a column.
@@ -745,6 +1024,10 @@ class RefractionKanbanBoard<T> extends StatefulWidget {
 
   /// Max visible cards per column before showing "+N more". Defaults to 5.
   final int cardCap;
+
+  /// Called when somebody presses a card, and not when they press a button or a
+  /// link on it. Each card is a button then, for the keyboard too.
+  final ValueChanged<T>? onCardTap;
 
   /// Called when the user taps "+N more" for a column.
   final void Function(String columnId)? onShowMore;
@@ -760,6 +1043,10 @@ class RefractionKanbanBoard<T> extends StatefulWidget {
   /// Shows a button below the cards of each column that adds one.
   final void Function(String columnId)? onAddCard;
 
+  /// What stands above the cards of a column instead of its title and the number
+  /// of its cards; return null to keep those.
+  final Widget? Function(KanbanColumnDef columnDef, int count)? columnHeader;
+
   /// What stands below the cards of a column, such as a field for a new one. It
   /// takes the place of the button of [onAddCard]; return null to keep that.
   final Widget? Function(KanbanColumnDef columnDef, int count)? columnFooter;
@@ -770,6 +1057,9 @@ class RefractionKanbanBoard<T> extends StatefulWidget {
 
   /// What the board says and shows, for another language.
   final RefractionKanbanBoardLabels labels;
+
+  /// What a screen reader calls the whole board.
+  final String semanticLabel;
 
   /// The look of this one board, before the theme's own style.
   final RefractionKanbanBoardStyle? style;
@@ -783,13 +1073,16 @@ class RefractionKanbanBoard<T> extends StatefulWidget {
     this.getCardLabel,
     required this.renderCard,
     this.cardCap = 5,
+    this.onCardTap,
     this.onShowMore,
     this.onCardMove,
     this.canMoveCard,
     this.onAddCard,
+    this.columnHeader,
     this.columnFooter,
     this.headingLevel = 3,
     this.labels = const RefractionKanbanBoardLabels(),
+    this.semanticLabel = 'Board',
     this.style,
   }) : assert(
          headingLevel >= 1 && headingLevel <= 6,
@@ -835,35 +1128,41 @@ class _RefractionKanbanBoardState<T> extends State<RefractionKanbanBoard<T>> {
       scrollDirection: Axis.horizontal,
       itemCount: columns.length,
       separatorBuilder: (context, index) => SizedBox(width: gap),
-      itemBuilder: (context, index) => _column(
-        columns[index],
-        cards[index],
-        cardGap: style?.cardGap ?? theme.spacingSm,
-      ),
+      itemBuilder: (context, index) => _column(columns[index], cards[index]),
     );
 
     return _BoardScope(
       style: widget.style,
-      child: SizedBox(
-        height: style?.height ?? 500,
-        child: isMovable ? _movable(theme, style, cards, board) : board,
+      opens: widget.onCardTap != null,
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: widget.semanticLabel,
+        child: SizedBox(
+          height: style?.height ?? 500,
+          child: isMovable ? _movable(theme, style, cards, board) : board,
+        ),
       ),
     );
   }
 
-  Widget _column(
-    KanbanColumnDef def,
-    List<T> cards, {
-    required double cardGap,
-  }) {
+  Widget _column(KanbanColumnDef def, List<T> cards) {
     final isMovable = widget.onCardMove != null;
+    final onCardTap = widget.onCardTap;
     final labels = widget.labels;
     final onAddCard = widget.onAddCard;
     final visible = cards.take(widget.cardCap).toList();
     final overflow = cards.length - visible.length;
 
     Widget cardOf(T card) {
-      final child = widget.renderCard(card, def);
+      final content = widget.renderCard(card, def);
+      final child = onCardTap == null
+          ? content
+          : _OpenCard(
+              label: widget.getCardLabel?.call(card),
+              onOpen: () => onCardTap(card),
+              child: content,
+            );
       return isMovable
           ? KanbanMoverCard(id: widget.getCardKey(card), child: child)
           : child;
@@ -874,26 +1173,18 @@ class _RefractionKanbanBoardState<T> extends State<RefractionKanbanBoard<T>> {
       count: cards.length,
       headingLevel: widget.headingLevel,
       labels: labels,
-      footer:
-          widget.columnFooter?.call(def, cards.length) ??
-          (onAddCard == null
-              ? null
-              : _QuietButton(
-                  icon: Icons.add,
-                  text: labels.addCard,
-                  semanticLabel: labels.addCardTo(def.title),
-                  onPressed: () => onAddCard(def.id),
-                )),
+      header: widget.columnHeader?.call(def, cards.length),
+      footer: widget.columnFooter?.call(def, cards.length),
+      onAddCard: onAddCard == null ? null : () => onAddCard(def.id),
       children: [
         for (final card in visible)
-          Padding(
+          KeyedSubtree(
             key: ValueKey(widget.getCardKey(card)),
-            padding: EdgeInsets.only(bottom: cardGap),
             child: cardOf(card),
           ),
         if (overflow > 0)
           _QuietButton(
-            text: '+$overflow more',
+            text: labels.more(overflow),
             onPressed: () => widget.onShowMore?.call(def.id),
           ),
       ],
@@ -956,7 +1247,7 @@ class _RefractionKanbanBoardState<T> extends State<RefractionKanbanBoard<T>> {
         shadow: style?.draggedShadow ?? theme.elevationLg,
         draggedOpacity: style?.draggedOpacity ?? theme.disabledOpacity,
         cardBorderRadius:
-            style?.cardBorderRadius ?? BorderRadius.circular(theme.radiusMd),
+            style?.cardBorderRadius ?? BorderRadius.circular(theme.radiusSm),
         columnBorderRadius:
             style?.columnBorderRadius ?? BorderRadius.circular(theme.radiusLg),
         bodyPadding: _bodyPadding(theme, style),
@@ -975,18 +1266,22 @@ class _QuietButton extends StatelessWidget {
   final String? semanticLabel;
   final VoidCallback onPressed;
 
+  /// The style of the column; that of the board goes without saying.
+  final RefractionKanbanBoardStyle? style;
+
   const _QuietButton({
     this.icon,
     required this.text,
     this.semanticLabel,
     required this.onPressed,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
-    final style = RefractionKanbanBoardStyle._of(context, null);
+    final style = RefractionKanbanBoardStyle._of(context, this.style);
     final own = style?.moreTextStyle?.color;
 
     return RefractionButton(
@@ -999,8 +1294,10 @@ class _QuietButton extends StatelessWidget {
             style?.moreHoverBackground ??
             colors.foreground.withValues(alpha: 0.07),
         foreground: own ?? colors.mutedForeground,
-        hoverForeground: own ?? colors.foreground,
+        hoverForeground: style?.moreHoverForeground ?? own ?? colors.foreground,
         focusRingColor: style?.focusRingColor,
+        height: style?.moreHeight,
+        borderRadius: style?.moreBorderRadius,
         textStyle: style?.moreTextStyle,
       ),
       child: ExcludeSemantics(

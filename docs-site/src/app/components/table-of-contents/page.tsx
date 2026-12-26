@@ -5,6 +5,12 @@ import { InstallCommand } from '@/components/install-command'
 
 const tableOfContentsProps = [
   {
+    name: 'items',
+    type: '{ id: string; text: string; level?: number }[]',
+    description:
+      'The entries, for headings the page does not hold yet or that have other names here. Left out, the headings of the page are read. Entries that are given are in the page from the server on.',
+  },
+  {
     name: 'containerRef',
     type: 'React.RefObject<HTMLElement | null>',
     description:
@@ -15,6 +21,11 @@ const tableOfContentsProps = [
     type: 'string',
     default: "'h2, h3, h4'",
     description: 'Which headings are listed, as a CSS selector.',
+  },
+  {
+    name: 'activeId',
+    type: 'string',
+    description: 'The id of the entry to mark. Left out, it is the section being read.',
   },
   {
     name: 'onActiveIdChange',
@@ -105,6 +116,16 @@ export default function TableOfContentsPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Entries of your own</h2>
+        <p className="text-sm text-muted-foreground">
+          Give the entries as <code className="text-xs bg-muted px-1 rounded-sm">items</code>, and the one to mark as{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">activeId</code>, where your app knows them better than the
+          page does.
+        </p>
+        <TableOfContentsExamples section="items" />
       </section>
 
       <div className="h-px bg-border" />

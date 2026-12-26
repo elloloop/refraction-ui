@@ -5,10 +5,12 @@ import { InstallCommand } from '@/components/install-command'
 
 const reactionProps = [
   { name: 'reactions', type: 'Reaction[]', description: 'The reactions in order, each with its `emoji`, its `count` and `userReacted`, whether you are among them. A `label` gives it a name for a screen reader, and `reactors` says who reacted, on hover and focus.' },
-  { name: 'onToggle', type: '(emoji: string) => void', description: 'Called when a reaction is pressed. In Astro the bar counts by itself and sends `rfr-reaction-toggle`.' },
+  { name: 'onToggle', type: '(emoji: string) => void', description: 'Called when a reaction is pressed. Without it the reactions are shown and cannot be pressed. In Astro the bar counts by itself and sends `rfr-reaction-toggle`; `interactive={false}` only shows it there.' },
   { name: 'onAddReaction', type: '(trigger: HTMLButtonElement) => void', description: 'Called when the add button is pressed, with that button, so that a picker can open beside it. Without it there is no add button. In Astro it is the event `rfr-reaction-add`.' },
   { name: 'showAddButton', type: 'boolean', default: 'true', description: 'Set it to `false` for no add button.' },
   { name: 'maxVisible', type: 'number', description: 'How many reactions show before a button such as `+2`, which opens the rest.' },
+  { name: 'showCounts', type: 'boolean', default: 'true', description: 'Set it to `false` for the emoji alone. A count of 0 is never written.' },
+  { name: 'renderGlyph', type: '(reaction: Reaction) => ReactNode', description: 'Draws a reaction, for artwork of your own in place of the emoji. React only.' },
   { name: 'strings', type: 'Partial<ReactionBarStrings>', description: 'Your own words, or another language: the names of the group, of each reaction and of the buttons, and the sentence that says who reacted.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },
 ]

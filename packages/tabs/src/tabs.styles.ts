@@ -25,6 +25,7 @@ export const tabsTokens: TokenContract = {
     'trigger-border-active': { variable: '--rfr-tabs-trigger-border-active', fallback: 'hsl(var(--border))', description: 'Outline of the chosen tab' },
     'trigger-border-width': { variable: '--rfr-tabs-trigger-border-width', fallback: 'var(--border-width,1px)', description: 'Outline width of a tab' },
     'trigger-shadow-active': { variable: '--rfr-tabs-trigger-shadow-active', fallback: 'var(--shadow-sm)', description: 'Shadow of the chosen tab' },
+    'content-gap': { variable: '--rfr-tabs-content-gap', fallback: '0px', description: 'Room between the tabs and the panel. A margin class on the panel goes before it' },
     'content-radius': { variable: '--rfr-tabs-content-radius', fallback: 'calc(var(--radius)-2px)', description: 'Corners of the focus ring round the panel' },
     ring: { variable: '--rfr-tabs-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring' },
     duration: { variable: '--rfr-tabs-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time a change of colour takes' },
@@ -61,7 +62,10 @@ export const tabsTriggerVariants = cva({
   base: `${raisedInDark} inline-flex h-[var(--rfr-tabs-trigger-height,2rem)] shrink-0 cursor-pointer items-center justify-center gap-[var(--rfr-tabs-trigger-gap,0.375rem)] whitespace-nowrap rounded-[var(--rfr-tabs-trigger-radius,max(calc(var(--rfr-tabs-radius,var(--radius))_-_0.25rem),calc(var(--rfr-tabs-radius,var(--radius))_/_2)))] border-[length:var(--rfr-tabs-trigger-border-width,var(--border-width,1px))] border-solid border-transparent px-[var(--rfr-tabs-trigger-padding-x,0.75rem)] text-[length:var(--rfr-tabs-trigger-font-size,var(--font-size-sm,0.875rem))] text-[color:var(--rfr-tabs-trigger-fg,hsl(var(--muted-foreground)))] [font-weight:var(--rfr-tabs-trigger-font-weight,500)] transition-[color,background-color,border-color,box-shadow] duration-[var(--rfr-tabs-duration,var(--transition-duration,150ms))] motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-tabs-ring,hsl(var(--ring)))] focus-visible:[outline-offset:0px] disabled:cursor-not-allowed disabled:opacity-[var(--rfr-tabs-disabled-opacity,var(--disabled-opacity,0.5))] data-[state=inactive]:enabled:hover:bg-[var(--rfr-tabs-trigger-bg-hover,var(--tabs-hovered,hsl(var(--background)/0.5)))] data-[state=inactive]:enabled:hover:text-[color:var(--rfr-tabs-trigger-fg-hover,hsl(var(--foreground)))] data-[state=active]:border-[color:var(--rfr-tabs-trigger-border-active,hsl(var(--border)))] data-[state=active]:bg-[var(--rfr-tabs-trigger-bg-active,var(--tabs-raised,hsl(var(--background))))] data-[state=active]:text-[color:var(--rfr-tabs-trigger-fg-active,hsl(var(--foreground)))] data-[state=active]:[box-shadow:var(--rfr-tabs-trigger-shadow-active,var(--shadow-sm))] [&_svg]:pointer-events-none [&_svg]:shrink-0`,
 })
 
-/** The panel of the chosen tab. The keyboard reaches it, so it has a focus ring. */
+/**
+ * The panel of the chosen tab. The keyboard reaches it, so it has a focus ring.
+ * Its gap has no weight of its own, so that any margin class wins over it.
+ */
 export const tabsContentVariants = cva({
-  base: 'rounded-[var(--rfr-tabs-content-radius,calc(var(--radius)-2px))] focus-visible:[outline:2px_solid_var(--rfr-tabs-ring,hsl(var(--ring)))] focus-visible:[outline-offset:4px]',
+  base: '[:where([data-orientation=horizontal]>&)]:mt-[var(--rfr-tabs-content-gap,0px)] [:where([data-orientation=vertical]>&)]:ms-[var(--rfr-tabs-content-gap,0px)] rounded-[var(--rfr-tabs-content-radius,calc(var(--radius)-2px))] focus-visible:[outline:2px_solid_var(--rfr-tabs-ring,hsl(var(--ring)))] focus-visible:[outline-offset:4px]',
 })

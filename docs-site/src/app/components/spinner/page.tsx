@@ -36,6 +36,7 @@ const brandCode = `/* Once for the whole app, or on any element around some of t
 :root {
   --rfr-spinner-fg: hsl(var(--primary));
   --rfr-spinner-track-opacity: 0.15;
+  --rfr-spinner-stroke-width: 3px;
   --rfr-spinner-duration: 1.4s;
   --rfr-spinner-size-md: 1.75rem;
 }`
@@ -89,7 +90,7 @@ export default function SpinnerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
-          Colour, sizes, ring and pace are custom properties. Each one left out follows the theme;{' '}
+          Colours, sizes, thickness and pace are custom properties. Each one left out follows the theme;{' '}
           <code className="text-xs bg-muted px-1 rounded">spinnerTokens</code> lists them all.
         </p>
         <CodeBlock code={brandCode} language="css" />

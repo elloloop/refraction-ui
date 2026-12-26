@@ -149,9 +149,112 @@ void main() {
         ),
       ),
     );
+    expect(find.bySemanticsLabel('Browser preview'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'app\.example\.com')), findsOneWidget);
     expect(find.bySemanticsLabel('The page'), findsOneWidget);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionBrowserChromeMock(
+          url: 'app.example.com',
+          status: RefractionBrowserChromeStatus.live,
+          semanticLabel: 'The dashboard',
+          child: SizedBox(),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('The dashboard'), findsOneWidget);
+    expect(find.bySemanticsLabel('Browser preview'), findsNothing);
+    expect(find.bySemanticsLabel('LIVE'), findsOneWidget);
     handle.dispose();
+  });
+
+  testWidgets('the dot of a recording breathes, unless motion is reduced', (
+    tester,
+  ) async {
+    Widget app({required bool still}) => buildTestApp(
+      MediaQuery(
+        data: MediaQueryData(disableAnimations: still),
+        child: const RefractionBrowserChromeMock(
+          url: 'app.example.com',
+          status: RefractionBrowserChromeStatus.rec,
+          child: SizedBox(),
+        ),
+      ),
+    );
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find.descendant(
+            of: find.byType(RefractionBadge),
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .opacity
+        .value;
+
+    await tester.pumpWidget(app(still: false));
+    expect(opacity(), 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(opacity(), 0.5);
+
+    await tester.pumpWidget(app(still: true));
+    expect(opacity(), 1);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('each dot and each status can have its own colours', (
+    tester,
+  ) async {
+    const brand = Color(0xFF123456);
+    const style = RefractionBrowserChromeMockStyle(
+      closeDotColor: brand,
+      minimizeDotColor: brand,
+      zoomDotColor: brand,
+      statuses: {
+        RefractionBrowserChromeStatus.live: RefractionBrowserChromeMockStyle(
+          badge: RefractionBadgeStyle(background: brand),
+        ),
+      },
+    );
+    Finder filled(BoxShape shape) => find.byWidgetPredicate(
+      (w) =>
+          w is DecoratedBox &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).color == brand &&
+          (w.decoration as BoxDecoration).shape == shape,
+    );
+    for (final status in RefractionBrowserChromeStatus.values) {
+      await tester.pumpWidget(
+        buildTestApp(
+          RefractionBrowserChromeMock(
+            url: 'app.example.com',
+            status: status,
+            style: style,
+            child: const SizedBox(),
+          ),
+        ),
+      );
+      expect(filled(BoxShape.circle), findsNWidgets(3));
+      expect(
+        filled(BoxShape.rectangle),
+        status == RefractionBrowserChromeStatus.live
+            ? findsOneWidget
+            : findsNothing,
+      );
+    }
+  });
+
+  testWidgets('the status is 20 high', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionBrowserChromeMock(
+          url: 'app.example.com',
+          status: RefractionBrowserChromeStatus.live,
+          child: SizedBox(),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(RefractionBadge)).height, 20);
   });
 
   testWidgets('its own style wins over the theme, and that over the tokens', (

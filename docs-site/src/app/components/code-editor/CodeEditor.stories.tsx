@@ -10,6 +10,7 @@ const meta: Meta<typeof CodeEditor> = {
     language: { control: 'text' },
     readOnly: { control: 'boolean' },
     theme: { control: 'radio', options: ['light', 'dark'] },
+    size: { control: 'radio', options: ['sm', 'default', 'lg'] },
   },
   args: {
     language: 'javascript',

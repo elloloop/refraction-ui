@@ -50,7 +50,7 @@ export default function Preview() {
           ))}
         </ul>
       </div>
-      <div aria-hidden="true" className="absolute inset-0 bg-[var(--rfr-dialog-overlay-bg,hsl(var(--neutral-foreground,0_0%_0%)/var(--overlay-opacity,0.5)))]" />
+      <div aria-hidden="true" className="absolute inset-0 bg-[var(--rfr-dialog-overlay-bg,hsl(var(--overlay,var(--neutral-foreground,0_0%_0%))/var(--overlay-opacity,0.5)))]" />
       <div className="absolute inset-0 flex items-end justify-center p-5 @md:items-center">
         <Dialog open modal={false}>
           <div

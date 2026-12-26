@@ -90,7 +90,7 @@ void main() {
     expect(fill(tester, 'Inbox').color, colors.accent);
     expect(text(tester, 'Inbox'), colors.accentForeground);
     expect(fill(tester, 'Drafts').color!.a, 0);
-    expect(text(tester, 'Drafts'), colors.mutedForeground);
+    expect(text(tester, 'Drafts'), colors.foreground.withValues(alpha: 0.7));
     expect(
       tester.getSemantics(find.text('Inbox')),
       isSemantics(label: 'Inbox', isLink: true, isSelected: true),
@@ -168,7 +168,10 @@ void main() {
     final gone = <String>[];
     await tester.pumpWidget(app(onNavigate: gone.add));
     await hover(tester, find.text('Drafts'));
-    expect(fill(tester, 'Drafts').color, colors.muted);
+    expect(
+      fill(tester, 'Drafts').color,
+      colors.foreground.withValues(alpha: 0.05),
+    );
     expect(text(tester, 'Drafts'), colors.foreground);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -181,7 +184,7 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(app(collapsed: true, onNavigate: (_) {}));
-    expect(tester.getSize(find.byType(RefractionSidebar)).width, 72);
+    expect(tester.getSize(find.byType(RefractionSidebar)).width, 64);
     expect(find.text('MAIL'), findsNothing);
     expect(find.text('Inbox'), findsNothing);
     expect(find.text('A'), findsOneWidget);
@@ -202,7 +205,7 @@ void main() {
       expect(tester.takeException(), isNull);
     }
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(RefractionSidebar)).width, 280);
+    expect(tester.getSize(find.byType(RefractionSidebar)).width, 256);
   });
 
   testWidgets('it takes the room it is given', (tester) async {
@@ -252,7 +255,11 @@ void main() {
       );
     }
 
-    expect(await look(), (colors.card, 44.0, colors.mutedForeground));
+    expect(await look(), (
+      colors.background,
+      44.0,
+      colors.foreground.withValues(alpha: 0.7),
+    ));
     const themed = <RefractionComponentStyle<dynamic>>[
       RefractionNavStyle(foreground: Color(0xFF112233)),
       RefractionSidebarStyle(background: Color(0xFFEEEEEE), itemHeight: 50),
@@ -272,6 +279,244 @@ void main() {
       ),
       (const Color(0xFFEEEEEE), 60.0, const Color(0xFF445566)),
     );
+  });
+
+  testWidgets('it has the colors that a theme has for a sidebar', (
+    tester,
+  ) async {
+    const page = Color(0xFF101418);
+    const ink = Color(0xFFE8EAED);
+    const chosen = Color(0xFF20405F);
+    const chosenInk = Color(0xFFD0E4FF);
+    const line = Color(0xFF30363C);
+    await tester.pumpWidget(
+      themed(
+        const RefractionSidebar(sections: _sections, currentPath: '/inbox'),
+        theme: RefractionThemeData.minimalLight().copyWith(
+          colors: colors.copyWith(
+            sidebarBackground: page,
+            sidebarForeground: ink,
+            sidebarAccent: chosen,
+            sidebarAccentForeground: chosenInk,
+            sidebarBorder: line,
+          ) as RefractionColors,
+        ),
+      ),
+    );
+    final box =
+        tester
+                .widget<AnimatedContainer>(
+                  find
+                      .descendant(
+                        of: find.byType(RefractionSidebar),
+                        matching: find.byType(AnimatedContainer),
+                      )
+                      .first,
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(box.color, page);
+    expect((box.border! as BorderDirectional).end.color, line);
+    expect(text(tester, 'Drafts'), ink.withValues(alpha: 0.7));
+    expect(fill(tester, 'Inbox').color, chosen);
+    expect(text(tester, 'Inbox'), chosenInk);
+  });
+
+  testWidgets('it has a name, and can have another', (tester) async {
+    await tester.pumpWidget(app());
+    expect(find.bySemanticsLabel('Sidebar'), findsOneWidget);
+    await tester.pumpWidget(
+      themed(
+        const RefractionSidebar(sections: _sections, semanticLabel: 'Folders'),
+      ),
+    );
+    expect(find.bySemanticsLabel('Folders'), findsOneWidget);
+  });
+
+  testWidgets('an item is lower for a mouse than for a finger', (tester) async {
+    for (final (platform, height) in [
+      (TargetPlatform.macOS, 36.0),
+      (TargetPlatform.iOS, 44.0),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(platform),
+          theme: ThemeData(platform: platform),
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight(),
+            child: const RefractionSidebar(sections: _sections),
+          ),
+        ),
+      );
+      expect(tester.getSize(entry('Drafts').first).height, height);
+    }
+  });
+
+  testWidgets('its style sets the size of the icons', (tester) async {
+    await tester.pumpWidget(
+      app(style: const RefractionSidebarStyle(iconSize: 16)),
+    );
+    expect(tester.getSize(find.byIcon(Icons.inbox)).height, 16);
+  });
+
+  testWidgets('who does not have the role sees neither the item nor a section '
+      'without items', (tester) async {
+    Widget sidebar(List<String> roles) => themed(
+      RefractionSidebar(
+        userRoles: roles,
+        sections: const [
+          SidebarSection(
+            title: 'Mail',
+            items: [
+              SidebarItem(
+                label: 'Inbox',
+                href: '/inbox',
+                children: [
+                  SidebarItem(
+                    label: 'Rules',
+                    href: '/inbox/rules',
+                    roles: ['admin'],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          SidebarSection(
+            title: 'Admin',
+            items: [
+              SidebarItem(
+                label: 'Members',
+                href: '/members',
+                roles: ['admin', 'owner'],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(sidebar(const []));
+    expect(find.text('Inbox'), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    expect(find.text('Members'), findsNothing);
+    expect(find.text('ADMIN'), findsNothing);
+    await tester.pumpWidget(sidebar(const ['owner']));
+    expect(find.text('Members'), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    await tester.pumpWidget(sidebar(const ['admin']));
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+  });
+
+  group('an item with items below it', () {
+    Widget sidebar(
+      String path, {
+      bool collapsed = false,
+      TextDirection direction = TextDirection.ltr,
+    }) => themed(
+      direction: direction,
+      RefractionSidebar(
+        currentPath: path,
+        collapsed: collapsed,
+        onNavigate: (_) {},
+        sections: const [
+          SidebarSection(
+            items: [
+              SidebarItem(
+                label: 'Orders',
+                href: '/orders',
+                icon: Icon(Icons.receipt),
+                children: [
+                  SidebarItem(label: 'Open', href: '/orders/open'),
+                  SidebarItem(label: 'Late', href: '/orders/open/late'),
+                ],
+              ),
+              SidebarItem(label: 'Home', href: '/'),
+            ],
+          ),
+        ],
+      ),
+    );
+    final button = find.byIcon(Icons.keyboard_arrow_down);
+    FontWeight? weight(WidgetTester tester, String label) =>
+        tester.widget<Text>(find.text(label)).style!.fontWeight;
+
+    testWidgets('shows them behind a button that says so', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(sidebar('/'));
+      expect(find.text('Open'), findsNothing);
+      expect(
+        tester.getSemantics(button),
+        isSemantics(label: 'Orders', isButton: true, isExpanded: false),
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Open'), findsOneWidget);
+      expect(tester.getSemantics(button), isSemantics(isExpanded: true));
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Open'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('shows them by itself while the page is one of them', (
+      tester,
+    ) async {
+      await tester.pumpWidget(sidebar('/'));
+      await tester.pumpWidget(sidebar('/orders/open/late/7'));
+      await tester.pumpAndSettle();
+      // Of two that fit, the closest has the fill.
+      expect(fill(tester, 'Late').color, colors.accent);
+      expect(fill(tester, 'Open').color!.a, 0);
+      // The one above has the weight only.
+      expect(fill(tester, 'Orders').color!.a, 0);
+      expect(weight(tester, 'Orders'), FontWeight.w600);
+      expect(text(tester, 'Orders'), colors.foreground);
+      // Until the reader hides them.
+      await tester.tap(button);
+      await tester.pumpWidget(sidebar('/orders/open/late/8'));
+      expect(find.text('Late'), findsNothing);
+    });
+
+    testWidgets('is the current one on its own page', (tester) async {
+      await tester.pumpWidget(sidebar('/orders'));
+      expect(fill(tester, 'Orders').color, colors.accent);
+      expect(find.text('Open'), findsOneWidget);
+    });
+
+    testWidgets('with icons only it stands for them', (tester) async {
+      await tester.pumpWidget(sidebar('/orders/open', collapsed: true));
+      expect(button, findsNothing);
+      expect(
+        (tester
+                    .widget<AnimatedContainer>(
+                      find
+                          .ancestor(
+                            of: find.byIcon(Icons.receipt),
+                            matching: find.byType(AnimatedContainer),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .color,
+        colors.accent,
+      );
+    });
+
+    for (final direction in TextDirection.values) {
+      testWidgets('their words start where its words do: ${direction.name}', (
+        tester,
+      ) async {
+        await tester.pumpWidget(sidebar('/orders', direction: direction));
+        final parent = tester.getRect(find.text('Orders'));
+        final child = tester.getRect(find.text('Open'));
+        if (direction == TextDirection.ltr) {
+          expect(child.left, parent.left);
+        } else {
+          expect(child.right, parent.right);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   test('a style that is merged keeps what it says itself', () {

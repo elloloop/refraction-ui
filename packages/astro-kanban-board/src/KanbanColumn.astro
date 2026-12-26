@@ -24,6 +24,11 @@ import {
 } from '@refraction-ui/kanban-board'
 import { cn } from '@refraction-ui/shared'
 
+/**
+ * A single column, with its cards inside. The slot `header` takes the place of
+ * the title and the number of cards, the slot `footer` that of the button that
+ * adds a card.
+ */
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Column definition (id, title, accent, note, limit). */
   def: KanbanColumnDef
@@ -70,37 +75,45 @@ const list = scrollCards && !hasButtons ? { role: 'group', 'aria-label': def.tit
   style={typeof style === 'string' ? [own, style].filter(Boolean).join(';') : { ...(def.accent && { '--kanban-accent': def.accent }), ...(style as object) }}
   {...props}
 >
-  <div class={kanbanColumnHeaderClass}>
-    <Heading class={kanbanColumnTitleClass}>{def.title}</Heading>
-    {
-      def.limit === undefined ? (
-        <span data-rfr-kanban-badge class={kanbanColumnCountClass}>{total}</span>
-      ) : (
-        <span data-rfr-kanban-badge class={isOver ? kanbanColumnCountOverClass : kanbanColumnCountClass}>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-            class={kanbanColumnCountIconClass}
-            hidden={!isOver}
-          >
-            <path d={KANBAN_OVER_ICON} />
-          </svg>
-          <span aria-hidden="true">{`${total}/${def.limit}`}</span>
-          <span class="sr-only">{kanbanCountLabel(total, def.limit, words)}</span>
-        </span>
-      )
-    }
-  </div>
+  {
+    Astro.slots.has('header') ? (
+      <slot name="header" />
+    ) : (
+      <div class={kanbanColumnHeaderClass}>
+        <Heading class={kanbanColumnTitleClass}>{def.title}</Heading>
+        {
+          def.limit === undefined ? (
+            <span data-rfr-kanban-badge class={kanbanColumnCountClass}>{total}</span>
+          ) : (
+            <span data-rfr-kanban-badge class={isOver ? kanbanColumnCountOverClass : kanbanColumnCountClass}>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                class={kanbanColumnCountIconClass}
+                hidden={!isOver}
+              >
+                <path d={KANBAN_OVER_ICON} />
+              </svg>
+              <span aria-hidden="true">{`${total}/${def.limit}`}</span>
+              <span class="sr-only">{kanbanCountLabel(total, def.limit, words)}</span>
+            </span>
+          )
+        }
+      </div>
+    )
+  }
   <div class={kanbanAccentBarClass} aria-hidden="true"></div>
   {def.note && <p class={kanbanNoteBarClass}>{def.note}</p>}
   <div data-rfr-kanban-body class={scrollCards ? `${kanbanColumnBodyClass} ${kanbanColumnScrollClass}` : kanbanColumnBodyClass} {...list}><Fragment set:html={cards} /></div>
   {
-    addCard && (
+    Astro.slots.has('footer') ? (
+      <slot name="footer" />
+    ) : addCard ? (
       <button
         type="button"
         data-rfr-kanban-add={def.id}
@@ -121,7 +134,7 @@ const list = scrollCards && !hasButtons ? { role: 'group', 'aria-label': def.tit
         </svg>
         {words.addCard}
       </button>
-    )
+    ) : null
   }
 </div>
 

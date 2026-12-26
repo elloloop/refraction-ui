@@ -12,7 +12,7 @@ const incomingCallCardProps = [
     description: "Required. Who is calling. The avatar shows its initials when there is no picture.",
   },
   {
-    name: 'avatarSrc',
+    name: 'avatarUrl',
     type: 'string',
     description: "The caller's picture. The initials show until it is there.",
   },
@@ -28,7 +28,7 @@ const incomingCallCardProps = [
     description: 'Your own words in place of “Incoming audio call” or “Incoming video call”.',
   },
   {
-    name: 'context',
+    name: 'detail',
     type: 'React.ReactNode',
     description: 'Where the call comes from, such as a meeting or a team.',
   },
@@ -76,9 +76,9 @@ const incomingCallCardProps = [
   },
   {
     name: 'countdownLabel',
-    type: '(remainingSeconds: number) => string',
+    type: '(remainingSeconds: number, time: string) => string',
     default: 'Ends in m:ss',
-    description: 'The words for the time left.',
+    description: 'The words for the time left, which it gets in seconds and as m:ss.',
   },
   {
     name: 'escapeBehavior',
@@ -119,9 +119,9 @@ export function Ringing({ call, onAnswer, onReject, onHide, onMissed }: RingingP
   return (
     <IncomingCallCard
       callerName={call.from.name}
-      avatarSrc={call.from.avatarUrl}
+      avatarUrl={call.from.avatarUrl}
       kind={call.video ? 'video' : 'audio'}
-      context={call.team}
+      detail={call.team}
       timeoutSeconds={30}
       escapeBehavior="dismiss"
       onAccept={onAnswer}
@@ -170,7 +170,7 @@ export default function IncomingCallCardPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Video call</h2>
         <p className="text-sm text-muted-foreground">
           <code className={code}>kind=&quot;video&quot;</code> changes the line under the name and the icon of
-          Accept. <code className={code}>context</code> says where the call comes from.
+          Accept. <code className={code}>detail</code> says where the call comes from.
         </p>
         <IncomingCallCardExamples section="video" />
       </section>

@@ -99,6 +99,14 @@ describe('PinnedBar (SSR)', () => {
     expect(cls).toContain('motion-reduce:transition-none')
   })
 
+  it('keeps the position beside the buttons, and the pin and the toggle beside the message', () => {
+    const html = render()
+    expect(html).toMatch(/<div class="[^"]*\bms-auto\b[^"]*"><span id="[^"]+"[^>]*>1 of 3<\/span>/)
+    const beside = /<span class="[^"]*\bself-start\b[^"]*">/g
+    expect(html.match(beside)).toHaveLength(2)
+    expect(render({ defaultCollapsed: true })).not.toMatch(beside)
+  })
+
   it('has a collapse disclosure toggle wired with aria-expanded and aria-controls', () => {
     const html = render()
     const contentId = html.match(/<div id="([^"]+)" class="[^"]*\bflex\b/)?.[1]

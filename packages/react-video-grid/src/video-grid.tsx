@@ -13,10 +13,11 @@ import { cn } from '@refraction-ui/shared'
 import {
   VideoTile,
   type VideoTileData,
+  type VideoTileLabels,
   type VideoTileProps,
 } from '@refraction-ui/react-video-tile'
 
-export type { VideoGridLayout, VideoTileData }
+export type { VideoGridLayout, VideoTileData, VideoTileLabels }
 
 /** Where VideoGrid places a tile. */
 export type VideoGridRegion = 'grid' | 'spotlight' | 'filmstrip'
@@ -65,12 +66,15 @@ export interface VideoGridProps<T extends VideoTileData = VideoTileData>
    * `<VideoTile {...context.tileProps} menu={…} />` to extend the default.
    */
   renderTile?: (participant: T, context: VideoGridTileContext) => React.ReactNode
+  /** Override the tiles' indicator text. */
+  tileLabels?: Partial<VideoTileLabels>
 }
 
 function tilePropsFor<T extends VideoTileData>(
   participant: T,
   region: VideoGridRegion,
   renderMedia: VideoGridProps<T>['renderMedia'],
+  labels: VideoGridProps<T>['tileLabels'],
 ): VideoTileProps {
   return {
     name: participant.name,
@@ -83,6 +87,7 @@ function tilePropsFor<T extends VideoTileData>(
     mediaSlot: renderMedia?.(participant, { region }) ?? undefined,
     // The spotlight's height is set by the layout; a 16:9 box would overflow it.
     fill: region === 'spotlight',
+    labels,
   }
 }
 
@@ -93,6 +98,7 @@ function VideoGridInner<T extends VideoTileData>(
     spotlightId,
     renderMedia,
     renderTile,
+    tileLabels,
     className,
     style,
     ...props
@@ -110,7 +116,7 @@ function VideoGridInner<T extends VideoTileData>(
   const { rest, shift } = videoGridRest(count)
 
   const tile = (participant: T, region: VideoGridRegion): React.ReactNode => {
-    const tileProps = tilePropsFor(participant, region, renderMedia)
+    const tileProps = tilePropsFor(participant, region, renderMedia, tileLabels)
     return renderTile ? renderTile(participant, { region, tileProps }) : <VideoTile {...tileProps} />
   }
 

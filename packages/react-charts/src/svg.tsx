@@ -73,6 +73,17 @@ export function ChartSvg({ dimensions, minPlotHeight, className, children, role,
 
   React.useEffect(() => () => liveRegion.current?.destroy(), [])
 
+  // A finger does not leave the chart as a mouse does: it touches something else.
+  const isOpen = active !== null
+  React.useEffect(() => {
+    if (!isOpen) return
+    const letGo = (event: Event) => {
+      if (!svgRef.current?.contains(event.target as Node)) setActive(null)
+    }
+    document.addEventListener('pointerdown', letGo)
+    return () => document.removeEventListener('pointerdown', letGo)
+  }, [isOpen])
+
   const look = (marks: Element[], index: number | null) => {
     if (index === (active?.index ?? null)) return
     setActive(index === null ? null : { index, mark: readMark(marks[index]) })
@@ -88,6 +99,8 @@ export function ChartSvg({ dimensions, minPlotHeight, className, children, role,
   }
 
   const handleKeyDown = (event: React.KeyboardEvent<SVGSVGElement>) => {
+    // With one of these a key is the browser's: Alt and an arrow go back a page.
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const marks = chartMarks(event.currentTarget)
     const next = nextMark(active?.index ?? null, event.key, marks.length)
     if (next === (active?.index ?? null)) return

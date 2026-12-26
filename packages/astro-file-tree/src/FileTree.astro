@@ -3,10 +3,10 @@ import {
   createFileTree,
   fileTreeVariants,
   fileTreeListClass,
-  type FileTreeNode,
 } from '@refraction-ui/file-tree'
 import { cn } from '@refraction-ui/shared'
 import FileTreeItems from './FileTreeItems.astro'
+import type { FileTreeNode } from './file-tree-node'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Root-level nodes of the tree. */
@@ -42,7 +42,6 @@ const api = createFileTree({
 })
 
 const state = api.getState()
-const firstVisibleId = api.getVisibleItems()[0]?.node.id
 ---
 
 <div class={cn(fileTreeVariants(), className)} {...props}>
@@ -59,12 +58,13 @@ const firstVisibleId = api.getVisibleItems()[0]?.node.id
       api={api}
       expandedIds={state.expandedIds}
       selectedId={state.selectedId}
-      firstVisibleId={firstVisibleId}
+      tabStopId={api.getTabStopId()}
     />
   </ul>
 </div>
 
 <script>
+  import { directionOf } from '@refraction-ui/shared'
   import {
     createFileTree,
     fileTreeChevronVariants,
@@ -114,9 +114,7 @@ const firstVisibleId = api.getVisibleItems()[0]?.node.id
 
       api.subscribe(() => {
         const { expandedIds, selectedId } = api.getState()
-        const visible = api.getVisibleItems()
-        // The focused row may have gone with a folder that closed over it.
-        const tabStop = (visible.find((item) => item.isFocused) ?? visible[0])?.node.id
+        const tabStop = api.getTabStopId()
         for (const row of rows) {
           const id = idOf(row)
           row.tabIndex = id === tabStop ? 0 : -1
@@ -127,15 +125,16 @@ const firstVisibleId = api.getVisibleItems()[0]?.node.id
           if (!children || children.hidden !== isOpen) continue
           children.hidden = !isOpen
           row.setAttribute('aria-expanded', String(isOpen))
-          const [chevron, glyph] = row.querySelectorAll('svg')
-          chevron.setAttribute('class', fileTreeChevronVariants({ expanded: isOpen ? 'true' : 'false' }))
-          glyph.innerHTML = fileTreeIconPaths[isOpen ? 'folderOpen' : 'folder'].map((d) => `<path d="${d}"/>`).join('')
+          row.querySelector('svg')!.setAttribute('class', fileTreeChevronVariants({ expanded: isOpen ? 'true' : 'false' }))
+          const glyph = row.querySelector('[data-rfr-file-tree-glyph]')
+          if (glyph) glyph.innerHTML = fileTreeIconPaths[isOpen ? 'folderOpen' : 'folder'].map((d) => `<path d="${d}"/>`).join('')
         }
       })
 
-      function select(row: HTMLElement) {
+      function choose(row: HTMLElement) {
         api.select(idOf(row))
         if (row.dataset.disabled !== 'true') tell('select', { id: idOf(row) })
+        api.toggle(idOf(row))
       }
 
       root.addEventListener('focusin', (event) => {
@@ -146,15 +145,14 @@ const firstVisibleId = api.getVisibleItems()[0]?.node.id
         const row = rowOf(event)
         if (!row) return
         api.focus(idOf(row))
-        select(row)
-        api.toggle(idOf(row))
+        choose(row)
       })
       root.addEventListener('keydown', (event) => {
         const row = rowOf(event)
         if (!row || !KEYS.has(event.key) || event.metaKey || event.ctrlKey || event.altKey) return
         event.preventDefault()
-        if (event.key === 'Enter' || event.key === ' ') return select(row)
-        api.handleKey(event.key)
+        if (event.key === 'Enter' || event.key === ' ') return choose(row)
+        api.handleKey(event.key, { rtl: directionOf(root) === 'rtl' })
         rows.find((other) => idOf(other) === api.getState().focusedId)?.focus()
       })
     })

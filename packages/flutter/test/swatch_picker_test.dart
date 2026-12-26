@@ -3,8 +3,10 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/choice_mark.dart';
 import 'package:refraction_ui/src/theme/hsl_color.dart';
 
+import 'choice_helper.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
@@ -66,9 +68,9 @@ void main() {
   SemanticsNode node(WidgetTester tester, String label) =>
       tester.getSemantics(find.bySemanticsLabel(label));
 
-  bool isChecked(WidgetTester tester, String label) => isSemantics(
-    isChecked: true,
-  ).matches(node(tester, label), <dynamic, dynamic>{});
+  bool isChecked(WidgetTester tester, String label) =>
+      isSemantics(isChecked: true)
+          .matches(node(tester, label), <dynamic, dynamic>{});
 
   String chosenOf(WidgetTester tester) =>
       colours.firstWhere((colour) => isChecked(tester, _labelOf(colour)));
@@ -87,7 +89,7 @@ void main() {
       isSemantics(isInMutuallyExclusiveGroup: true, isEnabled: true),
     );
     // Only the chosen swatch carries the tick.
-    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(ticks(tester), hasLength(1));
     expect(find.byTooltip('Destructive'), findsOneWidget);
     handle.dispose();
   });
@@ -185,29 +187,33 @@ void main() {
     final colors = RefractionThemeData.minimalLight().colors;
     await tester.pumpWidget(picker());
 
-    Color ringOf(String label) {
-      final ring = tester.widget<Container>(
+    Color? focusOf(String label) {
+      final box = tester.widget<DecoratedBox>(
         find
             .descendant(
               of: find.byTooltip(label),
-              matching: find.byType(Container),
+              matching: find.byType(DecoratedBox),
             )
             .first,
       );
-      return ((ring.decoration! as BoxDecoration).border! as Border).top.color;
+      return ((box.decoration as BoxDecoration).border as Border?)?.top.color;
     }
 
-    expect(ringOf('Primary'), colors.foreground);
-    expect(ringOf('Neutral'), Colors.transparent);
+    expect(ringOf(tester, 'Primary'), colors.foreground);
+    expect(focusOf('Primary'), isNull);
+    expect(ringOf(tester, 'Neutral'), Colors.transparent);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(ringOf('Primary'), colors.ring);
+    expect(focusOf('Primary'), colors.ring);
+    // The ring that says which is chosen stays.
+    expect(ringOf(tester, 'Primary'), colors.foreground);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
-    expect(ringOf('Destructive'), colors.ring);
-    expect(ringOf('Primary'), Colors.transparent);
+    expect(focusOf('Destructive'), colors.ring);
+    expect(focusOf('Primary'), isNull);
+    expect(ringOf(tester, 'Primary'), Colors.transparent);
   });
 
   testWidgets('offers nothing to choose when disabled', (tester) async {
@@ -228,6 +234,54 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('goes to the ends with Home and End', (tester) async {
+    final chosen = <String>[];
+    await tester.pumpWidget(picker(chosen: chosen));
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.end);
+    await press(tester, LogicalKeyboardKey.home);
+    expect(chosen, ['destructive', 'neutral']);
+  });
+
+  testWidgets('takes a finger beside a swatch, as the nearest one', (
+    tester,
+  ) async {
+    final chosen = <String>[];
+    await tester.pumpWidget(picker(chosen: chosen));
+    // There are 4 pixels between the two.
+    final swatch = tester.getRect(find.byTooltip('Destructive'));
+    await tester.tapAt(swatch.centerLeft - const Offset(1, 0));
+    expect(chosen, ['destructive']);
+    await tester.pump();
+    await tester.tapAt(swatch.centerLeft - const Offset(3, 0));
+    expect(chosen, ['destructive', 'primary']);
+  });
+
+  testWidgets('has the name of its field', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        RefractionField(
+          label: 'Colour of the label',
+          child: RefractionSwatchPicker<int>(
+            label: 'Colour',
+            value: 1,
+            onChanged: (_) {},
+            options: const [
+              RefractionSwatchOption(
+                value: 1,
+                label: 'Teal',
+                color: Colors.teal,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(node(tester, 'Colour of the label').role, SemanticsRole.radioGroup);
+    handle.dispose();
+  });
+
   testWidgets('follows a list of colours that grows and shrinks', (
     tester,
   ) async {
@@ -240,17 +294,6 @@ void main() {
     await tester.pumpWidget(picker(count: 3));
     expect(find.byType(Tooltip), findsNWidgets(3));
   });
-
-  /// The ring and the fill of the swatch with [label].
-  List<BoxDecoration> drawn(WidgetTester tester, String label) => [
-    for (final box in tester.widgetList<Container>(
-      find.descendant(
-        of: find.byTooltip(label),
-        matching: find.byType(Container),
-      ),
-    ))
-      box.decoration! as BoxDecoration,
-  ];
 
   expectReadableInEveryTheme(
     'a swatch picker under its label',
@@ -303,7 +346,7 @@ void main() {
             theme: data,
           ),
         );
-        final tick = tester.widget<Icon>(find.byIcon(Icons.check)).color!;
+        final tick = ticks(tester).single.color;
         expect(
           ColorMath.contrast(tick, fill),
           greaterThanOrEqualTo(3),
@@ -315,8 +358,7 @@ void main() {
 
   testWidgets('answers the pointer with a ring', (tester) async {
     await tester.pumpWidget(picker());
-    Color line() =>
-        (drawn(tester, 'Neutral').first.border! as Border).top.color;
+    Color line() => ringOf(tester, 'Neutral');
     expect(line(), Colors.transparent);
     await hover(tester, find.byTooltip('Neutral'));
     expect(line(), isNot(Colors.transparent));
@@ -329,24 +371,33 @@ void main() {
     const brand = Color(0xFF445566);
     final data = RefractionThemeData.light().copyWith(
       componentStyles: const [
-        RefractionSwatchPickerStyle(ringColor: brand, size: 40),
+        RefractionSwatchPickerStyle(
+          ringColor: brand,
+          size: 40,
+          borderRadius: BorderRadius.zero,
+          duration: Duration(seconds: 1),
+          disabledOpacity: 0.3,
+        ),
       ],
     );
     Widget one(RefractionSwatchPickerStyle? style) =>
         RefractionSwatchPicker<int>(
           label: 'Colour',
           value: 1,
+          disabled: true,
           onChanged: (_) {},
           style: style,
           options: const [
             RefractionSwatchOption(value: 1, label: 'Teal', color: Colors.teal),
           ],
         );
-    Color ringColor() =>
-        (drawn(tester, 'Teal').first.border! as Border).top.color;
+    Color ringColor() => ringOf(tester, 'Teal');
 
     await tester.pumpWidget(themed(one(null), theme: data));
     expect(ringColor(), brand);
+    expect(look(drawnBox(tester)).borderRadius, BorderRadius.zero);
+    expect(drawnBox(tester).duration, const Duration(seconds: 1));
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.3);
     expect(tester.getSize(find.byTooltip('Teal')), const Size(48, 48));
 
     await tester.pumpWidget(
@@ -362,6 +413,22 @@ void main() {
     expect(ringColor(), RefractionThemeData.minimalLight().colors.foreground);
   });
 }
+
+/// The ring around the swatch with [label].
+Color ringOf(WidgetTester tester, String label) => ring(
+  tester.widget(
+    find.descendant(
+      of: find.byTooltip(label),
+      matching: find.byType(AnimatedContainer),
+    ),
+  ),
+)!.color;
+
+/// Every tick that is drawn.
+Iterable<TickPainter> ticks(WidgetTester tester) => tester
+    .widgetList<CustomPaint>(find.byType(CustomPaint))
+    .map((paint) => paint.painter)
+    .whereType();
 
 String _labelOf(String colour) =>
     '${colour[0].toUpperCase()}${colour.substring(1)}';

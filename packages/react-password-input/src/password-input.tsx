@@ -8,7 +8,8 @@ import {
 } from '@refraction-ui/password-input'
 import { cn } from '@refraction-ui/shared'
 
-export interface PasswordInputProps extends Omit<InputProps, 'type' | 'leadingIcon'> {
+/** What an `Input` takes, but for its `type` and for a `trailingIcon`: the eye is there. */
+export interface PasswordInputProps extends Omit<InputProps, 'type' | 'trailingIcon'> {
   /**
    * Accessible label for the reveal (show password) action.
    * @default 'Show password'
@@ -60,8 +61,12 @@ const EyeOffIcon = (
  *
  * Wraps the styled {@link Input} from `@refraction-ui/react-input`, toggling
  * the underlying input `type` between `'password'` and `'text'`. Forwards all
- * Input props (`value`, `onChange`, `validationState`, `minLength`, …) through
- * to the underlying element, including the `ref`.
+ * Input props (`value`, `onChange`, `validationState`, `leadingIcon`, `minLength`, …)
+ * through to the underlying element, including the `ref`.
+ *
+ * The browser neither corrects nor checks the spelling of a password, also
+ * while it is shown. The eye of a disabled input is off; that of a read-only one
+ * works, for a password somebody may look at.
  */
 export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
   function PasswordInput({ revealLabel = 'Show password', hideLabel = 'Hide password', className, ...props }, ref) {
@@ -83,6 +88,10 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
         <Input
           ref={ref}
           type={inputType}
+          // Off, or a browser learns a password while it is shown, or sends it to check its spelling.
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="none"
           className={cn(passwordInputVariants(), className)}
           {...props}
         />
@@ -90,6 +99,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
           type="button"
           aria-label={toggleLabel}
           aria-pressed={togglePressed}
+          disabled={props.disabled}
           onClick={() => setRevealed((v) => !v)}
           className={passwordToggleVariants()}
         >

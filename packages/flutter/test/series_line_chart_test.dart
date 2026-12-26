@@ -54,9 +54,8 @@ void main() {
         textDirection: direction,
         child: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
             child: Scaffold(
               body: SingleChildScrollView(
                 child: Center(
@@ -114,7 +113,7 @@ void main() {
       expect(niceScale(0, 5555).ticks, [0, 2000, 4000, 6000]);
       expect(niceScale(0, 100).ticks, [0, 50, 100]);
       expect(niceScale(0, 0.3).ticks, [0, 0.1, 0.2, 0.3]);
-      expect(niceScale(0, 0).max, 1);
+      expect(niceScale(0, 0).ticks, [0, 1]);
     });
 
     test('goes below zero for negative values', () {
@@ -123,12 +122,46 @@ void main() {
       expect(niceScale(-8, 0).max, 0);
     });
 
-    test('keeps the last label and drops the one beside it', () {
-      expect(thinnedIndices(4, 2), [0, 3]);
-      expect(thinnedIndices(5, 2), [0, 2, 4]);
-      expect(thinnedIndices(3, 1), [0, 1, 2]);
-      expect(thinnedIndices(1, 4), [0]);
-      expect(thinnedIndices(0, 1), isEmpty);
+    test('says how many decimals its ticks have', () {
+      expect(niceScale(0, 5555).decimals, 0);
+      expect(niceScale(0, 3).decimals, 0);
+      expect(niceScale(0, 0.3).decimals, 1);
+      expect(roundScale(0.01, 0.06).decimals, 2);
+    });
+  });
+
+  group('fittingLabels', () {
+    /// Labels of a width, each a step from the one before.
+    List<LabelSpan> labels(int count, double step, double width) => [
+      for (var i = 0; i < count; i++)
+        (start: i * step - width / 2, end: i * step + width / 2),
+    ];
+
+    test('leaves out only as many as would meet, and keeps the last', () {
+      expect(fittingLabels(labels(5, 40, 28)), [0, 1, 2, 3, 4]);
+      expect(fittingLabels(labels(5, 40, 29)), [0, 2, 4]);
+      expect(fittingLabels(labels(6, 40, 29)), [1, 3, 5]);
+      expect(fittingLabels(labels(6, 10, 100)), [5]);
+      expect(fittingLabels(labels(1, 0, 100)), [0]);
+      expect(fittingLabels([]), isEmpty);
+    });
+
+    test('looks at each pair, not at the widest label', () {
+      expect(
+        fittingLabels([
+          (start: 0, end: 90),
+          (start: 110, end: 120),
+          (start: 135, end: 145),
+        ]),
+        [0, 1, 2],
+      );
+    });
+
+    test('counts a label at an end where it is moved to', () {
+      expect(labelSpan(50, 20, 100), (start: 40, end: 60));
+      expect(labelSpan(5, 20, 100), (start: 0, end: 20));
+      expect(labelSpan(98, 20, 100), (start: 80, end: 100));
+      expect(labelSpan(50, 200, 100), (start: 0, end: 200));
     });
   });
 
@@ -247,18 +280,34 @@ void main() {
     expect(shown(tester), isNull);
   });
 
-  testWidgets('puts the first category on the right in right-to-left', (
+  testWidgets('runs from left to right in a right-to-left page too', (
     tester,
   ) async {
     await tester.pumpWidget(chart(direction: TextDirection.rtl));
     final box = tester.getRect(plot.first);
-    await tester.tapAt(box.centerRight - const Offset(45, 0));
+    await tester.tapAt(box.centerLeft + const Offset(45, 0));
     await tester.pump();
     expect(shown(tester), 'Jan');
-    await press(tester, LogicalKeyboardKey.arrowLeft);
-    expect(shown(tester), 'Feb');
     await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(shown(tester), 'Feb');
+    await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(shown(tester), 'Jan');
+  });
+
+  testWidgets('leaves an arrow key with a modifier to the app', (tester) async {
+    await tester.pumpWidget(chart());
+    await focus(tester);
+    await press(tester, LogicalKeyboardKey.home);
+    for (final modifier in [
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.metaLeft,
+    ]) {
+      await tester.sendKeyDownEvent(modifier);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(modifier);
+      expect(shown(tester), 'Jan');
+    }
   });
 
   testWidgets('reads its name and every category to a screen reader', (
@@ -378,6 +427,12 @@ void main() {
       .descendant(of: plot.first, matching: find.byType(CustomPaint))
       .first;
   final colors = RefractionThemeData.minimalLight().colors;
+  final tooltipSurface = find
+      .descendant(
+        of: find.byType(CustomSingleChildLayout),
+        matching: find.byType(DecoratedBox),
+      )
+      .first;
 
   testWidgets('draws a line at zero, thin lines and points with a ring', (
     tester,
@@ -386,8 +441,8 @@ void main() {
     expect(
       drawing,
       paints
+        // At 10, 20, 30 and 40.
         ..line(color: colors.borderSubtle, strokeWidth: 1)
-        ..line(color: colors.borderSubtle)
         ..line(color: colors.borderSubtle)
         ..line(color: colors.borderSubtle)
         ..line(color: colors.borderSubtle)
@@ -402,12 +457,46 @@ void main() {
     expect(
       drawing,
       paints
-        ..circle(color: colors.card)
-        ..circle(color: colors.chart2)
+        ..line()
+        ..line()
+        ..line()
+        ..line()
+        ..line()
+        // Under the lines, and the points over them.
         ..line(color: colors.mutedForeground.withValues(alpha: 0.6))
+        ..path(color: colors.chart1)
         ..circle(radius: 6, color: colors.card)
-        ..circle(radius: 4, color: colors.chart1),
+        ..circle(radius: 4, color: colors.chart1)
+        ..circle(radius: 6, color: colors.card)
+        ..circle(radius: 4, color: colors.chart2),
     );
+    // A point that is there anyway is not drawn twice.
+    await press(tester, LogicalKeyboardKey.home);
+    expect(drawing, paintsExactlyCountTimes(#drawCircle, 4));
+  });
+
+  testWidgets('has no lines at a width of 0', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const RefractionSeriesLineChart(
+          semanticLabel: 's',
+          labels: labels,
+          series: series,
+          style: RefractionSeriesLineChartStyle(
+            borderWidth: 0,
+            lineWidth: 0,
+            pointBorderWidth: 0,
+          ),
+        ),
+      ),
+    );
+    expect(drawing, paintsExactlyCountTimes(#drawLine, 0));
+    expect(drawing, paintsExactlyCountTimes(#drawPath, 0));
+    expect(drawing, paintsExactlyCountTimes(#drawCircle, 1));
+    await focus(tester);
+    await press(tester, LogicalKeyboardKey.home);
+    final surface = tester.widget<DecoratedBox>(tooltipSurface);
+    expect((surface.decoration as BoxDecoration).border, isNull);
   });
 
   testWidgets('the tooltip is beside the crosshair, not over it', (
@@ -415,14 +504,7 @@ void main() {
   ) async {
     await tester.pumpWidget(chart());
     await focus(tester);
-    Rect tooltip() => tester.getRect(
-      find
-          .descendant(
-            of: find.byType(CustomSingleChildLayout),
-            matching: find.byType(DecoratedBox),
-          )
-          .first,
-    );
+    Rect tooltip() => tester.getRect(tooltipSurface);
     final area = tester.getRect(plot.first);
     await press(tester, LogicalKeyboardKey.home);
     final first = tooltip();
@@ -436,6 +518,52 @@ void main() {
       tester.getTopRight(find.text('30')).dx,
       moreOrLessEquals(tester.getTopRight(find.text('—')).dx),
     );
+  });
+
+  testWidgets('the tooltip of many lines is whole in a short chart', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        RefractionSeriesLineChart(
+          semanticLabel: 's',
+          height: 80,
+          labels: labels,
+          series: [
+            for (var i = 0; i < 8; i++)
+              RefractionLineSeries(name: 'Line $i', data: const [1, 2, 3]),
+          ],
+        ),
+      ),
+    );
+    await focus(tester);
+    await press(tester, LogicalKeyboardKey.home);
+    expect(tester.takeException(), isNull);
+    final area = tester.getRect(plot.first);
+    final surface = tester.getRect(tooltipSurface);
+    expect(surface.top, area.top + 8);
+    expect(surface.bottom, greaterThan(area.bottom));
+  });
+
+  testWidgets('cuts off a long name in the tooltip, and not its value', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      chart(
+        width: 260,
+        lines: const [
+          RefractionLineSeries(
+            name: 'A very long name for a line of the chart',
+            data: [1234, 2, 3],
+          ),
+        ],
+      ),
+    );
+    await focus(tester);
+    await press(tester, LogicalKeyboardKey.home);
+    final surface = tester.getRect(tooltipSurface);
+    expect(surface.right, lessThanOrEqualTo(tester.getRect(plot.first).right));
+    expect(tester.getSize(find.text('1234')).width, 4 * 12);
   });
 
   testWidgets('has a ring outside for the keyboard, none for a touch', (
@@ -458,37 +586,23 @@ void main() {
   });
 
   testWidgets('writes along the axes in the font around it', (tester) async {
-    // Wider text takes more room beside the plot.
-    Future<double> start(TextStyle around) async {
-      await tester.pumpWidget(
-        app(
-          DefaultTextStyle(
-            style: around,
-            child: const RefractionSeriesLineChart(
-              semanticLabel: 's',
-              labels: labels,
-              series: series,
-            ),
+    await tester.pumpWidget(
+      app(
+        const DefaultTextStyle(
+          style: TextStyle(fontFamily: 'Around'),
+          child: RefractionSeriesLineChart(
+            semanticLabel: 's',
+            labels: labels,
+            series: series,
           ),
         ),
-      );
-      double? left;
-      expect(
-        drawing,
-        paints..something((method, arguments) {
-          if (method != #drawLine) return false;
-          left = (arguments.first as Offset).dx;
-          return true;
-        }),
-      );
-      return left!;
-    }
-
-    final normal = await start(const TextStyle());
-    expect(
-      await start(const TextStyle(letterSpacing: 10)),
-      greaterThan(normal + 10),
+      ),
     );
+    final painter = tester.widget<CustomPaint>(drawing).painter as dynamic;
+    // ignore: avoid_dynamic_calls
+    final style = painter.look.axis.style as TextStyle;
+    expect(style.fontFamily, 'Around');
+    expect(style.fontSize, 12);
   });
 
   testWidgets('has no numbers along the axis without values', (tester) async {
@@ -555,17 +669,14 @@ void main() {
     expect(name.fontSize, 18);
     await focus(tester);
     await press(tester, LogicalKeyboardKey.home);
-    final surface = tester.widget<DecoratedBox>(
-      find
-          .descendant(
-            of: find.byType(CustomSingleChildLayout),
-            matching: find.byType(DecoratedBox),
-          )
-          .first,
-    );
+    final surface = tester.widget<DecoratedBox>(tooltipSurface);
     final decoration = surface.decoration as BoxDecoration;
     expect(decoration.color, themed);
     expect((decoration.border! as Border).top.color, own);
+    expect(
+      decoration.borderRadius,
+      BorderRadius.circular(RefractionThemeData.minimalLight().radiusSm),
+    );
     expect(tester.widget<Text>(find.text('Jan')).style!.color, themed);
   });
 

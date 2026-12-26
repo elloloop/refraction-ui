@@ -109,8 +109,8 @@ function translate(x: number, y: number) {
   return `translate3d(${x}px, ${y}px, 0)`
 }
 
-function press(key: string): KeyboardEvent {
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
   act(() => {
     handle().dispatchEvent(event)
   })
@@ -208,6 +208,19 @@ describe('FloatingPanel keyboard (jsdom)', () => {
     expect(press('ArrowLeft').defaultPrevented).toBe(true)
     expect(onCornerChange).not.toHaveBeenCalled()
     expect(panel().getAttribute('data-corner')).toBe('top-left')
+  })
+
+  it('leaves an arrow with a modifier to the browser', () => {
+    const onCornerChange = vi.fn()
+    render(
+      <FloatingPanel label="Call" onCornerChange={onCornerChange}>
+        Video
+      </FloatingPanel>,
+    )
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
+      expect(press('ArrowLeft', { [modifier]: true }).defaultPrevented).toBe(false)
+    }
+    expect(onCornerChange).not.toHaveBeenCalled()
   })
 
   it('leaves other keys alone (Tab is not trapped)', () => {

@@ -29,4 +29,6 @@ export {
   splitButtonTriggerVariants,
   splitButtonHitAreaVariants,
   splitButtonCaretClass,
+  splitButtonTooltipTriggerClass,
+  splitButtonTooltipClass,
 } from './split-button.styles.js'

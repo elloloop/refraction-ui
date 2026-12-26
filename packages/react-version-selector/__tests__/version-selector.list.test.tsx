@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { versionSelectorVariants } from '@refraction-ui/version-selector'
 import { VersionSelector } from '../src/version-selector.js'
 
 // React 19 expects this flag when running outside a browser bundler.
@@ -135,5 +136,79 @@ describe('choosing with the keyboard', () => {
     expect(onValueChange).toHaveBeenCalledWith('2')
     expect(listbox()).toBeNull()
     expect(focused()).toBe(trigger())
+  })
+})
+
+describe('the field', () => {
+  const chosen = () => trigger().textContent
+
+  it('keeps the choice itself, from the one it starts at', () => {
+    render(<VersionSelector versions={versions} defaultValue="2" />)
+    expect(chosen()).toBe('v2')
+    click(trigger())
+    click(option('v1'))
+    expect(chosen()).toBe('v1')
+    render(<VersionSelector versions={versions} defaultValue="3" />)
+    expect(chosen()).toBe('v1')
+  })
+
+  it('follows a value set from outside after a choice was made here', () => {
+    render(ui('2'))
+    click(trigger())
+    click(option('v1'))
+    expect(chosen()).toBe('v1')
+    render(ui('3'))
+    expect(chosen()).toBe('v3Latest')
+  })
+
+  it('has a small and a large size', () => {
+    render(<VersionSelector versions={versions} size="sm" />)
+    expect(trigger().className).toBe(versionSelectorVariants({ size: 'sm' }))
+    render(<VersionSelector versions={versions} />)
+    expect(trigger().className).toBe(versionSelectorVariants({ size: 'default' }))
+  })
+
+  it('stays closed while disabled, also when it was open', () => {
+    render(ui())
+    click(trigger())
+    render(<VersionSelector versions={versions} disabled />)
+    expect(listbox()).toBeNull()
+    expect(trigger().disabled).toBe(true)
+    render(ui())
+    expect(listbox()).toBeNull()
+  })
+
+  it('says that the choice is wrong, and why', () => {
+    render(<VersionSelector versions={versions} aria-invalid aria-describedby="why" />)
+    expect(trigger().getAttribute('aria-invalid')).toBe('true')
+    expect(trigger().getAttribute('aria-describedby')).toBe('why')
+  })
+
+  it('opens and chooses nothing while Enter is held', () => {
+    const told = vi.fn()
+    render(<VersionSelector versions={versions} onValueChange={told} />)
+    key(trigger(), 'Enter')
+    const held = () => new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true })
+    send(trigger(), held())
+    expect(listbox()).not.toBeNull()
+    send(focused(), held())
+    expect(listbox()).not.toBeNull()
+    expect(told).not.toHaveBeenCalled()
+    key(focused(), 'Enter')
+    expect(told).toHaveBeenCalledTimes(1)
+    expect(listbox()).toBeNull()
+  })
+
+  it('opens at its last option with the up arrow', () => {
+    render(ui())
+    key(trigger(), 'ArrowUp')
+    expect(focused()).toBe(option('v1'))
+  })
+
+  it('writes its badge in your own words', () => {
+    render(<VersionSelector versions={versions} value="3" latestLabel="Neueste" />)
+    expect(chosen()).toBe('v3Neueste')
+    click(trigger())
+    expect(option('v3').textContent).toBe('v3Neueste')
   })
 })

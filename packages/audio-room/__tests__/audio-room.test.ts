@@ -30,7 +30,7 @@ describe('getInitials', () => {
   it('takes the letters of any script', () => {
     expect(getInitials('李雷')).toBe('李')
     expect(getInitials('Łukasz Ångström')).toBe('ŁÅ')
-    expect(getInitials('Анна 2')).toBe('А')
+    expect(getInitials('Анна 2')).toBe('А2')
   })
 
   it('returns empty string for blank input', () => {
@@ -65,6 +65,10 @@ describe('createAudioRoom', () => {
   it('returns role="group" aria prop', () => {
     const { ariaProps } = createAudioRoom()
     expect(ariaProps.role).toBe('group')
+  })
+
+  it('names the room', () => {
+    expect(createAudioRoom().ariaProps['aria-label']).toBe('Audio room')
   })
 
   it('returns a data-component attribute', () => {

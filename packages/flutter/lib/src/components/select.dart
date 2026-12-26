@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../internal/corrected_style.dart';
 import '../internal/select_field.dart';
+import '../internal/select_size.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'dropdown_menu.dart';
@@ -10,7 +13,7 @@ enum RefractionSelectSize {
   /// 32 high, with small text, for filter bars.
   sm,
 
-  /// 36 high, like an input.
+  /// 40 high, like an input.
   defaultSize,
 
   /// 44 high, with larger text.
@@ -84,6 +87,13 @@ class RefractionSelectStyle
   @override
   final RefractionMenuStyle? menu;
 
+  /// How much shows of a field that is disabled, from 0 to 1.
+  final double? disabledOpacity;
+
+  /// What is different in a field of one size, before the other fields of this
+  /// style.
+  final Map<RefractionSelectSize, RefractionSelectStyle> sizes;
+
   /// Creates a style. Everything is optional.
   const RefractionSelectStyle({
     this.background,
@@ -102,7 +112,13 @@ class RefractionSelectStyle
     this.textStyle,
     this.shadow,
     this.menu,
+    this.disabledOpacity,
+    this.sizes = const {},
   });
+
+  /// This style with what it says about [size].
+  RefractionSelectStyle of(RefractionSelectSize size) =>
+      sizes[size]?.merge(this) ?? this;
 
   @override
   RefractionSelectStyle merge(RefractionSelectStyle? other) {
@@ -125,6 +141,8 @@ class RefractionSelectStyle
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       shadow: shadow ?? other.shadow,
       menu: menu?.merge(other.menu) ?? other.menu,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+      sizes: sizes.isEmpty ? other.sizes : sizes,
     );
   }
 }
@@ -154,10 +172,13 @@ class RefractionSelectStyle
 /// );
 /// ```
 ///
+/// With an [initialValue] in place of [value] it keeps the choice itself, and
+/// [onChanged] only tells you of it.
+///
 /// Set [disabled] to `true` to render the control as inactive. Give [size] for
 /// a filter bar or a large form. It is also the Flutter form of the web's
 /// `NativeSelect`, whose sizes these are.
-class RefractionSelect<T> extends StatelessWidget {
+class RefractionSelect<T> extends StatefulWidget {
   /// The options in the list. Each one's child is drawn in its row, and in the
   /// field once it is chosen.
   final List<DropdownMenuItem<T>> items;
@@ -165,13 +186,17 @@ class RefractionSelect<T> extends StatelessWidget {
   /// The currently selected value, or `null` to show the [placeholder].
   final T? value;
 
+  /// The value chosen at first, for a select that keeps the choice itself. Not
+  /// together with [value].
+  final T? initialValue;
+
   /// Called with the new value when the user picks a different option.
   ///
-  /// Set to `null` to render the field as read-only.
+  /// Without it, and without an [initialValue], the field can only be read.
   final ValueChanged<T?>? onChanged;
 
-  /// Text shown when [value] is `null`.
-  final String? placeholder;
+  /// Text shown while nothing is chosen.
+  final String placeholder;
 
   /// When `true`, the field is rendered with reduced opacity and ignores
   /// taps.
@@ -181,6 +206,10 @@ class RefractionSelect<T> extends StatelessWidget {
   /// and so does a screen reader. It is also while the [RefractionField] around it
   /// has an error.
   final bool invalid;
+
+  /// What a screen reader calls the field, where no [RefractionField] around it
+  /// has a label.
+  final String? semanticLabel;
 
   /// Optional externally-managed focus node, such as one to go to the first
   /// field that is wrong.
@@ -193,53 +222,69 @@ class RefractionSelect<T> extends StatelessWidget {
   /// The look of this one select, before the theme's own select style.
   final RefractionSelectStyle? style;
 
-  /// Creates a select dropdown bound to [value] over the given [items].
+  /// Creates a select dropdown bound to [value], or starting at
+  /// [initialValue], over the given [items].
   const RefractionSelect({
     super.key,
     required this.items,
     this.value,
+    this.initialValue,
     this.onChanged,
-    this.placeholder,
+    String? placeholder,
     this.disabled = false,
     this.invalid = false,
+    this.semanticLabel,
     this.focusNode,
     this.size,
     this.style,
-  });
+  }) : placeholder = placeholder ?? 'Select an option',
+       assert(
+         value == null || initialValue == null,
+         'A select has a value or an initialValue, not both.',
+       );
+
+  @override
+  State<RefractionSelect<T>> createState() => _RefractionSelectState<T>();
+}
+
+class _RefractionSelectState<T> extends State<RefractionSelect<T>> {
+  late T? _own = widget.initialValue;
+
+  bool get _keepsChoice => widget.initialValue != null;
 
   void _choose(DropdownMenuItem<T> item) {
+    if (_keepsChoice) setState(() => _own = item.value);
     item.onTap?.call();
-    onChanged?.call(item.value);
+    widget.onChanged?.call(item.value);
   }
 
   @override
   Widget build(BuildContext context) {
-    final data = context.refractionTheme;
-    final type = data.resolvedTypography;
-    final (height, text) = switch (size) {
-      RefractionSelectSize.sm => (
-        data.controlHeightSm,
-        type.body.copyWith(fontSize: type.caption.fontSize),
-      ),
-      RefractionSelectSize.lg => (
-        data.controlHeightLg,
-        type.body.apply(fontSizeDelta: 2),
-      ),
-      _ => (data.controlHeightMd, type.body),
-    };
+    final items = widget.items;
+    final disabled = widget.disabled;
+    final readOnly = !disabled && widget.onChanged == null && !_keepsChoice;
+    final value = _keepsChoice ? _own : widget.value;
+    final (height, text) = selectMeasures(context.refractionTheme, widget.size);
     final chosen = items.where((item) => item.value == value).firstOrNull;
-    final look = RefractionComponentStyle.resolve(context, style);
+    final look = correctedStyle(
+      context,
+      widget.style,
+      (style) => style.of(widget.size ?? RefractionSelectSize.defaultSize),
+    );
     return SelectField(
       style: look,
+      semanticLabel: widget.semanticLabel,
       height: height,
       textStyle: text,
+      maxListHeight: 384,
       dimmed: disabled,
-      invalid: invalid,
+      disabledOpacity: look?.disabledOpacity,
+      invalid: widget.invalid,
       invalidColor: look?.invalidColor,
-      readOnly: !disabled && onChanged == null,
+      readOnly: readOnly,
       readOnlyBackground: look?.readOnlyBackground,
-      focusNode: focusNode,
-      canOpen: !disabled && onChanged != null,
+      focusNode: widget.focusNode,
+      canOpen: !disabled && !readOnly,
       empty: chosen == null,
       choices: [
         for (final item in items)
@@ -255,7 +300,7 @@ class RefractionSelect<T> extends StatelessWidget {
             ),
           ),
       ],
-      child: chosen == null ? Text(placeholder ?? '') : _inPlace(chosen),
+      child: chosen == null ? Text(widget.placeholder) : _inPlace(chosen),
     );
   }
 

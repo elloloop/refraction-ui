@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
 import 'theme_sweep.dart';
 
 import 'widget_test_helper.dart';
@@ -65,6 +66,56 @@ void main() {
       767,
     );
     expect(find.bySemanticsLabel('Main'), findsOneWidget);
+  });
+
+  testWidgets('it has a name until it is given another', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionAdaptiveTabNav(items: _items, active: 1, onSelected: (_) {}),
+      ),
+    );
+    expect(find.bySemanticsLabel('Main navigation'), findsOneWidget);
+  });
+
+  testWidgets('docked, a tab is as high as a finger needs, and its style sets '
+      'the icon and the name', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionAdaptiveTabNav(
+          items: const [
+            RefractionAdaptiveTabItem(value: 1, label: 'Home'),
+            RefractionAdaptiveTabItem(value: 2, label: 'Search'),
+          ],
+          active: 1,
+          onSelected: (_) {},
+          docked: true,
+        ),
+      ),
+    );
+    Size tab(String label) => tester.getSize(
+      find.ancestor(
+        of: find.text(label),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
+    expect(tab('Search').height, 44);
+
+    await tester.pumpWidget(
+      themed(
+        RefractionAdaptiveTabNav(
+          items: _items,
+          active: 1,
+          onSelected: (_) {},
+          docked: true,
+          style: const RefractionAdaptiveTabNavStyle(
+            iconSize: 30,
+            dockedTextStyle: TextStyle(fontSize: 11),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byIcon(Icons.home)).height, 30);
+    expect(tester.widget<Text>(find.text('Home')).style!.fontSize, 11);
   });
 
   testWidgets('a press and the keyboard choose a section', (tester) async {

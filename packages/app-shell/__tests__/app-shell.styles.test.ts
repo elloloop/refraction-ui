@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { appShellSidebarToggleStyles, appShellSidebarVariants } from '../src/app-shell.styles.js'
+import {
+  appShellContentStyles,
+  appShellFooterStyles,
+  appShellMobileNavInsetStyles,
+  appShellSidebarToggleStyles,
+  appShellSidebarVariants,
+  appShellStyles,
+} from '../src/app-shell.styles.js'
 
 describe('AppShell styles', () => {
   it('gives the sidebar toggle a keyboard focus ring', () => {
@@ -29,5 +36,31 @@ describe('AppShell styles', () => {
     expect(beside).not.toContain('start-0')
     expect(beside).not.toContain('order-last')
     expect(classesOf({ position: 'right' })).toContain('order-last')
+  })
+
+  it('shows an open drawer at once, so that it can take the focus, and keeps still for who asks for less motion', () => {
+    expect(classesOf({})).toEqual(
+      expect.arrayContaining([
+        'data-[open]:transition-[width,transform,translate]',
+        'motion-reduce:transition-none',
+        'motion-reduce:data-[open]:transition-none',
+      ]),
+    )
+  })
+
+  it('leaves the line to a Sidebar that has one', () => {
+    expect(classesOf({})).toContain('has-[>[data-slot=sidebar]]:border-0')
+  })
+
+  it('stacks what is in a shell with a body', () => {
+    expect(appShellStyles.split(/\s+/)).toEqual(
+      expect.arrayContaining(['flex', 'has-[>[data-shell-body]]:flex-col', 'has-[>[data-rfr-shell-body]]:flex-col']),
+    )
+  })
+
+  it('ends above the mobile nav: the content, or the footer where there is one', () => {
+    expect(appShellContentStyles).toContain('var(--shell-content-inset,var(--shell-bottom-inset,0px))')
+    expect(appShellMobileNavInsetStyles).toContain('has-[[data-shell-footer]]:[--shell-content-inset:0px]')
+    expect(appShellFooterStyles).toContain('mb-[var(--shell-bottom-inset,0px)]')
   })
 })

@@ -78,6 +78,7 @@ const plot = { width: 424, height: 192 }
 const spread = [2, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 8, 9, 11, 12, 15]
 const people = Array.from({ length: 24 }, (_, i) => ({ x: (i * 37) % 50, y: 20 + ((i * 53) % 61) }))
 const balance = [12, -8, 20, 5, -16].map((value, i) => ({ month: `M${i + 1}`, value }))
+const change = [-10, 14, 26, 8, -18, 6].map((y, x) => ({ x, y }))
 const many = Array.from({ length: 30 }, (_, i) => ({ month: `Day ${i + 1}`, value: 20 + ((i * 17) % 40) }))
 
 function Case({ title, children }: { title: string; children: React.ReactNode }) {
@@ -132,6 +133,28 @@ export const Everything: StoryObj<any> = {
           <Bars data={many} x={(d) => d.month} y={(d) => d.value} fill="hsl(var(--chart-2))" />
         </Chart>
       </Case>
+      <Case title="8px between bars, a colour for the last">
+        <Chart width={480} height={160} margin={margin}>
+          <Bars
+            data={revenue}
+            x={(d) => d.month}
+            y={(d) => d.value}
+            barSpacing={8}
+            fill={(_, i) => (i === revenue.length - 1 ? undefined : 'hsl(var(--muted-foreground))')}
+          />
+        </Chart>
+      </Case>
+      <Case title="Area of a line that begins later">
+        <Chart width={480} height={160} margin={margin}>
+          <Line data={series.slice(1)} x={(d) => d.x} y={(d) => d.y} xDomain={[0, 5]} yDomain={[0, 60]} area />
+          <Circles data={series.slice(1)} cx={(d) => d.x} cy={(d) => d.y} xDomain={[0, 5]} yDomain={[0, 60]} />
+        </Chart>
+      </Case>
+      <Case title="Area above and below zero">
+        <Chart width={480} height={160} margin={margin}>
+          <Line data={change} x={(d) => d.x} y={(d) => d.y} stroke="hsl(var(--chart-3))" area />
+        </Chart>
+      </Case>
       <Case title="Filled with a gradient">
         <Chart width={480} height={160} margin={margin}>
           <Gradient id="charts-story-gradient" from="hsl(var(--chart-5))" to="hsl(var(--chart-1))" />
@@ -180,6 +203,24 @@ export const Everything: StoryObj<any> = {
           <PieChart data={[0, 0]} value={(d) => d} width={150} height={150} />
         </div>
       </Case>
+      <Case title="Ring: four slices, one value, nothing">
+        <div className="flex gap-4">
+          <PieChart data={traffic} value={(d) => d.visits} width={150} height={150} holeRadius={40} />
+          <PieChart data={[1]} value={(d) => d} width={150} height={150} holeRadius={40} />
+          <PieChart data={[]} value={Number} width={150} height={150} holeRadius={40} />
+        </div>
+      </Case>
+      <Case title="Scatter plot: a colour of their own for some">
+        <ScatterPlot
+          data={people}
+          x={(d) => d.x}
+          y={(d) => d.y}
+          fill={(d) => (d.y > 60 ? 'hsl(var(--chart-2))' : undefined)}
+          width={480}
+          height={160}
+          margin={margin}
+        />
+      </Case>
     </div>
   ),
 }
@@ -213,11 +254,15 @@ export const Branded: StoryObj<any> = {
           '--rfr-charts-axis-border': 'hsl(var(--chart-4))',
           '--rfr-charts-bar-radius': '12px',
           '--rfr-charts-line-width': '3px',
+          '--rfr-charts-area-opacity': '0.35',
         } as React.CSSProperties
       }
     >
       <Revenue />
       <SignUps />
+      <Chart width={480} height={160} margin={margin} aria-label="Change by week">
+        <Line data={series} x={(d) => d.x} y={(d) => d.y} yDomain={[0, 60]} area />
+      </Chart>
       <PieChart data={traffic.slice(0, 3)} value={(d) => d.visits} width={200} height={200} />
     </div>
   ),

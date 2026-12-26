@@ -47,9 +47,17 @@ Widget twemojiEmojiRenderer(
   );
 }
 
-/// The library's bundled starter sticker pack: eight tasteful static SVG
-/// stickers plus one Lottie-animated sticker, proving both render paths.
-/// Hosts add their own packs via [RefractionEmojiPicker.stickers].
+/// The set of [refractionStarterStickers], which a [RefractionEmojiPicker] shows
+/// when it is given no sets of its own.
+EmojiStickerSet refractionStarterStickerSet() => EmojiStickerSet(
+  id: 'refraction-starter',
+  label: 'Refraction',
+  icon: '⭐',
+  stickers: refractionStarterStickers(),
+);
+
+/// The stickers that come with the package: eight that stand still and one that
+/// moves, which holds still for a person who asked for less motion.
 List<EmojiSticker> refractionStarterStickers() => [
   for (final s in _starterSvgStickers)
     EmojiSticker(
@@ -72,7 +80,7 @@ List<EmojiSticker> refractionStarterStickers() => [
       package: _package,
       width: size,
       height: size,
-      repeat: true,
+      animate: !(MediaQuery.maybeDisableAnimationsOf(context) ?? false),
     ),
   ),
 ];

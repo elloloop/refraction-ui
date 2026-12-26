@@ -15,15 +15,23 @@ import {
 } from '@refraction-ui/avatar-group'
 import { cn } from '@refraction-ui/shared'
 
+/** One avatar of a group. */
+export interface AvatarGroupUser extends AvatarUser {
+  /** Stands in place of the initials, such as an icon for a team. */
+  icon?: React.ReactNode
+}
+
 export interface AvatarGroupProps {
   /** Names the group, such as "Guests". Default: "5 users". */
   'aria-label'?: string
   /** Id of the heading that names the group. */
   'aria-labelledby'?: string
-  users: AvatarUser[]
+  users: AvatarGroupUser[]
   max?: number
   size?: AvatarSize
   className?: string
+  /** What a screen reader calls the "+N", e.g. in another language. Default: "2 more users". */
+  overflowLabel?: string
   /**
    * Makes the "+N" badge a button and is called with it when pressed, e.g. to
    * open a list of everyone anchored to it. Without it the badge is a label.
@@ -32,7 +40,7 @@ export interface AvatarGroupProps {
 }
 
 interface GroupAvatarProps {
-  user: AvatarUser
+  user: AvatarGroupUser
   size: AvatarSize
   initials: string
   ariaProps: Record<string, unknown>
@@ -66,8 +74,8 @@ function GroupAvatar({ user, size, initials, ariaProps }: GroupAvatarProps) {
   const showInitials = !user.src || status !== 'loaded'
 
   return (
-    <div className={avatarVariants({ size })} {...ariaProps}>
-      {showInitials && <span className={avatarInitialsStyles}>{initials}</span>}
+    <div className={avatarVariants({ size, shape: user.shape })} {...ariaProps}>
+      {showInitials && <span className={avatarInitialsStyles}>{user.icon ?? initials}</span>}
       {showImage && (
         // The avatar is the named image; the photo inside it is decoration.
         <img
@@ -80,7 +88,7 @@ function GroupAvatar({ user, size, initials, ariaProps }: GroupAvatarProps) {
         />
       )}
       {user.status && (
-        <span className={avatarPresenceDotVariants({ size, status: user.status })} />
+        <span className={avatarPresenceDotVariants({ size, shape: user.shape, status: user.status })} />
       )}
     </div>
   )
@@ -93,6 +101,7 @@ export const AvatarGroup = React.forwardRef<HTMLDivElement, AvatarGroupProps>(
       max,
       size = 'md',
       className,
+      overflowLabel,
       onOverflowClick,
       'aria-label': ariaLabel,
       'aria-labelledby': ariaLabelledBy,
@@ -101,7 +110,14 @@ export const AvatarGroup = React.forwardRef<HTMLDivElement, AvatarGroupProps>(
   ) {
     const idPrefix = `rfr-avatar-group-${React.useId()}`
     const overflowInteractive = Boolean(onOverflowClick)
-    const api = createAvatarGroup({ users, max, size, overflowInteractive, idPrefix })
+    const api = createAvatarGroup({
+      users,
+      max,
+      size,
+      overflowInteractive,
+      overflowLabel,
+      idPrefix,
+    })
     const badgeClassName = cn(
       avatarOverflowBadgeVariants({ size }),
       overflowInteractive && avatarOverflowButtonStyles,

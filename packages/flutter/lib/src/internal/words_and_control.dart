@@ -11,17 +11,36 @@ import 'package:flutter/widgets.dart';
 class WordsAndControl extends MultiChildRenderObjectWidget {
   final double wordsMinWidth;
 
+  /// The part of the width that is enough for the words, where that is less
+  /// than [wordsMinWidth].
+  final double wordsMinShare;
+
+  /// The room at the start of the words that counts on top of their least
+  /// width, such as that of an icon.
+  final double wordsLead;
+
   /// The room between the two in a row.
   final double gap;
 
   /// The room between the two when the control is below.
   final double belowGap;
 
+  /// Whether the control stays at the end when it is below.
+  final bool belowAtEnd;
+
+  /// Whether the two start at the same height in a row, where they are centred
+  /// on each other without it.
+  final bool besideAtTop;
+
   WordsAndControl({
     super.key,
     required this.wordsMinWidth,
+    this.wordsMinShare = 1,
+    this.wordsLead = 0,
     required this.gap,
     required this.belowGap,
+    this.belowAtEnd = false,
+    this.besideAtTop = false,
     required Widget words,
     required Widget control,
   }) : super(children: [words, control]);
@@ -30,8 +49,12 @@ class WordsAndControl extends MultiChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) =>
       _RenderWordsAndControl(
         wordsMinWidth: wordsMinWidth,
+        wordsMinShare: wordsMinShare,
+        wordsLead: wordsLead,
         gap: gap,
         belowGap: belowGap,
+        belowAtEnd: belowAtEnd,
+        besideAtTop: besideAtTop,
         textDirection: Directionality.of(context),
       );
 
@@ -39,8 +62,12 @@ class WordsAndControl extends MultiChildRenderObjectWidget {
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
     (renderObject as _RenderWordsAndControl).update(
       wordsMinWidth: wordsMinWidth,
+      wordsMinShare: wordsMinShare,
+      wordsLead: wordsLead,
       gap: gap,
       belowGap: belowGap,
+      belowAtEnd: belowAtEnd,
+      besideAtTop: besideAtTop,
       textDirection: Directionality.of(context),
     );
   }
@@ -54,34 +81,58 @@ class _RenderWordsAndControl extends RenderBox
         RenderBoxContainerDefaultsMixin<RenderBox, _ParentData> {
   _RenderWordsAndControl({
     required double wordsMinWidth,
+    required double wordsMinShare,
+    required double wordsLead,
     required double gap,
     required double belowGap,
+    required bool belowAtEnd,
+    required bool besideAtTop,
     required TextDirection textDirection,
   }) : _wordsMinWidth = wordsMinWidth,
+       _wordsMinShare = wordsMinShare,
+       _wordsLead = wordsLead,
        _gap = gap,
        _belowGap = belowGap,
+       _belowAtEnd = belowAtEnd,
+       _besideAtTop = besideAtTop,
        _textDirection = textDirection;
 
   double _wordsMinWidth;
+  double _wordsMinShare;
+  double _wordsLead;
   double _gap;
   double _belowGap;
+  bool _belowAtEnd;
+  bool _besideAtTop;
   TextDirection _textDirection;
 
   void update({
     required double wordsMinWidth,
+    required double wordsMinShare,
+    required double wordsLead,
     required double gap,
     required double belowGap,
+    required bool belowAtEnd,
+    required bool besideAtTop,
     required TextDirection textDirection,
   }) {
     if (wordsMinWidth == _wordsMinWidth &&
+        wordsMinShare == _wordsMinShare &&
+        wordsLead == _wordsLead &&
         gap == _gap &&
         belowGap == _belowGap &&
+        belowAtEnd == _belowAtEnd &&
+        besideAtTop == _besideAtTop &&
         textDirection == _textDirection) {
       return;
     }
     _wordsMinWidth = wordsMinWidth;
+    _wordsMinShare = wordsMinShare;
+    _wordsLead = wordsLead;
     _gap = gap;
     _belowGap = belowGap;
+    _belowAtEnd = belowAtEnd;
+    _besideAtTop = besideAtTop;
     _textDirection = textDirection;
     markNeedsLayout();
   }
@@ -89,12 +140,16 @@ class _RenderWordsAndControl extends RenderBox
   RenderBox get _words => firstChild!;
   RenderBox get _control => lastChild!;
 
-  double get _controlWidth => _control.getMaxIntrinsicWidth(double.infinity);
+  /// A row with room between its children asks for less than nothing when it has
+  /// none of them.
+  double get _controlWidth =>
+      math.max(0, _control.getMaxIntrinsicWidth(double.infinity));
 
   /// The width of the words beside the control, or null where it goes below.
   double? _besideWidth(double width) {
     final words = width - _controlWidth - _gap;
-    return words >= _wordsMinWidth ? words : null;
+    final enough = math.min(_wordsMinWidth, _wordsMinShare * width);
+    return words >= enough + _wordsLead ? words : null;
   }
 
   @override
@@ -110,7 +165,10 @@ class _RenderWordsAndControl extends RenderBox
 
   @override
   double computeMaxIntrinsicWidth(double height) =>
-      math.max(_wordsMinWidth, _words.getMaxIntrinsicWidth(double.infinity)) +
+      math.max(
+        _wordsMinWidth + _wordsLead,
+        _words.getMaxIntrinsicWidth(double.infinity),
+      ) +
       _gap +
       _controlWidth;
 
@@ -170,13 +228,18 @@ class _RenderWordsAndControl extends RenderBox
       void put(RenderBox child, Size size, {required bool atEnd, double? top}) {
         (child.parentData! as _ParentData).offset = Offset(
           atEnd == rtl ? 0 : width - size.width,
-          top ?? (height - size.height) / 2,
+          top ?? (_besideAtTop ? 0 : (height - size.height) / 2),
         );
       }
 
       if (beside == null) {
         put(_words, words, atEnd: false, top: 0);
-        put(_control, control, atEnd: false, top: words.height + _belowGap);
+        put(
+          _control,
+          control,
+          atEnd: _belowAtEnd,
+          top: words.height + _belowGap,
+        );
       } else {
         put(_words, words, atEnd: false);
         put(_control, control, atEnd: true);

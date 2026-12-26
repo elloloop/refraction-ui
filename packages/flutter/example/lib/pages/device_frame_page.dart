@@ -19,11 +19,15 @@ class DeviceFramePage extends StatelessWidget {
             RefractionDeviceFrame(
               device: RefractionDeviceType.iphone,
               orientation: RefractionDeviceOrientation.portrait,
+              semanticLabel: "An iPhone held upright",
+              style: RefractionDeviceFrameStyle(scale: 0.5),
               child: Center(child: Text("iPhone Portrait")),
             ),
             RefractionDeviceFrame(
               device: RefractionDeviceType.ipad,
               orientation: RefractionDeviceOrientation.landscape,
+              semanticLabel: "An iPad on its side",
+              style: RefractionDeviceFrameStyle(scale: 0.4),
               child: Center(child: Text("iPad Landscape")),
             ),
           ],

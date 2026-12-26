@@ -63,3 +63,74 @@ Widget disabledRadio(BuildContext context) {
     ],
   );
 }
+
+const _access = [
+  RefractionRadioItem(
+    value: 'you',
+    label: 'Only you',
+    description: 'Nobody else can see that it exists.',
+  ),
+  RefractionRadioItem(
+    value: 'team',
+    label: 'Your team',
+    description: 'The 12 people in Design can edit it.',
+  ),
+  RefractionRadioItem(
+    value: 'link',
+    label: 'Anyone with the link',
+    description: 'Turned off by your company.',
+    disabled: true,
+  ),
+];
+
+@widgetbook.UseCase(name: 'With descriptions', type: RefractionRadioGroup)
+Widget describedRadioGroup(BuildContext context) {
+  return const RefractionRadioGroup<String>(
+    initialValue: 'team',
+    semanticLabel: 'Who can open this folder',
+    items: _access,
+  );
+}
+
+@widgetbook.UseCase(name: 'Side by side', type: RefractionRadioGroup)
+Widget horizontalRadioGroup(BuildContext context) {
+  return const RefractionRadioGroup<String>(
+    initialValue: 'medium',
+    semanticLabel: 'Priority',
+    orientation: Axis.horizontal,
+    items: [
+      RefractionRadioItem(value: 'low', label: 'Low'),
+      RefractionRadioItem(value: 'medium', label: 'Medium'),
+      RefractionRadioItem(value: 'high', label: 'High'),
+    ],
+  );
+}
+
+@widgetbook.UseCase(
+  name: 'In a field, with an error',
+  type: RefractionRadioGroup,
+)
+Widget invalidRadioGroup(BuildContext context) {
+  String? delivery;
+  return StatefulBuilder(
+    builder: (context, setState) => RefractionField(
+      label: 'Delivery',
+      required: true,
+      error: delivery == null ? 'Choose how it should reach you.' : null,
+      child: RefractionRadioGroup<String>(
+        groupValue: delivery,
+        onChanged: (next) => setState(() => delivery = next),
+        items: const [
+          RefractionRadioItem(
+            value: 'standard',
+            label: 'Standard, 5 to 7 working days',
+          ),
+          RefractionRadioItem(
+            value: 'express',
+            label: 'Express, 2 to 3 working days',
+          ),
+        ],
+      ),
+    ),
+  );
+}

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createInstallPrompt, type StorageAdapter } from '../src/install-prompt.js'
 import {
+  installPromptActionsClass,
   installPromptDismissClass,
   installPromptInstallClass,
   installPromptMessageClass,
@@ -106,6 +107,12 @@ describe('installPromptVariants', () => {
   it('stays away while it carries hidden, and keeps clear of a phone\'s home bar', () => {
     expect(installPromptVariants()).toContain('[&[hidden]]:hidden')
     expect(installPromptVariants()).toContain('env(safe-area-inset-bottom)')
+  })
+
+  it('puts the buttons below the message where there is no room beside it', () => {
+    expect(installPromptVariants()).toContain('flex-wrap')
+    expect(installPromptMessageClass).toContain('min-w-[6rem]')
+    expect(installPromptActionsClass).toContain('flex-wrap')
   })
 
   it('draws its buttons from the button\'s own custom properties', () => {

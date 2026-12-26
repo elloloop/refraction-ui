@@ -300,6 +300,11 @@ export interface MultiComboboxKeyContext {
   hasActive: boolean
   /** At least one chip is selected (so Backspace has something to remove). */
   hasSelection: boolean
+  /**
+   * A modifier is held that makes an arrow, Home or End the text's own key: to
+   * select, or to move by more than a character.
+   */
+  modified?: boolean
 }
 
 /**
@@ -310,12 +315,15 @@ export interface MultiComboboxKeyContext {
  * - Enter: toggle the active item while open
  * - Escape: close when open; otherwise clear a non-empty query
  * - Backspace on an empty query: remove the last chip
+ *
+ * With `modified` the arrows, Home and End are left to the text.
  */
 export function getMultiComboboxKeyIntent(
   key: string,
   context: MultiComboboxKeyContext,
 ): MultiComboboxKeyIntent {
-  const { open, query, hasActive, hasSelection } = context
+  const { open, query, hasActive, hasSelection, modified = false } = context
+  if (modified && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key)) return 'none'
   switch (key) {
     case 'ArrowDown':
       return open ? 'next' : 'open-first'

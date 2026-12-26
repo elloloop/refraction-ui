@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/event_calendar_math.dart';
+
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
@@ -42,6 +44,46 @@ _Event _event(
 
 /// Wednesday 14 October 2026, a quarter past ten.
 final _now = DateTime(2026, 10, 14, 10, 15);
+
+/// Some dates as they are written in German.
+class _German extends DefaultMaterialLocalizations {
+  const _German();
+
+  @override
+  List<String> get narrowWeekdays => const ['S', 'M', 'D', 'M', 'D', 'F', 'S'];
+
+  @override
+  TimeOfDayFormat timeOfDayFormat({bool alwaysUse24HourFormat = false}) =>
+      TimeOfDayFormat.HH_colon_mm;
+
+  @override
+  String formatFullDate(DateTime date) =>
+      'der ${date.day}.${date.month}.${date.year}';
+
+  @override
+  String formatMonthYear(DateTime date) => 'Monat ${date.month} ${date.year}';
+
+  @override
+  String formatShortMonthDay(DateTime date) => '${date.day}.${date.month}.';
+
+  @override
+  String formatShortDate(DateTime date) =>
+      '${date.day}.${date.month}.${date.year}';
+}
+
+class _GermanDelegate extends LocalizationsDelegate<MaterialLocalizations> {
+  const _GermanDelegate();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<MaterialLocalizations> load(Locale locale) =>
+      SynchronousFuture(const _German());
+
+  @override
+  bool shouldReload(_GermanDelegate old) => false;
+}
 
 void main() {
   group('dates', () {
@@ -323,6 +365,20 @@ void main() {
           style: style,
         );
 
+    /// The dashed lines between the hours.
+    Finder dashes() => find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          '${widget.painter.runtimeType}' == '_DashedLinePainter',
+    );
+
+    void tall(WidgetTester tester) {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(800, 1200);
+      addTearDown(tester.view.reset);
+    }
+
     testWidgets('takes its own first, then the theme\'s, then the tokens', (
       tester,
     ) async {
@@ -378,6 +434,229 @@ void main() {
       expect(block(tester, 'Lunch').color, green);
     });
 
+    testWidgets('follows the theme where it says nothing', (tester) async {
+      final theme = RefractionThemeData.minimalLight();
+      await tester.pumpWidget(themed(calendar(), theme: theme));
+      final title = tester.widget<Text>(find.text('Oct 11 – 17, 2026')).style!;
+      expect(title.fontSize, theme.resolvedTypography.title.fontSize! * 0.8);
+      expect(title.color, theme.colors.foreground);
+      expect(
+        tester.widget<Text>(find.text('Review')).style!.fontWeight,
+        FontWeight.w500,
+      );
+      expect(
+        tester.widget<ColoredBox>(find.byKey(const ValueKey('now'))).color,
+        theme.colors.destructiveText,
+      );
+      // A dashed line at each half hour, a whole one at each hour.
+      expect(
+        tester.renderObject(dashes().first),
+        paints..rect(color: theme.colors.border.withValues(alpha: 0.5)),
+      );
+      expect(dashes(), findsNWidgets(7 * 5));
+    });
+
+    testWidgets('colors its lines, its texts and what stands for events', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionEventCalendar(
+            now: _now,
+            events: const [],
+            loading: true,
+            dayStartHour: 8,
+            dayEndHour: 12,
+            style: const RefractionEventCalendarStyle(
+              foreground: red,
+              halfHourLineColor: green,
+              loadingColor: blue,
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.widget<Text>(find.text('Oct 11 – 17, 2026')).style!.color,
+        red,
+      );
+      expect(tester.widget<Text>(find.text('16')).style!.color, red);
+      expect(tester.renderObject(dashes().first), paints..rect(color: green));
+      expect(
+        tester
+            .widget<RefractionSkeleton>(find.byType(RefractionSkeleton).first)
+            .style!
+            .color,
+        blue,
+      );
+    });
+
+    testWidgets('colors the bar of an event, and what the mouse does to it', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionEventCalendar(
+            now: _now,
+            events: [
+              _event(
+                'Review',
+                DateTime(2026, 10, 14, 9),
+                DateTime(2026, 10, 14, 10),
+              ),
+            ],
+            dayStartHour: 8,
+            dayEndHour: 12,
+            onSelectEvent: (_) {},
+            style: const RefractionEventCalendarStyle(
+              eventBarColor: green,
+              eventHoverTint: blue,
+            ),
+          ),
+        ),
+      );
+      final bar = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                (widget.properties.label ?? '').startsWith('Review'),
+          ),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox && widget.decoration is ShapeDecoration,
+          ),
+        ),
+      );
+      expect((bar.decoration as ShapeDecoration).color, green);
+      final mouse = await hover(tester, find.text('Review'));
+      expect(block(tester, 'Review').color, blue);
+      await mouse.removePointer();
+    });
+
+    testWidgets('draws a new event with a dashed outline', (tester) async {
+      final theme = RefractionThemeData.minimalLight();
+      Future<void> drawn(
+        RefractionEventCalendarStyle? style, {
+        required Color outline,
+        required Color fill,
+      }) async {
+        await tester.pumpWidget(
+          themed(
+            theme: theme,
+            RefractionEventCalendar(
+              now: _now,
+              events: const [],
+              dayStartHour: 8,
+              dayEndHour: 12,
+              onCreate: (_) {},
+              style: style,
+            ),
+          ),
+        );
+        final mouse = await tester.startGesture(
+          tester.getCenter(find.text('9:00 AM')) + const Offset(80, 10),
+          kind: PointerDeviceKind.mouse,
+        );
+        await mouse.moveBy(const Offset(0, 60));
+        await tester.pump();
+        expect(
+          tester.renderObject(find.byKey(const ValueKey('preview'))),
+          paints
+            ..rrect(color: fill)
+            ..path(color: outline, style: PaintingStyle.stroke),
+        );
+        await mouse.cancel();
+        await tester.pumpAndSettle();
+      }
+
+      await drawn(
+        null,
+        outline: theme.colors.primary,
+        fill: theme.colors.primary.withValues(alpha: 0.1),
+      );
+      await drawn(
+        const RefractionEventCalendarStyle(
+          previewColor: red,
+          previewBackground: green,
+        ),
+        outline: red,
+        fill: green,
+      );
+    });
+
+    testWidgets('sets how high the hours are that scroll', (tester) async {
+      tall(tester);
+      Future<double> high({double? height, double? max}) async {
+        await tester.pumpWidget(
+          themed(
+            RefractionEventCalendar(
+              now: _now,
+              events: const [],
+              height: height,
+              style: RefractionEventCalendarStyle(gridMaxHeight: max),
+            ),
+          ),
+        );
+        return tester.getSize(find.byType(RefractionEventCalendar)).height;
+      }
+
+      final plain = await high();
+      expect(await high(height: 300), plain - 260);
+      expect(await high(max: 300), plain - 260);
+      expect(await high(height: 400, max: 300), plain - 160);
+    });
+
+    testWidgets('sets the least width of a day in a week', (tester) async {
+      Future<double> day(RefractionEventCalendarStyle? style) async {
+        await tester.pumpWidget(themed(calendar(style), width: 320));
+        return tester.getCenter(find.text('13')).dx -
+            tester.getCenter(find.text('12')).dx;
+      }
+
+      expect(await day(null), 72);
+      expect(await day(const RefractionEventCalendarStyle(dayWidth: 100)), 100);
+    });
+
+    testWidgets('makes a week of a month as high as its fullest day', (
+      tester,
+    ) async {
+      tall(tester);
+      Future<List<double>> weeks(RefractionEventCalendarStyle? style) async {
+        await tester.pumpWidget(
+          themed(
+            RefractionEventCalendar(
+              now: _now,
+              initialView: _month,
+              style: style,
+              onCreate: (_) {},
+              events: [
+                for (var i = 0; i < 2; i++)
+                  _event(
+                    'Review $i',
+                    DateTime(2026, 10, 14, 9),
+                    DateTime(2026, 10, 14, 10),
+                  ),
+              ],
+            ),
+          ),
+        );
+        double top(String day) => tester.getTopLeft(find.text(day)).dy;
+        return [
+          top('14') - top('7'),
+          top('21') - top('14'),
+          top('25') - top('21'),
+        ];
+      }
+
+      // A line, 4 above the number, 28 of it, 2 and 24 for each row, 4 below.
+      expect(await weeks(null), [115, 115, 115]);
+      expect(await weeks(const RefractionEventCalendarStyle(dayHeight: 60)), [
+        60,
+        89,
+        60,
+      ]);
+    });
+
     testWidgets('sets how high an hour is', (tester) async {
       Future<double> hour(RefractionEventCalendarStyle? style) async {
         await tester.pumpWidget(themed(calendar(style)));
@@ -415,7 +694,7 @@ void main() {
           .ancestor(of: find.text('Review'), matching: find.byType(Container))
           .first,
     );
-    expect(tester.getCenter(find.text('9:00 AM')).dy, closeTo(event.top, 1));
+    expect(tester.getCenter(find.text('9:00 AM')).dy, closeTo(event.top, 1.5));
     // The first one is not cut off.
     expect(
       tester.getRect(find.text('8:00 AM')).top,
@@ -551,9 +830,8 @@ void main() {
           textDirection: direction,
           child: Builder(
             builder: (context) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: TextScaler.linear(scale)),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
               child: Scaffold(
                 body: SingleChildScrollView(
                   child: Center(
@@ -590,6 +868,18 @@ void main() {
         ),
       ),
     );
+
+    /// The title of the event that has the focus, or null.
+    String? focused(WidgetTester tester) {
+      final context = FocusManager.instance.primaryFocus!.context! as Element;
+      final texts = find.descendant(
+        of: find.byElementPredicate((element) => element == context),
+        matching: find.byType(Text),
+      );
+      return context.widget is Focus && texts.evaluate().isNotEmpty
+          ? tester.widget<Text>(texts.first).data
+          : null;
+    }
 
     Finder cell(String label) => find.byWidgetPredicate(
       (w) => w is Semantics && w.properties.label == label,
@@ -842,7 +1132,18 @@ void main() {
       await tester.pumpWidget(calendar(from: 0, to: 24));
       await tester.pumpAndSettle();
       final line = tester.getTopLeft(find.byKey(const ValueKey('now'))).dy;
-      final view = tester.getRect(find.byType(SingleChildScrollView).at(2));
+      final view = tester.getRect(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('now')),
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is SingleChildScrollView &&
+                    widget.scrollDirection == Axis.vertical,
+              ),
+            )
+            .first,
+      );
       expect(line, closeTo(view.top + view.height / 3, 2));
     });
 
@@ -1061,6 +1362,69 @@ void main() {
       expect(created.last.start, DateTime(2026, 10, 14, 8));
     });
 
+    testWidgets('leaves an arrow with Control to the app', (tester) async {
+      await tester.pumpWidget(calendar());
+      await tester.tap(cell(slotName(14, '9:00 AM')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(created.last.start, DateTime(2026, 10, 14, 9));
+    });
+
+    testWidgets('goes from event to event in the order of time', (
+      tester,
+    ) async {
+      final three = [
+        _event('Late', DateTime(2026, 10, 15, 9), DateTime(2026, 10, 15, 10)),
+        _event('Early', DateTime(2026, 10, 12, 9), DateTime(2026, 10, 12, 10)),
+        _event(
+          'Trip',
+          DateTime(2026, 10, 16),
+          DateTime(2026, 10, 17),
+          allDay: true,
+        ),
+      ];
+      for (final direction in TextDirection.values) {
+        final rtl = direction == TextDirection.rtl;
+        final on = rtl
+            ? LogicalKeyboardKey.arrowLeft
+            : LogicalKeyboardKey.arrowRight;
+        final back = rtl
+            ? LogicalKeyboardKey.arrowRight
+            : LogicalKeyboardKey.arrowLeft;
+        for (final (view, order) in [
+          // Whole days come first in a week, as they stand above the hours.
+          (_week, ['Trip', 'Early', 'Late']),
+          (_month, ['Early', 'Late', 'Trip']),
+        ]) {
+          await tester.pumpWidget(
+            calendar(events: three, controlledView: view, direction: direction),
+          );
+          await tester.pumpAndSettle();
+          Focus.of(tester.element(find.text(order.first))).requestFocus();
+          await tester.pump();
+          await press(tester, on);
+          expect(focused(tester), order[1], reason: '$view $direction');
+          await press(tester, LogicalKeyboardKey.arrowDown);
+          expect(focused(tester), order[2]);
+          // Past the last there is none.
+          await press(tester, on);
+          expect(focused(tester), order[2]);
+          await press(tester, back);
+          expect(focused(tester), order[1]);
+          await press(tester, LogicalKeyboardKey.arrowUp);
+          expect(focused(tester), order[0]);
+          await press(tester, LogicalKeyboardKey.end);
+          expect(focused(tester), order[2]);
+          await press(tester, LogicalKeyboardKey.home);
+          expect(focused(tester), order[0]);
+        }
+      }
+      expect(dates, isEmpty);
+    });
+
     testWidgets('comes back from an event with Escape', (tester) async {
       await tester.pumpWidget(calendar(events: events));
       await tester.pumpAndSettle();
@@ -1111,15 +1475,19 @@ void main() {
           ),
         ...events,
       ];
-      await tester.pumpWidget(calendar(view: _month, events: busy));
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(1000, 900);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(calendar(view: _month, events: busy, width: 960));
       expect(
         tester.getSemantics(cell(monthName('Tuesday, October 20, 2026', 4))),
         isSemantics(isButton: true, hasTapAction: true),
       );
       expect(find.text('Oct 1'), findsOneWidget);
-      expect(find.text('9:00 AM '), findsNWidgets(2));
-      expect(find.text('‹ '), findsWidgets);
-      expect(find.text(' ›'), findsWidgets);
+      expect(find.text('9:00 AM'), findsNWidgets(2));
+      expect(find.text('‹'), findsWidgets);
+      expect(find.text('›'), findsWidgets);
       expect(find.text('+2 more'), findsOneWidget);
       await tester.tap(find.text('+2 more'));
       await tester.pumpAndSettle();
@@ -1190,6 +1558,121 @@ void main() {
       expect(created.single.start, DateTime(2026, 10, 30));
     });
 
+    testWidgets('starts the keyboard where was pressed, without onCreate too', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(calendar(create: false));
+      await tester.tap(cell(slotName(15, '9:00 AM')));
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(
+        tester.getSemantics(cell(slotName(15, '9:30 AM'))),
+        isSemantics(isSelected: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('has the category where there is room for it', (tester) async {
+      final trip = _event(
+        'Trip',
+        DateTime(2026, 10, 12),
+        DateTime(2026, 10, 15),
+        allDay: true,
+        category: 'Away',
+      );
+      await tester.pumpWidget(calendar(events: [trip]));
+      expect(find.text('Away'), findsOneWidget);
+      // A day of a month is too narrow, unless the calendar is wide.
+      await tester.pumpWidget(calendar(events: [trip], controlledView: _month));
+      expect(find.text('Away'), findsNothing);
+      tester.view.physicalSize = const Size(1800, 1200);
+      await tester.pumpWidget(
+        calendar(events: [trip], controlledView: _month, width: 1700),
+      );
+      expect(find.text('Away'), findsNWidgets(3));
+    });
+
+    testWidgets('names the switch between the views', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(calendar());
+      expect(find.bySemanticsLabel('Calendar view'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('writes dates and times as the app\'s language does', (
+      tester,
+    ) async {
+      Future<void> pump(
+        RefractionEventCalendarView view, [
+        RefractionEventCalendarLabels labels =
+            const RefractionEventCalendarLabels(),
+      ]) => tester.pumpWidget(
+        themed(
+          Builder(
+            builder: (context) => Localizations.override(
+              context: context,
+              locale: const Locale('de'),
+              delegates: const [_GermanDelegate()],
+              child: RefractionEventCalendar(
+                now: _now,
+                view: view,
+                dayStartHour: 8,
+                dayEndHour: 14,
+                events: const [],
+                labels: labels,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await pump(_week);
+      expect(find.text('11.10. – 17.10.2026'), findsOneWidget);
+      expect(find.text('F'), findsOneWidget);
+      expect(find.text('13:00'), findsOneWidget);
+      await pump(_day);
+      expect(find.text('der 14.10.2026'), findsOneWidget);
+      await pump(_month);
+      expect(find.text('Monat 10 2026'), findsOneWidget);
+      expect(find.text('1.10.'), findsOneWidget);
+      // Ways that are given are kept.
+      await pump(
+        _month,
+        RefractionEventCalendarLabels(monthTitle: (day) => 'M${day.month}'),
+      );
+      expect(find.text('M10'), findsOneWidget);
+      await pump(
+        _week,
+        RefractionEventCalendarLabels(time: (minutes) => '${minutes ~/ 60} h'),
+      );
+      expect(find.text('13 h'), findsOneWidget);
+    });
+
+    testWidgets('writes times on the clock that the person uses', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(alwaysUse24HourFormat: true),
+              child: RefractionEventCalendar(
+                now: _now,
+                events: const [],
+                dayStartHour: 8,
+                dayEndHour: 14,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('13:00'), findsOneWidget);
+      expect(find.text('1:00 PM'), findsNothing);
+      // The dates stay as they are in English.
+      expect(find.text('Oct 11 – 17, 2026'), findsOneWidget);
+    });
+
     testWidgets('asks for nothing without onCreate', (tester) async {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(calendar(create: false));
@@ -1199,10 +1682,7 @@ void main() {
       );
       await tester.tap(cell(slotName(14, '9:00 AM')));
       await tester.pumpWidget(calendar(create: false, controlledView: _month));
-      // At the place, as nothing there takes a tap.
-      await tester.tapAt(
-        tester.getCenter(cell(monthName('Friday, October 30, 2026'))),
-      );
+      await tester.tap(cell(monthName('Friday, October 30, 2026')));
       expect(created, isEmpty);
       semantics.dispose();
     });

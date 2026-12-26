@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/menu_look.dart';
 
 import 'opened.dart';
 import 'theme_sweep.dart';
@@ -63,11 +64,13 @@ void main() {
     bool enabled = true,
     bool focusable = true,
     List<RefractionDropdownEntry>? entries,
+    Duration longPressDelay = kLongPressTimeout,
     Widget? child,
   }) => RefractionContextMenu(
     enabled: enabled,
     focusable: focusable,
     items: entries ?? items(),
+    longPressDelay: longPressDelay,
     onOpenChanged: openings.add,
     child:
         child ??
@@ -137,6 +140,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rename'), findsOneWidget);
     expect(done, isEmpty);
+  });
+
+  testWidgets('longPressDelay is how long the finger rests', (tester) async {
+    await tester.pumpWidget(
+      app(menu(longPressDelay: const Duration(milliseconds: 900))),
+    );
+    final finger = await tester.startGesture(tester.getCenter(target));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(openings, isEmpty);
+    await tester.pump(const Duration(milliseconds: 150));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(openings, [true]);
   });
 
   testWidgets('at a corner it stays inside the window, above the pointer', (
@@ -347,6 +363,44 @@ void main() {
       ),
     ),
   );
+
+  testWidgets('it is as wide as its rows, and 160 at least', (tester) async {
+    Future<double> widthOf(String label) async {
+      await tester.pumpWidget(
+        app(menu(entries: [RefractionDropdownItem(label: label)])),
+      );
+      await rightClick(tester, tester.getCenter(target));
+      final width = tester.getSize(find.byType(MenuRow)).width;
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      return width;
+    }
+
+    // A row is as wide as the menu: it brings the room at its sides, which is
+    // part of the 160.
+    expect(await widthOf('Cut'), 160);
+    expect(await widthOf('Paste without the formatting'), greaterThan(160));
+  });
+
+  testWidgets('a radio row shows its shortcut', (tester) async {
+    await tester.pumpWidget(
+      app(
+        menu(
+          entries: const [
+            RefractionContextMenuRadioItem<int>(
+              label: 'Whole page',
+              value: 1,
+              groupValue: 1,
+              onChanged: null,
+              shortcut: 'Ctrl 0',
+            ),
+          ],
+        ),
+      ),
+    );
+    await rightClick(tester, tester.getCenter(target));
+    expect(find.text('Ctrl 0'), findsOneWidget);
+  });
 
   testWidgets('its own style beats the one of the theme', (tester) async {
     const own = Color(0xFF112233);

@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -38,6 +40,11 @@ class RefractionMarqueeStripStyle
   /// How far a moving item gets in a second.
   final double? speed;
 
+  /// The time the items take to come round once, which takes the place of
+  /// [speed]. A long row is then faster than a short one, and [Duration.zero]
+  /// stands still.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionMarqueeStripStyle({
     this.background,
@@ -49,6 +56,7 @@ class RefractionMarqueeStripStyle
     this.labelStyle,
     this.fade,
     this.speed,
+    this.duration,
   });
 
   @override
@@ -64,25 +72,35 @@ class RefractionMarqueeStripStyle
       labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
       fade: fade ?? other.fade,
       speed: speed ?? other.speed,
+      // A speed of its own is not overruled by the time of a round behind it.
+      duration: duration ?? (speed == null ? other.duration : null),
     );
   }
 }
 
-/// RefractionMarqueeStrip — a full-width label + tag strip, optionally scrolling.
+/// A band as wide as its place with a row of names or topics, which stands
+/// still or moves slowly from one end to the other.
 ///
-/// In static mode (scroll = false), items wrap naturally.
-/// In scroll mode (scroll = true), items loop continuously. They stop under
-/// the pointer, and stand still for someone who asked for less motion.
+/// The items of a strip that stands still follow its [label] and go on to the
+/// next line where they do not fit. With [scroll] they move, over and over.
+/// They stop under the pointer, and stand still for someone who asked for less
+/// motion. A screen reader reads them once.
 ///
-/// Mirrors the react-marquee-strip / astro-marquee-strip equivalents.
+/// ```dart
+/// const RefractionMarqueeStrip(
+///   label: 'Poured at',
+///   items: ['Harbour Kitchen', 'Café Lumen', 'The Long Table'],
+/// )
+/// ```
 class RefractionMarqueeStrip extends StatelessWidget {
-  /// Eyebrow label shown before the items (static mode only).
+  /// A small heading before the items, in capitals. A strip that scrolls does
+  /// not show it.
   final String? label;
 
-  /// List of text items to display.
+  /// The words to show, in order.
   final List<String> items;
 
-  /// When true, items scroll continuously.
+  /// Whether the items move from one end to the other, over and over.
   final bool scroll;
 
   /// The look of this one strip. What it leaves out comes from the
@@ -111,7 +129,11 @@ class RefractionMarqueeStrip extends StatelessWidget {
         .copyWith(color: colors.foreground, fontWeight: FontWeight.w500)
         .merge(look?.itemStyle);
     final labelStyle = type.kicker
-        .copyWith(color: colors.mutedForeground)
+        .apply(letterSpacingFactor: 0.75)
+        .copyWith(
+          color: colors.mutedForeground,
+          fontSize: type.caption.fontSize,
+        )
         .merge(look?.labelStyle);
     final gap = look?.gap ?? theme.spacingXl;
     final padding =
@@ -120,7 +142,7 @@ class RefractionMarqueeStrip extends StatelessWidget {
           horizontal: theme.spacingLg,
           vertical: theme.spacingMd,
         );
-    final lineWidth = look?.borderWidth ?? theme.borderWidth;
+    final lineWidth = look?.borderWidth ?? theme.lineWidth;
     final line = lineWidth > 0
         ? BorderSide(
             color: look?.borderColor ?? colors.border,
@@ -143,11 +165,11 @@ class RefractionMarqueeStrip extends StatelessWidget {
               items: items,
               textStyle: itemStyle,
               gap: gap,
-              fade: look?.fade ?? theme.spacingXl,
+              fade: look?.fade ?? theme.spacingSm * 4,
               speed: look?.speed ?? 30,
+              duration: look?.duration,
             )
           : Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
               spacing: gap,
               runSpacing: theme.spacingSm,
               children: [
@@ -156,6 +178,8 @@ class RefractionMarqueeStrip extends StatelessWidget {
                     label.toUpperCase(),
                     semanticsLabel: label,
                     style: labelStyle,
+                    // On the line of the items, at any text size.
+                    strutStyle: StrutStyle.fromTextStyle(itemStyle),
                   ),
                 for (final item in items) Text(item, style: itemStyle),
               ],
@@ -173,6 +197,7 @@ class _MovingItems extends StatefulWidget {
   final double gap;
   final double fade;
   final double speed;
+  final Duration? duration;
 
   const _MovingItems({
     required this.items,
@@ -180,6 +205,7 @@ class _MovingItems extends StatefulWidget {
     required this.gap,
     required this.fade,
     required this.speed,
+    required this.duration,
   });
 
   @override
@@ -211,7 +237,12 @@ class _MovingItemsState extends State<_MovingItems>
     final position = _scroll.position;
     final group = (position.maxScrollExtent + position.viewportDimension) / 2;
     if (group <= 0) return;
-    _scroll.jumpTo((position.pixels + widget.speed * seconds) % group);
+    final speed = switch (widget.duration?.inMicroseconds) {
+      null => widget.speed,
+      final round when round > 0 => group / round * 1e6,
+      _ => 0.0,
+    };
+    _scroll.jumpTo((position.pixels + speed * seconds) % group);
   }
 
   @override

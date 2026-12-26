@@ -80,9 +80,9 @@ const ctaClass = pricingCtaVariants({ variant: ctaVariant })
 
   {description && <p class={`mt-2 ${pricingCardDescriptionClass}`}>{description}</p>}
 
-  <ul class={pricingCardFeatureListClass}>
-    {
-      features.map((feature) => (
+  {features.length > 0 && (
+    <ul class={pricingCardFeatureListClass}>
+      {features.map((feature) => (
         <li class={pricingCardFeatureRowClass}>
           <svg
             class={pricingCardFeatureTickClass}
@@ -100,9 +100,9 @@ const ctaClass = pricingCtaVariants({ variant: ctaVariant })
           </svg>
           <span class="min-w-0">{feature}</span>
         </li>
-      ))
-    }
-  </ul>
+      ))}
+    </ul>
+  )}
 
   {
     cta && (

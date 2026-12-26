@@ -1,3 +1,5 @@
+import { getInitials } from '@refraction-ui/shared'
+
 export type VoicePillSpeaker = 'ai' | 'user' | (string & {})
 
 export type VoicePillPosition =
@@ -99,7 +101,7 @@ export function clampVoicePillIntensity(intensity = 0): number {
 export function getVoicePillSpeakerKey(speaker?: VoicePillSpeaker): string {
   const normalized = getRawSpeaker(speaker)
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
 
   return normalized.length > 0 ? normalized : DEFAULT_VOICE_PILL_SPEAKER
@@ -121,15 +123,8 @@ export function getVoicePillInitials(speaker?: VoicePillSpeaker): string {
   if (key === 'ai') return 'AI'
   if (key === 'user') return 'U'
 
-  const initials = getVoicePillSpeakerLabel(speaker)
-    .split(/[\s_-]+/)
-    .map((part) => part.charAt(0))
-    .filter(Boolean)
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
-
-  return initials.length > 0 ? initials : 'V'
+  // A key such as `guest_host` has two words too.
+  return getInitials(getVoicePillSpeakerLabel(speaker).replace(/[_-]+/g, ' ')) || 'V'
 }
 
 export function getVoicePillPosition(
@@ -206,7 +201,9 @@ export function createVoicePill(props: VoicePillProps): VoicePillAPI {
   }
 
   const toggleMuteAriaProps: Record<string, unknown> = {
-    'aria-label': muted ? 'Unmute voice' : 'Mute voice',
+    // The name stays: "Unmute voice, pressed" would say the state twice, and
+    // the second time the wrong way round.
+    'aria-label': 'Mute voice',
     'aria-pressed': muted,
   }
 

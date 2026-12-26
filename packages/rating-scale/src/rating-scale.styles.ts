@@ -76,4 +76,4 @@ export const ratingScaleItemVariants = cva({
 
 /** End-label text flanking the scale (e.g. "Never seen this" / "Could write it"). */
 export const ratingScaleLabelClass =
-  'text-[length:var(--rfr-rating-scale-label-font-size,var(--font-size-xs,0.75rem))] text-[color:var(--rfr-rating-scale-label-fg,hsl(var(--muted-foreground)))]'
+  'text-[length:var(--rfr-rating-scale-label-font-size,var(--font-size-xs,0.75rem))] text-[color:var(--rfr-rating-scale-label-fg,hsl(var(--muted-foreground)))] [[aria-disabled=true]>&]:opacity-[var(--rfr-rating-scale-disabled-opacity,var(--disabled-opacity,0.5))]'

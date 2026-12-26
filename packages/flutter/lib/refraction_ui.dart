@@ -28,15 +28,21 @@
 /// ```
 /// Switch palettes by swapping the factory — for example
 /// `RefractionThemeData.fintechDark()` or `RefractionThemeData.wellnessLight()`.
+///
+/// For light and dark together put a [RefractionThemeProvider] in its place. It
+/// follows the device, and a [RefractionThemeToggle] lets a person choose.
 library;
 
 export 'src/theme/refraction_category_colors.dart';
 export 'src/theme/refraction_colors.dart';
 export 'src/theme/refraction_component_style.dart';
+export 'src/theme/refraction_syntax_colors.dart';
 export 'src/theme/refraction_theme.dart';
 export 'src/theme/refraction_theme_data.dart';
+export 'src/theme/refraction_theme_provider.dart';
 export 'src/theme/refraction_typography.dart';
 export 'src/components/accordion.dart';
+export 'src/components/theme_toggle.dart';
 export 'src/components/command_dialog.dart';
 export 'src/components/diff_viewer.dart';
 export 'src/components/dropdown_menu.dart';
@@ -56,6 +62,7 @@ export 'src/components/composer.dart';
 // never exported from the barrel, so consumers (and the example app)
 // couldn't reference it.
 export 'src/components/mobile_nav.dart';
+export 'src/components/mobile_nav_menu.dart';
 export 'src/components/dialog.dart';
 export 'src/components/incoming_call_card.dart';
 export 'src/components/install_prompt.dart';
@@ -66,6 +73,7 @@ export 'src/components/textarea.dart';
 export 'src/components/input_group.dart';
 export 'src/components/search_bar.dart';
 export 'src/components/otp_input.dart';
+export 'src/components/placement.dart';
 export 'src/components/popover.dart';
 export 'src/components/select.dart';
 export 'src/components/switch.dart';
@@ -115,7 +123,10 @@ export 'src/components/file_tree.dart';
 export 'src/components/pagination.dart';
 export 'src/components/steps.dart';
 export 'src/components/resizable_layout.dart';
+export 'src/components/resizable_pane_options.dart';
 export 'src/components/app_shell.dart';
+export 'src/components/auth_shell.dart';
+export 'src/components/page_shell.dart';
 export 'src/components/table_of_contents.dart';
 export 'src/components/markdown_renderer.dart';
 export 'src/components/animated_text.dart';
@@ -137,12 +148,14 @@ export 'src/components/payment.dart';
 export 'src/components/calendar.dart';
 export 'src/components/thread_view.dart';
 export 'src/components/conversation.dart';
+export 'src/components/chat.dart';
 export 'src/components/presence_indicator.dart';
 export 'src/components/status_indicator.dart';
 export 'src/components/status_badge.dart';
 export 'src/components/live_dot.dart';
 export 'src/components/level_bars.dart';
 export 'src/components/keyboard_shortcut.dart';
+export 'src/components/shortcut_listener.dart';
 export 'src/components/icon_button.dart';
 export 'src/components/keycap.dart';
 export 'src/components/list_item.dart';
@@ -160,7 +173,7 @@ export 'src/components/reaction_tray.dart';
 export 'src/components/gif_picker.dart';
 export 'src/components/adaptive_tab_nav.dart';
 export 'src/components/collapsible_rail.dart';
-export 'src/components/logger.dart';
+export 'src/components/log_viewer.dart';
 export 'src/components/version_selector.dart';
 export 'src/components/virtual_list.dart';
 export 'src/components/skip_to_content.dart';
@@ -235,6 +248,9 @@ export 'src/components/radial_gauge.dart';
 export 'src/components/timeline.dart';
 export 'src/components/mascot.dart';
 export 'src/components/checklist.dart';
+export 'src/components/task_dates.dart';
+export 'src/components/task_list.dart';
 
 export 'src/data/unicode_emoji.dart';
+export 'src/components/emoji_glyph.dart';
 export 'src/components/emoji_text.dart';

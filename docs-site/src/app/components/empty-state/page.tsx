@@ -23,7 +23,7 @@ const emptyStateProps = [
   {
     name: 'icon',
     type: 'ReactNode',
-    description: 'An icon, drawn in a round chip above the title. A screen reader skips it. In Astro a slot.',
+    description: 'An icon, drawn in a round chip above the title. An `svg` without a `width` or a size of its own is 24 pixels wide. A screen reader skips it. In Astro a slot.',
   },
   {
     name: 'actions',
@@ -113,6 +113,7 @@ const brandCode = `/* On :root for every empty state, or on any element around o
   --rfr-empty-state-padding-y: 3.5rem;
   --rfr-empty-state-icon-size: 4.5rem;
   --rfr-empty-state-icon-radius: 1.25rem;
+  --rfr-empty-state-glyph-size: 2.25rem;
   --rfr-empty-state-icon-bg: hsl(var(--primary-soft));
   --rfr-empty-state-icon-fg: hsl(var(--primary-soft-foreground));
   --rfr-empty-state-title-font-size: 1.5rem;
@@ -193,7 +194,8 @@ export default function EmptyStatePage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
           A brand sets any of these custom properties, for the whole app or on one element. Each one left out
-          follows the theme; <Code>emptyStateTokens</Code> lists them all.
+          follows the theme; <Code>emptyStateTokens</Code> lists them all. <Code>icon-size</Code> is the chip
+          and <Code>glyph-size</Code> the icon in it, where the icon has no size of its own.
         </p>
         <CodeBlock code={brandCode} language="css" />
       </section>

@@ -21,6 +21,7 @@ export interface SliderProps
   onChange?: (value: number) => void
   /** Alias of `onChange`, matching the library-wide naming convention. */
   onValueChange?: (value: number) => void
+  /** @deprecated There is only one. */
   variant?: 'default'
 }
 

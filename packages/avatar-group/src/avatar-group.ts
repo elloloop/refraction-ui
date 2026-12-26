@@ -1,8 +1,14 @@
-import { getInitials, type AvatarSize, type PresenceStatus } from '@refraction-ui/avatar'
+import {
+  createAvatar,
+  getInitials,
+  type AvatarShape,
+  type AvatarSize,
+  type PresenceStatus,
+} from '@refraction-ui/avatar'
 import type { AccessibilityProps } from '@refraction-ui/shared'
 import { generateId } from '@refraction-ui/shared'
 
-export { getInitials, type AvatarSize, type PresenceStatus }
+export { getInitials, type AvatarShape, type AvatarSize, type PresenceStatus }
 
 export interface AvatarUser {
   /** Unique identifier */
@@ -13,6 +19,10 @@ export interface AvatarUser {
   src?: string
   /** Online presence status */
   status?: PresenceStatus
+  /** The status as words, e.g. for another language. Default: "Online", "Away", … */
+  statusLabel?: string
+  /** `circle` (default) or `square` (rounded corners), e.g. for a team among people. */
+  shape?: AvatarShape
 }
 
 export interface AvatarGroupProps {
@@ -27,6 +37,8 @@ export interface AvatarGroupProps {
    * does; a badge that does nothing is labelled as an image, never a button.
    */
   overflowInteractive?: boolean
+  /** What a screen reader calls the "+N" badge, e.g. in another language. Default: "2 more users". */
+  overflowLabel?: string
   /** Prefix for generated ids; an adapter passes a stable one for hydration. */
   idPrefix?: string
 }
@@ -81,7 +93,7 @@ function countUsers(count: number, more = ''): string {
 }
 
 export function createAvatarGroup(props: AvatarGroupProps): AvatarGroupAPI {
-  const { users, max, overflowInteractive = false, idPrefix } = props
+  const { users, max, overflowInteractive = false, overflowLabel, idPrefix } = props
 
   const visibleUsers = max && max > 0 ? users.slice(0, max) : users
   const overflowUsers = max && max > 0 ? users.slice(max) : []
@@ -97,17 +109,17 @@ export function createAvatarGroup(props: AvatarGroupProps): AvatarGroupAPI {
   }
 
   function getAvatarAriaProps(user: AvatarUser): Record<string, unknown> {
-    const label = user.status ? `${user.name} (${user.status})` : user.name
-    return {
-      role: 'img',
-      'aria-label': label,
-    }
+    return createAvatar({
+      alt: user.name,
+      presence: user.status,
+      presenceLabel: user.statusLabel,
+    }).ariaProps
   }
 
-  const overflowLabel = countUsers(overflowCount, 'more ')
+  const badgeLabel = overflowLabel || countUsers(overflowCount, 'more ')
   const overflowBadgeProps: Record<string, unknown> = overflowInteractive
-    ? { type: 'button', 'aria-label': overflowLabel }
-    : { role: 'img', 'aria-label': overflowLabel }
+    ? { type: 'button', 'aria-label': badgeLabel }
+    : { role: 'img', 'aria-label': badgeLabel }
 
   return {
     visibleUsers,

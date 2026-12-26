@@ -27,6 +27,11 @@ describe('astro-field', () => {
     expect(html.indexOf('<label')).toBeLessThan(html.indexOf('<input'))
   })
 
+  it('gives the label an id, by which a group of controls is named', async () => {
+    const html = await render({ label: 'Plan', htmlFor: 'plan' })
+    expect(html).toMatch(/<label[^>]*id="plan-label"/)
+  })
+
   it('renders the hint with the id the control describes itself by', async () => {
     const html = await render(
       { label: 'Email', htmlFor: 'email', hint: 'We never share it.' },

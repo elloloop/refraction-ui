@@ -1,12 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/field_frame.dart';
+import '../internal/field_size.dart';
 import '../internal/field_status.dart';
 import '../internal/field_text.dart';
 import '../internal/field_text_state.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'field.dart';
+import 'input.dart' show RefractionInputSize;
 
 /// The look of a [RefractionTextarea], down to the pixel. What a field leaves
 /// out comes from the theme's tokens.
@@ -23,6 +29,10 @@ class RefractionTextareaStyle
 
   /// The hint while the field is empty.
   final Color? placeholderColor;
+
+  /// The hint while the field is empty and can only be read. Defaults to
+  /// [placeholderColor].
+  final Color? readOnlyPlaceholderColor;
 
   /// The outline.
   final Color? borderColor;
@@ -42,7 +52,8 @@ class RefractionTextareaStyle
   /// The corners.
   final BorderRadius? borderRadius;
 
-  /// The least height, however few lines there are.
+  /// The least height, however few lines there are, in place of the one of the
+  /// size.
   final double? minHeight;
 
   /// The room around the text.
@@ -52,8 +63,15 @@ class RefractionTextareaStyle
   /// [foreground] and [placeholderColor].
   final TextStyle? textStyle;
 
-  /// The shadows under the fill.
+  /// The shadows under the fill. One whose text can only be read has none by
+  /// default.
   final List<BoxShadow>? shadow;
+
+  /// How visible a disabled field is, from 0 to 1.
+  final double? disabledOpacity;
+
+  /// Corrections for single sizes. They win over the fields beside them.
+  final Map<RefractionInputSize, RefractionTextareaStyle> sizes;
 
   /// Creates a style. Everything is optional.
   const RefractionTextareaStyle({
@@ -61,6 +79,7 @@ class RefractionTextareaStyle
     this.readOnlyBackground,
     this.foreground,
     this.placeholderColor,
+    this.readOnlyPlaceholderColor,
     this.borderColor,
     this.hoverBorderColor,
     this.invalidColor,
@@ -71,6 +90,8 @@ class RefractionTextareaStyle
     this.padding,
     this.textStyle,
     this.shadow,
+    this.disabledOpacity,
+    this.sizes = const {},
   });
 
   @override
@@ -81,6 +102,10 @@ class RefractionTextareaStyle
       readOnlyBackground: readOnlyBackground ?? other.readOnlyBackground,
       foreground: foreground ?? other.foreground,
       placeholderColor: placeholderColor ?? other.placeholderColor,
+      readOnlyPlaceholderColor:
+          readOnlyPlaceholderColor ??
+          placeholderColor ??
+          other.readOnlyPlaceholderColor,
       borderColor: borderColor ?? other.borderColor,
       hoverBorderColor:
           hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
@@ -92,24 +117,41 @@ class RefractionTextareaStyle
       padding: padding ?? other.padding,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       shadow: shadow ?? other.shadow,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+      sizes: sizes.isEmpty ? other.sizes : sizes,
     );
+  }
+
+  /// The style of a text area in one size: the corrections for it, then the fields
+  /// that hold for every size.
+  RefractionTextareaStyle of(RefractionInputSize size) =>
+      sizes[size]?.merge(this) ?? this;
+
+  /// The style of a text area in [context], with [own] before the theme's.
+  static RefractionTextareaStyle? resolve(
+    BuildContext context,
+    RefractionTextareaStyle? own,
+    RefractionInputSize size,
+  ) {
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionTextareaStyle>()
+        ?.of(size);
+    return own?.of(size).merge(themed) ?? themed;
   }
 }
 
-/// A multi-line text area for longer free-form input.
+/// A field for text of several lines. It grows with the text, up to [maxLines],
+/// and scrolls from there.
 ///
 /// The outline is [RefractionColors.input], and a ring in
-/// [RefractionColors.ring] lies over it while the field has the focus; setting
-/// [disabled] dims the field and renders it read-only.
-///
-/// Mirrors the shadcn-ui `Textarea` primitive shipped in the React and
-/// Astro Refraction UI packages.
+/// [RefractionColors.ring] lies over it while the field has the focus. One that is
+/// [disabled] is dimmed, and one that is [readOnly] is filled.
 ///
 /// ```dart
 /// RefractionTextarea(
 ///   placeholder: 'Type your message here.',
 ///   minLines: 3,
-///   maxLines: null,
+///   maxLines: 8,
 ///   onChanged: (value) => setState(() => message = value),
 /// )
 /// ```
@@ -121,8 +163,7 @@ class RefractionTextarea extends StatefulWidget {
   /// Hint text shown when the field is empty.
   final String? placeholder;
 
-  /// When true, the field is rendered with the muted palette and is
-  /// read-only.
+  /// When true, the field is dimmed and takes neither the focus nor text.
   final bool disabled;
 
   /// When true, the text can be read, selected and copied, but not changed. The
@@ -133,13 +174,21 @@ class RefractionTextarea extends StatefulWidget {
   /// screen reader. It is also while the [RefractionField] around it has an error.
   final bool invalid;
 
+  /// Whether the field must have a value: a screen reader says so. A
+  /// [RefractionField] around it says it by itself, with an asterisk too.
+  final bool required;
+
+  /// The text size, and the least height while [minLines] names none.
+  final RefractionInputSize size;
+
   /// Called on every keystroke with the current text.
   final ValueChanged<String>? onChanged;
 
-  /// Minimum number of lines. Default is 3.
+  /// The lines it shows at least. Null is two, and room around them as the
+  /// [size] has it.
   final int? minLines;
 
-  /// Maximum number of lines. Default is null (allows infinite vertical expansion).
+  /// The lines it grows to before it scrolls. Null lets it grow without an end.
   final int? maxLines;
 
   /// Optional externally-managed focus node.
@@ -181,6 +230,8 @@ class RefractionTextarea extends StatefulWidget {
     this.disabled = false,
     this.readOnly = false,
     this.invalid = false,
+    this.required = false,
+    this.size = RefractionInputSize.defaultSize,
     this.onChanged,
     this.onSubmitted,
     this.keyboardType,
@@ -188,7 +239,7 @@ class RefractionTextarea extends StatefulWidget {
     this.textCapitalization = TextCapitalization.none,
     this.autofillHints = const <String>[],
     this.inputFormatters,
-    this.minLines = 3,
+    this.minLines,
     this.maxLines,
     this.style,
   });
@@ -206,20 +257,33 @@ class _RefractionTextareaState extends State<RefractionTextarea>
   TextEditingController? givenController(RefractionTextarea widget) =>
       widget.controller;
 
+  /// The least height: that of the lines it is told to show, or of its size.
+  double _heightIn(RefractionThemeData data) => widget.minLines != null
+      ? widget.size.heightIn(data)
+      : data.controlHeightMd *
+            switch (widget.size) {
+              RefractionInputSize.sm => 1,
+              RefractionInputSize.defaultSize => 1.5,
+              RefractionInputSize.lg => 2,
+            };
+
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final colors = data.colors;
-    final style = RefractionComponentStyle.resolve(context, widget.style);
-    final text = fieldText(
-      data.resolvedTypography.body.merge(style?.textStyle),
+    final style = RefractionTextareaStyle.resolve(
+      context,
+      widget.style,
+      widget.size,
     );
+    final text = fieldText(widget.size.textIn(data).merge(style?.textStyle));
 
     final invalid = widget.invalid || FieldStatus.invalidOf(context);
 
     return FieldFrame(
       focused: focusNode.hasFocus,
       disabled: widget.disabled,
+      disabledOpacity: style?.disabledOpacity,
       readOnly: widget.readOnly,
       onTap: focusNode.requestFocus,
       stateColor: invalid
@@ -233,14 +297,14 @@ class _RefractionTextareaState extends State<RefractionTextarea>
       focusRingColor: style?.focusRingColor,
       borderWidth: style?.borderWidth,
       borderRadius: style?.borderRadius,
-      minHeight: style?.minHeight ?? data.controlHeightMd,
+      minHeight: style?.minHeight ?? _heightIn(data),
       padding:
           style?.padding ??
           EdgeInsets.symmetric(
             horizontal: data.spacingMd,
             vertical: data.spacingSm,
           ),
-      shadow: style?.shadow,
+      shadow: style?.shadow ?? fieldShadow(data, readOnly: widget.readOnly),
       child: TextSelectionTheme(
         data: TextSelectionThemeData(
           cursorColor: colors.primary,
@@ -249,6 +313,7 @@ class _RefractionTextareaState extends State<RefractionTextarea>
         ),
         child: RefractionFieldControl(
           invalid: invalid,
+          required: widget.required,
           child: TextField(
             controller: controller,
             focusNode: focusNode,
@@ -258,7 +323,8 @@ class _RefractionTextareaState extends State<RefractionTextarea>
             readOnly: widget.disabled || widget.readOnly,
             onChanged: widget.onChanged,
             onSubmitted: widget.onSubmitted,
-            minLines: widget.minLines,
+            minLines:
+                widget.minLines ?? math.min(_lines, widget.maxLines ?? _lines),
             maxLines: widget.maxLines,
             keyboardType: widget.keyboardType ?? TextInputType.multiline,
             textInputAction: widget.textInputAction,
@@ -268,7 +334,11 @@ class _RefractionTextareaState extends State<RefractionTextarea>
             decoration: InputDecoration.collapsed(
               hintText: widget.placeholder,
               hintStyle: text.copyWith(
-                color: style?.placeholderColor ?? colors.placeholder,
+                color: widget.readOnly
+                    ? style?.readOnlyPlaceholderColor ??
+                          style?.placeholderColor ??
+                          colors.mutedForeground
+                    : style?.placeholderColor ?? colors.placeholder,
               ),
               // Or it says it is 48 high to who asks before the layout.
             ).copyWith(isDense: true),
@@ -278,3 +348,6 @@ class _RefractionTextareaState extends State<RefractionTextarea>
     );
   }
 }
+
+/// The lines a text area shows when nobody says how many, as in a browser.
+const int _lines = 2;

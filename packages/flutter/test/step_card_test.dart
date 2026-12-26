@@ -318,6 +318,54 @@ void main() {
     expect(find.text('Restart.'), findsOneWidget);
   });
 
+  testWidgets('its title is a heading of the level asked for', (tester) async {
+    for (final (card, level) in [
+      (const RefractionStepCard(title: 'Camera'), 3),
+      (const RefractionStepCard(title: 'Camera', headingLevel: 2), 2),
+    ]) {
+      await tester.pumpWidget(themed(card));
+      expect(tester.getSemantics(find.text('Camera')).headingLevel, level);
+    }
+  });
+
+  testWidgets('its style sets a closed card and the tips apart', (
+    tester,
+  ) async {
+    Future<double> top({required bool expanded}) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionStepCard(
+            title: 'Camera',
+            expanded: expanded,
+            troubleshooting: const ['Restart.'],
+            style: const RefractionStepCardStyle(
+              borderWidth: 0,
+              padding: EdgeInsets.all(30),
+              collapsedPadding: EdgeInsets.all(3),
+              troubleshootingStyle: TextStyle(fontSize: 11),
+              troubleshootingTitleStyle: TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ),
+          width: 400,
+        ),
+      );
+      return tester.getTopLeft(find.byType(Wrap)).dy -
+          tester.getTopLeft(find.byType(RefractionStepCard)).dy;
+    }
+
+    expect(await top(expanded: false), 3);
+    expect(await top(expanded: true), 30);
+    final opener = tester.widget<Text>(find.text('Having trouble?')).style!;
+    expect((opener.fontSize, opener.fontWeight), (11, FontWeight.w900));
+    await tester.tap(find.text('Having trouble?'));
+    await tester.pumpAndSettle();
+    final tip = tester
+        .widget<RefractionMarkupText>(find.byType(RefractionMarkupText))
+        .style!;
+    expect(tip.fontSize, 11);
+    expect(tip.fontWeight, isNot(FontWeight.w900));
+  });
+
   testWidgets('a style beats the theme style, which beats the tokens', (
     tester,
   ) async {

@@ -6,16 +6,24 @@ import {
   codeEditorActionsStyles,
   codeEditorActionStyles,
   codeEditorInputStyles,
+  type CodeEditorSize,
   type CodeEditorTheme,
 } from '@refraction-ui/code-editor'
 import { cn } from '@refraction-ui/shared'
 
 export interface CodeEditorProps {
+  /** The code. Without it the editor keeps its own, which starts as `defaultValue`. */
   value?: string
+  /** The code at the start, for an editor that keeps its own. */
+  defaultValue?: string
   onChange?: (value: string) => void
   language?: string
   readOnly?: boolean
   theme?: CodeEditorTheme
+  /** The size of the code. */
+  size?: CodeEditorSize
+  /** What a screen reader calls the code. By default it says the language. */
+  'aria-label'?: string
   className?: string
   placeholder?: string
   /** Optional action buttons rendered in the header bar */
@@ -38,19 +46,33 @@ export interface CodeEditorProps {
 export const CodeEditor = React.forwardRef<HTMLDivElement, CodeEditorProps>(
   function CodeEditor(
     {
-      value = '',
+      value: valueProp,
+      defaultValue = '',
       onChange,
       language = 'plaintext',
       readOnly = false,
       theme = 'light',
+      size = 'default',
+      'aria-label': ariaLabel,
       className,
       placeholder,
       actions,
     },
     ref,
   ) {
-    const api = createCodeEditor({ value, onChange, language, readOnly, theme })
-    const containerClasses = cn(codeEditorVariants({ theme }), className)
+    const [ownValue, setOwnValue] = React.useState(defaultValue)
+    const value = valueProp ?? ownValue
+    const api = createCodeEditor({
+      value,
+      onChange: (next) => {
+        if (valueProp === undefined) setOwnValue(next)
+        onChange?.(next)
+      },
+      language,
+      readOnly,
+      theme,
+    })
+    const containerClasses = cn(codeEditorVariants({ theme, size }), className)
 
     function handleChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
       api.setValue(e.target.value)
@@ -102,6 +124,7 @@ export const CodeEditor = React.forwardRef<HTMLDivElement, CodeEditorProps>(
           autoComplete="off"
           autoCorrect="off"
           {...api.ariaProps}
+          aria-label={ariaLabel ?? api.ariaProps['aria-label']}
         />
       </div>
     )

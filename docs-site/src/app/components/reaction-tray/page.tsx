@@ -21,7 +21,7 @@ const reactionTrayProps = [
     name: 'inlineCount',
     type: 'number',
     default: '6',
-    description: 'How many show at first. An arrow opens the rest; there is none when all of them fit.',
+    description: 'How many show at first, or fewer in a narrow place. An arrow opens the rest; there is none when all of them fit.',
   },
   {
     name: 'initiallyExpanded',
@@ -209,7 +209,7 @@ export default function ReactionTrayPage() {
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
             Tab stops once at the tray, a <code className={code}>role=&quot;grid&quot;</code>. The arrow keys move from
-            reaction to reaction, Home and End to the ends of the row, and with Ctrl to the first and the last of all.
+            reaction to reaction, the other way round where the page runs from right to left, Home and End to the ends of the row, and with Ctrl to the first and the last of all.
           </li>
           <li>
             Each reaction is a button with <code className={code}>aria-pressed</code>, called by its{' '}

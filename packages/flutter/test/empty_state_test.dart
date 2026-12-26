@@ -121,6 +121,84 @@ void main() {
     }
   });
 
+  testWidgets('its title is a heading of the level that fits the page, and its '
+      'icon says nothing', (tester) async {
+    final handle = tester.ensureSemantics();
+    Future<void> show(Widget child) => tester.pumpWidget(page(child));
+    await show(
+      const RefractionEmptyState(
+        icon: Icon(Icons.inbox_outlined, semanticLabel: 'Inbox'),
+        title: Text('No messages yet'),
+        description: Text('They show up here.'),
+      ),
+    );
+    final title = tester.getSemantics(find.text('No messages yet'));
+    expect(title, isSemantics(label: 'No messages yet', isHeader: true));
+    expect(title.headingLevel, 3);
+    expect(find.semantics.byLabel('They show up here.'), findsOne);
+    expect(find.bySemanticsLabel(RegExp('Inbox')), findsNothing);
+    await show(
+      const RefractionEmptyState(
+        title: Text('Page not found'),
+        headingLevel: 1,
+      ),
+    );
+    expect(tester.getSemantics(find.text('Page not found')).headingLevel, 1);
+    await show(
+      const RefractionConfirmationCard(
+        title: Text('Check your email'),
+        headingLevel: 2,
+      ),
+    );
+    expect(tester.getSemantics(find.text('Check your email')).headingLevel, 2);
+    handle.dispose();
+  });
+
+  testWidgets('a style corrects one tone and leaves the others', (
+    tester,
+  ) async {
+    const lime = Color(0xFF335500);
+    const own = Color(0xFF112233);
+    final colors = RefractionThemeData.light().colors;
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionEmptyStateStyle(
+          iconSize: 30,
+          tones: {
+            RefractionEmptyStateTone.success: RefractionEmptyStateStyle(
+              iconColor: lime,
+            ),
+          },
+        ),
+      ],
+    );
+    for (final (tone, style, color) in [
+      (RefractionEmptyStateTone.success, null, lime),
+      (RefractionEmptyStateTone.warning, null, colors.warningText),
+      // What this one is given wins over the theme's word for its tone.
+      (
+        RefractionEmptyStateTone.success,
+        const RefractionEmptyStateStyle(iconColor: own),
+        own,
+      ),
+    ]) {
+      await tester.pumpWidget(
+        page(
+          RefractionEmptyState(
+            icon: const Icon(Icons.check),
+            tone: tone,
+            title: const Text('All caught up'),
+            style: style,
+          ),
+          data: data,
+        ),
+      );
+      final icon = IconTheme.of(tester.element(find.byIcon(Icons.check)));
+      expect(icon.color, color);
+      expect(icon.size, 30);
+    }
+  });
+
   expectReadableInEveryTheme(
     'every tone',
     () => Column(

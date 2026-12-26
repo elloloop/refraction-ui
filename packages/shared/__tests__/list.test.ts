@@ -30,6 +30,12 @@ describe('computeListPlacement', () => {
     expect(computeListPlacement(at(100, 10), { width: 320, height: 100 }, { width: 300, height: 600 }).align).toBe('start')
   })
 
+  it('starts from the right edge where text does, unless it would leave the window on the left', () => {
+    expect(computeListPlacement(at(100), { width: 280, height: 100 }, viewport, true).align).toBe('start')
+    expect(computeListPlacement(at(100, 10), { width: 320, height: 100 }, viewport, true).align).toBe('end')
+    expect(computeListPlacement(at(100, 10), { width: 320, height: 100 }, { width: 300, height: 600 }, true).align).toBe('start')
+  })
+
   it('never offers less than no room', () => {
     expect(computeListPlacement(at(700), { width: 200, height: 100 }, viewport).room).toBeGreaterThanOrEqual(0)
     expect(computeListPlacement(at(-80), { width: 200, height: 900 }, { width: 1000, height: 20 }).room).toBeGreaterThanOrEqual(0)
@@ -86,6 +92,15 @@ describe('openList', () => {
     open()
     expect(document.activeElement).toBe(options()[0])
     expect(list.scrollTop).toBeLessThanOrEqual(0)
+  })
+
+  it('starts at the last option from the end, or still at the chosen one', () => {
+    undo = openList(list, trigger, close as unknown as () => void, { fromEnd: true })
+    expect(document.activeElement).toBe(options()[4])
+    undo()
+    options()[2].setAttribute('aria-selected', 'true')
+    undo = openList(list, trigger, close as unknown as () => void, { fromEnd: true })
+    expect(document.activeElement).toBe(options()[2])
   })
 
   it('starts at the chosen option, in the middle of what the list shows', () => {
@@ -153,6 +168,16 @@ describe('openList', () => {
     window.dispatchEvent(new Event('scroll'))
     expect(list.dataset).toMatchObject({ side: 'bottom', align: 'end' })
     expect(list.style.getPropertyValue('--list-available-height')).toBe(`${window.innerHeight - 152}px`)
+  })
+
+  it('follows the direction of the text', () => {
+    list.style.direction = 'rtl'
+    triggerAt(100, -100)
+    open()
+    expect(list.dataset.align).toBe('end')
+    triggerAt(100, window.innerWidth - 150)
+    window.dispatchEvent(new Event('scroll'))
+    expect(list.dataset.align).toBe('start')
   })
 
   it('stays where it is while the list itself scrolls', () => {

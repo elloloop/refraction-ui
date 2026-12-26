@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/refraction_colors.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -44,6 +45,9 @@ class RefractionPresenceIndicatorStyle
   /// The width and height of the dot in single sizes.
   final Map<RefractionPresenceSize, double> dotSizes;
 
+  /// The corners of the dot. It is a circle without them.
+  final BorderRadius? dotBorderRadius;
+
   /// The room between the dot and the label.
   final double? gap;
 
@@ -54,6 +58,7 @@ class RefractionPresenceIndicatorStyle
   const RefractionPresenceIndicatorStyle({
     this.dotColors = const {},
     this.dotSizes = const {},
+    this.dotBorderRadius,
     this.gap,
     this.textStyle,
   });
@@ -66,6 +71,7 @@ class RefractionPresenceIndicatorStyle
     return RefractionPresenceIndicatorStyle(
       dotColors: {...other.dotColors, ...dotColors},
       dotSizes: {...other.dotSizes, ...dotSizes},
+      dotBorderRadius: dotBorderRadius ?? other.dotBorderRadius,
       gap: gap ?? other.gap,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
     );
@@ -76,6 +82,9 @@ class RefractionPresenceIndicatorStyle
 ///
 /// Can be displayed standalone or layered over an avatar. Supports showing
 /// an optional text label alongside the status dot.
+///
+/// A screen reader reads the status when it comes to it. It is not told of each
+/// change, or a list of people would never be silent.
 ///
 /// ```dart
 /// RefractionPresenceIndicator(
@@ -176,7 +185,13 @@ class RefractionPresenceIndicator extends StatelessWidget {
     final dot = Container(
       width: dotSize,
       height: dotSize,
-      decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: dotColor,
+        shape: style?.dotBorderRadius == null
+            ? BoxShape.circle
+            : BoxShape.rectangle,
+        borderRadius: style?.dotBorderRadius,
+      ),
     );
 
     if (!showLabel) {
@@ -196,7 +211,10 @@ class RefractionPresenceIndicator extends StatelessWidget {
               child: Text(
                 displayText,
                 style: theme.resolvedTypography.body
-                    .copyWith(color: theme.colors.mutedForeground)
+                    .copyWith(
+                      color: theme.colors.mutedForeground,
+                      height: 20 / 14,
+                    )
                     .merge(style?.textStyle),
               ),
             ),

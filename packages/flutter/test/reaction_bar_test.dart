@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -23,17 +24,17 @@ void main() {
         id: '1',
         icon: Text('👍'),
         count: 5,
-        isActive: true,
+        userReacted: true,
       );
       expect(reaction.id, '1');
       expect(reaction.count, 5);
-      expect(reaction.isActive, true);
+      expect(reaction.userReacted, true);
     });
 
     test('constructor provides default values', () {
       const reaction = RefractionReaction(id: '2', icon: Text('👎'));
       expect(reaction.count, 0);
-      expect(reaction.isActive, false);
+      expect(reaction.userReacted, false);
     });
 
     test('copyWith updates id', () {
@@ -57,14 +58,14 @@ void main() {
       expect(updated.count, 10);
     });
 
-    test('copyWith updates isActive', () {
+    test('copyWith updates userReacted', () {
       const reaction = RefractionReaction(
         id: '1',
         icon: Text('👍'),
-        isActive: false,
+        userReacted: false,
       );
-      final updated = reaction.copyWith(isActive: true);
-      expect(updated.isActive, true);
+      final updated = reaction.copyWith(userReacted: true);
+      expect(updated.userReacted, true);
     });
 
     test('copyWith with no arguments returns identical copy', () {
@@ -72,12 +73,12 @@ void main() {
         id: '1',
         icon: Text('👍'),
         count: 2,
-        isActive: true,
+        userReacted: true,
       );
       final updated = reaction.copyWith();
       expect(updated.id, '1');
       expect(updated.count, 2);
-      expect(updated.isActive, true);
+      expect(updated.userReacted, true);
     });
   });
 
@@ -162,8 +163,16 @@ void main() {
         buildTestApp(
           const RefractionReactionBar(
             reactions: [
-              RefractionReaction(id: 'like', icon: Text('👍'), isActive: true),
-              RefractionReaction(id: 'love', icon: Text('❤️'), isActive: false),
+              RefractionReaction(
+                id: 'like',
+                icon: Text('👍'),
+                userReacted: true,
+              ),
+              RefractionReaction(
+                id: 'love',
+                icon: Text('❤️'),
+                userReacted: false,
+              ),
             ],
           ),
         ),
@@ -174,7 +183,7 @@ void main() {
   });
 
   group('RefractionReactionBar interactions', () {
-    testWidgets('onReactionTapped is called with correct id', (tester) async {
+    testWidgets('onToggle is called with correct id', (tester) async {
       String? tappedId;
       await tester.pumpWidget(
         buildTestApp(
@@ -183,7 +192,7 @@ void main() {
               RefractionReaction(id: 'like', icon: Text('👍')),
               RefractionReaction(id: 'love', icon: Text('❤️')),
             ],
-            onReactionTapped: (id) => tappedId = id,
+            onToggle: (id) => tappedId = id,
           ),
         ),
       );
@@ -192,13 +201,13 @@ void main() {
       expect(tappedId, 'love');
     });
 
-    testWidgets('onReactionTapped handles multiple taps', (tester) async {
+    testWidgets('onToggle handles multiple taps', (tester) async {
       int tapCount = 0;
       await tester.pumpWidget(
         buildTestApp(
           RefractionReactionBar(
             reactions: const [RefractionReaction(id: 'like', icon: Text('👍'))],
-            onReactionTapped: (_) => tapCount++,
+            onToggle: (_) => tapCount++,
           ),
         ),
       );
@@ -208,9 +217,7 @@ void main() {
       expect(tapCount, 2);
     });
 
-    testWidgets('no error when tapped without onReactionTapped provided', (
-      tester,
-    ) async {
+    testWidgets('cannot be pressed without onToggle', (tester) async {
       await tester.pumpWidget(
         buildTestApp(
           const RefractionReactionBar(
@@ -220,8 +227,21 @@ void main() {
       );
 
       await tester.tap(find.text('👍'));
-      // Should complete without throwing
-      expect(true, true);
+      expect(
+        tester.getSemantics(find.text('👍')),
+        isSemantics(
+          label: '👍 0 reactions',
+          isImage: true,
+          isButton: false,
+          hasTapAction: false,
+          hasToggledState: false,
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      final pill = tester.widget<AnimatedContainer>(
+        find.byType(AnimatedContainer),
+      );
+      expect(pill.foregroundDecoration, isNull);
     });
   });
 
@@ -231,7 +251,11 @@ void main() {
         buildTestApp(
           const RefractionReactionBar(
             reactions: [
-              RefractionReaction(id: '1', icon: Text('Icon'), isActive: true),
+              RefractionReaction(
+                id: '1',
+                icon: Text('Icon'),
+                userReacted: true,
+              ),
             ],
           ),
         ),
@@ -251,7 +275,11 @@ void main() {
         buildTestApp(
           const RefractionReactionBar(
             reactions: [
-              RefractionReaction(id: '1', icon: Text('Icon'), isActive: false),
+              RefractionReaction(
+                id: '1',
+                icon: Text('Icon'),
+                userReacted: false,
+              ),
             ],
           ),
         ),
@@ -270,10 +298,15 @@ void main() {
     testWidgets('shows hover color when hovered', (tester) async {
       await tester.pumpWidget(
         buildTestApp(
-          const RefractionReactionBar(
-            reactions: [
-              RefractionReaction(id: '1', icon: Text('Icon'), isActive: false),
+          RefractionReactionBar(
+            reactions: const [
+              RefractionReaction(
+                id: '1',
+                icon: Text('Icon'),
+                userReacted: false,
+              ),
             ],
+            onToggle: (_) {},
           ),
         ),
       );
@@ -307,7 +340,7 @@ void main() {
             id: 'id_$index',
             icon: Text('I$index'),
             count: index,
-            isActive: index % 2 == 0,
+            userReacted: index % 2 == 0,
           ),
         );
 
@@ -316,7 +349,7 @@ void main() {
           buildTestApp(
             RefractionReactionBar(
               reactions: reactions,
-              onReactionTapped: (id) => tapped = id,
+              onToggle: (id) => tapped = id,
               showCounts: i % 2 == 0,
               spacing: i.toDouble(),
             ),
@@ -338,7 +371,7 @@ void main() {
     id: 'love',
     icon: Text('❤️'),
     count: 3,
-    isActive: true,
+    userReacted: true,
   );
 
   testWidgets('a keyboard and a screen reader can use it', (tester) async {
@@ -347,7 +380,7 @@ void main() {
       buildTestApp(
         RefractionReactionBar(
           reactions: const [like, mine],
-          onReactionTapped: tapped.add,
+          onToggle: tapped.add,
         ),
       ),
     );
@@ -360,7 +393,7 @@ void main() {
     expect(
       tester.getSemantics(find.text('👍')),
       isSemantics(
-        label: '👍\n5',
+        label: '👍 5 reactions',
         isButton: true,
         hasToggledState: true,
         isToggled: false,
@@ -407,6 +440,190 @@ void main() {
     expect(duration(), Duration.zero);
   });
 
+  group('who reacted', () {
+    const agree = RefractionReaction(
+      id: 'agree',
+      icon: Text('👍'),
+      label: 'Agree',
+      count: 5,
+      userReacted: true,
+      reactors: ['You', 'Dev'],
+    );
+    const sentence = 'You, Dev and 3 others reacted with Agree';
+
+    testWidgets('a tooltip says it on hover, and a screen reader too', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          RefractionReactionBar(reactions: const [agree], onToggle: (_) {}),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('👍')),
+        isSemantics(
+          label: 'Agree 5 reactions, you reacted',
+          tooltip: sentence,
+          isButton: true,
+        ),
+      );
+      expect(find.text(sentence), findsNothing);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(find.text('👍')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(find.text(sentence), findsOneWidget);
+    });
+
+    testWidgets('the keyboard reaches it where nothing can be pressed', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(const RefractionReactionBar(reactions: [agree])),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(find.text(sentence), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text(sentence), findsNothing);
+    });
+
+    test('names are joined as in a sentence', () {
+      const join = RefractionReactionBarStrings.formatReactorNames;
+      expect(join([]), '');
+      expect(join(['Ana']), 'Ana');
+      expect(join(['Ana', 'Dev']), 'Ana and Dev');
+      expect(join(['Ana', 'Dev', 'Sam']), 'Ana, Dev and Sam');
+      expect(
+        join(['Ana', 'Dev', 'Sam', 'Kim', 'Lee']),
+        'Ana, Dev, Sam and 2 others',
+      );
+      expect(join(['Ana'], total: 2), 'Ana and 1 other');
+      expect(join(['Ana', 'Dev'], maxNamed: 1), 'Ana and 1 other');
+    });
+  });
+
+  group('the buttons after the reactions', () {
+    const four = [
+      RefractionReaction(id: 'a', icon: Text('A'), count: 1),
+      RefractionReaction(id: 'b', icon: Text('B'), count: 1),
+      RefractionReaction(id: 'c', icon: Text('C'), count: 1),
+      RefractionReaction(id: 'd', icon: Text('D'), count: 1),
+    ];
+
+    testWidgets('one shows the rest, and folds them again', (tester) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          RefractionReactionBar(
+            reactions: four,
+            maxVisible: 2,
+            onToggle: (_) {},
+          ),
+        ),
+      );
+      expect(find.text('C'), findsNothing);
+      expect(
+        tester.getSemantics(find.text('+2')),
+        isSemantics(
+          label: 'Show 2 more reactions',
+          isButton: true,
+          hasExpandedState: true,
+          isExpanded: false,
+        ),
+      );
+      await tester.tap(find.text('+2'));
+      await tester.pump();
+      expect(find.text('D'), findsOneWidget);
+      await tester.tap(find.text('Show less'));
+      await tester.pump();
+      expect(find.text('D'), findsNothing);
+    });
+
+    testWidgets('one keeps the focus while the rest show', (tester) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          RefractionReactionBar(
+            reactions: four,
+            maxVisible: 0,
+            onToggle: (_) {},
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(find.text('D'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(find.text('+4'), findsOneWidget);
+    });
+
+    testWidgets('one adds a reaction, and says where it stands', (
+      tester,
+    ) async {
+      Rect? place;
+      Widget bar({bool shown = true}) => buildTestApp(
+        RefractionReactionBar(
+          reactions: const [],
+          showAddButton: shown,
+          onAddReaction: (button) {
+            final box = button.findRenderObject()! as RenderBox;
+            place = box.localToGlobal(Offset.zero) & box.size;
+          },
+        ),
+      );
+      await tester.pumpWidget(bar());
+      final add = find.byIcon(Icons.add_reaction_outlined);
+      expect(
+        tester.getSemantics(add),
+        isSemantics(label: 'Add reaction', isButton: true),
+      );
+      await tester.tap(add);
+      expect(place!.size, const Size(28, 28));
+      expect(place!.center, tester.getCenter(add));
+      await tester.pumpWidget(bar(shown: false));
+      expect(add, findsNothing);
+    });
+
+    testWidgets('the bar says its own words', (tester) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          RefractionReactionBar(
+            reactions: four,
+            maxVisible: 3,
+            onAddReaction: (_) {},
+            strings: RefractionReactionBarStrings(
+              groupLabel: 'Reaktionen',
+              addReaction: 'Reagieren',
+              showMore: (hidden) => '$hidden mehr',
+            ),
+          ),
+        ),
+      );
+      expect(find.text('1 mehr'), findsOneWidget);
+      expect(find.bySemanticsLabel('Reaktionen'), findsOneWidget);
+      expect(find.bySemanticsLabel('Reagieren'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the names from before still work', (tester) async {
+    // ignore: deprecated_member_use_from_same_package
+    const old = RefractionReaction(id: 'a', icon: Text('A'), isActive: true);
+    expect(old.userReacted, isTrue);
+    final tapped = <String>[];
+    await tester.pumpWidget(
+      buildTestApp(
+        // ignore: deprecated_member_use_from_same_package
+        RefractionReactionBar(
+          reactions: const [old],
+          onReactionTapped: tapped.add,
+        ),
+      ),
+    );
+    await tester.tap(find.text('A'));
+    expect(tapped, ['a']);
+  });
+
   expectReadableInEveryTheme(
     'a reaction bar',
     () => RefractionReactionBar(
@@ -414,9 +631,11 @@ void main() {
         like,
         mine,
         RefractionReaction(id: 'new', icon: Text('New')),
-        RefractionReaction(id: 'own', icon: Text('Own'), isActive: true),
+        RefractionReaction(id: 'own', icon: Text('Own'), userReacted: true),
       ],
-      onReactionTapped: (_) {},
+      maxVisible: 3,
+      onToggle: (_) {},
+      onAddReaction: (_) {},
     ),
   );
 
@@ -456,5 +675,35 @@ void main() {
       await drawn([theme], const RefractionReactionBarStyle(background: own)),
       (own, 36),
     );
+  });
+
+  testWidgets('the buttons and the gap take the style as well', (tester) async {
+    const quiet = Color(0xFF112233);
+    const edge = Color(0xFF445566);
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionReactionBar(
+          reactions: const [like, mine],
+          maxVisible: 1,
+          onAddReaction: (_) {},
+          style: const RefractionReactionBarStyle(
+            gap: 10,
+            mutedForeground: quiet,
+            addBorderColor: edge,
+          ),
+        ),
+      ),
+    );
+    final pills = find.byType(AnimatedContainer);
+    expect(
+      tester.getTopLeft(pills.at(1)).dx - tester.getTopRight(pills.at(0)).dx,
+      10,
+    );
+    expect(
+      tester.renderObject<RenderParagraph>(find.text('+1')).text.style!.color,
+      quiet,
+    );
+    final add = tester.widget<AnimatedContainer>(pills.at(2)).decoration!;
+    expect((add as BoxDecoration).border!.top.color, edge);
   });
 }

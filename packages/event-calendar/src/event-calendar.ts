@@ -262,6 +262,8 @@ export interface EventCalendarModel {
   timed: EventCalendarPositionedSegment[][]
   /** Current-time line, if visible (day / week views). */
   now: EventCalendarNowPosition | null
+  /** Rows of events a month cell has. */
+  maxEventsPerCell: number
   /** Month rows of cells (month view). */
   weeks: EventCalendarMonthCell[][]
   /** The events are on their way. */
@@ -339,6 +341,7 @@ export function createEventCalendar(options: EventCalendarOptions): EventCalenda
     locale,
     labels,
     grid,
+    maxEventsPerCell,
     title: formatEventCalendarTitle(view, date, visible, locale),
     days,
     loading,

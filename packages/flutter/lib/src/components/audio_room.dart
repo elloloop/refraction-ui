@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import '../internal/avatar_frame.dart';
 import '../internal/focus_ring.dart';
+import '../internal/initials.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'avatar.dart';
@@ -60,7 +62,8 @@ class RefractionAudioRoomStyle
   /// The width and height of an orb.
   final double? orbSize;
 
-  /// The orb itself.
+  /// The orb itself. Its initials are three tenths of the orb high, unless the
+  /// text style here has a size.
   final RefractionAvatarStyle? avatar;
 
   /// The ring around whoever speaks. Defaults to [RefractionColors.primary].
@@ -98,6 +101,9 @@ class RefractionAudioRoomStyle
   /// Its icon.
   final Color? handBadgeForeground;
 
+  /// How long the ring takes to appear. Defaults to 300 milliseconds.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionAudioRoomStyle({
     this.padding,
@@ -117,6 +123,7 @@ class RefractionAudioRoomStyle
     this.mutedBadgeForeground,
     this.handBadgeColor,
     this.handBadgeForeground,
+    this.duration,
   });
 
   @override
@@ -143,6 +150,7 @@ class RefractionAudioRoomStyle
       mutedBadgeForeground: mutedBadgeForeground ?? other.mutedBadgeForeground,
       handBadgeColor: handBadgeColor ?? other.handBadgeColor,
       handBadgeForeground: handBadgeForeground ?? other.handBadgeForeground,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -186,17 +194,8 @@ class RefractionSpeakingOrb extends StatelessWidget {
 
   static const double _size = 80;
 
-  static String _getInitials(String name) {
-    final words = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((word) => RegExp(r'\p{L}', unicode: true).hasMatch(word))
-        .map((word) => word.characters.first)
-        .toList();
-    if (words.isEmpty) return '';
-    return (words.length == 1 ? words.first : words.first + words.last)
-        .toUpperCase();
-  }
+  /// The share of the orb that the initials are high.
+  static const double _textScale = 0.3;
 
   @override
   Widget build(BuildContext context) {
@@ -206,14 +205,17 @@ class RefractionSpeakingOrb extends StatelessWidget {
     final avatar = RefractionComponentStyle.resolve(context, look?.avatar);
     final size = look?.orbSize ?? avatar?.size ?? _size;
     final corners =
-        avatar?.borderRadius ?? BorderRadius.circular(theme.radiusPill);
+        avatar?.borderRadius ?? BorderRadius.circular(theme.avatarRadius);
 
     final ringColor = look?.speakingColor ?? colors.primary;
     final ringWidth = look?.speakingBorderWidth ?? 3;
     // The gap between the picture and the ring.
     const gap = 2.0;
     final reach = Radius.circular(gap + ringWidth);
-    final motion = motionOf(context);
+    final motion = motionOf(
+      context,
+      look?.duration ?? const Duration(milliseconds: 300),
+    );
 
     Widget badge(IconData icon, Color fill, Color ink) {
       final badgeSize = look?.badgeSize ?? 24;
@@ -286,8 +288,12 @@ class RefractionSpeakingOrb extends StatelessWidget {
               ),
               AvatarFrame(
                 size: size,
-                style: avatar,
-                text: _getInitials(name),
+                style: (avatar ?? const RefractionAvatarStyle()).merge(
+                  RefractionAvatarStyle(
+                    textStyle: TextStyle(fontSize: size * _textScale),
+                  ),
+                ),
+                text: initialsOf(name),
                 imageUrl: avatarUrl,
               ),
               if (muted)
@@ -327,6 +333,10 @@ class RefractionAudioRoom extends StatelessWidget {
   /// List of participants to render as speaking orbs.
   final List<RefractionAudioParticipant> participants;
 
+  /// What the room is called for a screen reader, such as the subject of the
+  /// talk.
+  final String semanticLabel;
+
   /// The look of this one room. What it leaves out comes from the
   /// [RefractionAudioRoomStyle] of the theme, and then from its tokens.
   final RefractionAudioRoomStyle? style;
@@ -335,6 +345,7 @@ class RefractionAudioRoom extends StatelessWidget {
   const RefractionAudioRoom({
     super.key,
     required this.participants,
+    this.semanticLabel = 'Audio room',
     this.style,
   });
 
@@ -394,7 +405,7 @@ class RefractionAudioRoom extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: 'Audio room',
+      label: semanticLabel,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final room = math.max(0.0, constraints.maxWidth - padding.horizontal);

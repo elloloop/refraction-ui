@@ -74,8 +74,8 @@ function type(value: string) {
   })
 }
 
-function press(key: string): KeyboardEvent {
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
   act(() => {
     input().dispatchEvent(event)
   })
@@ -135,6 +135,26 @@ describe('MultiCombobox (interaction, jsdom)', () => {
       expect(activeOption()?.textContent).toBe('Grace Hopper')
       press('Home')
       expect(activeOption()?.textContent).toBe('Ada Lovelace')
+    })
+
+    it('leaves the arrows, Home and End to the text while a modifier is held', () => {
+      renderPicker()
+      press('ArrowDown')
+      for (const [key, init] of [
+        ['End', { shiftKey: true }],
+        ['ArrowDown', { ctrlKey: true }],
+        ['ArrowDown', { metaKey: true }],
+        ['ArrowUp', { altKey: true }],
+      ] as const) {
+        expect(press(key, init).defaultPrevented).toBe(false)
+        expect(activeOption()?.textContent).toBe('Ada Lovelace')
+      }
+    })
+
+    it('Alt and an arrow open it', () => {
+      renderPicker()
+      expect(press('ArrowDown', { altKey: true }).defaultPrevented).toBe(true)
+      expect(input().getAttribute('aria-expanded')).toBe('true')
     })
 
     it('skips disabled options', () => {
@@ -202,6 +222,15 @@ describe('MultiCombobox (interaction, jsdom)', () => {
       press('Enter')
       expect(onValueChange).toHaveBeenLastCalledWith([])
       expect(chipLabels()).toEqual([])
+    })
+
+    it('a held Enter chooses once', () => {
+      const { onValueChange } = renderPicker()
+      press('ArrowDown')
+      press('Enter')
+      expect(press('Enter', { repeat: true }).defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(chipLabels()).toEqual(['Ada Lovelace'])
     })
 
     it('clicking an option toggles it and mousedown keeps focus in the input', () => {

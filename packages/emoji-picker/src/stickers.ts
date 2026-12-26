@@ -37,9 +37,9 @@ export interface StickerItem {
 export interface StickerSet {
   /** Stable id (unique across sets). */
   id: string
-  /** Human-readable set name (tab tooltip). */
+  /** The heading above its stickers. */
   label: string
-  /** A representative emoji/char for the set's tab icon. */
+  /** The emoji on the sticker tab, taken from the first set. Default ⭐. */
   icon?: string
   stickers: StickerItem[]
 }

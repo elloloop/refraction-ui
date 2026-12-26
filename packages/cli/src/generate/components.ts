@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import { markDeprecated } from '../catalog/deprecated.js'
 import type { Part, Prop, TypeShape } from '../catalog/types.js'
 import { ASTRO_COMPONENT } from './program.js'
 
@@ -39,7 +40,7 @@ export function readExports(program: ts.Program, entry: string, isLibraryFile: (
     const element = props && elementOf(checker, props, declaration)
     read.part = {
       name: exported.name,
-      ...summarise(exported.name, describe(checker, symbol)),
+      ...described(checker, symbol, summarise(exported.name, documentation(checker, symbol))),
       ...(element ? { element } : {}),
       props: own,
     }
@@ -71,18 +72,24 @@ function elementOf(checker: ts.TypeChecker, props: ts.Type, at: ts.Node): string
   return /MouseEventHandler<(\w+)>/.exec(text)?.[1]
 }
 
-function describe(checker: ts.TypeChecker, symbol: ts.Symbol): { description?: string } {
-  const description = ts.displayPartsToString(symbol.getDocumentationComment(checker)).trim()
+function documentation(checker: ts.TypeChecker, symbol: ts.Symbol): string {
+  return ts.displayPartsToString(symbol.getDocumentationComment(checker)).trim()
+}
+
+/** What it says about itself, with what to use instead in front when it is deprecated. */
+function described(checker: ts.TypeChecker, symbol: ts.Symbol, text = documentation(checker, symbol)): { description?: string } {
+  const tag = symbol.getJsDocTags(checker).find(({ name }) => name === 'deprecated')
+  const instead = tag ? ts.displayPartsToString(tag.text).trim() : ''
+  const description = markDeprecated(Boolean(tag), [instead, text].filter(Boolean).join(' '))
   return description ? { description } : {}
 }
 
 /** What a component is, without its own name in front; the paragraphs after are about how it is built. */
-function summarise(name: string, { description }: { description?: string }): { description?: string } {
-  if (!description) return {}
+function summarise(name: string, description: string): string {
   const text = description.split(/\n\s*\n/)[0].replace(/\s+/g, ' ')
   const about = new RegExp(`^${name}(?: component)?\\s*[—–:-]\\s*`).exec(text)?.[0]
   const rest = text.slice(about?.length ?? 0)
-  return { description: rest.charAt(0).toUpperCase() + rest.slice(1) }
+  return rest.charAt(0).toUpperCase() + rest.slice(1)
 }
 
 class PropReader {
@@ -117,7 +124,7 @@ class PropReader {
       type: this.print(type, required),
       required,
       ...(defaultText ? { default: defaultText } : {}),
-      ...describe(this.checker, property),
+      ...described(this.checker, property),
     }
   }
 

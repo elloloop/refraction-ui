@@ -11,10 +11,10 @@ const selectProps = [
   { name: 'placeholder', type: 'string', default: "'Select an option'", description: 'Shown by `SelectValue` while nothing is chosen.' },
   { name: 'name', type: 'string', description: 'Sends the value with a form, under this name. Astro only.' },
   { name: 'className', type: 'string', description: 'Class for the wrapper the list floats in.' },
-  { name: 'SelectTrigger', type: "{ size?: 'sm' | 'default' | 'lg' } & ButtonHTMLAttributes", description: 'The field. Name it with a `label` for its `id`, or with `aria-label`. `aria-invalid` gives it the colour of an error.' },
+  { name: 'SelectTrigger', type: "{ size?: 'sm' | 'default' | 'lg' } & ButtonHTMLAttributes", description: 'The field. Name it with a `label` for its `id`, or with `aria-label`. `aria-invalid` gives it the colour of an error. Your own `onClick` and `onKeyDown` are called first, and `preventDefault()` in them keeps the list as it is.' },
   { name: 'SelectValue', type: '{ placeholder?: ReactNode; children?: ReactNode }', description: 'Inside `SelectTrigger`: the label of the chosen item, or the placeholder.' },
   { name: 'SelectContent', type: 'HTMLAttributes<HTMLDivElement>', description: 'The list.' },
-  { name: 'SelectItem', type: '{ value: string; disabled?: boolean }', description: 'One choice. What is inside it is its label.' },
+  { name: 'SelectItem', type: '{ value: string; disabled?: boolean }', description: 'One choice. What is inside it is its label. `preventDefault()` in your own `onClick` or `onKeyDown` keeps it from being chosen.' },
 ]
 
 const usageCode = `import { useState } from 'react'
@@ -96,7 +96,7 @@ export default function SelectPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
-          One with a choice made, and one that waits for it. The arrow keys open the list and go through it, Enter chooses.
+          One with a choice made, and one that waits for it. The arrow keys open the list, the up arrow at its end, and go through it; Enter chooses.
         </p>
         <SelectExamples section="basic" />
       </section>

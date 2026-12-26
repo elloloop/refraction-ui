@@ -19,11 +19,13 @@ export const voiceNoteTokens: TokenContract = {
     'padding-x': { variable: '--rfr-voice-note-padding-x', fallback: '0.75rem', description: 'Room left and right' },
     'padding-y': { variable: '--rfr-voice-note-padding-y', fallback: '0.5rem', description: 'Room above and below' },
     gap: { variable: '--rfr-voice-note-gap', fallback: '0.75rem', description: 'Room between the buttons and the waveform' },
+    'max-width': { variable: '--rfr-voice-note-max-width', fallback: '24rem', description: 'Width at which it stops growing' },
     'played-fg': { variable: '--rfr-voice-note-played-fg', fallback: 'hsl(var(--primary))', description: 'Bars already played' },
     'unplayed-fg': { variable: '--rfr-voice-note-unplayed-fg', fallback: 'hsl(var(--muted-foreground)/0.45)', description: 'Bars still to play' },
     'playhead-bg': { variable: '--rfr-voice-note-playhead-bg', fallback: 'hsl(var(--foreground))', description: 'The line at the current position' },
     'playhead-width': { variable: '--rfr-voice-note-playhead-width', fallback: '2px', description: 'Width of that line' },
     'meta-fg': { variable: '--rfr-voice-note-meta-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Clock and loading text' },
+    'speed-fg': { variable: '--rfr-voice-note-speed-fg', fallback: 'var(--rfr-voice-note-fg,var(--rfr-button-ghost-fg,hsl(var(--foreground))))', description: 'Speed button' },
     'error-fg': { variable: '--rfr-voice-note-error-fg', fallback: 'hsl(var(--destructive-text,var(--destructive)))', description: 'Error text' },
     'meta-font-size': { variable: '--rfr-voice-note-meta-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the clock and the status' },
     ring: { variable: '--rfr-voice-note-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of the waveform' },
@@ -33,7 +35,7 @@ export const voiceNoteTokens: TokenContract = {
 /** The player row: play button, scrubber + clock, speed control. */
 export const voiceNoteVariants = cva({
   base: [
-    'flex w-full max-w-sm items-center gap-[var(--rfr-voice-note-gap,0.75rem)]',
+    'flex w-full max-w-[var(--rfr-voice-note-max-width,24rem)] items-start gap-[var(--rfr-voice-note-gap,0.75rem)]',
     'rounded-[var(--rfr-voice-note-radius,var(--card-radius,var(--radius)))]',
     'border-[length:var(--rfr-voice-note-border-width,max(1px,var(--border-width,1px)))] border-solid',
     'bg-[var(--rfr-voice-note-bg,hsl(var(--card)))] text-[color:var(--rfr-voice-note-fg,hsl(var(--card-foreground)))]',
@@ -51,6 +53,9 @@ export const voiceNoteVariants = cva({
     error: 'false',
   },
 })
+
+/** Extra class on the play IconButton: it sits in the middle of the scrubber beside it. */
+export const voiceNoteToggleClass = 'my-0.5'
 
 /** Column holding the scrubber above the clock / status line. */
 export const voiceNoteBodyClass = 'flex min-w-0 flex-1 flex-col'
@@ -76,8 +81,8 @@ export const voiceNoteTrackVariants = cva({
   },
 })
 
-/** Wrapper for the two stacked waveform layers and the playhead. */
-export const voiceNoteWaveformClass = 'pointer-events-none relative w-full'
+/** Wrapper for the two stacked waveform layers and the playhead. Time runs the way the text does. */
+export const voiceNoteWaveformClass = 'pointer-events-none relative w-full rtl:-scale-x-100'
 
 /** Bars not yet played (the waveform canvas draws in `currentColor`). */
 export const voiceNoteUnplayedClass =
@@ -126,5 +131,5 @@ export const voiceNoteStatusIconClass = 'mt-0.5 size-3 shrink-0'
  */
 export const voiceNoteSpeedClass = [
   'min-h-11 min-w-11 -me-1 shrink-0 tabular-nums',
-  'not-hover:!text-[color:var(--rfr-voice-note-fg,var(--rfr-button-ghost-fg,hsl(var(--foreground))))]',
+  'not-hover:!text-[color:var(--rfr-voice-note-speed-fg,var(--rfr-voice-note-fg,var(--rfr-button-ghost-fg,hsl(var(--foreground)))))]',
 ].join(' ')

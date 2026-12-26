@@ -1,43 +1,85 @@
 ---
-import { animatedTextVariants } from '@refraction-ui/animated-text'
+import {
+  animatedTextEnterVariants,
+  animatedTextStyles,
+  animatedTextVariants,
+  type AnimatedTextType,
+} from '@refraction-ui/animated-text'
 import { cn } from '@refraction-ui/shared'
 
+/** Give it `words` to go through, or one `text` that comes in once. */
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Array of words to cycle through */
-  words: string[]
+  words?: string[]
   /** Interval between word changes in ms. Default: 2500 */
   interval?: number
   /** Duration of the transition in ms. Default: 1000 */
   transitionDuration?: number
+  /** A text that comes in once. It sends `rfr-animated-text-finish` when all of it is there. */
+  text?: string
+  /** How the text comes in: it fades in, or slides up while it does. Default: `fade` */
+  type?: AnimatedTextType
+  /** Time the text takes to come in, in ms. Default: 500 */
+  duration?: number
 }
 
 const {
-  words,
+  words = [],
   interval = 2500,
   transitionDuration = 1000,
+  text,
+  type = 'fade',
+  duration = 500,
   class: className,
   style,
   ...props
 } = Astro.props
 
-// Half of the time to leave, half to come back.
-const half = { 'transition-duration': `${transitionDuration / 2}ms` }
-const classes = cn(animatedTextVariants({ state: 'idle' }), className)
+const time =
+  text === undefined
+    ? // Half of the time to leave, half to come back.
+      { 'transition-duration': `${transitionDuration / 2}ms` }
+    : { 'animation-duration': `${duration}ms` }
+const styles = typeof style === 'string' ? [time, style] : { ...time, ...style }
 ---
 
-<span
-  data-rfr-animated-text
-  data-rfr-animated-words={JSON.stringify(words)}
-  data-rfr-animated-interval={interval}
-  data-rfr-animated-transition-duration={transitionDuration}
-  class={classes}
-  style={typeof style === 'string' ? [half, style] : { ...half, ...style }}
-  {...{ 'aria-live': 'polite', 'aria-atomic': 'true', ...props }}
->
-  {words.length > 0 ? words[0] : ''}
-</span>
+{
+  text === undefined ? (
+    <span
+      data-rfr-animated-text
+      data-rfr-animated-words={JSON.stringify(words)}
+      data-rfr-animated-interval={interval}
+      data-rfr-animated-transition-duration={transitionDuration}
+      class={cn(animatedTextVariants({ state: 'entering' }), className)}
+      style={styles}
+      {...{ 'aria-live': 'polite', 'aria-atomic': 'true', ...props }}
+    >
+      {words[0] ?? ''}
+    </span>
+  ) : (
+    <span
+      data-rfr-entering-text={duration}
+      class={cn(animatedTextEnterVariants({ type }), className)}
+      style={styles}
+      {...props}
+    ><style is:inline set:html={animatedTextStyles} />{text}</span>
+  )
+}
 
 <script>
+  import { finish } from './finish.js'
+
+  function initEnteringTexts() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-entering-text]').forEach((el) => {
+      if (el.hasAttribute('data-rfr-entering-text-init')) return
+      el.setAttribute('data-rfr-entering-text-init', '')
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const timer = setTimeout(finish, still ? 0 : Number(el.dataset.rfrEnteringText), el)
+      // The page is about to be swapped for another one.
+      document.addEventListener('astro:before-swap', () => clearTimeout(timer), { once: true })
+    })
+  }
+
   function initAnimatedTexts() {
     document.querySelectorAll<HTMLElement>('[data-rfr-animated-text]').forEach((el) => {
       if (el.hasAttribute('data-rfr-animated-text-init')) return
@@ -75,6 +117,11 @@ const classes = cn(animatedTextVariants({ state: 'idle' }), className)
     })
   }
 
-  initAnimatedTexts()
-  document.addEventListener('astro:after-swap', initAnimatedTexts)
+  function init() {
+    initAnimatedTexts()
+    initEnteringTexts()
+  }
+
+  init()
+  document.addEventListener('astro:after-swap', init)
 </script>

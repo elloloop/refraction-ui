@@ -2,10 +2,11 @@
 
 import * as React from 'react'
 import { Button } from '@refraction-ui/react-button'
+import { ShortcutProvider } from '@refraction-ui/react-keyboard-shortcut'
 import { Glyph } from '../cast'
 
 interface ButtonExamplesProps {
-  section: 'variants' | 'sizes' | 'states' | 'touch-target'
+  section: 'variants' | 'sizes' | 'states' | 'shortcut' | 'touch-target'
 }
 
 const card = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8'
@@ -30,6 +31,20 @@ const VARIANTS = [
   { variant: 'destructive', words: 'Delete project' },
   { variant: 'link', words: 'See all plans' },
 ] as const
+
+function Invitations() {
+  const [sent, setSent] = React.useState(0)
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      <Button shortcut="Alt+N" onClick={() => setSent(sent + 1)}>
+        New invitation
+      </Button>
+      <span role="status" className="text-sm text-muted-foreground">
+        {sent === 1 ? '1 invitation' : `${sent} invitations`}
+      </span>
+    </div>
+  )
+}
 
 // For illustration only: outlines the otherwise invisible extended hit area.
 const showHitArea = 'after:outline-dashed after:outline-1 after:outline-primary/60'
@@ -89,11 +104,11 @@ export function ButtonExamples({ section }: ButtonExamplesProps) {
     return (
       <div className={card}>
         <div className="flex flex-wrap items-center gap-4">
-          <Button loading>Saving</Button>
-          <Button variant="destructive" loading>
-            Deleting
+          <Button loading>Save changes</Button>
+          <Button variant="destructive" loading loadingLabel="Deleting…">
+            Delete project
           </Button>
-          <Button variant="outline" size="icon" loading aria-label="Downloading">
+          <Button variant="outline" size="icon" loading loadingLabel="Downloading…" aria-label="Download">
             <Glyph name="download" />
           </Button>
           <Button disabled>Save changes</Button>
@@ -101,6 +116,16 @@ export function ButtonExamples({ section }: ButtonExamplesProps) {
             Sold out
           </Button>
         </div>
+      </div>
+    )
+  }
+
+  if (section === 'shortcut') {
+    return (
+      <div className={card}>
+        <ShortcutProvider>
+          <Invitations />
+        </ShortcutProvider>
       </div>
     )
   }

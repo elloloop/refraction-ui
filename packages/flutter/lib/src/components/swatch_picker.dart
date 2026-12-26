@@ -3,10 +3,14 @@ import 'package:flutter/semantics.dart';
 
 import '../internal/choice_area.dart';
 import '../internal/choice_keys.dart';
+import '../internal/choice_mark.dart';
+import '../internal/focus_ring.dart';
+import '../internal/touch_area.dart';
 import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import 'field.dart';
 
 /// The look of a [RefractionSwatchPicker], down to the pixel. What a field
 /// leaves out comes from the theme's tokens.
@@ -18,7 +22,8 @@ class RefractionSwatchPickerStyle
   /// The ring around the swatch under the pointer.
   final Color? hoverRingColor;
 
-  /// The ring around the swatch that has the keyboard's focus.
+  /// The ring around the swatch that has the keyboard's focus. It is outside of
+  /// the ring of the chosen one, so that both are seen.
   final Color? focusRingColor;
 
   /// The line around a swatch, which keeps a colour like that of the page
@@ -29,7 +34,10 @@ class RefractionSwatchPickerStyle
   /// foreground is seen on the colour.
   final Color? checkColor;
 
-  /// The width of the rings.
+  /// The corners of a swatch, which is round by default. The rings follow them.
+  final BorderRadius? borderRadius;
+
+  /// The width of the ring around the chosen swatch.
   final double? ringWidth;
 
   /// The room between a swatch and its ring.
@@ -41,6 +49,12 @@ class RefractionSwatchPickerStyle
   /// The room between the rings of two swatches.
   final double? gap;
 
+  /// How long a ring takes to appear.
+  final Duration? duration;
+
+  /// The opacity of a picker that is off.
+  final double? disabledOpacity;
+
   /// Creates a style. Everything is optional.
   const RefractionSwatchPickerStyle({
     this.ringColor,
@@ -48,10 +62,13 @@ class RefractionSwatchPickerStyle
     this.focusRingColor,
     this.edgeColor,
     this.checkColor,
+    this.borderRadius,
     this.ringWidth,
     this.ringGap,
     this.size,
     this.gap,
+    this.duration,
+    this.disabledOpacity,
   });
 
   @override
@@ -63,10 +80,13 @@ class RefractionSwatchPickerStyle
       focusRingColor: focusRingColor ?? other.focusRingColor,
       edgeColor: edgeColor ?? other.edgeColor,
       checkColor: checkColor ?? other.checkColor,
+      borderRadius: borderRadius ?? other.borderRadius,
       ringWidth: ringWidth ?? other.ringWidth,
       ringGap: ringGap ?? other.ringGap,
       size: size ?? other.size,
       gap: gap ?? other.gap,
+      duration: duration ?? other.duration,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
     );
   }
 }
@@ -102,9 +122,10 @@ class RefractionSwatchOption<T> {
 
 /// One colour from a few, as round swatches.
 ///
-/// It is a group of radios: Tab reaches the chosen swatch, the arrow keys
-/// move between the colours and choose as they go, and a screen reader says
-/// the name of each. `RefractionSwatchPicker` is the Flutter analogue of the
+/// It is a group of radios: Tab reaches the chosen swatch, the arrow keys,
+/// Home and End move between the colours and choose as they go, and a screen
+/// reader says the name of each. In a [RefractionField] the group has the label
+/// of that for its name. `RefractionSwatchPicker` is the Flutter analogue of the
 /// `SwatchPicker` component from the React Refraction UI package.
 ///
 /// ```dart
@@ -196,9 +217,7 @@ class _RefractionSwatchPickerState<T> extends State<RefractionSwatchPicker<T>> {
     final chosen = _chosen;
     _keys.update(count: widget.options.length, chosen: chosen);
 
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
+    return RefractionFieldControl.group(
       role: SemanticsRole.radioGroup,
       label: widget.label,
       child: ChoiceKeyListener(
@@ -208,32 +227,36 @@ class _RefractionSwatchPickerState<T> extends State<RefractionSwatchPicker<T>> {
           onMove: _choose,
         ),
         child: Opacity(
-          opacity: widget.disabled ? data.disabledOpacity : 1,
+          opacity: widget.disabled
+              ? style?.disabledOpacity ?? data.disabledOpacity
+              : 1,
           child: Wrap(
             spacing: gap,
             runSpacing: gap,
             children: [
               for (final (index, option) in widget.options.indexed)
-                MergeSemantics(
-                  child: Semantics(
-                    inMutuallyExclusiveGroup: true,
-                    checked: index == chosen,
-                    enabled: !widget.disabled,
-                    label: option.label,
-                    child: Tooltip(
-                      message: option.label,
-                      excludeFromSemantics: true,
-                      child: ChoiceArea(
-                        disabled: widget.disabled,
-                        focusNode: _keys[index],
-                        onPressed: () => _choose(index),
-                        builder: (context, hovered, focused) => _Swatch(
-                          color: option.color,
-                          chosen: index == chosen,
-                          hovered: hovered,
-                          focused: focused,
-                          data: data,
-                          style: style,
+                TouchArea(
+                  child: MergeSemantics(
+                    child: Semantics(
+                      inMutuallyExclusiveGroup: true,
+                      checked: index == chosen,
+                      enabled: !widget.disabled,
+                      label: option.label,
+                      child: Tooltip(
+                        message: option.label,
+                        excludeFromSemantics: true,
+                        child: ChoiceArea(
+                          disabled: widget.disabled,
+                          focusNode: _keys[index],
+                          onPressed: () => _choose(index),
+                          builder: (context, hovered, focused) => _Swatch(
+                            color: option.color,
+                            chosen: index == chosen,
+                            hovered: hovered,
+                            focused: focused,
+                            data: data,
+                            style: style,
+                          ),
                         ),
                       ),
                     ),
@@ -279,52 +302,64 @@ class _Swatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = data.colors;
     final size = style?.size ?? 28;
+    final radius =
+        style?.borderRadius ?? BorderRadius.circular(data.radiusPill);
     final ringWidth = style?.ringWidth ?? 2;
-    final focusRing = style?.focusRingColor ?? colors.ring;
-    final ring = focused
-        ? focusRing
-        : chosen
-        ? style?.ringColor ?? colors.foreground
-        : hovered
-        ? style?.hoverRingColor ?? colors.mutedForeground.withValues(alpha: 0.6)
-        : Colors.transparent;
+    final ringGap = style?.ringGap ?? 2;
+    final reach = ringGap + ringWidth;
 
-    return Container(
-      // The ring stands off the swatch, so the gap shows what is behind.
-      padding: EdgeInsets.all(style?.ringGap ?? 2),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: ring, width: ringWidth),
-      ),
-      // The chosen swatch has a ring already, so the focus also widens it.
-      foregroundDecoration: focused
-          ? BoxDecoration(
-              shape: BoxShape.circle,
+    return Padding(
+      // Every swatch has the room of the ring, so none moves when it is chosen.
+      padding: EdgeInsets.all(reach),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        // Around the ring of the chosen one, so that both are seen.
+        decoration:
+            focusRing(
+              shown: focused,
+              color: style?.focusRingColor ?? colors.ring,
+              width: data.focusRingWidth,
+              borderRadius: radius,
+              gap: reach + 2,
+            ) ??
+            const BoxDecoration(),
+        child: AnimatedContainer(
+          duration: motionOf(context, style?.duration),
+          curve: data.motionCurve,
+          width: size,
+          height: size,
+          decoration: BoxDecoration(color: color, borderRadius: radius),
+          foregroundDecoration: focusRing(
+            shown: true,
+            color: chosen
+                ? style?.ringColor ?? colors.foreground
+                : hovered
+                ? style?.hoverRingColor ??
+                      colors.mutedForeground.withValues(alpha: 0.6)
+                : Colors.transparent,
+            width: ringWidth,
+            borderRadius: radius,
+            gap: ringGap,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
               border: Border.all(
-                color: focusRing.withValues(alpha: 0.35),
-                width: data.focusRingWidth,
-                strokeAlign: BorderSide.strokeAlignOutside,
+                color:
+                    style?.edgeColor ??
+                    colors.foreground.withValues(alpha: 0.12),
               ),
-            )
-          : null,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-        foregroundDecoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color:
-                style?.edgeColor ?? colors.foreground.withValues(alpha: 0.15),
+            ),
+            child: chosen
+                ? Center(
+                    child: CustomPaint(
+                      size: Size.square(size / 2),
+                      painter: TickPainter(style?.checkColor ?? _checkColor),
+                    ),
+                  )
+                : null,
           ),
         ),
-        child: chosen
-            ? Icon(
-                Icons.check,
-                size: size * 4 / 7,
-                color: style?.checkColor ?? _checkColor,
-              )
-            : null,
       ),
     );
   }

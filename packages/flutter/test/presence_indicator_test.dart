@@ -323,6 +323,44 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a brand can make the dot square', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionPresenceIndicator(
+          status: RefractionPresenceStatus.online,
+          showLabel: true,
+          style: RefractionPresenceIndicatorStyle(
+            dotBorderRadius: BorderRadius.zero,
+          ),
+        ),
+      ),
+    );
+    final dot =
+        tester
+                .widget<Container>(
+                  find.descendant(
+                    of: find.byType(RefractionPresenceIndicator),
+                    matching: find.byType(Container),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(dot.shape, BoxShape.rectangle);
+    expect(dot.borderRadius, BorderRadius.zero);
+  });
+
+  testWidgets('a line of its label is 20 high', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionPresenceIndicator(
+          status: RefractionPresenceStatus.online,
+          showLabel: true,
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('Online')).height, 20);
+  });
+
   testWidgets('a style beats the theme style, which beats the tokens', (
     tester,
   ) async {

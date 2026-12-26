@@ -80,6 +80,23 @@ describe('RadioGroup (SSR)', () => {
     expect(html).toContain('bg-[var(--rfr-radio-dot-bg,hsl(var(--primary-foreground)))]')
   })
 
+  it('puts a description under the text, in the name of the option', () => {
+    const html = renderToString(
+      React.createElement(RadioGroup, null,
+        React.createElement(RadioItem, { value: 'a', description: 'Nobody else can see it.' }, 'Only you'),
+      ),
+    )
+    expect(html).toMatch(/<label[^>]*>.*Only you<span class="[^"]*--rfr-radio-description-fg[^"]*">Nobody else can see it\.<\/span>.*<\/label>/)
+  })
+
+  it('gives a finger more room for a circle without text', () => {
+    const touch = (children?: string) =>
+      renderToString(React.createElement(RadioGroup, null, React.createElement(RadioItem, { value: 'a' }, children)))
+        .match(/<button[^>]*>/)![0].includes('after:min-h-[max(44px,2.75rem)]')
+    expect(touch()).toBe(true)
+    expect(touch('Text')).toBe(false)
+  })
+
   it('applies custom className', () => {
     const html = renderToString(
       React.createElement(RadioGroup, { className: 'my-radio' },

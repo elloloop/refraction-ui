@@ -366,6 +366,8 @@ export const FloatingPanel = React.forwardRef<HTMLDivElement, FloatingPanelProps
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
       if (!isFloatingPanelMoveKey(event.key)) return
+      // With a modifier it is the browser's: Alt and an arrow go back.
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       // Arrows at an edge are still consumed so the page doesn't scroll.
       event.preventDefault()
       const next = getNextFloatingPanelCorner(corner, event.key)

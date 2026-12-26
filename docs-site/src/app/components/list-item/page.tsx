@@ -14,14 +14,25 @@ const listItemProps = [
   {
     name: 'action',
     type: 'React.ReactNode',
-    description: 'A button of its own at the end of the row, such as `ListItemAction`. Not in a `listbox`.',
+    description: 'A button of its own at the end of the row, such as `ListItemAction`. Not for a `choice`.',
   },
   { name: 'selected', type: 'boolean', default: 'false', description: 'The row that is open, or an option that is chosen.' },
   { name: 'emphasized', type: 'boolean', default: 'false', description: 'Makes the row stand out, for example while it is unread.' },
   {
     name: 'onTap',
     type: '() => void',
-    description: 'Called on a click, Enter or Space. In `navigation` a row without it is only text.',
+    description: 'Called on a click, Enter or Space. In `navigation` a row with neither this nor `href` is only text.',
+  },
+  {
+    name: 'href',
+    type: 'string',
+    description: 'Where the row leads. It is then a link, which opens in a new tab like any other. Not for a `choice`.',
+  },
+  { name: 'target / rel', type: 'string', description: 'The same as on an `<a>`, for a row with `href`.' },
+  {
+    name: 'renderLink',
+    type: '(props) => React.ReactElement',
+    description: 'Draws the link in place of `<a>`, such as the one of a router. It gets all the props of the link.',
   },
   { name: 'semanticLabel', type: 'string', description: 'What a screen reader says instead of the text of the row.' },
   {
@@ -31,22 +42,24 @@ const listItemProps = [
     description: 'Room above and below. A row is never less than 44 pixels high.',
   },
   {
-    name: 'context',
-    type: "'navigation' | 'listbox'",
+    name: 'kind',
+    type: "'navigation' | 'choice'",
     default: 'from the group',
-    description: 'For a row that is not in a `ListItemGroup`.',
+    description: 'For a row that is not in a `ListItemGroup`. Its old name is `context`, where a `choice` was a `listbox`.',
   },
   { name: 'className', type: 'string', description: 'Classes for the `<li>`, which takes its other attributes too.' },
 ]
 
 const groupProps = [
   {
-    name: 'context',
-    type: "'navigation' | 'listbox'",
-    description: 'Required. `navigation` for rows that open something, `listbox` for options to choose from.',
+    name: 'kind',
+    type: "'navigation' | 'choice'",
+    default: "'navigation'",
+    description:
+      'Always say it: `navigation` for rows that open something, `choice` for options to choose from. Its old name is `context`, where a `choice` was a `listbox`.',
   },
   { name: 'multiselectable', type: 'boolean', default: 'false', description: 'Tells screen readers that more than one option may be chosen.' },
-  { name: 'aria-label', type: 'string', description: 'Name of the list. A `listbox` needs one, here or by `aria-labelledby`.' },
+  { name: 'aria-label', type: 'string', description: 'Name of the list. One of choices needs one, here or by `aria-labelledby`.' },
   { name: 'className', type: 'string', description: 'Classes for the `<ul>`.' },
 ]
 
@@ -68,7 +81,7 @@ export function Conversations() {
 
   return (
     <nav aria-label="Conversations">
-      <ListItemGroup context="navigation">
+      <ListItemGroup kind="navigation">
         {conversations.map(({ id, name, initials, text, time, unread }) => (
           <ListItem
             key={id}
@@ -87,7 +100,17 @@ export function Conversations() {
   )
 }`
 
-const listboxCode = `<ListItemGroup context="listbox" aria-label="Who should review this?">
+const linkCode = `<ListItemGroup kind="navigation">
+  <ListItem title="Profile" subtitle="Your name and picture" href="/settings/profile" selected />
+  <ListItem
+    title="Billing"
+    subtitle="Plans and invoices"
+    href="/settings/billing"
+    renderLink={(props) => <Link {...props} />}
+  />
+</ListItemGroup>`
+
+const listboxCode = `<ListItemGroup kind="choice" aria-label="Who should review this?">
   {people.map(({ id, name, email }) => (
     <ListItem
       key={id}
@@ -146,9 +169,19 @@ export default function ListItemPage() {
       </section>
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Links</h2>
+        <p className="text-sm text-muted-foreground">
+          A row with <code className={code}>href</code> is a link: it can be opened in a new tab, and its address can be
+          copied. Give <code className={code}>renderLink</code> the link of your router.
+        </p>
+        <ListItemExamples section="links" />
+        <CodeBlock code={linkCode} />
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Choosing one</h2>
         <p className="text-sm text-muted-foreground">
-          With <code className={code}>context=&quot;listbox&quot;</code> the rows are options. Tab reaches the list once, the arrow keys, Home
+          With <code className={code}>kind=&quot;choice&quot;</code> the rows are options. Tab reaches the list once, the arrow keys, Home
           and End move through it, and Enter or Space chooses.
         </p>
         <ListItemExamples section="picker" />
@@ -183,12 +216,13 @@ export default function ListItemPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            In <code className={code}>navigation</code> each row is a button and the open one is the current one. Put the
-            group in a <code className={code}>&lt;nav&gt;</code> with a name.
+            In <code className={code}>navigation</code> each row is a button, or a link with{' '}
+            <code className={code}>href</code>, and the open one is the current one. Put the group in a <code className={code}>&lt;nav&gt;</code> with a name.
           </li>
           <li>
-            In a <code className={code}>listbox</code> each row is an option, chosen or not. An option can hold no button,
-            so <code className={code}>action</code> is not drawn there.
+            As a <code className={code}>choice</code> each row is an option, chosen or not. An option can hold no button
+            and no link, so <code className={code}>action</code> and <code className={code}>href</code> are not drawn
+            there.
           </li>
           <li>
             Unread rows are bold and the chosen one has a bar in front, so neither rests on color alone. Say the number of

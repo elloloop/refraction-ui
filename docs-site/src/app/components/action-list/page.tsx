@@ -41,6 +41,17 @@ const itemProps = [
     type: 'React.MouseEventHandler<HTMLButtonElement>',
     description: 'Runs on a click, Enter or Space. This and every other prop of a `button` go to the row itself, and so does the `ref`.',
   },
+  {
+    name: 'href',
+    type: 'string',
+    description: 'Where the row leads. It is then a link, which opens in a new tab like any other. While `disabled` it leads nowhere.',
+  },
+  { name: 'target / rel', type: 'string', description: 'The same as on an `<a>`, for a row with `href`.' },
+  {
+    name: 'renderLink',
+    type: '(props) => React.ReactElement',
+    description: 'Draws the link in place of `<a>`, such as the one of a router. It gets all the props of the link. React only.',
+  },
 ]
 
 const listProps = [
@@ -83,6 +94,22 @@ import { ActionList, ActionListItem } from '@refraction-ui/astro'
   />
 </ActionList>`
 
+const linkCode = `<ActionList aria-label="Reports">
+  <ActionListItem title="Quarterly report" href="/reports/q3" />
+  <ActionListItem
+    title="Annual summary"
+    href="/reports/annual"
+    renderLink={(props) => <Link {...props} />}
+  />
+</ActionList>`
+
+const astroLinkCode = `<ActionList aria-label="Reports">
+  <ActionListItem title="Quarterly report" href="/reports/q3" />
+  <ActionListItem href="/reports/annual">
+    <strong slot="title">Annual summary</strong>
+  </ActionListItem>
+</ActionList>`
+
 const brandCode = `/* Once for the whole app, or on any element around some lists. */
 :root {
   --rfr-action-list-padding-y: 1rem;
@@ -103,7 +130,7 @@ export default function ActionListPage() {
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Action List</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A vertical list whose rows are each one action — open, select, go to. Every row is a native button, so it is reachable with Tab and activated with Enter or Space, unlike a clickable table row.
+          A vertical list whose rows are each one action — open, select, go to. Every row is a native button or link, so it is reachable with Tab and activated with the keyboard, unlike a clickable table row.
         </p>
       </div>
 
@@ -121,6 +148,16 @@ export default function ActionListPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Links</h2>
+        <p className="text-sm text-muted-foreground">
+          A row that leads to a page is a link with <code className="text-xs bg-muted px-1 rounded-sm">href</code>: it can be
+          opened in a new tab, and its address can be copied.
+        </p>
+        <ActionListExamples section="links" />
+        <CodeBlock frameworks={{ react: linkCode, astro: astroLinkCode }} />
       </section>
 
       <section className="space-y-4">

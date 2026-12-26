@@ -43,3 +43,19 @@ describe('AudienceFeatureCard (SSR)', () => {
     expect(html).not.toContain('mt-auto')
   })
 })
+
+describe('AudienceFeatureCard for a screen reader (SSR)', () => {
+  it('is a group named by its title, a heading', () => {
+    const html = render({ title: 'For developers', body: 'Build faster.' })
+    const id = /<h3 id="([^"]+)"/.exec(html)?.[1]
+    expect(id).toBeTruthy()
+    expect(html).toContain(`aria-labelledby="${id}"`)
+  })
+
+  it('takes the level of its heading and a name of its own', () => {
+    const html = render({ title: 'A', body: 'B', headingLevel: 4, 'aria-label': 'Named' })
+    expect(html).toContain('<h4')
+    expect(html).toContain('aria-label="Named"')
+    expect(html).not.toContain('aria-labelledby')
+  })
+})

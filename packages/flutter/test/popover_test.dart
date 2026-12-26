@@ -50,10 +50,7 @@ void main() {
             .controller
             .show(),
       ),
-      content: const Padding(
-        padding: EdgeInsets.all(16),
-        child: Text('Only people with the link can open it.'),
-      ),
+      content: const Text('Only people with the link can open it.'),
     ),
   );
 
@@ -205,7 +202,7 @@ void main() {
         final panel = tester.getRect(surface());
         final reason = '$alignment, $direction';
         expect(window.expandToInclude(panel), window, reason: reason);
-        expect(panel.width, 250, reason: reason);
+        expect(panel.width, 288, reason: reason);
         if (alignment.y == 1) {
           expect(panel.bottom, trigger.top - 8, reason: reason);
         } else {
@@ -215,6 +212,164 @@ void main() {
         await tester.pumpAndSettle();
       }
     }
+  });
+
+  testWidgets('it opens on the side it is told to, in line with an edge', (
+    tester,
+  ) async {
+    Future<(Rect, Rect)> opened(
+      RefractionPlacement placement,
+      RefractionPlacementAlign align, {
+      TextDirection direction = TextDirection.ltr,
+    }) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        themed(
+          RefractionPopover(
+            placement: placement,
+            align: align,
+            sideOffset: 20,
+            style: const RefractionPopoverStyle(width: 200),
+            trigger: const Text('Filters'),
+            content: _content,
+          ),
+          direction: direction,
+        ),
+      );
+      await open(tester);
+      return (tester.getRect(find.text('Filters')), tester.getRect(surface()));
+    }
+
+    const align = RefractionPlacementAlign.values;
+    var (trigger, panel) = await opened(RefractionPlacement.top, align[1]);
+    expect(panel.bottom, trigger.top - 20);
+    expect(panel.center.dx, closeTo(trigger.center.dx, 0.01));
+    (trigger, panel) = await opened(RefractionPlacement.right, align[0]);
+    expect(panel.topLeft, trigger.topRight + const Offset(20, 0));
+    (trigger, panel) = await opened(RefractionPlacement.left, align[2]);
+    expect(panel.bottomRight, trigger.bottomLeft - const Offset(20, 0));
+    (trigger, panel) = await opened(RefractionPlacement.bottom, align[0]);
+    expect(panel.topLeft, trigger.bottomLeft + const Offset(0, 20));
+    (trigger, panel) = await opened(
+      RefractionPlacement.bottom,
+      align[0],
+      direction: TextDirection.rtl,
+    );
+    expect(panel.topRight, trigger.bottomRight + const Offset(0, 20));
+  });
+
+  testWidgets('the focus goes into it, and back to the trigger', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final heard = <bool>[];
+    Widget page({bool focusOnOpen = true, bool returnFocus = true}) => themed(
+      RefractionPopover(
+        focusOnOpen: focusOnOpen,
+        returnFocus: returnFocus,
+        onOpenChanged: heard.add,
+        semanticLabel: 'Share',
+        trigger: RefractionButton(
+          onPressed: () {},
+          child: const Text('Filters'),
+        ),
+        content: Builder(
+          builder: (context) => RefractionButton(
+            onPressed: () => RefractionPopover.close(context),
+            child: const Text('Done'),
+          ),
+        ),
+      ),
+    );
+    bool isOn(String text) =>
+        Focus.of(tester.element(find.text(text))).hasFocus;
+
+    await tester.pumpWidget(page());
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(isOn('Done'), isTrue);
+    expect(find.bySemanticsLabel('Share'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsNothing);
+    expect(isOn('Filters'), isTrue);
+    expect(heard, [true, false]);
+
+    await tester.pumpWidget(page(focusOnOpen: false));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(isOn('Filters'), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(page(returnFocus: false));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(isOn('Filters'), isFalse);
+    handle.dispose();
+  });
+
+  testWidgets('without closing at a press outside, the page stays in use', (
+    tester,
+  ) async {
+    var presses = 0;
+    await tester.pumpWidget(
+      themed(
+        Column(
+          children: [
+            RefractionButton(
+              onPressed: () => presses++,
+              child: const Text('Save'),
+            ),
+            const RefractionPopover(
+              closeOnPressOutside: false,
+              trigger: Text('Filters'),
+              content: _content,
+            ),
+          ],
+        ),
+      ),
+    );
+    await open(tester);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(presses, 1);
+    expect(content, findsOneWidget);
+    await open(tester);
+    expect(content, findsNothing);
+  });
+
+  testWidgets('on a phone it can be a sheet, above the keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      themed(
+        const RefractionPopover(
+          sheetOnPhone: true,
+          trigger: Text('Filters'),
+          content: _content,
+        ),
+      ),
+    );
+    await open(tester);
+    // Its content stands clear of the home bar.
+    expect(
+      tester.getRect(surface()),
+      const Rect.fromLTRB(0, 800 - 16 - 120 - 34, 390, 800),
+    );
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(surface()).bottom, 500);
+    // Wide again, it opens beside its trigger.
+    tester.view.physicalSize = const Size(1000, 800);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(surface()).width, 288);
   });
 
   testWidgets('a style beats the theme style, which beats the tokens', (

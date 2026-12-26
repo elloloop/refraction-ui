@@ -160,6 +160,61 @@ void main() {
     );
   });
 
+  testWidgets('has no segment for an empty value', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionEditorStatusBar(
+          line: 3,
+          indentation: '',
+          language: '',
+          eol: 'LF',
+        ),
+      ),
+    );
+    expect(
+      tester.widgetList<Text>(find.byType(Text)).map((text) => text.data),
+      ['LF'],
+    );
+  });
+
+  testWidgets('says what changes, and not where the cursor is', (tester) async {
+    Future<void> show(RefractionEditorStatusBar bar) => tester.pumpWidget(
+      buildTestApp(
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(supportsAnnounce: true),
+            child: bar,
+          ),
+        ),
+      ),
+    );
+    await show(
+      const RefractionEditorStatusBar(line: 1, col: 1, status: 'Not saved'),
+    );
+    await show(
+      const RefractionEditorStatusBar(line: 2, col: 9, status: 'Not saved'),
+    );
+    expect(tester.takeAnnouncements(), isEmpty);
+    await show(
+      const RefractionEditorStatusBar(
+        line: 2,
+        col: 9,
+        status: 'Saved',
+        encoding: 'UTF-8',
+      ),
+    );
+    expect(tester.takeAnnouncements().single.message, 'UTF-8, Saved');
+    await show(
+      const RefractionEditorStatusBar(
+        segments: [
+          StatusSegment(id: 'words', label: '120 words', quiet: true),
+          StatusSegment(id: 'status', label: 'Saved'),
+        ],
+      ),
+    );
+    expect(tester.takeAnnouncements(), isEmpty);
+  });
+
   expectReadableInEveryTheme(
     'a status bar',
     () => const RefractionEditorStatusBar(

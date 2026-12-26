@@ -1,17 +1,20 @@
-import { generateId } from '@refraction-ui/shared'
+import { generateId, type HeadingTag } from '@refraction-ui/shared'
 
 /** How a part starts out: closed, and not yet tied to the others of its item. */
 const PART = /data-rfr-accordion-(item|trigger|content)(?:="([^"]*)")? data-state="closed"/g
 
+/** The heading around a trigger, which is a button and so holds no heading of its own. */
+const HEADING = /<h3 data-rfr-accordion-heading([^]*?)<\/h3>/g
+
 /**
  * Astro draws a part without telling it what is around it. So the accordion
- * reads its finished parts, opens the items that are open from the start and
- * ties each heading to its content.
+ * reads its finished parts, opens the items that are open from the start, ties
+ * each heading to its content and gives the headings their level.
  *
- * A finished part has its state in front. That is how an accordion passes over
- * the parts of another one inside it.
+ * A finished part has its state in front, and a finished heading no mark. That
+ * is how an accordion passes over the parts of another one inside it.
  */
-export function connectParts(html: string, isOpen: (value: string) => boolean): string {
+export function connectParts(html: string, isOpen: (value: string) => boolean, heading: HeadingTag = 'h3'): string {
   const items: { open: boolean; trigger: string; content: string }[] = []
   for (const [, kind, value] of html.matchAll(PART)) {
     if (kind === 'item') {
@@ -24,7 +27,8 @@ export function connectParts(html: string, isOpen: (value: string) => boolean): 
   }
 
   let index = -1
-  return html.replace(PART, (part, kind: string, value: string) => {
+  const leveled = html.replace(HEADING, (_, rest: string) => `<${heading}${rest}</${heading}>`)
+  return leveled.replace(PART, (part, kind: string, value: string) => {
     if (kind === 'item') index += 1
     const item = items[index]
     if (!item) return part

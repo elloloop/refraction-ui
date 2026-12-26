@@ -28,6 +28,7 @@
     "@refraction-ui/button": "workspace:*",
     "@refraction-ui/react-button": "workspace:*",
     "@refraction-ui/react-dropdown-menu": "workspace:*",
+    "@refraction-ui/react-tooltip": "workspace:*",
     "@refraction-ui/shared": "workspace:*",
     "@refraction-ui/split-button": "workspace:*"
   },

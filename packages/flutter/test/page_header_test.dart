@@ -5,12 +5,19 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 
 void main() {
-  Widget app(Widget child, {double width = 800}) => MaterialApp(
+  Widget app(
+    Widget child, {
+    double width = 800,
+    TextDirection direction = TextDirection.ltr,
+  }) => MaterialApp(
     home: RefractionTheme(
       data: RefractionThemeData.minimalLight(),
       child: Align(
         alignment: Alignment.topLeft,
-        child: SizedBox(width: width, child: child),
+        child: Directionality(
+          textDirection: direction,
+          child: SizedBox(width: width, child: child),
+        ),
       ),
     ),
   );
@@ -59,20 +66,105 @@ void main() {
     );
   });
 
-  testWidgets('many actions wrap and leave room for the text', (tester) async {
+  testWidgets('actions stay beside the text as long as it has 256', (
+    tester,
+  ) async {
+    const header = RefractionPageHeader(
+      title: Text('Members'),
+      actions: [action],
+    );
+    await tester.pumpWidget(app(header, width: 256 + 16 + 100));
+    expect(tester.getTopRight(actionFinder), const Offset(372, 0));
+    await tester.pumpWidget(app(header, width: 371));
+    expect(tester.getTopLeft(actionFinder).dx, 0);
+    await tester.pumpWidget(
+      app(header, width: 372, direction: TextDirection.rtl),
+    );
+    expect(tester.getTopLeft(actionFinder), Offset.zero);
+  });
+
+  testWidgets('many actions go below the text, on as many lines as they need', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       app(
         RefractionPageHeader(
           title: const Text('Members'),
           actions: [
-            for (var i = 0; i < 6; i++) const SizedBox(width: 100, height: 32),
+            for (var i = 0; i < 6; i++)
+              SizedBox(key: ValueKey(i), width: 100, height: 32),
           ],
         ),
         width: 600,
       ),
     );
-    expect(tester.takeException(), isNull);
-    expect(tester.getSize(find.byType(Wrap)).width, lessThanOrEqualTo(328));
+    final below = tester.getBottomLeft(find.text('Members')).dy + 16;
+    expect(
+      [for (var i = 0; i < 6; i++) tester.getTopLeft(find.byKey(ValueKey(i)))],
+      [
+        for (var i = 0; i < 5; i++) Offset(i * 108, below),
+        Offset(0, below + 40),
+      ],
+    );
+  });
+
+  testWidgets(
+    'with fullWidthActions they fill a line of their own on a phone',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const header = RefractionPageHeader(
+        title: Text('Members'),
+        fullWidthActions: true,
+        actions: [
+          SizedBox(key: Key('first'), width: 60, height: 32),
+          SizedBox(key: Key('second'), width: 100, height: 32),
+        ],
+      );
+      final first = find.byKey(const Key('first'));
+      final second = find.byKey(const Key('second'));
+
+      tester.view.physicalSize = const Size(639, 800);
+      await tester.pumpWidget(app(header, width: 600));
+      // 600 less the actions and the gap leaves 432: half of it for each.
+      expect(tester.getSize(first).width, 60 + 216);
+      expect(tester.getSize(second).width, 100 + 216);
+      expect(tester.getTopRight(second).dx, 600);
+      expect(
+        tester.getTopLeft(first).dy,
+        tester.getBottomLeft(find.text('Members')).dy + 16,
+      );
+
+      tester.view.physicalSize = const Size(640, 800);
+      await tester.pumpWidget(app(header, width: 600));
+      expect(tester.getSize(first).width, 60);
+      expect(tester.getTopRight(second), const Offset(600, 0));
+    },
+  );
+
+  testWidgets('has the sizes of the web', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const RefractionPageHeader(
+          kicker: Text('WORKSPACE'),
+          title: Text('Members'),
+          description: Text('Everyone here'),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('WORKSPACE')).height, 16);
+    expect(tester.getSize(find.text('Members')).height, 24);
+    final kicker = tester
+        .widget<RichText>(
+          find.descendant(
+            of: find.text('WORKSPACE'),
+            matching: find.byType(RichText),
+          ),
+        )
+        .text
+        .style!;
+    expect(kicker.fontWeight, FontWeight.w600);
+    expect(kicker.letterSpacing, moreOrLessEquals(0.05 * 11));
   });
 
   testWidgets('buttons sit side by side at their own width', (tester) async {

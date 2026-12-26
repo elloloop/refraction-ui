@@ -34,6 +34,16 @@ describe('Table (SSR)', () => {
     expect(html).toContain('tabular-nums')
   })
 
+  it('fills a selected row and says so, and says nothing where rows cannot be selected', () => {
+    const row = (props: React.ComponentProps<typeof TableRow>) =>
+      renderToString(h('table', null, h('tbody', null, h(TableRow, props, h(TableCell, null, 'Ada')))))
+    expect(row({ selected: true })).toContain('aria-selected="true"')
+    expect(row({ selected: true })).toContain('--rfr-table-row-bg-selected')
+    expect(row({ selected: false })).toContain('aria-selected="false"')
+    expect(row({ selected: false })).not.toContain('--rfr-table-row-bg-selected')
+    expect(row({})).not.toContain('aria-selected')
+  })
+
   it('applies density and head tone from the root to every cell', () => {
     const html = sample({ density: 'compact', headTone: 'eyebrow', fixed: true, containerClassName: 'max-h-64' })
     expect(html).toContain('py-[var(--rfr-table-padding-y-compact,0.375rem)]')

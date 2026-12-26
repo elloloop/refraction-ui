@@ -107,6 +107,33 @@ describe('DiffViewer files', () => {
     expect(container.textContent).not.toContain('Files (3)')
   })
 
+  it('turns two columns into one with v, and back', async () => {
+    const onViewModeChange = vi.fn()
+    await render({ onViewModeChange })
+    press('v')
+    expect(editor.mock.lastCall![0].options.renderSideBySide).toBe(false)
+    press('v')
+    expect(editor.mock.lastCall![0].options.renderSideBySide).toBe(true)
+    expect(onViewModeChange.mock.calls).toEqual([['inline'], ['side-by-side']])
+  })
+
+  it('shows the texts of the chosen file, unless it is given others', async () => {
+    const own = files.map((file) => ({ ...file, original: `${file.path} before`, modified: `${file.path} after` }))
+    await render({ files: own })
+    expect(editor.mock.lastCall![0]).toMatchObject({ original: 'src/alpha.ts before', modified: 'src/alpha.ts after' })
+    press('j')
+    expect(editor.mock.lastCall![0]).toMatchObject({ original: 'src/deep/beta.ts before', modified: 'src/deep/beta.ts after' })
+    await render({ files: own, original: '', modified: 'other' })
+    expect(editor.mock.lastCall![0]).toMatchObject({ original: '', modified: 'other' })
+  })
+
+  it('has no list and no status bar without files', async () => {
+    await render({ files: undefined, original: 'a', modified: 'b' })
+    expect(container.textContent).toBe('')
+    await render({ files: [], statusBarTitle: 'free-shipping' })
+    expect(container.textContent).toContain('free-shipping')
+  })
+
   it('leaves shortcuts with a modifier, and typing, alone', async () => {
     const onFileSelect = vi.fn()
     await render({ onFileSelect })

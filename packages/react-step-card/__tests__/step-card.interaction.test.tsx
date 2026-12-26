@@ -105,7 +105,7 @@ describe('StepCard controls (jsdom)', () => {
   })
 
   it('action and troubleshooting trigger are keyboard-reachable native buttons', () => {
-    render({ actionLabel: 'Open Settings', troubleshooting: 'Restart.' })
+    render({ actionLabel: 'Open Settings', onAction: () => {}, troubleshooting: 'Restart.' })
     for (const name of ['Open Settings', 'Having trouble?']) {
       const b = button(name)
       expect(b.tabIndex).toBe(0)

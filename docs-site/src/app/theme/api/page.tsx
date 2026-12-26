@@ -22,11 +22,9 @@ const themeProviderProps = [
     description: "How the theme is applied to <html>. 'class' toggles `light` / `dark` classes.",
   },
   {
-    name: 'enableSystem',
-    type: 'boolean',
-    default: 'true',
-    description:
-      "When false, the provider never falls through to `prefers-color-scheme` — `defaultMode` wins on first visit.",
+    name: 'onModeChange',
+    type: '(mode) => void',
+    description: "Called with each new choice, for example to keep it with a visitor's account.",
   },
 ]
 
@@ -61,10 +59,40 @@ const themeScriptProps = [
 
 const useThemeReturn = [
   { name: 'mode', type: "'light' | 'dark' | 'system'", description: 'The current user selection.' },
-  { name: 'resolvedTheme', type: "'light' | 'dark'", description: 'What is actually applied (system resolved).' },
+  { name: 'resolved', type: "'light' | 'dark'", description: 'What is actually applied (system resolved).' },
   { name: 'setMode', type: '(mode) => void', description: 'Persist a new selection.' },
-  { name: 'toggle', type: '() => void', description: 'Convenience flip light ↔ dark.' },
 ]
+
+const themeToggleProps = [
+  {
+    name: 'variant',
+    type: "'segmented' | 'dropdown'",
+    default: "'segmented'",
+    description: 'The three modes side by side, or in a menu behind one button.',
+  },
+  {
+    name: 'labels',
+    type: 'Partial<ThemeToggleLabels>',
+    description: 'Its words, for another language: `theme`, `toggle`, `light`, `dark` and `system`.',
+  },
+  { name: 'className', type: 'string', description: 'Classes for its own element.' },
+]
+
+const themeToggleSample = `import { ThemeToggle } from '@refraction-ui/react/theme'
+
+<ThemeToggle />
+
+<ThemeToggle
+  variant="dropdown"
+  labels={{ toggle: 'Changer de thème', light: 'Clair', dark: 'Sombre', system: 'Système' }}
+/>`
+
+const themeToggleAstroSample = `---
+import { ThemeToggle } from '@refraction-ui/astro'
+---
+
+<ThemeToggle />
+<ThemeToggle variant="dropdown" labels={{ toggle: 'Changer de thème', light: 'Clair', dark: 'Sombre', system: 'Système' }} />`
 
 const layoutSample = `// app/layout.tsx — Next.js App Router
 import { ThemeProvider, ThemeScript } from '@refraction-ui/react/theme'
@@ -88,11 +116,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 const useThemeSample = `'use client'
 import { useTheme } from '@refraction-ui/react/theme'
 
-export function ThemeToggle() {
-  const { resolvedTheme, toggle } = useTheme()
+export function DarkModeSwitch() {
+  const { resolved, setMode } = useTheme()
+  const dark = resolved === 'dark'
   return (
-    <button onClick={toggle} aria-label="Toggle theme">
-      {resolvedTheme === 'dark' ? '☀︎' : '☾'}
+    <button role="switch" aria-checked={dark} onClick={() => setMode(dark ? 'light' : 'dark')}>
+      Dark mode
     </button>
   )
 }`
@@ -108,12 +137,13 @@ export default function ThemeApiPage() {
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Theme API</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          The three React exports of{' '}
+          The React exports of{' '}
           <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">
             @refraction-ui/react/theme
           </code>{' '}
           — <code className="text-sm font-mono">ThemeProvider</code>,{' '}
-          <code className="text-sm font-mono">ThemeScript</code>, and{' '}
+          <code className="text-sm font-mono">ThemeScript</code>,{' '}
+          <code className="text-sm font-mono">ThemeToggle</code> and{' '}
           <code className="text-sm font-mono">useTheme</code>.
         </p>
       </div>
@@ -162,9 +192,23 @@ export default function ThemeApiPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">
+          <code className="text-base">ThemeToggle</code>
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Lets a visitor choose light, dark or what their device says.
+        </p>
+        <CodeBlock frameworks={{ react: themeToggleSample, astro: themeToggleAstroSample }} />
+        <PropsTable props={themeToggleProps} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">
           <code className="text-base">useTheme</code>
         </h2>
-        <CodeBlock frameworks={{ react: useThemeSample, astro: '<!-- Astro uses its own ThemeToggle component -->' }} />
+        <p className="text-sm text-muted-foreground">
+          For a control of your own.
+        </p>
+        <CodeBlock frameworks={{ react: useThemeSample, astro: '<!-- React only: in Astro use the ThemeToggle component -->' }} />
         <PropsTable props={useThemeReturn} />
       </section>
     </div>

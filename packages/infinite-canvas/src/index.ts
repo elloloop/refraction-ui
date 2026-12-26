@@ -6,11 +6,14 @@ export {
   transformToCss,
   createInfiniteCanvas,
   measureCanvasContent,
+  resolveInfiniteCanvasLabels,
+  INFINITE_CANVAS_DEFAULT_LABELS,
   type CanvasTransform,
   type CanvasPinch,
   type Bounds,
   type CreateInfiniteCanvasOptions,
   type InfiniteCanvasAPI,
+  type InfiniteCanvasLabels,
 } from './infinite-canvas.js'
 
 export {

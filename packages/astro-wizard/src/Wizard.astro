@@ -1,6 +1,8 @@
 ---
 import CheckIcon from './CheckIcon.astro'
+import { Button } from '@refraction-ui/astro-button'
 import {
+  canAdvance,
   createWizard,
   getStepState,
   wizardVariants,
@@ -13,8 +15,7 @@ import {
   wizardConnectorVariants,
   wizardContentClass,
   wizardFooterClass,
-  wizardPrimaryButtonVariants,
-  wizardSecondaryButtonVariants,
+  wizardStepTriggerVariants,
   type WizardStep,
   type WizardOrientation,
 } from '@refraction-ui/wizard'
@@ -43,6 +44,19 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   completeLabel?: string
   /** Label for the Skip button (shown on optional steps only). */
   skipLabel?: string
+  /** What an optional step says below its label. */
+  optionalLabel?: string
+  /** What a screen reader calls the list of steps. */
+  progressLabel?: string
+  /**
+   * Work is under way, such as sending the answers: the main button shows a
+   * spinner, and the wizard stays on its step.
+   */
+  loading?: boolean
+  /** The words beside that spinner, such as `Sending…`. */
+  loadingLabel?: string
+  /** Lets a press on a finished step go back to it, as the Back button does. */
+  openFinishedSteps?: boolean
 }
 
 const {
@@ -54,12 +68,17 @@ const {
   backLabel = 'Back',
   completeLabel = 'Complete',
   skipLabel = 'Skip',
+  optionalLabel = '(Optional)',
+  progressLabel = 'Progress',
+  loading = false,
+  loadingLabel,
+  openFinishedSteps = false,
   class: className,
   ...rest
 } = Astro.props
 
 const stepStates = getStepState(steps, currentStep)
-const isLastStep = currentStep === steps.length - 1
+const isLastStep = !canAdvance(currentStep, steps.length)
 const isOptional = steps[currentStep]?.optional ?? false
 const { ariaProps, dataAttributes } = createWizard({
   currentIndex: currentStep,
@@ -71,28 +90,44 @@ const contents = await Promise.all(steps.map((_, i) => Astro.slots.has(`step-${i
 
 <div data-rfr-wizard class={cn(wizardVariants({ orientation }), className)} {...{ ...ariaProps, ...dataAttributes, ...rest }}>
   <!-- Step Rail -->
-  <nav aria-label="Progress" class={wizardRailVariants({ orientation })}>
+  <nav
+    aria-label={progressLabel}
+    data-rfr-wizard-rail={openFinishedSteps ? 'opens' : ''}
+    class={wizardRailVariants({ orientation })}
+  >
     {
       stepStates.map((state, i) => {
         const isLast = i === stepStates.length - 1
+        const current = state.status === 'current' ? 'step' : undefined
+        const opens = openFinishedSteps && state.status !== 'upcoming'
         return (
           <div
+            data-slot="step"
             data-rfr-wizard-item={state.step.optional ? 'optional' : ''}
             class={wizardStepItemVariants({ orientation, status: state.status })}
           >
             <span
+              data-slot="step-indicator"
               data-rfr-wizard-indicator
-              aria-current={state.status === 'current' ? 'step' : undefined}
+              aria-current={opens ? undefined : current}
               class={wizardStepIndicatorVariants({ status: state.status })}
             >
               {state.status === 'complete' ? <CheckIcon /> : <span>{state.index + 1}</span>}
             </span>
             <div class={wizardStepTextVariants({ orientation })}>
               <span data-rfr-wizard-label class={wizardStepLabelVariants({ status: state.status })}>
-                {state.step.label}
+                {opens ? (
+                  <button
+                    type="button"
+                    data-slot="step-trigger"
+                    aria-current={current}
+                    disabled={loading}
+                    class={wizardStepTriggerVariants()}
+                  >{state.step.label}</button>
+                ) : state.step.label}
               </span>
               {state.step.optional && (
-                <span class={wizardStepOptionalClass}>(Optional)</span>
+                <span class={wizardStepOptionalClass}>{optionalLabel}</span>
               )}
             </div>
             {!isLast && (
@@ -121,23 +156,17 @@ const contents = await Promise.all(steps.map((_, i) => Astro.slots.has(`step-${i
     </div>
 
     <div class={wizardFooterClass}>
-      <button type="button" disabled={currentStep === 0} class={wizardSecondaryButtonVariants()} data-rfr-wizard-back>
-        {backLabel}
-      </button>
+      <Button variant="outline" disabled={currentStep === 0 || loading} data-rfr-wizard-back>{backLabel}</Button>
 
-      <button type="button" hidden={!isOptional} class={wizardSecondaryButtonVariants()} data-rfr-wizard-skip>
-        {skipLabel}
-      </button>
+      <Button variant="outline" hidden={!isOptional} disabled={loading} data-rfr-wizard-skip>{skipLabel}</Button>
 
-      <button
-        type="button"
-        class={wizardPrimaryButtonVariants()}
+      <Button
+        loading={loading}
+        loadingLabel={loadingLabel}
         data-rfr-wizard-next
         data-next={nextLabel}
         data-complete={completeLabel}
-      >
-        {isLastStep ? completeLabel : nextLabel}
-      </button>
+      >{isLastStep ? completeLabel : nextLabel}</Button>
     </div>
   </div>
   <template data-rfr-wizard-check><CheckIcon /></template>

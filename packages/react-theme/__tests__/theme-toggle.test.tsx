@@ -71,6 +71,40 @@ describe('ThemeToggle, segmented', () => {
   })
 })
 
+describe('ThemeProvider', () => {
+  it('tells of each new choice, once', () => {
+    const onModeChange = vi.fn()
+    act(() =>
+      root.render(
+        <ThemeProvider defaultMode="light" onModeChange={onModeChange}>
+          <ThemeToggle />
+        </ThemeProvider>,
+      ),
+    )
+    expect(onModeChange).not.toHaveBeenCalled()
+    click(all('radio')[1])
+    click(all('radio')[1])
+    expect(onModeChange.mock.calls).toEqual([['dark']])
+  })
+})
+
+describe('ThemeToggle, in another language', () => {
+  const labels = { theme: 'Thema', toggle: 'Thema wechseln', light: 'Hell', dark: 'Dunkel', system: 'System' }
+
+  it('says the words it is given', () => {
+    show({ labels })
+    expect(all('radiogroup')[0].getAttribute('aria-label')).toBe('Thema')
+    expect(all('radio').map((el) => el.getAttribute('aria-label'))).toEqual(['Hell', 'Dunkel', 'System'])
+  })
+
+  it('writes them in its menu, and keeps its own for those left out', () => {
+    show({ variant: 'dropdown', labels: { toggle: labels.toggle, dark: labels.dark } })
+    click(container.querySelector<HTMLElement>('[aria-label="Thema wechseln"]')!)
+    expect(all('menu')[0].getAttribute('aria-label')).toBe('Theme')
+    expect(all('menuitemradio').map((el) => el.textContent)).toEqual(['Light', 'Dunkel', 'System'])
+  })
+})
+
 describe('ThemeToggle, dropdown', () => {
   const trigger = () => container.querySelector<HTMLElement>('[aria-label="Toggle theme"]')!
 
@@ -110,6 +144,13 @@ describe('ThemeToggle, dropdown', () => {
     expect(document.activeElement).toBe(trigger())
     click(trigger())
     expect(chosen('menuitemradio')).toEqual(['Dark'])
+  })
+
+  it('leaves the arrow keys that point sideways alone', () => {
+    show({ variant: 'dropdown' })
+    click(trigger())
+    press('ArrowRight')
+    expect(document.activeElement).toBe(all('menuitemradio')[0])
   })
 
   it.each(['Escape', 'Tab'])('%s closes it and goes back to the button', (key) => {

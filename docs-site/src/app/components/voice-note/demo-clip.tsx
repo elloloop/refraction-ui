@@ -79,7 +79,8 @@ function encodeWav(samples: Float32Array): Blob {
 
 interface DemoClip {
   src: string
-  peaks: number[]
+  /** How loud each syllable is, for the waveform. */
+  bars: number[]
 }
 
 /** Build the clip after mount (Blob URLs are browser-only) and revoke it on unmount. */
@@ -88,13 +89,13 @@ export function useDemoClip(): DemoClip | null {
   React.useEffect(() => {
     const samples = synthesise(DEMO_SECONDS)
     const src = URL.createObjectURL(encodeWav(samples))
-    setClip({ src, peaks: measurePeaks(samples) })
+    setClip({ src, bars: measurePeaks(samples) })
     return () => URL.revokeObjectURL(src)
   }, [])
   return clip
 }
 
-type DemoVoiceNoteProps = Omit<VoiceNoteProps, 'src' | 'peaks' | 'duration'> & {
+type DemoVoiceNoteProps = Omit<VoiceNoteProps, 'src' | 'samples' | 'peaks' | 'duration'> & {
   /** Where the note stands, in seconds, as if someone had paused it there. */
   startAt?: number
 }
@@ -117,7 +118,7 @@ export function DemoVoiceNote({ startAt = 0, ...props }: DemoVoiceNoteProps) {
 
   return (
     <div ref={box} className="min-h-[4.875rem]">
-      {clip && <VoiceNote src={clip.src} peaks={clip.peaks} duration={DEMO_SECONDS} {...props} />}
+      {clip && <VoiceNote src={clip.src} samples={clip.bars} duration={DEMO_SECONDS} {...props} />}
     </div>
   )
 }

@@ -18,6 +18,8 @@ interface DialogContextValue {
   open: boolean
   onOpenChange: (open: boolean) => void
   modal: boolean
+  closeOnPressOutside: boolean
+  closeOnEscape: boolean
   contentId: string
   titleId: string
   descriptionId: string
@@ -53,6 +55,10 @@ export interface DialogProps {
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
   modal?: boolean
+  /** Whether a press on the `DialogOverlay` closes it. */
+  closeOnPressOutside?: boolean
+  /** Whether Escape closes it. Without either way out, give it a `DialogClose`. */
+  closeOnEscape?: boolean
   children?: React.ReactNode
 }
 
@@ -61,6 +67,8 @@ export function Dialog({
   defaultOpen = false,
   onOpenChange,
   modal = true,
+  closeOnPressOutside = true,
+  closeOnEscape = true,
   children,
 }: DialogProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
@@ -91,6 +99,8 @@ export function Dialog({
       open,
       onOpenChange: handleOpenChange,
       modal,
+      closeOnPressOutside,
+      closeOnEscape,
       contentId,
       titleId,
       descriptionId,
@@ -100,7 +110,7 @@ export function Dialog({
       setHasDescription,
       contentRef,
     }),
-    [open, handleOpenChange, modal, contentId, titleId, descriptionId, hasTitle, hasDescription],
+    [open, handleOpenChange, modal, closeOnPressOutside, closeOnEscape, contentId, titleId, descriptionId, hasTitle, hasDescription],
   )
 
   return React.createElement(DialogContext.Provider, { value: ctx }, children)
@@ -189,7 +199,7 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayou
  */
 export const DialogOverlay = React.forwardRef<HTMLDivElement, DialogOverlayProps>(
   function DialogOverlay({ className, onClick, ...props }, ref) {
-    const { open, onOpenChange, contentRef } = useDialogContext()
+    const { open, onOpenChange, closeOnPressOutside, contentRef } = useDialogContext()
     const overlayRef = React.useRef<HTMLDivElement | null>(null)
     const setOverlayRef = React.useCallback((node: HTMLDivElement | null) => {
       overlayRef.current = node
@@ -209,7 +219,7 @@ export const DialogOverlay = React.forwardRef<HTMLDivElement, DialogOverlayProps
 
     const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
       // Only close if clicking the overlay itself, not children
-      if (e.target === e.currentTarget) {
+      if (closeOnPressOutside && e.target === e.currentTarget) {
         onOpenChange(false)
       }
       onClick?.(e)
@@ -252,8 +262,18 @@ function containsElement(node: React.ReactNode, type: React.ElementType): boolea
 
 export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
   function DialogContent({ className, children, onKeyDown, onFocusCapture, ...props }, ref) {
-    const { open, onOpenChange, modal, contentId, titleId, descriptionId, hasTitle, hasDescription, contentRef } =
-      useDialogContext()
+    const {
+      open,
+      onOpenChange,
+      modal,
+      closeOnEscape,
+      contentId,
+      titleId,
+      descriptionId,
+      hasTitle,
+      hasDescription,
+      contentRef,
+    } = useDialogContext()
     const ownedFocus = React.useRef(new WeakSet<EventTarget>())
     const setContentRef = React.useCallback((node: HTMLDivElement | null) => {
       contentRef.current = node
@@ -283,9 +303,10 @@ export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       onKeyDown?.(e)
       if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.defaultPrevented) return
-      // A nested portal must close only its own dialog.
-      e.preventDefault()
+      // A nested portal must close only its own dialog, and none where that one stays.
       e.stopPropagation()
+      if (!closeOnEscape) return
+      e.preventDefault()
       onOpenChange(false)
     }
 

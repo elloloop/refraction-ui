@@ -351,7 +351,6 @@ class _ComposerFullDemoState extends State<ComposerFullDemo> {
             width: double.infinity,
             fillHeight: true,
             recentEmojis: _recentEmojis,
-            stickers: refractionStarterStickers(),
             onSelect: _insertEmoji,
             onStickerSelect: _sendSticker,
           ),

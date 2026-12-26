@@ -3,6 +3,7 @@ import {
   formatCursorPosition,
   partitionSegments,
   createEditorStatusBar,
+  createStatusSegments,
   editorStatusBarTokens,
   editorStatusBarVariants,
   statusBarGroupClass,
@@ -48,6 +49,37 @@ describe('partitionSegments', () => {
   })
 })
 
+describe('createStatusSegments', () => {
+  it('has a segment for each value, at the end of the bar where editors have it', () => {
+    const segments = createStatusSegments({
+      line: 17,
+      col: 1,
+      indentation: 'Spaces: 4',
+      language: 'Python',
+      encoding: 'UTF-8',
+      eol: 'LF',
+      status: 'Saved',
+    })
+    expect(segments.map(({ label, align, tone }) => [label, align, tone])).toEqual([
+      ['Ln 17, Col 1', 'left', 'default'],
+      ['Spaces: 4', 'left', 'muted'],
+      ['Python', 'right', 'accent'],
+      ['UTF-8', 'right', 'muted'],
+      ['LF', 'right', 'muted'],
+      ['Saved', 'right', 'muted'],
+    ])
+  })
+
+  it('leaves out what is not given or empty, and a line without its column', () => {
+    expect(createStatusSegments({ line: 3, language: '', eol: 'LF' }).map(({ id }) => id)).toEqual(['eol'])
+  })
+
+  it('keeps quiet about where the cursor is, and about nothing else', () => {
+    const segments = createStatusSegments({ line: 1, col: 1, status: 'Saved' })
+    expect(segments.filter(({ quiet }) => quiet).map(({ id }) => id)).toEqual(['cursor'])
+  })
+})
+
 describe('createEditorStatusBar', () => {
   it('returns role="status" for live-region semantics', () => {
     const { ariaProps } = createEditorStatusBar()
@@ -57,6 +89,10 @@ describe('createEditorStatusBar', () => {
   it('returns aria-live="polite" so updates are non-interruptive', () => {
     const { ariaProps } = createEditorStatusBar()
     expect(ariaProps['aria-live']).toBe('polite')
+  })
+
+  it('has only what changed said, not the whole bar again', () => {
+    expect(createEditorStatusBar().ariaProps['aria-atomic']).toBe(false)
   })
 
   it('includes a data-component attribute for styling hooks', () => {

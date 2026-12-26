@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { nativeSelectTokens } from '@refraction-ui/native-select'
 import {
+  locationSelectorClass,
   locationSelectorControlClass,
   locationSelectorIconClass,
   locationSelectorLabelClass,
@@ -10,6 +11,7 @@ import {
 
 describe('locationSelectorTokens', () => {
   const classes = [
+    locationSelectorClass,
     locationSelectorControlClass,
     locationSelectorLabelClass,
     locationSelectorSelectClass,

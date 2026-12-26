@@ -1,13 +1,16 @@
 import { describe, it, expect } from 'vitest'
+import { codeTokenClass, type CodeTokenKind } from '@refraction-ui/shared'
 import {
   codeBlockContentVariants,
+  codeBlockCopyButtonClass,
   codeBlockHeaderVariants,
+  codeBlockLanguageClass,
   codeBlockTokens,
   codeBlockVariants,
 } from '../src/index.js'
 
 const content = codeBlockContentVariants()
-const classes = [codeBlockVariants(), codeBlockHeaderVariants(), content].join(' ')
+const classes = [codeBlockVariants(), codeBlockHeaderVariants(), content, codeBlockLanguageClass, codeBlockCopyButtonClass].join(' ')
 
 describe('code block look', () => {
   it.each(Object.entries(codeBlockTokens.tokens))('reads %s with the fallback it declares', (_, token) => {
@@ -29,4 +32,12 @@ describe('code block look', () => {
     expect(rule).toContain(hljs)
     expect(content).toContain(`[--shiki-token-${shiki}:var(--rfr-code-block-syntax-${kind},`)
   })
+
+  it.each<CodeTokenKind>(['comment', 'keyword', 'string', 'number', 'type', 'function', 'punctuation'])(
+    'paints a %s of its own highlighter',
+    (kind) => {
+      const rule = content.split(' ').find((name) => name.includes(`:text-[color:var(--rfr-code-block-syntax-${kind},`))
+      expect(rule).toMatch(new RegExp(`[(,]\\.${codeTokenClass(kind).replace(' ', '\\.')}[,)]`))
+    },
+  )
 })

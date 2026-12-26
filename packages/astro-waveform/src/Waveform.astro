@@ -1,5 +1,6 @@
 ---
 import {
+  DEFAULT_WAVEFORM_CSS_HEIGHT,
   createWaveform,
   toCssDimension,
   waveformCanvasVariants,
@@ -56,7 +57,7 @@ const size = {
   height: toCssDimension(height),
   '--waveform-color': api.config.color,
 }
-const usual = { width: '100%', height: `${api.config.height}px` }
+const usual = { width: '100%', height: DEFAULT_WAVEFORM_CSS_HEIGHT }
 // A size given as a prop wins over the one in `style`, which wins over the usual one.
 const rootStyle =
   typeof style === 'string'

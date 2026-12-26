@@ -4,5 +4,6 @@ export {
   controlsVariants,
   overlayVariants,
   playerVariants,
+  videoPlayerTimeVariants,
   videoPlayerTokens,
 } from '@refraction-ui/video-player'

@@ -9,7 +9,7 @@ export const keycapTokens: TokenContract = {
     fg: { variable: '--rfr-keycap-fg', fallback: 'hsl(var(--foreground))', description: 'Legend' },
     border: { variable: '--rfr-keycap-border', fallback: 'hsl(var(--foreground)/0.16)', description: 'Outline and lip' },
     'border-width': { variable: '--rfr-keycap-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Outline width' },
-    'lip-width': { variable: '--rfr-keycap-lip-width', fallback: '2px', description: 'Height of the lip, the thicker lower edge of a key at rest' },
+    'lip-width': { variable: '--rfr-keycap-lip-width', fallback: 'calc(max(1px,var(--border-width,1px))+1px)', description: 'Height of the lip, the lower edge of a key at rest: thicker than the outline' },
     radius: { variable: '--rfr-keycap-radius', fallback: 'min(var(--radius),0.375rem)', description: 'Corners' },
     shadow: { variable: '--rfr-keycap-shadow', fallback: 'var(--shadow-sm)', description: 'Shadow of a key at rest' },
     'bg-pressed': { variable: '--rfr-keycap-bg-pressed', fallback: 'hsl(var(--muted))', description: 'Fill, pressed' },
@@ -56,7 +56,7 @@ export const keycapVariants = cva({
     },
     pressed: {
       true: 'translate-y-px border-b-[length:var(--rfr-keycap-border-width,max(1px,var(--border-width,1px)))]',
-      false: 'border-b-[length:var(--rfr-keycap-lip-width,2px)]',
+      false: 'border-b-[length:var(--rfr-keycap-lip-width,calc(max(1px,var(--border-width,1px))+1px))]',
     },
     highlighted: {
       true: 'border-[color:var(--rfr-keycap-border-highlighted,hsl(var(--primary)))] [box-shadow:var(--rfr-keycap-ring-highlighted,0_0_0_1px_hsl(var(--primary)),0_0_0_4px_hsl(var(--primary)/0.2))]',

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  getTableOfContentsDepth,
   tableOfContentsLinkVariants,
   tableOfContentsListStyles,
   tableOfContentsStyles,
@@ -19,4 +20,9 @@ describe('tableOfContentsTokens', () => {
     expect(token.description).toBeTruthy()
     expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
+})
+
+it('an entry without a level stands at the start', () => {
+  expect(getTableOfContentsDepth()).toBe('0')
+  expect(getTableOfContentsDepth(3)).toBe('1')
 })

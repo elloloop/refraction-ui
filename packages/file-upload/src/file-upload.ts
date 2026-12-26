@@ -25,7 +25,42 @@ export interface FileEntry {
 /** What is known of a file before it is on the list. */
 export type FileInput = Pick<FileEntry, 'name' | 'size' | 'type' | 'file'>
 
+/** The words of a file upload. */
+export interface FileUploadLabels {
+  /** What to do, and the name of the drop zone. */
+  title: string
+  /** The types it takes, named as people call them: `Images, PDF`. */
+  accepted: (types: string) => string
+  /** The largest file it takes: `10.0 MB`. */
+  maxSize: (size: string) => string
+  /** A file that is up. */
+  uploaded: string
+  /** A failed file that says no reason of its own. */
+  failed: string
+  /** The name of a progress bar. */
+  uploading: (name: string) => string
+  /** The name of the button that tries a file again. */
+  retry: (name: string) => string
+  /** The name of the button that takes a file off the list. */
+  remove: (name: string) => string
+}
+
+export const FILE_UPLOAD_DEFAULT_LABELS: FileUploadLabels = {
+  title: 'Drop files here or click to upload',
+  accepted: (types) => `Accepted: ${types}`,
+  maxSize: (size) => `Max size: ${size}`,
+  uploaded: 'Uploaded',
+  failed: 'Upload failed',
+  uploading: (name) => `Uploading ${name}`,
+  retry: (name) => `Retry ${name}`,
+  remove: (name) => `Remove ${name}`,
+}
+
 export interface FileUploadProps {
+  /** Takes no files. Those on the list can still be removed. */
+  disabled?: boolean
+  /** The words it says, each with an English default */
+  labels?: Partial<FileUploadLabels>
   /** Accepted file types (e.g., 'image/*,.pdf') */
   accept?: string
   /** Max file size in bytes */
@@ -119,7 +154,7 @@ function matchesAccept(fileType: string, fileName: string, accept: string): bool
 export function formatFileSize(bytes: number): string {
   if (bytes === 0) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(1024))
+  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)))
   const size = bytes / Math.pow(1024, i)
   return `${size.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
 }
@@ -160,6 +195,7 @@ export function formatAccept(accept: string): string {
 
 export function createFileUpload(props: FileUploadProps = {}): FileUploadAPI {
   const {
+    disabled = false,
     accept,
     maxSize,
     maxFiles,
@@ -170,6 +206,7 @@ export function createFileUpload(props: FileUploadProps = {}): FileUploadAPI {
     onError,
   } = props
 
+  const labels = { ...FILE_UPLOAD_DEFAULT_LABELS, ...props.labels }
   const controlled = props.files !== undefined
   let files: FileEntry[] = props.files ?? []
   let isDragging = false
@@ -189,6 +226,7 @@ export function createFileUpload(props: FileUploadProps = {}): FileUploadAPI {
   }
 
   function addFiles(incoming: FileInput[]): void {
+    if (disabled) return
     const errors: FileUploadError[] = []
     const validFiles: FileEntry[] = []
 
@@ -280,9 +318,10 @@ export function createFileUpload(props: FileUploadProps = {}): FileUploadAPI {
 
   const dropZoneProps: Partial<AccessibilityProps> & Record<string, unknown> = {
     role: 'button',
-    'aria-label': 'Drop files here or click to upload',
+    'aria-label': labels.title,
+    'aria-disabled': disabled || undefined,
     id: dropZoneId,
-    tabIndex: 0,
+    tabIndex: disabled ? -1 : 0,
   }
 
   const inputProps: Record<string, unknown> = {
@@ -290,6 +329,7 @@ export function createFileUpload(props: FileUploadProps = {}): FileUploadAPI {
     id: inputId,
     accept: accept ?? undefined,
     multiple,
+    disabled,
     'aria-hidden': true,
     tabIndex: -1,
     style: { display: 'none' },

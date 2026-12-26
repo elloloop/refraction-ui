@@ -18,6 +18,7 @@ export {
   type FileCardNumberFormatter,
   type FileCardLabels,
   type FileCardLabelOverrides,
+  fileCardNameTextClass,
   fileCardIconVariants,
   fileCardProgressFillVariants,
   fileCardStatusVariants,

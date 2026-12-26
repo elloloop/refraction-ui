@@ -167,6 +167,27 @@ describe('selectTriggerVariants', () => {
   })
 })
 
+describe('selectTriggerVariants while invalid', () => {
+  it('keeps the outline of an error under the pointer', () => {
+    const classes = selectTriggerVariants().split(' ')
+    expect(classes.some((name) => name.startsWith('aria-[invalid=true]:border-'))).toBe(true)
+    // The outline under the pointer would be the stronger rule.
+    const hovered = classes.filter((name) => name.includes('border-hover'))
+    expect(hovered).toHaveLength(1)
+    expect(hovered[0]).toContain(':not([aria-invalid=true])')
+  })
+})
+
+describe('the direction of the text', () => {
+  it('says where the list lies and where words start', () => {
+    const classes = [selectTriggerVariants(), selectContentVariants(), selectItemVariants()].join(' ').split(' ')
+    expect(classes).toEqual(
+      expect.arrayContaining(['start-0', 'data-[align=end]:start-auto', 'data-[align=end]:end-0', 'text-start']),
+    )
+    expect(classes.filter((name) => /(^|:)(left|right|text-left)(-|$)/.test(name))).toEqual([])
+  })
+})
+
 describe('selectContentVariants', () => {
   it('returns base content classes', () => {
     const classes = selectContentVariants()

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/menu_look.dart';
 import 'package:refraction_ui/src/internal/picker_surface.dart';
+
 import 'choice_helper.dart';
 import 'open_sweep.dart';
 import 'theme_sweep.dart';
@@ -529,6 +530,200 @@ void main() {
           1,
         );
       }
+    });
+
+    testWidgets('with an initial value it keeps the choice itself', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          const RefractionSelect<String>(items: numbered, initialValue: 'one'),
+          width: 240,
+        ),
+      );
+      await tester.tap(find.text('One'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Three'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuRow), findsNothing);
+      expect(find.text('Three'), findsOneWidget);
+      expect(find.text('One'), findsNothing);
+      // It can be chosen in, so it does not look like one that is only read.
+      expect(
+        look(drawnBox(tester, find.text('Three'))).color,
+        RefractionThemeData.minimalLight().colors.background,
+      );
+
+      await tester.pumpWidget(
+        themed(
+          RefractionSelect<String>(
+            items: numbered,
+            initialValue: 'one',
+            onChanged: chosen.add,
+          ),
+          width: 240,
+        ),
+      );
+      await tester.tap(find.text('Three'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Four'));
+      await tester.pumpAndSettle();
+      expect(chosen, ['four']);
+    });
+
+    testWidgets('without a placeholder it asks to select an option', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionSelect<String>(items: numbered, onChanged: (_) {}),
+          width: 240,
+        ),
+      );
+      expect(find.text('Select an option'), findsOneWidget);
+    });
+
+    testWidgets('it has a name of its own, or the label of its field', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final named = RefractionSelect<String>(
+        items: numbered,
+        value: 'three',
+        semanticLabel: 'Number',
+        onChanged: (_) {},
+      );
+      await tester.pumpWidget(themed(named, width: 240));
+      expect(
+        tester.getSemantics(find.text('Three')),
+        isSemantics(label: 'Number\nThree', isButton: true, isEnabled: true),
+      );
+      await tester.pumpWidget(
+        themed(RefractionField(label: 'Count', child: named), width: 240),
+      );
+      expect(
+        tester.getSemantics(find.text('Three')),
+        isSemantics(label: 'Count\nThree', isButton: true, isEnabled: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('it has the soft shadow of an input, unless it is only read', (
+      tester,
+    ) async {
+      final data = RefractionThemeData.minimalLight();
+      for (final (onChanged, shadow) in [
+        (chosen.add, data.elevationSm),
+        (null, null),
+      ]) {
+        await tester.pumpWidget(
+          themed(
+            RefractionSelect<String>(
+              items: numbered,
+              value: 'three',
+              onChanged: onChanged,
+            ),
+            width: 240,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(look(drawnBox(tester, find.text('Three'))).boxShadow, shadow);
+      }
+    });
+
+    testWidgets('disabled, it fades and keeps its fill', (tester) async {
+      final data = RefractionThemeData.minimalLight();
+      for (final (style, opacity) in [
+        (null, data.disabledOpacity),
+        (const RefractionSelectStyle(disabledOpacity: 0.3), 0.3),
+      ]) {
+        await tester.pumpWidget(
+          themed(
+            RefractionSelect<String>(
+              items: numbered,
+              value: 'three',
+              disabled: true,
+              style: style,
+              onChanged: (_) {},
+            ),
+            width: 240,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final text = find.text('Three');
+        expect(look(drawnBox(tester, text)).color, data.colors.background);
+        final fade = find.ancestor(of: text, matching: find.byType(Opacity));
+        expect(tester.widget<Opacity>(fade.first).opacity, opacity);
+      }
+    });
+
+    testWidgets('a style can correct one size, and leave the others', (
+      tester,
+    ) async {
+      final theme = RefractionThemeData.minimalLight().copyWith(
+        componentStyles: const [
+          RefractionSelectStyle(
+            sizes: {RefractionSelectSize.sm: RefractionSelectStyle(height: 24)},
+          ),
+        ],
+      );
+      for (final (size, height) in [
+        (RefractionSelectSize.sm, 24.0),
+        (null, theme.controlHeightMd),
+      ]) {
+        await tester.pumpWidget(
+          themed(
+            RefractionSelect<String>(
+              items: numbered,
+              size: size,
+              style: const RefractionSelectStyle(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onChanged: (_) {},
+            ),
+            width: 240,
+            theme: theme,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSize(find.byType(RefractionSelect<String>)).height,
+          height,
+        );
+      }
+    });
+
+    testWidgets('a long list opens with the choice in its middle', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        themed(
+          Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: 240,
+              child: select(
+                items: [
+                  for (var i = 0; i < 40; i++)
+                    DropdownMenuItem(value: '$i', child: Text('Row $i')),
+                ],
+                value: '20',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Row 20'));
+      await tester.pumpAndSettle();
+      final list = tester.getRect(find.byType(PickerListSurface));
+      expect(list.height, 384);
+      expect(
+        tester.getCenter(find.text('Row 20').last).dy,
+        moreOrLessEquals(list.center.dy, epsilon: 1),
+      );
     });
 
     expectReadableInEveryTheme(

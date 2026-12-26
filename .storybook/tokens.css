@@ -26,6 +26,14 @@
   --warning: 38 92% 50%;
   --warning-foreground: 240 10% 10%;
   --warning-text: 38 92% 30%;
+  --info: 217 91% 53%;
+  --info-foreground: 0 0% 100%;
+  --info-text: 217 91% 46%;
+  --pending: 25 95% 53%;
+  --pending-foreground: 240 10% 10%;
+  --pending-text: 25 95% 35%;
+  --neutral: 220 9% 64%;
+  --neutral-foreground: 240 10% 10%;
   --border: 240 6% 92%;
   --input: 240 6% 92%;
   --ring: 250 50% 50%;
@@ -83,16 +91,17 @@
   --placeholder: 240 4% 47%;
   --surface-subtle: 240 5% 97%;
   --border-subtle: 240 6% 95%;
+  --overlay: 240 10% 10%;
   --positive: 142 71% 31%;
   --positive-foreground: 0 0% 100%;
   --caution: 38 92% 50%;
   --caution-foreground: 240 10% 10%;
-  --done: 217 91% 60%;
+  --done: 217 91% 53%;
 
   /* Typography */
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-heading: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --heading-weight: 600;
   --heading-letter-spacing: -0.02em;
@@ -112,8 +121,11 @@
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03);
   --shadow-md: 0 2px 4px -1px rgb(0 0 0 / 0.04), 0 1px 2px -1px rgb(0 0 0 / 0.03);
   --shadow-lg: 0 6px 10px -2px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.03);
+  --shadow-xl: 0 12px 20px -4px rgb(0 0 0 / 0.06), 0 4px 6px -4px rgb(0 0 0 / 0.03);
   --card-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.03);
   --button-shadow: none;
+  --dropdown-shadow: 0 6px 10px -2px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.03);
+  --dialog-shadow: 0 12px 20px -4px rgb(0 0 0 / 0.06), 0 4px 6px -4px rgb(0 0 0 / 0.03);
 
   /* Branding */
   --overlay-opacity: 0.5;
@@ -165,6 +177,14 @@
   --warning: 38 92% 50%;
   --warning-foreground: 240 10% 4%;
   --warning-text: 38 92% 50%;
+  --info: 217 91% 65%;
+  --info-foreground: 240 10% 10%;
+  --info-text: 217 91% 65%;
+  --pending: 25 95% 53%;
+  --pending-foreground: 240 10% 10%;
+  --pending-text: 25 95% 53%;
+  --neutral: 220 9% 64%;
+  --neutral-foreground: 240 10% 4%;
   --border: 240 5% 16%;
   --input: 240 5% 16%;
   --ring: 250 50% 65%;
@@ -208,6 +228,8 @@
   --sidebar-accent-foreground: 250 60% 80%;
   --sidebar-border: 240 5% 16%;
   --sidebar-ring: 250 50% 65%;
+  --overlay-opacity: 0.65;
+  --glass-bg: rgba(20, 20, 24, 0.7);
 
   /* Extended semantic roles (issue #485) — dark mode */
   --primary-hover: 250 50% 71%;
@@ -222,6 +244,7 @@
   --placeholder: 240 5% 51%;
   --surface-subtle: 240 10% 6%;
   --border-subtle: 240 5% 13%;
+  --overlay: 240 10% 4%;
   --positive: 142 71% 45%;
   --positive-foreground: 240 10% 10%;
   --caution: 38 92% 50%;

@@ -5,6 +5,39 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(name: 'Default', type: RefractionMessageRow)
 Widget defaultMessageRow(BuildContext context) => const _Conversation();
 
+/// Every part of a row with a brand's look, from its style alone.
+@widgetbook.UseCase(name: 'Branded', type: RefractionMessageRow)
+Widget brandedMessageRow(BuildContext context) {
+  final colors = context.refractionTheme.colors;
+  return RefractionMessageRow(
+    authorName: 'Ana Silva',
+    avatar: const RefractionAvatar(fallbackText: 'Ana Silva', size: 36),
+    timestamp: '10:42',
+    body: const Text('The new pages are ready to read.'),
+    highlighted: true,
+    actions: [
+      RefractionMessageAction(
+        icon: const Icon(Icons.reply),
+        label: 'Reply',
+        onSelected: () {},
+      ),
+      RefractionMessageAction(
+        icon: const Icon(Icons.delete_outline),
+        label: 'Delete',
+        destructive: true,
+        onSelected: () {},
+      ),
+    ],
+    style: RefractionMessageRowStyle(
+      background: colors.primary.withValues(alpha: 0.06),
+      avatarBorderRadius: BorderRadius.circular(8),
+      highlightBorderWidth: 5,
+      toolbarForeground: colors.primaryText,
+      toolbarBorderWidth: 2,
+    ),
+  );
+}
+
 typedef _Message = ({String author, DateTime at, String text});
 
 /// A conversation where the messages of one person stand together.
@@ -73,10 +106,10 @@ class _ConversationState extends State<_Conversation> {
                       id: 'like',
                       icon: const Icon(Icons.thumb_up_outlined),
                       count: _liked ? 2 : 1,
-                      isActive: _liked,
+                      userReacted: _liked,
                     ),
                   ],
-                  onReactionTapped: (_) => setState(() => _liked = !_liked),
+                  onToggle: (_) => setState(() => _liked = !_liked),
                 )
               : null,
           actions: [

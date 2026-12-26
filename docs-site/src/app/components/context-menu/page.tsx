@@ -203,6 +203,10 @@ export default function ContextMenuPage() {
             item, and disabled items are skipped. Enter or Space activates.
           </li>
           <li>
+            Where the text runs from right to left the menu opens to the left, and the two arrows of a submenu change
+            places.
+          </li>
+          <li>
             Escape, Tab, choosing an item, or pressing outside closes the menu and returns focus to the target.
           </li>
           <li>

@@ -34,11 +34,12 @@ const {
 
 const { ariaProps, dataAttributes } = createStickyNote({ color })
 
-const position = x !== undefined && y !== undefined ? { position: 'absolute', left: `${x}px`, top: `${y}px` } : {}
+const placed = x !== undefined && y !== undefined
+const position = placed ? { position: 'absolute', left: `${x}px`, top: `${y}px` } : {}
 ---
 
 <div
-  class={cn(stickyNoteVariants({ color }), className)}
+  class={cn(stickyNoteVariants({ color, placed: placed ? 'true' : 'false' }), className)}
   style={typeof style === 'string' ? [position, style] : { ...position, ...style }}
   {...{ ...ariaProps, ...dataAttributes, ...rest }}
 >

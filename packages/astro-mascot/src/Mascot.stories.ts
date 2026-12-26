@@ -16,6 +16,10 @@ const meta = {
       control: 'select',
       options: ['sm', 'md', 'lg', 'xl'],
     },
+    animate: { control: 'boolean' },
+    animateBobbing: { control: 'boolean' },
+    animateBlinking: { control: 'boolean' },
+    animateSprout: { control: 'boolean' },
   },
 }
 

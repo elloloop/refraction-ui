@@ -395,3 +395,97 @@ describe('createAppShell — mobileNavPosition', () => {
     expect(api.config.mobileNavPosition).toBe('none')
   })
 })
+
+// ---------------------------------------------------------------------------
+// The second sidebar
+// ---------------------------------------------------------------------------
+
+describe('createAppShell — second sidebar', () => {
+  it('opens, closes and toggles its drawer without the first one', () => {
+    const api = createAppShell()
+    api.setBreakpoint('mobile')
+    api.toggleRightSidebar()
+    expect(api.state.rightSidebarOpen).toBe(true)
+    expect(api.state.sidebarOpen).toBe(false)
+    api.closeRightSidebar()
+    expect(api.state.rightSidebarOpen).toBe(false)
+    api.openRightSidebar()
+    api.openSidebar()
+    api.closeSidebars()
+    expect(api.state.rightSidebarOpen).toBe(false)
+    expect(api.state.sidebarOpen).toBe(false)
+  })
+
+  it('closes when the window gets wide', () => {
+    const api = createAppShell()
+    api.setBreakpoint('mobile')
+    api.openRightSidebar()
+    api.setBreakpoint('desktop')
+    expect(api.state.rightSidebarOpen).toBe(false)
+  })
+
+  it('has a width, a name and an id of its own', () => {
+    const api = createAppShell({ rightSidebarWidth: '20rem' })
+    expect(createAppShell().config.rightSidebarWidth).toBe('16rem')
+    expect(api.getCSSVariables()['--shell-right-sidebar-width']).toBe('20rem')
+    expect(api.rightSidebarAriaProps['aria-label']).toBe('Secondary')
+    expect(api.rightSidebarAriaProps.id).toBeTruthy()
+    expect(api.rightSidebarAriaProps.id).not.toBe(api.sidebarAriaProps.id)
+  })
+})
+
+it('createAppShell names the footer', () => {
+  expect(createAppShell().footerAriaProps.role).toBe('contentinfo')
+})
+
+// ---------------------------------------------------------------------------
+// State that the app keeps
+// ---------------------------------------------------------------------------
+
+describe('createAppShell — onChange and sync', () => {
+  it('tells of every change, and only of changes', () => {
+    const onChange = vi.fn()
+    const api = createAppShell({ onChange })
+    api.toggleSidebar()
+    api.setBreakpoint('mobile')
+    api.closeSidebar()
+    api.openSidebar()
+    api.openRightSidebar()
+    api.setBreakpoint('desktop')
+    expect(onChange.mock.calls).toEqual([
+      ['sidebarCollapsed', true],
+      ['sidebarOpen', true],
+      ['rightSidebarOpen', true],
+      ['sidebarOpen', false],
+      ['rightSidebarOpen', false],
+    ])
+    expect(api.config).not.toHaveProperty('onChange')
+  })
+
+  it('leaves a part that the app keeps until it is told', () => {
+    const onChange = vi.fn(() => false)
+    const api = createAppShell({ onChange })
+    api.collapseSidebar()
+    expect(api.state.sidebarCollapsed).toBe(false)
+    const subscriber = vi.fn()
+    api.subscribe(subscriber)
+    api.sync({ sidebarCollapsed: true, sidebarOpen: undefined })
+    expect(api.state.sidebarCollapsed).toBe(true)
+    expect(api.state.sidebarOpen).toBe(false)
+    expect(subscriber).toHaveBeenCalledTimes(1)
+    api.sync({ sidebarCollapsed: true })
+    expect(subscriber).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not tell of a tablet that collapses the sidebar by itself', () => {
+    const onChange = vi.fn()
+    const api = createAppShell({ sidebarCollapsedOnTablet: true, onChange })
+    api.setBreakpoint('tablet')
+    expect(api.state.sidebarCollapsed).toBe(true)
+    api.toggleSidebar()
+    expect(api.state.sidebarCollapsed).toBe(false)
+    expect(api.getCSSVariables()['--shell-sidebar-width']).toBe('16rem')
+    expect(onChange).not.toHaveBeenCalled()
+  })
+})

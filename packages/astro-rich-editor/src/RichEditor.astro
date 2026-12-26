@@ -1,25 +1,30 @@
 ---
 /**
- * RichEditor — rich text editor component using a contenteditable div + toolbar.
- *
- * Uses the headless @refraction-ui/rich-editor core for document model reference.
- * Renders a contenteditable div with a formatting toolbar, keyboard shortcuts,
- * and optional character/word count display.
+ * RichEditor — text with formats, which the browser edits in place, with a toolbar, keys and a count.
+ * The core has what it does, so it does the same as the React component.
  */
 import {
+  countRichText,
   richEditorActionClass,
   richEditorContentClass,
   richEditorCountClass,
   richEditorIconClass,
   richEditorIconPaths,
+  richEditorLabels,
+  richEditorLinkButtonVariants,
+  richEditorLinkInputClass,
+  richEditorLinkRowClass,
   richEditorSeparatorClass,
   richEditorToolbarClass,
+  richEditorTools,
   richEditorVariants,
 } from '@refraction-ui/rich-editor'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  /** Initial content (plain text or HTML) */
+  /** The text it starts with: plain text or HTML. The HTML is put in as it is, so clean what other people wrote. */
+  defaultValue?: string
+  /** @deprecated Use `defaultValue`. */
   content?: string
   /** Placeholder text shown when empty */
   placeholder?: string
@@ -37,7 +42,8 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 
 const {
   content = '',
-  placeholder = 'Start typing...',
+  defaultValue = content,
+  placeholder = richEditorLabels.placeholder,
   readOnly = false,
   maxLength,
   showToolbar = true,
@@ -49,31 +55,9 @@ const {
   ...props
 } = Astro.props
 
-const configJSON = JSON.stringify({
-  placeholder,
-  readOnly,
-  maxLength,
-  showCount,
-})
-
-/** `pressed`: the button shows whether the text at the caret has its format. */
-const actionGroups = [
-  [
-    { action: 'bold', label: 'Bold', title: 'Bold (Ctrl+B)', pressed: 'false' },
-    { action: 'italic', label: 'Italic', title: 'Italic (Ctrl+I)', pressed: 'false' },
-    { action: 'strikethrough', label: 'Strikethrough', title: 'Strikethrough', pressed: 'false' },
-    { action: 'code', label: 'Code', title: 'Inline code', pressed: 'false' },
-  ],
-  [
-    { action: 'heading', label: 'Heading', title: 'Heading', pressed: 'false' },
-    { action: 'blockquote', label: 'Blockquote', title: 'Blockquote', pressed: 'false' },
-    { action: 'list-item', label: 'List', title: 'Bullet list', pressed: 'false' },
-  ],
-  [
-    { action: 'undo', label: 'Undo', title: 'Undo (Ctrl+Z)' },
-    { action: 'redo', label: 'Redo', title: 'Redo (Ctrl+Y)' },
-  ],
-] as const
+const configJSON = JSON.stringify({ readOnly, maxLength })
+// The script counts what is shown; until then this is the text without its tags.
+const count = countRichText(defaultValue.replace(/<[^>]*>/g, '').replace(/&(?:#\w+|\w+);/g, ' '))
 ---
 
 <div
@@ -83,32 +67,48 @@ const actionGroups = [
   {...props}
 >
   {showToolbar && !readOnly && (
-    <div
-      class={richEditorToolbarClass}
-      role="toolbar"
-      aria-label="Formatting options"
-      data-rfr-editor-toolbar
-    >
-      {actionGroups.map((actions, group) => (
-        <>
-          {group > 0 && <span class={richEditorSeparatorClass} aria-hidden="true" />}
-          {actions.map((item) => (
-            <button
-              type="button"
-              class={richEditorActionClass}
-              data-rfr-editor-action={item.action}
-              aria-label={item.label}
-              aria-pressed={'pressed' in item ? item.pressed : undefined}
-              title={item.title}
-            >
-              <svg class={richEditorIconClass} viewBox="0 0 24 24" aria-hidden="true">
-                <path d={richEditorIconPaths[item.action]} />
-              </svg>
-            </button>
-          ))}
-        </>
-      ))}
-    </div>
+    <Fragment>
+      <div class={richEditorToolbarClass} role="toolbar" aria-label={richEditorLabels.toolbar} data-rfr-editor-toolbar>
+        {richEditorTools.map((tools, group) => (
+          <Fragment>
+            {group > 0 && <span class={richEditorSeparatorClass} aria-hidden="true" />}
+            {tools.map((tool) => (
+              <button
+                type="button"
+                class={richEditorActionClass}
+                data-rfr-editor-action={tool.action}
+                aria-label={tool.label}
+                aria-pressed={tool.toggles ? 'false' : undefined}
+                aria-expanded={tool.action === 'link' ? 'false' : undefined}
+                title={tool.title}
+              >
+                <svg class={richEditorIconClass} viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={richEditorIconPaths[tool.action]} />
+                </svg>
+              </button>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+      <div class={richEditorLinkRowClass} data-rfr-editor-link hidden>
+        <input
+          type="text"
+          inputmode="url"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label={richEditorLabels.linkAddress}
+          placeholder={richEditorLabels.linkPlaceholder}
+          class={richEditorLinkInputClass}
+          data-rfr-editor-link-address
+        />
+        <button type="button" class={richEditorLinkButtonVariants({ action: 'apply' })} data-rfr-editor-link-apply>
+          {richEditorLabels.applyLink}
+        </button>
+        <button type="button" class={richEditorLinkButtonVariants({ action: 'remove' })} data-rfr-editor-link-remove>
+          {richEditorLabels.removeLink}
+        </button>
+      </div>
+    </Fragment>
   )}
 
   {/* The content sits in it without a space around it: spaces and line breaks show here. */}
@@ -117,15 +117,15 @@ const actionGroups = [
     contenteditable={readOnly ? 'false' : 'true'}
     tabindex={readOnly ? 0 : undefined}
     role="textbox"
-    aria-label={label ?? (labelledBy ? undefined : 'Rich text')}
+    aria-label={label ?? (labelledBy ? undefined : richEditorLabels.text)}
     aria-labelledby={labelledBy}
     aria-multiline="true"
     aria-placeholder={placeholder}
     aria-readonly={readOnly ? 'true' : undefined}
     data-rfr-editor-content
     data-placeholder={placeholder}
-    data-empty={content.trim() === '' ? '' : undefined}
-    set:html={content}
+    data-empty={defaultValue.trim() === '' ? '' : undefined}
+    set:html={defaultValue}
   />
 
   {showCount && (
@@ -133,208 +133,17 @@ const actionGroups = [
       class={richEditorCountClass}
       data-rfr-editor-count
     >
-      <span data-rfr-editor-char-count>0 chars</span>
-      <span data-rfr-editor-word-count>0 words</span>
+      <span data-rfr-editor-char-count>{count.chars}</span>
+      <span data-rfr-editor-word-count>{count.words}</span>
     </div>
   )}
 
-  {name && <input type="hidden" name={name} value={content} data-rfr-editor-input />}
+  {name && <input type="hidden" name={name} value={defaultValue} data-rfr-editor-input />}
 </div>
 
 <script>
-  function initRichEditors() {
-    document.querySelectorAll<HTMLElement>('[data-rfr-rich-editor]').forEach((editor) => {
-      if (editor.hasAttribute('data-rfr-rich-editor-init')) return
-
-      const contentEl = editor.querySelector<HTMLElement>('[data-rfr-editor-content]')!
-      const toolbar = editor.querySelector('[data-rfr-editor-toolbar]')
-      const hiddenInput = editor.querySelector<HTMLInputElement>('[data-rfr-editor-input]')
-      const charCountEl = editor.querySelector('[data-rfr-editor-char-count]')
-      const wordCountEl = editor.querySelector('[data-rfr-editor-word-count]')
-
-      if (!contentEl) return
-      editor.setAttribute('data-rfr-rich-editor-init', '')
-
-      let config: { readOnly?: boolean; maxLength?: number } = {}
-      try { config = JSON.parse(editor.getAttribute('data-rfr-rich-editor-config') || '{}') } catch { /* */ }
-
-      /** The text as it reads. A browser leaves a line break behind when all of it is deleted. */
-      function getText() {
-        return contentEl.textContent ? contentEl.innerText : ''
-      }
-
-      const counted = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'}`
-
-      function updateCounts() {
-        const text = getText()
-        const words = text.trim()
-        if (charCountEl) charCountEl.textContent = counted(text.length, 'char')
-        if (wordCountEl) wordCountEl.textContent = counted(words === '' ? 0 : words.split(/\s+/).length, 'word')
-      }
-
-      /** An empty list or heading already shows where the text goes. */
-      function updatePlaceholder() {
-        const empty = getText().trim() === '' && !contentEl.querySelector('img, hr, ul, ol, pre, blockquote, h1, h2, h3, h4, h5, h6')
-        contentEl.toggleAttribute('data-empty', empty)
-      }
-
-      function enforceMaxLength() {
-        const { maxLength } = config
-        const text = getText()
-        if (!maxLength || text.length <= maxLength) return
-        contentEl.innerText = text.slice(0, maxLength)
-        const range = document.createRange()
-        const sel = window.getSelection()
-        range.selectNodeContents(contentEl)
-        range.collapse(false)
-        sel?.removeAllRanges()
-        sel?.addRange(range)
-      }
-
-      function sync() {
-        updateCounts()
-        updatePlaceholder()
-        if (hiddenInput) hiddenInput.value = contentEl.innerHTML
-      }
-
-      function changed() {
-        enforceMaxLength()
-        sync()
-        editor.dispatchEvent(new CustomEvent('rfr:editor:change', {
-          detail: { html: contentEl.innerHTML, text: getText() },
-          bubbles: true,
-        }))
-      }
-
-      contentEl.addEventListener('input', changed)
-
-      // Cutting a text that is too long loses its formats, so a key that would make it so does nothing.
-      contentEl.addEventListener('beforeinput', (e) => {
-        const typed = ['insertText', 'insertParagraph', 'insertLineBreak'].includes(e.inputType)
-        if (!typed || !config.maxLength || !window.getSelection()?.isCollapsed) return
-        if (getText().length + (e.data?.length ?? 1) > config.maxLength) e.preventDefault()
-      })
-
-      /** The nearest element around the caret that matches, inside this text. */
-      function around(selector: string) {
-        const node = window.getSelection()?.anchorNode
-        if (!node || !contentEl.contains(node)) return null
-        const found = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>(selector)
-        return found && found !== contentEl && contentEl.contains(found) ? found : null
-      }
-
-      const headings = 'h1, h2, h3, h4, h5, h6'
-      const active: Record<string, () => boolean> = {
-        bold: () => document.queryCommandState('bold'),
-        italic: () => document.queryCommandState('italic'),
-        strikethrough: () => document.queryCommandState('strikeThrough'),
-        code: () => around('code, pre') !== null,
-        heading: () => around(headings) !== null,
-        blockquote: () => around('blockquote') !== null,
-        'list-item': () => around('ul') !== null,
-      }
-
-      function updatePressed() {
-        if (!contentEl.isConnected) {
-          document.removeEventListener('selectionchange', updatePressed)
-          return
-        }
-        if (!contentEl.contains(window.getSelection()?.anchorNode ?? null)) return
-        toolbar?.querySelectorAll('[aria-pressed]').forEach((button) => {
-          const isActive = active[button.getAttribute('data-rfr-editor-action') ?? '']
-          button.setAttribute('aria-pressed', String(isActive?.() ?? false))
-        })
-      }
-
-      function toggleCode() {
-        const code = around('code')
-        const sel = window.getSelection()
-        if (code && !code.closest('pre')) {
-          code.replaceWith(...code.childNodes)
-          changed()
-        } else if (around('pre')) {
-          document.execCommand('formatBlock', false, 'p')
-        } else if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
-          const inserted = document.createElement('code')
-          try { sel.getRangeAt(0).surroundContents(inserted) } catch { return /* cross-node selection */ }
-          sel.selectAllChildren(inserted)
-          changed()
-        } else {
-          document.execCommand('formatBlock', false, 'pre')
-        }
-      }
-
-      // The selection stays in the text while a button is pressed.
-      toolbar?.addEventListener('mousedown', (e) => e.preventDefault())
-
-      // Toolbar actions
-      toolbar?.addEventListener('click', (e) => {
-        const btn = (e.target as HTMLElement).closest('[data-rfr-editor-action]')
-        if (!btn) return
-
-        contentEl.focus()
-
-        switch (btn.getAttribute('data-rfr-editor-action')) {
-          case 'bold':
-            document.execCommand('bold')
-            break
-          case 'italic':
-            document.execCommand('italic')
-            break
-          case 'strikethrough':
-            document.execCommand('strikeThrough')
-            break
-          case 'code':
-            toggleCode()
-            break
-          case 'heading':
-            document.execCommand('formatBlock', false, around(headings) ? 'p' : 'h2')
-            break
-          case 'blockquote':
-            if (around('blockquote')) document.execCommand('outdent')
-            else document.execCommand('formatBlock', false, 'blockquote')
-            break
-          case 'list-item':
-            document.execCommand('insertUnorderedList')
-            break
-          case 'undo':
-            document.execCommand('undo')
-            break
-          case 'redo':
-            document.execCommand('redo')
-            break
-        }
-
-        sync()
-        updatePressed()
-      })
-
-      document.addEventListener('selectionchange', updatePressed)
-
-      // Keyboard shortcuts
-      contentEl.addEventListener('keydown', (e) => {
-        if (config.readOnly || !(e.ctrlKey || e.metaKey)) return
-        const key = e.key.toLowerCase()
-        const command = { b: 'bold', i: 'italic', z: e.shiftKey ? 'redo' : 'undo', y: 'redo' }[key]
-        if (!command) return
-        e.preventDefault()
-        document.execCommand(command)
-        updatePressed()
-      })
-
-      // Expose API on element for external scripts
-      ;(editor as any).__rfr_editor = {
-        getHTML: () => contentEl.innerHTML,
-        getText,
-        setContent: (html: string) => { contentEl.innerHTML = html; sync() },
-        clear: () => { contentEl.innerHTML = ''; sync() },
-      }
-
-      updateCounts()
-      updatePlaceholder()
-    })
-  }
+  import { initRichEditors } from './rich-editor-client.js'
 
   initRichEditors()
-  document.addEventListener('astro:after-swap', initRichEditors)
+  document.addEventListener('astro:page-load', initRichEditors)
 </script>

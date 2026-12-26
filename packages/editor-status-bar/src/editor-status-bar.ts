@@ -16,6 +16,29 @@ export interface StatusSegment {
   align?: StatusSegmentAlign
   /** Visual tone. Defaults to `'default'`. */
   tone?: StatusSegmentTone
+  /**
+   * Whether a screen reader leaves out its changes, for one that changes with
+   * every key. Defaults to `false`.
+   */
+  quiet?: boolean
+}
+
+/** What most editors tell about their file, each given as a value of its own. */
+export interface EditorStatusBarConvenienceProps {
+  /** Current line number (1-indexed). */
+  line?: number
+  /** Current column number (1-indexed). */
+  col?: number
+  /** Indentation descriptor, e.g. `'Spaces: 4'` or `'Tab Size: 2'`. */
+  indentation?: string
+  /** Language / runtime label, e.g. `'Python 3.11.4'`. */
+  language?: string
+  /** File encoding, e.g. `'UTF-8'`. */
+  encoding?: string
+  /** End-of-line sequence, e.g. `'LF'` or `'CRLF'`. */
+  eol?: string
+  /** Persistence status label, e.g. `'Auto-saved'` or `'Unsaved changes'`. */
+  status?: string
 }
 
 /** Return value of {@link createEditorStatusBar}. */
@@ -34,6 +57,32 @@ export interface EditorStatusBarAPI {
  */
 export function formatCursorPosition(line: number, col: number): string {
   return `Ln ${line}, Col ${col}`
+}
+
+/**
+ * The segments of an editor that gives its values one by one. What is left out
+ * or empty has none.
+ *
+ * Left group: cursor position (if line and col are given), indentation.
+ * Right group: language, encoding, eol, status.
+ */
+export function createStatusSegments(props: EditorStatusBarConvenienceProps): StatusSegment[] {
+  const { line, col, indentation, language, encoding, eol, status } = props
+  const segments: StatusSegment[] = [
+    {
+      id: 'cursor',
+      label: line !== undefined && col !== undefined ? formatCursorPosition(line, col) : '',
+      align: 'left',
+      tone: 'default',
+      quiet: true,
+    },
+    { id: 'indentation', label: indentation ?? '', align: 'left', tone: 'muted' },
+    { id: 'language', label: language ?? '', align: 'right', tone: 'accent' },
+    { id: 'encoding', label: encoding ?? '', align: 'right', tone: 'muted' },
+    { id: 'eol', label: eol ?? '', align: 'right', tone: 'muted' },
+    { id: 'status', label: status ?? '', align: 'right', tone: 'muted' },
+  ]
+  return segments.filter((segment) => segment.label)
 }
 
 /**
@@ -61,13 +110,14 @@ export function partitionSegments(segments: StatusSegment[]): {
  * container.
  *
  * The bar uses `role="status"` with `aria-live="polite"` so screen readers
- * announce updates (e.g. cursor position changes) without interrupting the
- * user's current focus.
+ * announce updates (e.g. that the file is saved) without interrupting the user.
+ * They say the segment that changed and not the whole bar again.
  */
 export function createEditorStatusBar(): EditorStatusBarAPI {
   const ariaProps: Partial<AccessibilityProps> = {
     role: 'status',
     'aria-live': 'polite',
+    'aria-atomic': false,
   }
 
   const dataAttributes: Record<string, string> = {

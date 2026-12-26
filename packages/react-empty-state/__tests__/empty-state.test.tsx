@@ -68,6 +68,20 @@ describe('EmptyState (React)', () => {
     expect(html).toContain('Retry')
   })
 
+  it('keeps no room for a part whose condition does not hold', () => {
+    const never = false
+    expect(
+      renderToString(
+        <EmptyState
+          title="Empty"
+          icon={never && <svg />}
+          description={never && 'Nothing here'}
+          actions={never && <button>Retry</button>}
+        />,
+      ),
+    ).toBe(renderToString(<EmptyState title="Empty" />))
+  })
+
   it('adds border class when bordered', () => {
     const html = renderToString(
       React.createElement(EmptyState, { title: 'Empty', bordered: true }),

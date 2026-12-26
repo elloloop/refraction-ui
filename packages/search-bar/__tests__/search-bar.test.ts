@@ -145,6 +145,11 @@ describe('searchBarVariants', () => {
     expect(classes).toContain('items-center')
   })
 
+  it('is of the default size, which `md` means too', () => {
+    expect(searchBarVariants()).toBe(searchBarVariants({ size: 'default' }))
+    expect(searchBarVariants()).toBe(searchBarVariants({ size: 'md' }))
+  })
+
   it('appends custom className', () => {
     const classes = searchBarVariants({ className: 'my-search' })
     expect(classes).toContain('my-search')
@@ -156,6 +161,13 @@ describe('searchResultVariants', () => {
     const classes = searchResultVariants()
     expect(classes).toContain('absolute')
     expect(classes).toContain('z-50')
+  })
+
+  it('takes the text size that a small and a large bar hand it', () => {
+    expect(searchBarVariants({ size: 'sm' })).toContain('[--search-results-size:var(--rfr-search-bar-font-size-sm,var(--font-size-xs,0.75rem))]')
+    expect(searchBarVariants({ size: 'lg' })).toContain('[--search-results-size:var(--rfr-search-bar-font-size-lg,var(--font-size-base,1rem))]')
+    expect(searchBarVariants()).not.toContain('--search-results-size')
+    expect(searchResultVariants()).toContain('text-[length:var(--search-results-size,')
   })
 })
 

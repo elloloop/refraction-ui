@@ -11,7 +11,7 @@ const toastHookReturn = [
 
 const toastVariantInfo = [
   { name: 'variant', type: "'default' | 'success' | 'error' | 'warning'", default: "'default'", description: 'Its tint and its icon.' },
-  { name: 'duration', type: 'number', default: '3000', description: 'Milliseconds until it closes by itself. With `0` it stays. The countdown pauses while the toast is hovered or holds focus.' },
+  { name: 'duration', type: 'number', default: '4000', description: 'Milliseconds until it closes by itself. With `0` it stays. The countdown pauses while the toast is hovered or holds focus.' },
   { name: 'title', type: 'string', description: 'A few words above the message, announced first.' },
   { name: 'icon', type: 'ReactNode | false', description: 'Drawn in place of the icon that `success`, `error` and `warning` have. `false` leaves it out: then say the status in the words, because color alone does not tell it to everyone.' },
   { name: 'action', type: '{ label: string; onClick: () => void }', description: 'An action button such as Undo. Choosing it closes the toast, then runs `onClick` once. Give these toasts a longer `duration`, or `0`, so there is time to reach the button.' },
@@ -109,7 +109,7 @@ export default function ToastPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <p className="text-sm text-muted-foreground">
-          Press a button to show a toast. It leaves after 3 seconds, but not while the pointer or the focus is on it.
+          Press a button to show a toast. It leaves after 4 seconds, but not while the pointer or the focus is on it.
         </p>
         <ToastExamples />
       </section>

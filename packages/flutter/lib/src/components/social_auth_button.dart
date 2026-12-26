@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../internal/button_look.dart';
 import '../internal/provider_mark.dart';
 import '../theme/refraction_component_style.dart';
@@ -29,7 +30,8 @@ const Map<RefractionSocialProvider, String> _providerLabels = {
   RefractionSocialProvider.apple: 'Continue with Apple',
 };
 
-/// The look of a [RefractionSocialAuthButton], down to the pixel.
+/// The look of a [RefractionSocialAuthButton] and of the
+/// [RefractionSocialAuthRow] around some of them.
 ///
 /// What a field leaves out comes from the theme's tokens.
 class RefractionSocialAuthButtonStyle
@@ -38,7 +40,7 @@ class RefractionSocialAuthButtonStyle
   /// leaves out comes from the theme's [RefractionButtonStyle].
   final RefractionButtonStyle? button;
 
-  /// The size of the provider's mark.
+  /// The size of the provider's mark, and of the spinner in its place.
   final double? iconSize;
 
   /// The room between mark and label.
@@ -57,6 +59,13 @@ class RefractionSocialAuthButtonStyle
   /// [badgeForeground].
   final TextStyle? badgeTextStyle;
 
+  /// The room between the buttons of a row.
+  final double? rowGap;
+
+  /// The smallest width of a button in a row of two. Where two do not fit
+  /// beside each other, each has a line of its own.
+  final double? rowMinWidth;
+
   /// Creates a style. Everything is optional.
   const RefractionSocialAuthButtonStyle({
     this.button,
@@ -66,6 +75,8 @@ class RefractionSocialAuthButtonStyle
     this.badgeForeground,
     this.badgeRadius,
     this.badgeTextStyle,
+    this.rowGap,
+    this.rowMinWidth,
   });
 
   @override
@@ -82,15 +93,17 @@ class RefractionSocialAuthButtonStyle
       badgeRadius: badgeRadius ?? other.badgeRadius,
       badgeTextStyle:
           other.badgeTextStyle?.merge(badgeTextStyle) ?? badgeTextStyle,
+      rowGap: rowGap ?? other.rowGap,
+      rowMinWidth: rowMinWidth ?? other.rowMinWidth,
     );
   }
 }
 
 /// A branded social sign-in button built on the outline [RefractionButton].
 ///
-/// Renders the provider's brand mark and a "Continue with …" label, with
-/// optional [loading] spinner and a "Last used" badge. Mirrors the
-/// React/Astro `SocialAuthButton`.
+/// Renders the provider's brand mark and a "Continue with …" label. While it is
+/// [loading], a spinner as large as the mark takes its place. A "Last used"
+/// badge sits on its top edge if it is [lastUsed].
 ///
 /// ```dart
 /// RefractionSocialAuthButton(
@@ -106,8 +119,17 @@ class RefractionSocialAuthButton extends StatelessWidget {
   /// Marks this as the provider the user signed in with last.
   final bool lastUsed;
 
-  /// Shows a spinner and disables interaction.
+  /// The height, the padding and the size of the text, as of any
+  /// [RefractionButton]. The mark keeps its size.
+  final RefractionButtonSize size;
+
+  /// Shows a spinner in place of the mark. A press does nothing meanwhile, and
+  /// the button keeps the focus.
   final bool loading;
+
+  /// The words beside that spinner, which are the name of the button
+  /// meanwhile. The default is the label.
+  final String? loadingLabel;
 
   /// Called when the button is tapped. Pass `null` to disable the button.
   final VoidCallback? onPressed;
@@ -119,8 +141,10 @@ class RefractionSocialAuthButton extends StatelessWidget {
   const RefractionSocialAuthButton({
     super.key,
     required this.provider,
+    this.size = RefractionButtonSize.defaultSize,
     this.lastUsed = false,
     this.loading = false,
+    this.loadingLabel,
     this.onPressed,
     this.style,
   });
@@ -128,7 +152,6 @@ class RefractionSocialAuthButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
-    final type = theme.resolvedTypography;
     final themed = theme.componentStyle<RefractionSocialAuthButtonStyle>();
     final look = style?.merge(themed) ?? themed;
     const variant = RefractionButtonVariant.outline;
@@ -136,8 +159,12 @@ class RefractionSocialAuthButton extends StatelessWidget {
       theme,
       [style?.button, themed?.button],
       variant,
-      RefractionButtonSize.defaultSize,
+      size,
     );
+    final gap = look?.gap ?? button?.gap ?? theme.spacingSm;
+    final iconSize = look?.iconSize ?? 18;
+    final small =
+        size == RefractionButtonSize.xs || size == RefractionButtonSize.sm;
     final label = _providerLabels[provider]!;
 
     return Stack(
@@ -147,21 +174,25 @@ class RefractionSocialAuthButton extends StatelessWidget {
       children: [
         RefractionButton(
           variant: variant,
+          size: size,
           isLoading: loading,
+          loadingLabel: loadingLabel ?? label,
           onPressed: onPressed,
           // Settled already, so nothing in it is corrected a second time.
-          style: button == null
-              ? null
-              : RefractionButtonStyle(variants: {variant: button}),
+          style: RefractionButtonStyle(
+            variants: {
+              variant: RefractionButtonStyle(
+                iconSize: iconSize,
+                gap: gap,
+              ).merge(button),
+            },
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
+            spacing: gap,
             children: [
-              IconTheme.merge(
-                data: IconThemeData(size: look?.iconSize ?? 18),
-                child: ProviderMark(provider: provider),
-              ),
-              SizedBox(width: look?.gap ?? theme.spacingSm),
+              ProviderMark(provider: provider),
               Flexible(
                 child: Text(
                   label,
@@ -174,22 +205,21 @@ class RefractionSocialAuthButton extends StatelessWidget {
         ),
         if (lastUsed)
           // Centred on the top edge just inside the end corner: within the
-          // button's width and clear of a neighbour in a row.
+          // button's width and clear of a neighbour in a row. On a small button
+          // it sits higher, clear of the label.
           PositionedDirectional(
             top: 0,
             end: theme.spacingMd,
             child: FractionalTranslation(
-              translation: const Offset(0, -0.5),
+              translation: Offset(0, small ? -0.75 : -0.5),
               child: IgnorePointer(
                 child: RefractionBadge(
+                  size: RefractionBadgeSize.sm,
                   style: RefractionBadgeStyle(
                     background: look?.badgeBackground,
                     foreground: look?.badgeForeground,
                     borderRadius: look?.badgeRadius,
-                    padding: EdgeInsets.symmetric(horizontal: theme.spacingSm),
-                    textStyle: TextStyle(
-                      fontSize: type.kicker.fontSize,
-                    ).merge(look?.badgeTextStyle),
+                    textStyle: look?.badgeTextStyle,
                   ),
                   child: const Text('Last used'),
                 ),
@@ -201,30 +231,55 @@ class RefractionSocialAuthButton extends StatelessWidget {
   }
 }
 
-/// Responsive grid wrapper for [RefractionSocialAuthButton]s: a single column
-/// on narrow widths, two columns once there is room. Mirrors the React/Astro
-/// `SocialAuthRow`.
+/// A grid of [RefractionSocialAuthButton]s: two columns where two buttons fit
+/// beside each other in it, and else one. It goes by its own width, not by that
+/// of the window.
+///
+/// ```dart
+/// RefractionSocialAuthRow(
+///   children: [
+///     for (final provider in RefractionSocialProvider.values)
+///       RefractionSocialAuthButton(
+///         provider: provider,
+///         onPressed: () => signInWith(provider),
+///       ),
+///   ],
+/// )
+/// ```
 class RefractionSocialAuthRow extends StatelessWidget {
   /// The social auth buttons to lay out.
   final List<Widget> children;
 
-  /// Width below which the row collapses to a single column. Defaults to 480.
-  final double breakpoint;
+  /// The width below which there is one column. The default is what two buttons
+  /// of [RefractionSocialAuthButtonStyle.rowMinWidth], or 234, and the room
+  /// between them take.
+  final double? breakpoint;
 
-  /// Spacing between buttons. Defaults to the theme's medium spacing step.
+  /// The room between the buttons, before that of the [style]. The default is
+  /// the theme's medium spacing step.
   final double? spacing;
+
+  /// The look of this one row. What it leaves out comes from the
+  /// [RefractionSocialAuthButtonStyle] of the theme, and then from its tokens.
+  /// It does not reach the buttons.
+  final RefractionSocialAuthButtonStyle? style;
 
   /// Creates a [RefractionSocialAuthRow].
   const RefractionSocialAuthRow({
     super.key,
     required this.children,
-    this.breakpoint = 480,
+    this.breakpoint,
     this.spacing,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    final spacing = this.spacing ?? context.refractionTheme.spacingMd;
+    final look = RefractionComponentStyle.resolve(context, style);
+    final spacing =
+        this.spacing ?? look?.rowGap ?? context.refractionTheme.spacingMd;
+    final breakpoint =
+        this.breakpoint ?? 2 * (look?.rowMinWidth ?? 234.0) + spacing;
     return LayoutBuilder(
       builder: (context, constraints) {
         final twoColumns =
@@ -232,12 +287,11 @@ class RefractionSocialAuthRow extends StatelessWidget {
         if (!twoColumns) {
           return Column(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) SizedBox(height: spacing),
-                children[i],
-              ],
-            ],
+            crossAxisAlignment: constraints.maxWidth.isFinite
+                ? CrossAxisAlignment.stretch
+                : CrossAxisAlignment.center,
+            spacing: spacing,
+            children: children,
           );
         }
 

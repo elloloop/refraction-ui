@@ -7,6 +7,7 @@ Widget defaultListItem(BuildContext context) => SizedBox(
   width: 360,
   child: RefractionListItemGroup(
     kind: RefractionListKind.navigation,
+    semanticLabel: 'Conversations',
     children: [
       RefractionListItem(
         leading: const Icon(Icons.person_outline),
@@ -23,7 +24,7 @@ Widget defaultListItem(BuildContext context) => SizedBox(
         subtitle: const Text('Grace: see you there'),
         meta: const Text('Tuesday'),
         selected: true,
-        action: RefractionIconButton(
+        action: RefractionListItemAction(
           icon: const Icon(Icons.more_horiz),
           label: 'More for Design review',
           onPressed: () {},
@@ -44,8 +45,36 @@ Widget defaultListItem(BuildContext context) => SizedBox(
 @widgetbook.UseCase(name: 'Choices', type: RefractionListItemGroup)
 Widget choiceListItems(BuildContext context) => const _Choices();
 
+@widgetbook.UseCase(name: 'Links', type: RefractionListItem)
+Widget linkListItems(BuildContext context) => SizedBox(
+  width: 360,
+  child: RefractionListItemGroup(
+    semanticLabel: 'Settings',
+    children: [
+      for (final (title, subtitle) in const [
+        ('Profile', 'Your name and picture'),
+        ('Notifications', 'What reaches you, and when'),
+        ('Billing', 'Plans and invoices'),
+      ])
+        RefractionListItem(
+          title: Text(title),
+          subtitle: Text(subtitle),
+          selected: title == 'Profile',
+          isLink: true,
+          onTap: () {},
+        ),
+    ],
+  ),
+);
+
+@widgetbook.UseCase(name: 'More than one', type: RefractionListItemGroup)
+Widget multiselectableListItems(BuildContext context) =>
+    const _Choices(multiselectable: true);
+
 class _Choices extends StatefulWidget {
-  const _Choices();
+  final bool multiselectable;
+
+  const _Choices({this.multiselectable = false});
 
   @override
   State<_Choices> createState() => _ChoicesState();
@@ -53,23 +82,30 @@ class _Choices extends StatefulWidget {
 
 class _ChoicesState extends State<_Choices> {
   static const _names = ['Ada Lovelace', 'Alan Turing', 'Grace Hopper'];
-  String _chosen = _names[1];
+  final _chosen = {_names[1]};
+
+  void _choose(String name) => setState(() {
+    if (!widget.multiselectable) _chosen.clear();
+    if (!_chosen.remove(name)) _chosen.add(name);
+  });
 
   @override
   Widget build(BuildContext context) => SizedBox(
     width: 260,
     child: RefractionListItemGroup(
       kind: RefractionListKind.choice,
+      multiselectable: widget.multiselectable,
+      semanticLabel: 'People',
       children: [
         for (final name in _names)
           RefractionListItem(
             title: Text(name),
             density: RefractionListItemDensity.compact,
-            selected: name == _chosen,
-            trailing: name == _chosen
+            selected: _chosen.contains(name),
+            trailing: _chosen.contains(name)
                 ? const Icon(Icons.check, size: 16)
                 : null,
-            onTap: () => setState(() => _chosen = name),
+            onTap: () => _choose(name),
           ),
       ],
     ),

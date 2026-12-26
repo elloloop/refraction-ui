@@ -15,6 +15,9 @@ export const mediaFrameTokens: TokenContract = {
     'label-tertiary-bg': { variable: '--rfr-media-frame-label-tertiary-bg', fallback: 'hsl(var(--tertiary)/0.85)', description: 'Caption in the tertiary tone' },
     'label-tertiary-fg': { variable: '--rfr-media-frame-label-tertiary-fg', fallback: 'hsl(var(--tertiary-foreground))', description: 'Its text' },
     'label-radius': { variable: '--rfr-media-frame-label-radius', fallback: 'calc(var(--radius)-4px)', description: 'Corners of the caption' },
+    'label-inset': { variable: '--rfr-media-frame-label-inset', fallback: '0.375rem', description: 'Room between the caption and the edge of the frame' },
+    'label-padding-x': { variable: '--rfr-media-frame-label-padding-x', fallback: '0.375rem', description: 'Room left and right in the caption' },
+    'label-padding-y': { variable: '--rfr-media-frame-label-padding-y', fallback: '0.125rem', description: 'Room above and below in the caption' },
     'label-font-size': { variable: '--rfr-media-frame-label-font-size', fallback: '0.6875rem', description: 'Text size of the caption' },
     'label-font-weight': { variable: '--rfr-media-frame-label-font-weight', fallback: '500', description: 'Weight of the caption' },
   },
@@ -43,7 +46,7 @@ export const mediaFrameVariants = cva({
  * logical, so `start` and `end` follow the writing direction.
  */
 export const mediaFrameLabelVariants = cva({
-  base: 'pointer-events-none absolute z-10 max-w-[calc(100%-0.75rem)] truncate rounded-[var(--rfr-media-frame-label-radius,calc(var(--radius)-4px))] px-1.5 py-0.5 font-mono leading-tight tabular-nums text-[length:var(--rfr-media-frame-label-font-size,0.6875rem)] [font-weight:var(--rfr-media-frame-label-font-weight,500)]',
+  base: 'pointer-events-none absolute z-10 max-w-[calc(100%-2*var(--rfr-media-frame-label-inset,0.375rem))] truncate rounded-[var(--rfr-media-frame-label-radius,calc(var(--radius)-4px))] px-[var(--rfr-media-frame-label-padding-x,0.375rem)] py-[var(--rfr-media-frame-label-padding-y,0.125rem)] font-mono leading-tight tabular-nums text-[length:var(--rfr-media-frame-label-font-size,0.6875rem)] [font-weight:var(--rfr-media-frame-label-font-weight,500)]',
   variants: {
     tone: {
       default:
@@ -52,10 +55,10 @@ export const mediaFrameLabelVariants = cva({
         'bg-[var(--rfr-media-frame-label-tertiary-bg,hsl(var(--tertiary)/0.85))] text-[color:var(--rfr-media-frame-label-tertiary-fg,hsl(var(--tertiary-foreground)))]',
     },
     position: {
-      'top-start': 'start-1.5 top-1.5',
-      'top-end': 'end-1.5 top-1.5',
-      'bottom-start': 'bottom-1.5 start-1.5',
-      'bottom-end': 'bottom-1.5 end-1.5',
+      'top-start': 'start-[var(--rfr-media-frame-label-inset,0.375rem)] top-[var(--rfr-media-frame-label-inset,0.375rem)]',
+      'top-end': 'end-[var(--rfr-media-frame-label-inset,0.375rem)] top-[var(--rfr-media-frame-label-inset,0.375rem)]',
+      'bottom-start': 'bottom-[var(--rfr-media-frame-label-inset,0.375rem)] start-[var(--rfr-media-frame-label-inset,0.375rem)]',
+      'bottom-end': 'bottom-[var(--rfr-media-frame-label-inset,0.375rem)] end-[var(--rfr-media-frame-label-inset,0.375rem)]',
     },
   },
   defaultVariants: {

@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { cn } from '@refraction-ui/shared'
 import {
+  COOKIE_CONSENT_DEFAULT_LABELS,
   cookieConsentBackButtonClass,
   cookieConsentBadgeClass,
   cookieConsentCategoryClass,
@@ -25,6 +26,7 @@ import {
   cookieConsentSwitchThumbClass,
   cookieConsentTextClass,
   cookieConsentTitleClass,
+  type CookieConsentLabels,
 } from '@refraction-ui/cookie-consent'
 import type { UseCookieConsentResult } from './use-cookie-consent.js'
 
@@ -40,24 +42,28 @@ export interface CookieConsentProps {
   /** Link to the full cookie/privacy policy */
   policyUrl?: string
   policyLabel?: string
+  /** The other words of the banner. What is left out stays English. */
+  labels?: Partial<CookieConsentLabels>
   className?: string
 }
 
-/** A compact switch toggle. Required categories render a static "Always on". */
+/** A compact switch toggle. A required category has a badge that says it is always on. */
 function Toggle({
   checked,
   disabled,
   onChange,
   label,
+  alwaysOn,
   describedBy,
 }: {
   checked: boolean
   disabled?: boolean
   onChange: (v: boolean) => void
   label: string
+  alwaysOn: string
   describedBy?: string
 }) {
-  if (disabled) return h('span', { className: cookieConsentBadgeClass }, 'Always on')
+  if (disabled) return h('span', { className: cookieConsentBadgeClass }, alwaysOn)
   const way = checked ? 'on' : 'off'
   return h(
     'button',
@@ -90,10 +96,12 @@ export const CookieConsent = React.forwardRef<HTMLDivElement, CookieConsentProps
     description = 'We use cookies to run the site, remember your preferences, and measure traffic. Choose which to allow.',
     policyUrl,
     policyLabel = 'Cookie policy',
+    labels,
     className,
   }: CookieConsentProps, ref) {
   const { state, acceptAll, rejectAll, savePreferences, setPreference } = consent
   const [settings, setSettings] = React.useState(false)
+  const words = { ...COOKIE_CONSENT_DEFAULT_LABELS, ...labels }
   const id = React.useId()
   const customizeRef = React.useRef<HTMLButtonElement>(null)
   const settingsTitleRef = React.useRef<HTMLParagraphElement>(null)
@@ -136,9 +144,9 @@ export const CookieConsent = React.forwardRef<HTMLDivElement, CookieConsentProps
     h(
       'div',
       { className: cookieConsentPromptActionsClass },
-      h('button', { ref: customizeRef, type: 'button', className: cookieConsentQuietButtonClass, onClick: () => turnTo(true) }, 'Customize'),
-      h('button', { type: 'button', className: cookieConsentOutlineButtonClass, onClick: () => rejectAll() }, 'Reject all'),
-      h('button', { type: 'button', className: cookieConsentPrimaryButtonClass, onClick: () => acceptAll() }, 'Accept all'),
+      h('button', { ref: customizeRef, type: 'button', className: cookieConsentQuietButtonClass, onClick: () => turnTo(true) }, words.customize),
+      h('button', { type: 'button', className: cookieConsentOutlineButtonClass, onClick: () => rejectAll() }, words.rejectAll),
+      h('button', { type: 'button', className: cookieConsentPrimaryButtonClass, onClick: () => acceptAll() }, words.acceptAll),
     ),
   )
 
@@ -153,8 +161,8 @@ export const CookieConsent = React.forwardRef<HTMLDivElement, CookieConsentProps
       h(
         'div',
         { className: cookieConsentTextClass },
-        h('p', { ref: settingsTitleRef, tabIndex: -1, className: cookieConsentTitleClass }, 'Cookie preferences'),
-        h('p', { className: cookieConsentDetailClass }, 'Toggle the categories you want to allow.'),
+        h('p', { ref: settingsTitleRef, tabIndex: -1, className: cookieConsentTitleClass }, words.settingsTitle),
+        h('p', { className: cookieConsentDetailClass }, words.settingsDescription),
       ),
     ),
     h(
@@ -174,6 +182,7 @@ export const CookieConsent = React.forwardRef<HTMLDivElement, CookieConsentProps
             checked: !!state.preferences[cat.id],
             disabled: cat.required,
             label: cat.label,
+            alwaysOn: words.alwaysOn,
             describedBy: cat.description ? `${id}-${cat.id}` : undefined,
             onChange: (v: boolean) => setPreference(cat.id, v),
           }),
@@ -183,9 +192,9 @@ export const CookieConsent = React.forwardRef<HTMLDivElement, CookieConsentProps
     h(
       'div',
       { className: cookieConsentSettingsActionsClass },
-      h('button', { type: 'button', className: cookieConsentBackButtonClass, onClick: () => turnTo(false) }, '← Back'),
-      h('button', { type: 'button', className: cookieConsentOutlineButtonClass, onClick: () => acceptAll() }, 'Accept all'),
-      h('button', { type: 'button', className: cookieConsentPrimaryButtonClass, onClick: () => savePreferences(state.preferences) }, 'Save preferences'),
+      h('button', { type: 'button', className: cookieConsentBackButtonClass, onClick: () => turnTo(false) }, words.back),
+      h('button', { type: 'button', className: cookieConsentOutlineButtonClass, onClick: () => acceptAll() }, words.acceptAll),
+      h('button', { type: 'button', className: cookieConsentPrimaryButtonClass, onClick: () => savePreferences(state.preferences) }, words.save),
     ),
   )
 
@@ -195,7 +204,7 @@ export const CookieConsent = React.forwardRef<HTMLDivElement, CookieConsentProps
       ref,
       className: cn(cookieConsentClass, cookieConsentPositionClass[position], className),
       role: 'dialog',
-      'aria-label': 'Cookie consent',
+      'aria-label': words.banner,
       'aria-modal': false,
     },
     h('div', { className: cookieConsentPanelClass }, settings ? settingsView : promptView),

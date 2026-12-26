@@ -8,7 +8,7 @@ const swatchPickerProps = [
   {
     name: 'options',
     type: 'SwatchOption[]',
-    description: 'The colours on offer. Each has a `value`, a `label` that is read out and shown as a tooltip, and a `swatchClassName`, the background class that paints it.',
+    description: 'The colours on offer. Each has a `value`, a `label` that is read out and shown as a tooltip, and what paints it: a `swatchClassName`, such as `bg-category-5`, or a `color`, such as `#0d9488`.',
   },
   { name: 'value', type: 'string', description: 'The chosen colour. When no option has it, the first is shown as chosen.' },
   { name: 'onChange', type: '(value: string) => void', description: 'Called with the value of the colour a person chose.' },
@@ -59,7 +59,9 @@ export default function SwatchPickerPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Choosing a colour</h2>
         <p className="text-sm text-muted-foreground">
           The chosen swatch is ringed and ticked. Paint each one with a colour of the theme, such as{' '}
-          <code className="text-xs bg-muted px-1 rounded">bg-category-5</code>, and it is right in light and dark.
+          <code className="text-xs bg-muted px-1 rounded">bg-category-5</code>, and it is right in light and dark. Give a{' '}
+          <code className="text-xs bg-muted px-1 rounded">color</code> in place of the class for one that is only known while the
+          app runs. The arrow keys, Home and End move the choice.
         </p>
         <SwatchPickerExamples section="basic" />
       </section>

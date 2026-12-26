@@ -1,9 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../internal/overlay_surface.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'button.dart';
 
 /// The look of a [RefractionDialog], and of the dialogs built on it, down to
@@ -28,7 +28,10 @@ class RefractionDialogStyle
   /// The shadows under the dialog.
   final List<BoxShadow>? shadow;
 
-  /// The most that the dialog is wide.
+  /// Its text.
+  final Color? foreground;
+
+  /// How wide the dialog is where there is room.
   final double? maxWidth;
 
   /// The room between the dialog and the edges of the screen.
@@ -40,19 +43,34 @@ class RefractionDialogStyle
   /// The title, on top of the theme's title text.
   final TextStyle? titleStyle;
 
+  /// The description, on top of the theme's body text. Content that has no
+  /// description beside it looks like one.
+  final TextStyle? descriptionStyle;
+
   /// The text of the content, on top of the theme's body text.
   final TextStyle? contentStyle;
 
-  /// The room between the title and the content.
+  /// The room between the title and the description.
   final double? titleGap;
 
+  /// The room between the heading, the content and the actions.
+  final double? gap;
+
   /// The room above the actions.
+  @Deprecated('Use gap')
   final double? actionsGap;
+
+  /// The room between the actions.
+  final double? footerGap;
+
+  /// How long it takes to appear.
+  final Duration? duration;
 
   /// Creates a style. Everything is optional.
   const RefractionDialogStyle({
     this.scrimColor,
     this.background,
+    this.foreground,
     this.borderColor,
     this.borderWidth,
     this.borderRadius,
@@ -61,9 +79,13 @@ class RefractionDialogStyle
     this.margin,
     this.padding,
     this.titleStyle,
+    this.descriptionStyle,
     this.contentStyle,
     this.titleGap,
-    this.actionsGap,
+    this.gap,
+    @Deprecated('Use gap') this.actionsGap,
+    this.footerGap,
+    this.duration,
   });
 
   @override
@@ -72,6 +94,7 @@ class RefractionDialogStyle
     return RefractionDialogStyle(
       scrimColor: scrimColor ?? other.scrimColor,
       background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
       borderColor: borderColor ?? other.borderColor,
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
@@ -80,9 +103,15 @@ class RefractionDialogStyle
       margin: margin ?? other.margin,
       padding: padding ?? other.padding,
       titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
       contentStyle: other.contentStyle?.merge(contentStyle) ?? contentStyle,
       titleGap: titleGap ?? other.titleGap,
+      gap: gap ?? other.gap,
+      // ignore: deprecated_member_use_from_same_package
       actionsGap: actionsGap ?? other.actionsGap,
+      footerGap: footerGap ?? other.footerGap,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -101,7 +130,7 @@ class RefractionDialogStyle
 /// final result = await RefractionDialog.show<bool>(
 ///   context: context,
 ///   title: const Text('Delete file?'),
-///   content: const Text('This action cannot be undone.'),
+///   description: const Text('This action cannot be undone.'),
 ///   actions: [
 ///     RefractionButton(
 ///       variant: RefractionButtonVariant.outline,
@@ -119,23 +148,35 @@ class RefractionDialogStyle
 class RefractionDialog {
   /// Pushes a Refraction-themed modal dialog onto the navigator.
   ///
-  /// The dialog displays [title] and [content] using theme typography, and
-  /// shows [actions] in the footer. If [actions] is null, a single
-  /// outline-styled `Close` button is rendered. Content that may be taller
-  /// than the screen belongs in a scroll view.
+  /// The dialog displays [title] and, under it, a [description] in muted text;
+  /// then come the [content], such as the fields of a form, and the [actions].
+  /// Content without a description beside it stands and looks like one. If
+  /// [actions] is null, a single outline-styled button is rendered that says
+  /// [closeLabel]. In a window less than 640 wide the actions are one above
+  /// the other, with the last one, which is the main one, first.
+  ///
+  /// Content that may be taller than the screen scrolls when [scrollable];
+  /// leave that out for a list that scrolls by itself.
+  ///
+  /// A press on the page beside it closes the dialog when
+  /// [barrierDismissible], and so does Escape, unless [closeOnEscape] says
+  /// otherwise.
   ///
   /// [style] is the look of this one dialog, before the theme's own
   /// [RefractionDialogStyle].
   ///
   /// Returns a future that completes with the value passed to
-  /// `Navigator.pop`, or `null` if dismissed by tapping the barrier (only
-  /// possible when [barrierDismissible] is true).
+  /// `Navigator.pop`, or `null` if dismissed in one of those two ways.
   static Future<T?> show<T>({
     required BuildContext context,
     required Widget title,
-    required Widget content,
+    Widget? description,
+    Widget? content,
     List<Widget>? actions,
     bool barrierDismissible = true,
+    bool? closeOnEscape,
+    String closeLabel = 'Close',
+    bool scrollable = false,
     RefractionDialogStyle? style,
   }) {
     final resolved = RefractionComponentStyle.resolve(context, style);
@@ -144,6 +185,8 @@ class RefractionDialog {
       context: context,
       scrimColor: resolved?.scrimColor,
       barrierDismissible: barrierDismissible,
+      closeOnEscape: closeOnEscape,
+      duration: resolved?.duration,
       transition: (animation, child) =>
           dialogTransition(data, animation, child),
       builder: (context) => DialogPanel(
@@ -151,14 +194,16 @@ class RefractionDialog {
         child: _DialogLayout(
           style: resolved,
           title: title,
+          description: description,
           content: content,
+          scrollable: scrollable,
           actions:
               actions ??
               [
                 RefractionButton(
                   variant: RefractionButtonVariant.outline,
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Close'),
+                  child: Text(closeLabel),
                 ),
               ],
         ),
@@ -171,56 +216,66 @@ class _DialogLayout extends StatelessWidget {
   const _DialogLayout({
     required this.style,
     required this.title,
+    required this.description,
     required this.content,
+    required this.scrollable,
     required this.actions,
   });
 
   final RefractionDialogStyle? style;
   final Widget title;
-  final Widget content;
+  final Widget? description;
+  final Widget? content;
+  final bool scrollable;
   final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
-    final type = theme.resolvedTypography;
-    return IntrinsicWidth(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            // VoiceOver on iOS lands on the title by itself, and would say it
-            // twice if it named the route too.
-            namesRoute: defaultTargetPlatform != TargetPlatform.iOS,
-            container: true,
-            child: DefaultTextStyle(
-              style: type.title
-                  .copyWith(color: colors.popoverForeground)
-                  .merge(style?.titleStyle),
-              child: title,
-            ),
-          ),
-          SizedBox(height: style?.titleGap ?? theme.spacingSm),
+    final RefractionThemeData(:colors, resolvedTypography: type) =
+        context.refractionTheme;
+    final gap = style?.gap ?? 20;
+    final plain = description == null;
+    final heading = SurfaceHeading(
+      title: title,
+      description: description,
+      foreground: style?.foreground,
+      titleStyle: style?.titleStyle,
+      descriptionStyle: style?.descriptionStyle,
+      gap: style?.titleGap,
+      centered: !plain || content == null,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (content case final content?) ...[
+          heading,
+          SizedBox(height: plain ? style?.titleGap ?? 6 : gap),
           Flexible(
             child: Semantics(
               container: true,
               explicitChildNodes: true,
               child: DefaultTextStyle(
                 style: type.body
-                    .copyWith(color: colors.mutedForeground)
+                    .copyWith(
+                      color: plain
+                          ? colors.mutedForeground
+                          : style?.foreground ?? colors.popoverForeground,
+                    )
+                    .merge(plain ? style?.descriptionStyle : null)
                     .merge(style?.contentStyle),
-                child: content,
+                child: scrollable ? SurfaceScroll(child: content) : content,
               ),
             ),
           ),
-          if (actions.isNotEmpty) ...[
-            SizedBox(height: style?.actionsGap ?? theme.spacingXl),
-            SurfaceActions(children: actions),
-          ],
+        ] else
+          Flexible(child: SurfaceScroll(child: heading)),
+        if (actions.isNotEmpty) ...[
+          // ignore: deprecated_member_use_from_same_package
+          SizedBox(height: style?.actionsGap ?? gap),
+          SurfaceActions(gap: style?.footerGap, children: actions),
         ],
-      ),
+      ],
     );
   }
 }

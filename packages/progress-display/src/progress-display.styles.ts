@@ -51,12 +51,21 @@ export const progressDisplayTokens: TokenContract = {
     'badge-font-size': { variable: '--rfr-progress-display-badge-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the name of a badge' },
     'badge-font-weight': { variable: '--rfr-progress-display-badge-font-weight', fallback: '500', description: 'Weight of the name of a badge' },
     'badge-status-font-size': { variable: '--rfr-progress-display-badge-status-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the word under a locked badge' },
-    'bar-bg': { variable: '--rfr-progress-display-bar-bg', fallback: 'hsl(var(--primary))', description: 'Filled part of a bar' },
-    'bar-track-bg': { variable: '--rfr-progress-display-bar-track-bg', fallback: 'hsl(var(--muted-foreground)/0.2)', description: 'Track of a bar' },
+    'bar-bg': { variable: '--rfr-progress-display-bar-bg', fallback: 'hsl(var(--primary))', description: 'Filled part of a bar or a circle' },
+    'bar-track-bg': { variable: '--rfr-progress-display-bar-track-bg', fallback: 'hsl(var(--muted-foreground)/0.2)', description: 'Track of a bar or a circle' },
     'bar-radius': { variable: '--rfr-progress-display-bar-radius', fallback: 'var(--radius-pill,9999px)', description: 'Corners of a bar' },
     'bar-height': { variable: '--rfr-progress-display-bar-height', fallback: '0.5rem', description: 'Height of a bar' },
     'bar-height-sm': { variable: '--rfr-progress-display-bar-height-sm', fallback: '0.25rem', description: 'Height of a small bar' },
     'bar-height-lg': { variable: '--rfr-progress-display-bar-height-lg', fallback: '0.75rem', description: 'Height of a large bar' },
+    'circle-size': { variable: '--rfr-progress-display-circle-size', fallback: '3rem', description: 'Width and height of a circle' },
+    'circle-size-sm': { variable: '--rfr-progress-display-circle-size-sm', fallback: '2rem', description: 'Width and height of a small circle' },
+    'circle-size-lg': { variable: '--rfr-progress-display-circle-size-lg', fallback: '4rem', description: 'Width and height of a large circle' },
+    'circle-stroke-width': { variable: '--rfr-progress-display-circle-stroke-width', fallback: '4px', description: 'Width of the line of a circle' },
+    duration: { variable: '--rfr-progress-display-duration', fallback: '300ms', description: 'Time a bar or a circle takes to its next value' },
+    'label-gap': { variable: '--rfr-progress-display-label-gap', fallback: '0.5rem', description: 'Room between the label and its bar or circle' },
+    'label-fg': { variable: '--rfr-progress-display-label-fg', fallback: 'hsl(var(--foreground))', description: 'Label of a bar or a circle' },
+    'label-font-size': { variable: '--rfr-progress-display-label-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the label' },
+    'label-font-weight': { variable: '--rfr-progress-display-label-font-weight', fallback: '500', description: 'Weight of the label' },
   },
 }
 
@@ -172,4 +181,46 @@ export const progressBarVariants = cva({
 
 /** The filled part of a bar. */
 export const progressBarFillClass =
-  'h-full rounded-[var(--rfr-progress-display-bar-radius,var(--radius-pill,9999px))] bg-[var(--rfr-progress-display-bar-bg,hsl(var(--primary)))] transition-[width] duration-300 ease-out motion-reduce:transition-none'
+  'h-full rounded-[var(--rfr-progress-display-bar-radius,var(--radius-pill,9999px))] bg-[var(--rfr-progress-display-bar-bg,hsl(var(--primary)))] transition-[width] duration-[var(--rfr-progress-display-duration,300ms)] ease-out motion-reduce:transition-none'
+
+/** A label with its bar under it, or a circle with its label under it. */
+export const progressRootVariants = cva({
+  base: 'flex-col gap-[var(--rfr-progress-display-label-gap,0.5rem)]',
+  variants: {
+    type: {
+      linear: 'flex w-full',
+      circular: 'inline-flex items-center',
+    },
+  },
+  defaultVariants: {
+    type: 'linear',
+  },
+})
+
+/** The label of a bar or a circle. */
+export const progressLabelClass =
+  'min-w-0 leading-snug [overflow-wrap:anywhere] text-[length:var(--rfr-progress-display-label-font-size,var(--font-size-sm,0.875rem))] [font-weight:var(--rfr-progress-display-label-font-weight,500)] text-[color:var(--rfr-progress-display-label-fg,hsl(var(--foreground)))]'
+
+/** The drawing of a circle. It begins at the top. */
+export const progressCircleVariants = cva({
+  base: 'shrink-0 -rotate-90',
+  variants: {
+    size: {
+      sm: 'size-[var(--rfr-progress-display-circle-size-sm,2rem)]',
+      md: 'size-[var(--rfr-progress-display-circle-size,3rem)]',
+      lg: 'size-[var(--rfr-progress-display-circle-size-lg,4rem)]',
+    },
+  },
+  defaultVariants: {
+    size: 'md',
+  },
+})
+
+const circleLineClass =
+  'fill-none [r:calc(50%_-_var(--rfr-progress-display-circle-stroke-width,4px)/2)] [stroke-width:var(--rfr-progress-display-circle-stroke-width,4px)]'
+
+/** The part of a circle that is left. */
+export const progressCircleTrackClass = `${circleLineClass} [stroke:var(--rfr-progress-display-bar-track-bg,hsl(var(--muted-foreground)/0.2))]`
+
+/** The part of a circle that is done. */
+export const progressCircleFillClass = `${circleLineClass} [stroke:var(--rfr-progress-display-bar-bg,hsl(var(--primary)))] transition-[stroke-dasharray] duration-[var(--rfr-progress-display-duration,300ms)] ease-out motion-reduce:transition-none`

@@ -31,6 +31,7 @@
     "@refraction-ui/react-card-grid": "workspace:*",
     "@refraction-ui/react-carousel": "workspace:*",
     "@refraction-ui/react-charts": "workspace:*",
+    "@refraction-ui/react-chat-bubble": "workspace:*",
     "@refraction-ui/react-checkbox": "workspace:*",
     "@refraction-ui/react-checklist": "workspace:*",
     "@refraction-ui/react-code-block": "workspace:*",
@@ -97,6 +98,7 @@
     "@refraction-ui/react-live-dot": "workspace:*",
     "@refraction-ui/react-live-transcript": "workspace:*",
     "@refraction-ui/react-location-selector": "workspace:*",
+    "@refraction-ui/react-log-viewer": "workspace:*",
     "@refraction-ui/react-markdown-renderer": "workspace:*",
     "@refraction-ui/react-markup-text": "workspace:*",
     "@refraction-ui/react-marquee-strip": "workspace:*",
@@ -129,6 +131,7 @@
     "@refraction-ui/react-reaction-bar": "workspace:*",
     "@refraction-ui/react-reaction-tray": "workspace:*",
     "@refraction-ui/react-resizable-layout": "workspace:*",
+    "@refraction-ui/react-rich-editor": "workspace:*",
     "@refraction-ui/react-sandbox-frame": "workspace:*",
     "@refraction-ui/react-search-bar": "workspace:*",
     "@refraction-ui/react-section-head": "workspace:*",
@@ -184,8 +187,7 @@
     "next": "15.5.29",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "shiki": "4.0.2",
-    "@refraction-ui/rich-editor": "workspace:*"
+    "shiki": "4.0.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.3",

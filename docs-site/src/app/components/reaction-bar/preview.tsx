@@ -9,6 +9,7 @@ export default function Preview() {
         { emoji: '❤️', count: 3, userReacted: false },
         { emoji: '🎉', count: 1, userReacted: false },
       ]}
+      onToggle={() => {}}
       onAddReaction={() => {}}
     />
   )

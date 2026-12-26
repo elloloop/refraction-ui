@@ -4,7 +4,7 @@ import type { TokenContract } from '@refraction-ui/shared'
 /**
  * Every custom property live cursors read. A brand sets any of them; each falls
  * back to the theme's tokens. The colour of a cursor is the person's, given by
- * `color` or `assignCursorColor`, so it is not a token.
+ * `color` or `assignCursorColors`, so it is not a token.
  */
 export const liveCursorsTokens: TokenContract = {
   name: 'live-cursors',
@@ -45,10 +45,11 @@ export const liveCursorsVariants = cva({
 /**
  * Wrapper for a single cursor (SVG + label). Absolutely positioned via inline
  * `left`/`top` style; the transition provides smooth movement when coordinates
- * update.
+ * update. Always left to right, like the position: the arrow points up and to the
+ * left in every language, so the name belongs at its right.
  */
 export const cursorWrapperClass =
-  'absolute flex flex-col items-start transition-[left,top] duration-[var(--rfr-live-cursors-duration,100ms)] ease-linear motion-reduce:transition-none'
+  'absolute flex flex-col items-start [direction:ltr] transition-[left,top] duration-[var(--rfr-live-cursors-duration,100ms)] ease-linear motion-reduce:transition-none'
 
 /**
  * The arrow. Its fill is applied via inline style (per collaborator color). The
@@ -62,11 +63,11 @@ export const cursorArrowClass =
 export const CURSOR_ARROW_PATH = 'M0 0 14 7.5 7.5 9.5 5 16Z'
 
 /**
- * Name-label chip that appears below the cursor arrow. Its background and text
- * color are applied via inline style (per collaborator color).
+ * Name-label chip beside the foot of the arrow. Its background and text color
+ * are applied via inline style (per collaborator color).
  */
 export const cursorLabelClass = [
-  '-mt-0.5 ms-3 max-w-[var(--rfr-live-cursors-max-width,12rem)] truncate',
+  '-mt-0.5 ml-[calc(var(--rfr-live-cursors-size,1.25rem)*0.6)] max-w-[var(--rfr-live-cursors-max-width,12rem)] truncate',
   'rounded-[var(--rfr-live-cursors-radius,var(--badge-radius,9999px))]',
   'px-[var(--rfr-live-cursors-padding-x,0.5rem)] py-[var(--rfr-live-cursors-padding-y,0.125rem)]',
   'text-[length:var(--rfr-live-cursors-font-size,var(--font-size-xs,0.75rem))] leading-4 [font-weight:var(--rfr-live-cursors-font-weight,500)]',

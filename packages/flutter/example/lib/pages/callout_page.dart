@@ -47,17 +47,23 @@ class CalloutPage extends StatelessWidget {
           ),
           const SizedBox(height: 24),
 
-          const Text('Error Callout', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text(
+            'Error Callout',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 8),
           RefractionCallout(
-            variant: RefractionCalloutVariant.error,
+            variant: RefractionCalloutVariant.destructive,
             title: 'Payment Failed',
             description:
                 'We were unable to process your transaction. Please check your billing details.',
           ),
           const SizedBox(height: 24),
 
-          const Text('Info Callout', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text(
+            'Info Callout',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 8),
           RefractionCallout(
             variant: RefractionCalloutVariant.info,
@@ -89,6 +95,34 @@ class CalloutPage extends StatelessWidget {
             icon: const Icon(Icons.rocket_launch),
             title: 'Blast off!',
             description: 'You can customize the icon to match your content.',
+          ),
+          const SizedBox(height: 24),
+
+          const Text(
+            'Callout with an Action, and a Widget in it',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          RefractionCallout(
+            variant: RefractionCalloutVariant.warning,
+            title: 'Your trial ends in 3 days',
+            action: RefractionButton(
+              size: RefractionButtonSize.sm,
+              onPressed: () {},
+              child: const Text('Choose a plan'),
+            ),
+            child: const Text.rich(
+              TextSpan(
+                text: 'Choose a plan to keep ',
+                children: [
+                  TextSpan(
+                    text: 'all of your projects',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(text: '.'),
+                ],
+              ),
+            ),
           ),
         ],
       ),

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { AppShell } from '../src/app-shell.js'
+import { AppShell, useAppShell } from '../src/app-shell.js'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -96,6 +96,11 @@ describe('AppShell drawer on a phone (jsdom)', () => {
     expect(document.activeElement).toBe(toggle())
   })
 
+  it('gives the drawer the focus, so that the next Tab goes to what is in it', async () => {
+    await open()
+    expect(document.activeElement).toBe(document.querySelector('aside'))
+  })
+
   it('leaves the focus with what a person moved to, and Escape to a dialog over it', async () => {
     await open()
     const dialog = document.body.appendChild(document.createElement('button'))
@@ -180,5 +185,93 @@ describe('AppShell on a phone (jsdom)', () => {
     expect(document.querySelector('[data-shell-mobile-nav]')!.textContent).toBe('Tabs')
     expect(document.querySelector('main')!.className).toContain('var(--shell-bottom-inset,0px)')
     expect(document.querySelector('aside')!.classList).toContain('invisible')
+  })
+})
+
+describe('AppShell with a second sidebar on a phone (jsdom)', () => {
+  const RightToggle = () => {
+    const { api } = useAppShell()
+    return <button onClick={api.toggleRightSidebar}>Details</button>
+  }
+
+  it('opens it as a drawer, and the overlay closes it', async () => {
+    const onRightSidebarOpenChange = vi.fn()
+    const host = document.body.appendChild(document.createElement('div'))
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(
+        <AppShell onRightSidebarOpenChange={onRightSidebarOpenChange}>
+          <AppShell.Main>
+            <AppShell.Header><RightToggle /></AppShell.Header>
+            <AppShell.Body>
+              <AppShell.Content>Page</AppShell.Content>
+              <AppShell.RightSidebar aria-label="Details">Customer</AppShell.RightSidebar>
+            </AppShell.Body>
+          </AppShell.Main>
+          <AppShell.Overlay />
+        </AppShell>,
+      )
+    })
+    const drawer = document.querySelector('[data-shell-right-sidebar]')!
+    const toggle = document.querySelector('button')!
+    expect(drawer.getAttribute('aria-label')).toBe('Details')
+    expect(drawer.classList).toContain('invisible')
+    toggle.focus()
+    await act(async () => toggle.click())
+    expect(drawer.classList).not.toContain('invisible')
+    expect(document.activeElement).toBe(drawer)
+    await act(async () => document.querySelector<HTMLElement>('[data-shell-overlay]')!.click())
+    expect(drawer.classList).toContain('invisible')
+    expect(document.activeElement).toBe(toggle)
+    expect(onRightSidebarOpenChange.mock.calls).toEqual([[true], [false]])
+  })
+})
+
+describe('AppShell whose state the app keeps (jsdom)', () => {
+  const show = async (shell: React.ReactElement) => {
+    if (!root) root = createRoot(document.body.appendChild(document.createElement('div')))
+    await act(async () => root!.render(shell))
+  }
+
+  it('asks to open, and opens when it is told', async () => {
+    const onSidebarOpenChange = vi.fn()
+    const shell = (open: boolean) => (
+      <AppShell sidebarOpen={open} onSidebarOpenChange={onSidebarOpenChange}>
+        <AppShell.Sidebar>Orders</AppShell.Sidebar>
+        <AppShell.Header toggleLabel="Menu">Title</AppShell.Header>
+      </AppShell>
+    )
+    await show(shell(false))
+    const drawer = document.querySelector('aside')!
+    await act(async () => document.querySelector<HTMLElement>('button[aria-label="Menu"]')!.click())
+    expect(onSidebarOpenChange.mock.calls).toEqual([[true]])
+    expect(drawer.hasAttribute('data-open')).toBe(false)
+    await show(shell(true))
+    expect(drawer.hasAttribute('data-open')).toBe(true)
+    await show(shell(false))
+    expect(drawer.hasAttribute('data-open')).toBe(false)
+    expect(onSidebarOpenChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('collapses the sidebar beside the page when it is told', async () => {
+    vi.stubGlobal('innerWidth', 1280)
+    const onSidebarCollapsedChange = vi.fn()
+    const Toggle = () => {
+      const { api } = useAppShell()
+      return <button onClick={api.toggleSidebar}>Sidebar</button>
+    }
+    const shell = (collapsed: boolean) => (
+      <AppShell sidebarCollapsed={collapsed} onSidebarCollapsedChange={onSidebarCollapsedChange}>
+        <AppShell.Sidebar><Toggle /></AppShell.Sidebar>
+      </AppShell>
+    )
+    await show(shell(true))
+    const width = () => document.querySelector<HTMLElement>('[data-shell]')!.style.getPropertyValue('--shell-sidebar-width')
+    expect(width()).toBe('4rem')
+    await act(async () => document.querySelector('button')!.click())
+    expect(onSidebarCollapsedChange.mock.calls).toEqual([[false]])
+    expect(width()).toBe('4rem')
+    await show(shell(false))
+    expect(width()).toBe('16rem')
   })
 })

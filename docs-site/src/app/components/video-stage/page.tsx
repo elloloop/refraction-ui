@@ -76,7 +76,7 @@ const videoStageProps = [
     name: 'renderTileActions',
     type: '(participant: T, context: { region, pinned, zoomed, closeOptions }) => ReactNode',
     description:
-      'More buttons in a tile’s options, after pin and maximize. Give each one a name for screen readers, and call `closeOptions` when it is done.',
+      'More buttons in a tile’s options, after pin and maximize. A ghost `IconButton` looks like the stage’s own. Give each one a name for screen readers, and call `closeOptions` when it is done.',
   },
   {
     name: 'renderTile',
@@ -135,7 +135,8 @@ export function Call({ participants }: { participants: CallParticipant[] }) {
 }`
 
 const actionsCode = `import { useState } from 'react'
-import { Button, VideoStage, type VideoStageProps } from '@refraction-ui/react'
+import { IconButton, VideoStage, type VideoStageProps } from '@refraction-ui/react'
+import { VolumeOffIcon } from './icons'
 
 type CallProps = Pick<VideoStageProps, 'participants' | 'renderMedia'> & {
   onMuteForMe: (id: string) => void
@@ -152,17 +153,15 @@ export function Call({ participants, renderMedia, onMuteForMe }: CallProps) {
       onPinnedIdChange={setPinnedId}
       renderTileActions={(person, { closeOptions }) =>
         person.local ? null : (
-          <Button
-            size="xs"
-            variant="outline"
-            aria-label={\`Mute \${person.name} for me\`}
+          <IconButton
+            variant="ghost"
+            icon={<VolumeOffIcon />}
+            label={\`Mute \${person.name} for me\`}
             onClick={() => {
               onMuteForMe(person.id)
               closeOptions()
             }}
-          >
-            Mute
-          </Button>
+          />
         )
       }
     />

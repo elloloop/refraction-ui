@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/field_frame.dart';
 import '../internal/field_text.dart';
 import '../internal/message_bubble.dart';
@@ -10,6 +11,7 @@ import '../theme/refraction_theme_data.dart';
 /// The look of a [RefractionRichChatInput].
 ///
 /// What a field leaves out comes from the theme's tokens.
+@Deprecated('Use RefractionComposerStyle with a RefractionComposer')
 class RefractionRichChatInputStyle
     extends RefractionComponentStyle<RefractionRichChatInputStyle> {
   /// The fill.
@@ -94,6 +96,9 @@ class RefractionRichChatInputStyle
 /// The controller may be provided externally; if omitted, an internal
 /// controller is created and disposed automatically.
 ///
+/// `RefractionComposer` does the same and more: files, mentions, replies, a
+/// send button that turns into stop.
+///
 /// ```dart
 /// RefractionRichChatInput(
 ///   placeholder: 'Send a message...',
@@ -101,6 +106,7 @@ class RefractionRichChatInputStyle
 ///   suffixIcon: const Icon(Icons.send),
 /// )
 /// ```
+@Deprecated('Use RefractionComposer')
 class RefractionRichChatInput extends StatefulWidget {
   /// Optional externally-managed controller. If null, an internal one is
   /// created and disposed with the widget.
@@ -199,9 +205,7 @@ class _RefractionRichChatInputState extends State<RefractionRichChatInput> {
     if (widget.onChanged != null) {
       widget.onChanged!(_controller.text);
     }
-    setState(
-      () {},
-    ); // Rebuild for suffix icon state (e.g., enable/disable submit button based on text)
+    setState(() {}); // Rebuild for suffix icon state (e.g., enable/disable submit button based on text)
   }
 
   void _submit() {
@@ -233,12 +237,13 @@ class _RefractionRichChatInputState extends State<RefractionRichChatInput> {
 
     return Focus(
       onKeyEvent: (node, event) {
+        // Enter chooses a word while one is being composed, as in Japanese.
         if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.enter) {
-          if (!HardwareKeyboard.instance.isShiftPressed) {
-            _submit();
-            return KeyEventResult.handled;
-          }
+            event.logicalKey == LogicalKeyboardKey.enter &&
+            !_controller.value.composing.isValid &&
+            !HardwareKeyboard.instance.isShiftPressed) {
+          _submit();
+          return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
       },

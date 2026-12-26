@@ -1,4 +1,7 @@
 import 'package:flutter/widgets.dart';
+
+import '../internal/action_row.dart';
+import '../internal/words_and_control.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -57,8 +60,9 @@ class RefractionPageHeaderStyle
 /// The heading at the top of an application page: an optional [kicker] above
 /// the [title], an optional [description] and a row of [actions].
 ///
-/// The actions sit at the end of the row, and move under the text where the
-/// header is narrow. The header has no outer margin: the page spaces it.
+/// The actions sit at the end of the row, and move under the text where they
+/// would leave it less than 256 pixels. The header has no outer margin: the
+/// page spaces it.
 ///
 /// ```dart
 /// RefractionPageHeader(
@@ -79,7 +83,7 @@ class RefractionPageHeader extends StatelessWidget {
   /// The page's title.
   final Widget title;
 
-  /// A short line above the title.
+  /// A short line above the title, written in capitals.
   final Widget? kicker;
 
   /// Supporting copy under the title.
@@ -88,6 +92,10 @@ class RefractionPageHeader extends StatelessWidget {
   /// The page's actions, such as buttons and menus. Each takes the width its
   /// content needs.
   final List<Widget> actions;
+
+  /// Whether the actions, in a window narrower than 640 pixels, stand below the
+  /// text and fill its width, in reach of the thumb.
+  final bool fullWidthActions;
 
   /// The title's heading level for a screen reader, from 1 to 6.
   final int headingLevel;
@@ -102,6 +110,7 @@ class RefractionPageHeader extends StatelessWidget {
     this.kicker,
     this.description,
     this.actions = const [],
+    this.fullWidthActions = false,
     this.headingLevel = 1,
     this.style,
   }) : assert(
@@ -109,13 +118,17 @@ class RefractionPageHeader extends StatelessWidget {
          'headingLevel must be from 1 to 6',
        );
 
-  /// Where the header is narrower than this, the actions move under the text.
-  static const double _narrow = 480;
+  /// A window narrower than this is a phone, for [fullWidthActions].
+  static const double _phone = 640;
 
   /// The width that the actions always leave to the text beside them.
   static const double _textWidth = 256;
 
-  /// The widest that a description is easy to read.
+  /// The letters of the kicker stand closer than in the theme's kicker, which
+  /// is for a heading of a marketing page.
+  static const double _kickerSpacing = 0.6875;
+
+  /// The widest that a description is easy to read: about 65 letters.
   static const double _readableWidth = 560;
 
   @override
@@ -125,7 +138,6 @@ class RefractionPageHeader extends StatelessWidget {
     final colors = theme.colors;
     final style = RefractionComponentStyle.resolve(context, this.style);
     final gap = style?.gap ?? theme.spacingLg;
-    final actionsGap = style?.actionsGap ?? theme.spacingSm;
 
     final text = Column(
       mainAxisSize: MainAxisSize.min,
@@ -135,7 +147,12 @@ class RefractionPageHeader extends StatelessWidget {
         if (kicker != null)
           DefaultTextStyle(
             style: type.kicker
-                .copyWith(color: colors.mutedForeground)
+                .copyWith(
+                  color: colors.mutedForeground,
+                  height: 16 / 11,
+                  letterSpacing:
+                      (type.kicker.letterSpacing ?? 0) * _kickerSpacing,
+                )
                 .merge(style?.kickerStyle),
             child: kicker!,
           ),
@@ -166,38 +183,28 @@ class RefractionPageHeader extends StatelessWidget {
     );
     if (actions.isEmpty) return text;
 
-    final buttons = Wrap(
-      spacing: actionsGap,
-      runSpacing: actionsGap,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      // A select or a field fills the width it is offered; here each action
-      // takes only the width it needs, so they sit side by side.
-      children: [for (final action in actions) IntrinsicWidth(child: action)],
+    final fill = fullWidthActions && MediaQuery.sizeOf(context).width < _phone;
+    final buttons = ActionRow(
+      gap: style?.actionsGap ?? theme.spacingSm,
+      fill: fill,
+      children: actions,
     );
-    return LayoutBuilder(
-      builder: (context, constraints) => constraints.maxWidth < _narrow
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: gap,
-              children: [text, buttons],
-            )
-          : Row(
-              // A title alone stands level with the actions beside it.
-              crossAxisAlignment: kicker == null && description == null
-                  ? CrossAxisAlignment.center
-                  : CrossAxisAlignment.start,
-              spacing: gap,
-              children: [
-                Expanded(child: text),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth - _textWidth - gap,
-                  ),
-                  child: buttons,
-                ),
-              ],
-            ),
+    if (fill) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: gap,
+        children: [text, buttons],
+      );
+    }
+    return WordsAndControl(
+      wordsMinWidth: _textWidth,
+      gap: gap,
+      belowGap: gap,
+      // A title alone stands level with the actions beside it.
+      besideAtTop: kicker != null || description != null,
+      words: text,
+      control: buttons,
     );
   }
 }

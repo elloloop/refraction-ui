@@ -124,6 +124,16 @@ describe('ARIA props', () => {
     expect(props['aria-label']).toContain('1 reaction')
   })
 
+  it('is a named picture where nobody can press it', () => {
+    const api = createReactionBar({ reactions, interactive: false })
+    const props = api.getReactionAriaProps(reactions[0])
+    expect(props.role).toBe('img')
+    expect(props).not.toHaveProperty('aria-pressed')
+    expect(props['aria-label']).toContain('you reacted')
+    expect(reactionPillVariants({ interactive: 'false' })).not.toMatch(/hover:|cursor-pointer/)
+    expect(reactionPillVariants({ state: 'active', interactive: 'false' })).not.toMatch(/hover:|cursor-pointer/)
+  })
+
   it('add button has role=button', () => {
     const api = createReactionBar({ reactions })
     expect(api.addButtonAriaProps.role).toBe('button')
@@ -169,7 +179,7 @@ describe('styles', () => {
   })
 
   it('exports emoji styles', () => {
-    expect(reactionEmojiStyles).toContain('text-[length:var(--rfr-reaction-bar-emoji-size,0.9375rem)]')
+    expect(reactionEmojiStyles).toContain('text-[length:var(--rfr-reaction-bar-emoji-size,1rem)]')
   })
 
   it('exports count styles', () => {

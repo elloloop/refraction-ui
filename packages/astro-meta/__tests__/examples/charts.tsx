@@ -14,6 +14,7 @@ const margin = { top: 8, right: 0, bottom: 24, left: 24 }
 const size = { width: 260, height: 160, margin }
 const plot = { boundedWidth: 236, boundedHeight: 128 }
 const across = (open: number | string) => ((Number(open) - 1) / 3) * 236
+const colours = ['teal', undefined, 'navy']
 const thousands = (value: number) => `${value},000`
 const up = (value: number | string) => 128 - Number(value)
 
@@ -65,9 +66,75 @@ export const line: Pair = {
   ),
 }
 
+const domains = { xDomain: [0, 6], yDomain: [-20, 60] } as { xDomain: [number, number]; yDomain: [number, number] }
+
+export const area: Pair = {
+  react: (
+    <Chart {...size} aria-label="Visits by hours open">
+      <Line data={points} x={(point) => point.hours} y={(point) => point.visits} {...domains} area />
+      <Circles
+        data={points}
+        cx={(point) => point.hours}
+        cy={(point) => point.visits}
+        {...domains}
+        label={(point) => point.day}
+        fill={(_, index) => colours[index]}
+      />
+    </Chart>
+  ),
+  astro: (
+    <Chart {...size} aria-label="Visits by hours open">
+      <AstroLine xValues={hours} yValues={visits} {...plot} {...domains} area />
+      <AstroCircles xValues={hours} yValues={visits} {...plot} {...domains} labels={days} fill={colours} />
+    </Chart>
+  ),
+}
+
+export const colouredBars: Pair = {
+  react: (
+    <Chart {...size} aria-label="Visits by weekday">
+      <Bars
+        data={points}
+        x={(point) => point.day}
+        y={(point) => point.visits}
+        barSpacing={48}
+        fill={(_, index) => colours[index]}
+      />
+    </Chart>
+  ),
+  astro: (
+    <Chart {...size} aria-label="Visits by weekday">
+      <AstroBars labels={days} values={visits} {...plot} barSpacing={48} fill={colours} />
+    </Chart>
+  ),
+}
+
 export const pie: Pair = {
   react: <PieChart data={points} value={(point) => point.visits} label={(point) => point.day} aria-label="Visits" />,
   astro: <AstroPieChart values={visits} labels={days} aria-label="Visits" />,
+}
+
+export const ring: Pair = {
+  react: <PieChart data={points} value={(point) => point.visits} holeRadius={90} aria-label="Visits" />,
+  astro: <AstroPieChart values={visits} holeRadius={90} aria-label="Visits" />,
+}
+
+export const emptyRing: Pair = {
+  react: <PieChart data={[0]} value={(value) => value} holeRadius={90} aria-label="Visits" />,
+  astro: <AstroPieChart values={[0]} holeRadius={90} aria-label="Visits" />,
+}
+
+export const colouredScatter: Pair = {
+  react: (
+    <ScatterPlot
+      data={points}
+      x={(point) => point.hours}
+      y={(point) => point.visits}
+      fill={(_, index) => colours[index]}
+      aria-label="Visits by hours open"
+    />
+  ),
+  astro: <AstroScatterPlot xValues={hours} yValues={visits} fill={colours} aria-label="Visits by hours open" />,
 }
 
 export const scatter: Pair = {

@@ -17,7 +17,7 @@ export default function Preview() {
         } as React.CSSProperties
       }
     >
-      <FeedbackDialog open className="static! w-72! max-w-full! translate-none! [&>:last-child]:flex-row! [&>:last-child]:justify-end!" />
+      <FeedbackDialog open withOverlay={false} className="static! w-72! max-w-full! translate-none! [&>:last-child]:flex-row! [&>:last-child]:justify-end!" />
     </div>
   )
 }

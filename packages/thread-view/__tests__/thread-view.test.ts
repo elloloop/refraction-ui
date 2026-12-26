@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
-import { createThreadView, formatTimestamp, formatRelativeTime } from '../src/thread-view.js'
+import { createThreadView, formatTimestamp, formatRelativeTime, formatReplyCount } from '../src/thread-view.js'
 import type { MessageData } from '../src/thread-view.js'
 import {
   threadContainerStyles,
@@ -222,7 +222,36 @@ describe('ARIA props', () => {
   it('reply button has aria-label', () => {
     const api = createThreadView({ messages })
     const props = api.getReplyButtonAriaProps('msg-1')
-    expect(props['aria-label']).toContain('Reply')
+    expect(props['aria-label']).toBe('Reply to Alice')
+  })
+})
+
+describe('a reaction and the answers', () => {
+  const reaction = { emoji: '👍', count: 2, userReacted: true }
+
+  it('is a toggle button where somebody listens', () => {
+    const api = createThreadView({ messages, onReact: vi.fn() })
+    expect(api.getReactionAriaProps(reaction)).toEqual({ 'aria-pressed': true, 'aria-label': '👍 2 reactions' })
+  })
+
+  it('is a picture where nobody does', () => {
+    const api = createThreadView({ messages })
+    expect(api.getReactionAriaProps(reaction)).toEqual({ role: 'img', 'aria-label': '👍 2 reactions, you reacted' })
+    expect(api.getReactionAriaProps({ emoji: '👍', count: 1, userReacted: false })['aria-label']).toBe('👍 1 reaction')
+  })
+
+  it('names the writer of an answer on its Reply button', () => {
+    const api = createThreadView({ messages })
+    const answered = messages.find((message) => message.replies?.length)!
+    const answer = answered.replies![0]
+    expect(api.getReplyButtonAriaProps(answer.id)['aria-label']).toBe(`Reply to ${answer.author.name}`)
+  })
+
+  it('says whether the answers show, and where they are', () => {
+    const api = createThreadView({ messages })
+    expect(api.getRepliesAriaProps(false, 'r')).toEqual({ 'aria-expanded': false })
+    expect(api.getRepliesAriaProps(true, 'r')).toEqual({ 'aria-expanded': true, 'aria-controls': 'r' })
+    expect([formatReplyCount(1), formatReplyCount(3)]).toEqual(['1 reply', '3 replies'])
   })
 })
 

@@ -95,6 +95,18 @@ describe('StepCard (SSR)', () => {
     expect(render(<StepCard title="Mic" />)).not.toContain('step-card-action')
   })
 
+  it('disables an action that does nothing', () => {
+    const action = (html: string) => /<button[^>]*data-slot="step-card-action"[^>]*>/.exec(html)?.[0]
+    expect(action(render(<StepCard title="Mic" actionLabel="Open" />))).toContain('disabled=""')
+    expect(action(render(<StepCard title="Mic" actionLabel="Open" onAction={() => {}} />))).not.toContain(
+      'disabled=""',
+    )
+  })
+
+  it('takes the level of its heading', () => {
+    expect(render(<StepCard title="Mic" headingLevel={4} />)).toContain('>Mic</h4>')
+  })
+
   it('renders troubleshooting as a closed disclosure with the default title', () => {
     const html = render(<StepCard title="Mic" troubleshooting="Restart the app." />)
     expect(html).toContain('aria-expanded="false"')

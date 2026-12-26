@@ -53,15 +53,20 @@ class _AnimatedTextPageState extends State<AnimatedTextPage> {
               ),
               _buildDemo(
                 "Typewriter",
-                RefractionAnimatedText(
+                RefractionTypewriterText(
                   key: ValueKey('type_$_refreshKey'),
                   text: "Typing out a sentence...",
-                  type: RefractionTextAnimationType.typewriter,
-                  duration: const Duration(seconds: 2),
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
                   ),
+                ),
+              ),
+              _buildDemo(
+                "Words",
+                const RefractionAnimatedText.words(
+                  words: ["calm", "accessible", "fast"],
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                 ),
               ),
               _buildDemo(

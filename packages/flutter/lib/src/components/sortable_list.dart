@@ -1,10 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../internal/announce.dart';
+import '../internal/focus_ring.dart';
+import '../internal/said_region.dart';
+import '../internal/theme_measures.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 
 /// Builder function for rendering items inside a [RefractionSortableList].
-typedef RefractionSortableItemBuilder<T> =
-    Widget Function(T item, {required int index, required Widget dragHandle});
+typedef RefractionSortableItemBuilder<T> = Widget Function(
+  T item, {
+  required int index,
+  required Widget dragHandle,
+});
 
 /// The look of a [RefractionSortableList], down to the pixel.
 ///
@@ -26,6 +39,9 @@ class RefractionSortableListStyle
   /// The corners of a row.
   final BorderRadius? borderRadius;
 
+  /// The shadow of a row in its place.
+  final List<BoxShadow>? shadow;
+
   /// The least height of a row.
   final double? minHeight;
 
@@ -33,13 +49,31 @@ class RefractionSortableListStyle
   final EdgeInsetsGeometry? padding;
 
   /// The room between the grip and the content.
-  final double? gap;
+  final double? gripGap;
 
   /// The text of a row, on top of the theme's text.
   final TextStyle? textStyle;
 
   /// The grip.
   final Color? gripColor;
+
+  /// The grip under the pointer.
+  final Color? gripHoverColor;
+
+  /// The fill behind the grip under the pointer.
+  final Color? gripHoverBackground;
+
+  /// The corners of that fill, and of the focus ring.
+  final BorderRadius? gripBorderRadius;
+
+  /// The focus ring of the grip.
+  final Color? focusRingColor;
+
+  /// The time a change of the grip takes.
+  final Duration? duration;
+
+  /// The fill of the row that is being dragged.
+  final Color? draggingBackground;
 
   /// The outline of the row that is being dragged.
   final Color? draggingBorderColor;
@@ -54,14 +88,26 @@ class RefractionSortableListStyle
     this.borderColor,
     this.borderWidth,
     this.borderRadius,
+    this.shadow,
     this.minHeight,
     this.padding,
-    this.gap,
+    double? gripGap,
+    @Deprecated('Use gripGap') double? gap,
     this.textStyle,
     this.gripColor,
+    this.gripHoverColor,
+    this.gripHoverBackground,
+    this.gripBorderRadius,
+    this.focusRingColor,
+    this.duration,
+    this.draggingBackground,
     this.draggingBorderColor,
     this.draggingShadow,
-  });
+  }) : gripGap = gripGap ?? gap;
+
+  /// The room between the grip and the content.
+  @Deprecated('Use gripGap')
+  double? get gap => gripGap;
 
   @override
   RefractionSortableListStyle merge(RefractionSortableListStyle? other) {
@@ -72,11 +118,18 @@ class RefractionSortableListStyle
       borderColor: borderColor ?? other.borderColor,
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
       minHeight: minHeight ?? other.minHeight,
       padding: padding ?? other.padding,
-      gap: gap ?? other.gap,
+      gripGap: gripGap ?? other.gripGap,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       gripColor: gripColor ?? other.gripColor,
+      gripHoverColor: gripHoverColor ?? other.gripHoverColor,
+      gripHoverBackground: gripHoverBackground ?? other.gripHoverBackground,
+      gripBorderRadius: gripBorderRadius ?? other.gripBorderRadius,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
+      draggingBackground: draggingBackground ?? other.draggingBackground,
       draggingBorderColor: draggingBorderColor ?? other.draggingBorderColor,
       draggingShadow: draggingShadow ?? other.draggingShadow,
     );
@@ -85,9 +138,14 @@ class RefractionSortableListStyle
 
 /// A generic, accessible drag-to-reorder vertical list.
 ///
-/// Users can drag elements to reorder them via the [dragHandle] exposed
-/// in the [renderItem] builder function.
-class RefractionSortableList<T> extends StatelessWidget {
+/// Each row has a grip at its start to drag it by. With the keyboard on a grip
+/// the arrow keys move its row by one place, and Home and End to the top and
+/// the bottom. A screen reader has the same moves as actions of the row, and
+/// says each new place.
+///
+/// The `dragHandle` that [renderItem] gets moves the row too, for content with
+/// a grip of its own.
+class RefractionSortableList<T> extends StatefulWidget {
   /// The ordered list of items to render.
   final List<T> items;
 
@@ -100,8 +158,18 @@ class RefractionSortableList<T> extends StatelessWidget {
   /// Callback when items have been reordered. Receives the updated list.
   final void Function(List<T>)? onReorder;
 
-  /// When true, disables drag reordering.
+  /// When true, disables drag and keyboard reordering, and dims the list.
   final bool disabled;
+
+  /// The name of each grip. The text of its row follows it.
+  final String gripLabel;
+
+  /// What a screen reader says once a row stands in its new place. 1 is the
+  /// top.
+  final String Function(int position, int count) movedLabel;
+
+  /// The name of the list for a screen reader.
+  final String? semanticLabel;
 
   /// The look of this one list, before the theme's own style.
   final RefractionSortableListStyle? style;
@@ -114,36 +182,67 @@ class RefractionSortableList<T> extends StatelessWidget {
     required this.renderItem,
     this.onReorder,
     this.disabled = false,
+    this.gripLabel = 'Reorder item',
+    this.movedLabel = _moved,
+    this.semanticLabel,
     this.style,
   });
 
-  Widget _grip(BuildContext context, int index) {
-    final theme = context.refractionTheme;
-    final color =
-        RefractionComponentStyle.resolve(context, style)?.gripColor ??
-        theme.colors.mutedForeground;
-    final icon = SizedBox(
-      width: theme.spacingXl,
-      height: theme.controlHeightSm,
-      child: Center(
-        child: CustomPaint(
-          size: const Size(12, 9),
-          painter: _GripPainter(color),
-        ),
-      ),
-    );
-    if (disabled) return icon;
-    return ReorderableDragStartListener(
-      index: index,
-      child: MouseRegion(cursor: SystemMouseCursors.grab, child: icon),
-    );
+  static String _moved(int position, int count) =>
+      'Moved to $position of $count';
+
+  @override
+  State<RefractionSortableList<T>> createState() =>
+      _RefractionSortableListState<T>();
+}
+
+/// How far the box of a grip goes beyond its icon, which stands on the padding
+/// of the row.
+const double _gripOverhang = 6;
+
+class _RefractionSortableListState<T> extends State<RefractionSortableList<T>> {
+  /// What was said last, for a platform that reads it from the screen.
+  String _said = '';
+
+  void _reorder(int from, int to) {
+    final onReorder = widget.onReorder;
+    if (from == to || onReorder == null) return;
+    final list = List<T>.of(widget.items);
+    list.insert(to, list.removeAt(from));
+    onReorder(list);
+    final message = widget.movedLabel(to + 1, list.length);
+    announce(context, message);
+    if (needsLiveRegion(context)) setState(() => _said = message);
+  }
+
+  Widget _grip(int index, {required bool dragging}) => _Grip(
+    index: index,
+    count: widget.items.length,
+    label: widget.gripLabel,
+    disabled: widget.disabled,
+    dragging: dragging,
+    style: widget.style,
+    onMove: (to) => _reorder(index, to),
+  );
+
+  /// The padding of a row, less what the grip's box takes of it.
+  EdgeInsets _aroundGrip(BuildContext context, EdgeInsetsGeometry padding) {
+    final text = Directionality.of(context);
+    final inside = padding.resolve(text);
+    double less(double side) => math.max(0, side - _gripOverhang);
+    return switch (text) {
+      TextDirection.ltr => inside.copyWith(left: less(inside.left)),
+      TextDirection.rtl => inside.copyWith(right: less(inside.right)),
+    };
   }
 
   /// The row at [index]. [lift] goes from 0, in its place, to 1, dragged.
   Widget _row(BuildContext context, int index, {double lift = 0}) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
-    final style = RefractionComponentStyle.resolve(context, this.style);
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final background = style?.background ?? colors.card;
+    final grip = _grip(index, dragging: lift > 0);
     return Padding(
       padding: EdgeInsets.symmetric(
         vertical: (style?.spacing ?? theme.spacingXs) / 2,
@@ -153,44 +252,53 @@ class RefractionSortableList<T> extends StatelessWidget {
           minHeight: style?.minHeight ?? theme.controlHeightLg,
         ),
         decoration: BoxDecoration(
-          color: style?.background ?? colors.card,
+          color: Color.lerp(
+            background,
+            style?.draggingBackground ?? background,
+            lift,
+          ),
           borderRadius:
-              style?.borderRadius ?? BorderRadius.circular(theme.radiusMd),
+              style?.borderRadius ?? BorderRadius.circular(theme.radiusSm),
           border: Border.all(
             color: Color.lerp(
               style?.borderColor ?? colors.border,
               style?.draggingBorderColor ?? colors.ring,
               lift,
             )!,
-            width: style?.borderWidth ?? theme.borderWidth,
+            width: style?.borderWidth ?? theme.lineWidth,
           ),
           boxShadow: lift == 0
-              ? null
+              ? style?.shadow
               : BoxShadow.lerpList(
-                  null,
+                  style?.shadow,
                   style?.draggingShadow ?? theme.elevationLg,
                   lift,
                 ),
         ),
-        padding:
-            style?.padding ??
-            EdgeInsets.symmetric(
-              horizontal: theme.spacingSm,
-              vertical: theme.spacingXs,
-            ),
+        padding: _aroundGrip(
+          context,
+          style?.padding ??
+              EdgeInsets.symmetric(
+                horizontal: theme.spacingMd,
+                vertical: theme.spacingSm,
+              ),
+        ),
         child: Row(
-          spacing: style?.gap ?? theme.spacingSm,
+          spacing: math.max(
+            0,
+            (style?.gripGap ?? theme.spacingMd) - _gripOverhang,
+          ),
           children: [
-            _grip(context, index),
+            grip,
             Expanded(
               child: DefaultTextStyle.merge(
                 style: theme.resolvedTypography.body
                     .copyWith(color: colors.cardForeground)
                     .merge(style?.textStyle),
-                child: renderItem(
-                  items[index],
+                child: widget.renderItem(
+                  widget.items[index],
                   index: index,
-                  dragHandle: _grip(context, index),
+                  dragHandle: grip,
                 ),
               ),
             ),
@@ -200,42 +308,186 @@ class RefractionSortableList<T> extends StatelessWidget {
     );
   }
 
-  void _reorder(int from, int to) {
-    final list = List<T>.of(items);
-    list.insert(to, list.removeAt(from));
-    onReorder?.call(list);
-  }
-
   @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: disabled ? context.refractionTheme.disabledOpacity : 1,
-    child: AbsorbPointer(
-      absorbing: disabled,
-      child: ReorderableListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        buildDefaultDragHandles: false,
-        itemCount: items.length,
-        itemBuilder: (context, index) => KeyedSubtree(
-          key: ValueKey(getKey(items[index], index)),
-          child: Builder(builder: (context) => _row(context, index)),
-        ),
-        onReorderItem: _reorder,
-        // The row is built again, so that its shadow follows its corners.
-        proxyDecorator: (_, index, animation) => Material(
-          type: MaterialType.transparency,
-          child: AnimatedBuilder(
-            animation: animation,
-            builder: (context, _) => _row(
-              context,
-              index,
-              lift: Curves.easeOut.transform(animation.value),
+  Widget build(BuildContext context) {
+    final list = Opacity(
+      opacity: widget.disabled ? context.refractionTheme.disabledOpacity : 1,
+      child: AbsorbPointer(
+        absorbing: widget.disabled,
+        child: ReorderableListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          itemCount: widget.items.length,
+          itemBuilder: (context, index) => KeyedSubtree(
+            key: ValueKey(widget.getKey(widget.items[index], index)),
+            child: Builder(builder: (context) => _row(context, index)),
+          ),
+          onReorderItem: _reorder,
+          // The row is built again, so that its shadow follows its corners.
+          proxyDecorator: (_, index, animation) => Material(
+            type: MaterialType.transparency,
+            child: AnimatedBuilder(
+              animation: animation,
+              builder: (context, _) => _row(
+                context,
+                index,
+                lift: Curves.easeOut.transform(animation.value),
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+    return SaidRegion(
+      said: _said,
+      child: widget.semanticLabel == null
+          ? list
+          : Semantics(
+              container: true,
+              explicitChildNodes: true,
+              label: widget.semanticLabel,
+              child: list,
+            ),
+    );
+  }
+}
+
+/// Moves a row by [step] places, or [far] to that end of the list.
+class _MoveIntent extends Intent {
+  final int step;
+  final bool far;
+
+  const _MoveIntent(this.step, {this.far = false});
+}
+
+/// What a row is dragged by, and moved with the keyboard.
+class _Grip extends StatefulWidget {
+  final int index;
+  final int count;
+  final String label;
+  final bool disabled;
+
+  /// Whether it is that of the row under the pointer.
+  final bool dragging;
+
+  final RefractionSortableListStyle? style;
+
+  /// Brings its row to another place.
+  final ValueChanged<int> onMove;
+
+  const _Grip({
+    required this.index,
+    required this.count,
+    required this.label,
+    required this.disabled,
+    required this.dragging,
+    required this.style,
+    required this.onMove,
+  });
+
+  @override
+  State<_Grip> createState() => _GripState();
+}
+
+class _GripState extends State<_Grip> {
+  static const _shortcuts = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.arrowUp): _MoveIntent(-1),
+    SingleActivator(LogicalKeyboardKey.arrowLeft): _MoveIntent(-1),
+    SingleActivator(LogicalKeyboardKey.arrowDown): _MoveIntent(1),
+    SingleActivator(LogicalKeyboardKey.arrowRight): _MoveIntent(1),
+    SingleActivator(LogicalKeyboardKey.home): _MoveIntent(-1, far: true),
+    SingleActivator(LogicalKeyboardKey.end): _MoveIntent(1, far: true),
+  };
+
+  bool _hovered = false;
+  bool _focused = false;
+
+  void _move(_MoveIntent intent) {
+    final last = widget.count - 1;
+    final to = intent.far
+        ? (intent.step < 0 ? 0 : last)
+        : (widget.index + intent.step).clamp(0, last);
+    if (to != widget.index) widget.onMove(to);
+  }
+
+  Widget _look(RefractionThemeData theme) {
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final isLit = !widget.disabled && (_hovered || widget.dragging);
+    final borderRadius =
+        style?.gripBorderRadius ??
+        BorderRadius.circular(math.min(theme.radiusSm, 6));
+    return AnimatedContainer(
+      duration: motionOf(context, style?.duration),
+      curve: theme.motionCurve,
+      width: 16 + 2 * _gripOverhang,
+      height: 16 + 2 * _gripOverhang,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: isLit
+            ? style?.gripHoverBackground ?? theme.colors.muted
+            : (style?.gripHoverBackground ?? theme.colors.muted).withValues(
+                alpha: 0,
+              ),
+        borderRadius: borderRadius,
+      ),
+      foregroundDecoration: focusRing(
+        shown: _focused,
+        color: style?.focusRingColor ?? theme.colors.ring,
+        width: theme.focusRingWidth,
+        borderRadius: borderRadius,
+        gap: 0,
+      ),
+      child: CustomPaint(
+        size: const Size.square(16),
+        painter: _GripPainter(
+          isLit
+              ? style?.gripHoverColor ?? theme.colors.foreground
+              : style?.gripColor ?? theme.colors.mutedForeground,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _look(context.refractionTheme);
+    final semantics = Semantics(
+      button: true,
+      enabled: !widget.disabled,
+      label: widget.label,
+      child: look,
+    );
+    if (widget.disabled) return semantics;
+    return TouchArea(
+      // The detector reports hover only after a key press on a touch device,
+      // so a mouse on a tablet needs its own region.
+      child: MouseRegion(
+        cursor: widget.dragging
+            ? SystemMouseCursors.grabbing
+            : SystemMouseCursors.grab,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: FocusableActionDetector(
+          mouseCursor: MouseCursor.defer,
+          shortcuts: _shortcuts,
+          actions: {
+            _MoveIntent: CallbackAction<_MoveIntent>(
+              onInvoke: (intent) {
+                _move(intent);
+                return null;
+              },
+            ),
+          },
+          onShowFocusHighlight: (shown) => setState(() => _focused = shown),
+          child: ReorderableDragStartListener(
+            index: widget.index,
+            child: semantics,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Three lines, one above the other.
@@ -250,8 +502,8 @@ class _GripPainter extends CustomPainter {
       ..color = color
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
-    for (final y in [0.75, size.height / 2, size.height - 0.75]) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    for (final y in const [4.0, 8.0, 12.0]) {
+      canvas.drawLine(Offset(2, y), Offset(size.width - 2, y), paint);
     }
   }
 

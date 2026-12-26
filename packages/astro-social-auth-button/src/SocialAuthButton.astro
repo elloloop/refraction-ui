@@ -13,11 +13,14 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   provider: SocialProvider
   size?: ButtonSize
   lastUsed?: boolean
+  /** Shows a spinner in place of the mark; a press does nothing meanwhile. */
   loading?: boolean
+  /** The words beside that spinner, and its name meanwhile. Defaults to the label. */
+  loadingLabel?: string
   disabled?: boolean
 }
 
-const { provider, lastUsed, loading, size, class: className, ...props } = Astro.props
+const { provider, lastUsed, loading, loadingLabel, size, class: className, ...props } = Astro.props
 
 const { label, mark, mono, dataAttributes } = createSocialAuthButton({ provider })
 const small = size === 'xs' || size === 'sm' ? 'true' : 'false'
@@ -28,6 +31,7 @@ const small = size === 'xs' || size === 'sm' ? 'true' : 'false'
     variant="outline"
     size={size}
     loading={loading}
+    loadingLabel={loadingLabel ?? label}
     class={cn(socialAuthControlClass, className)}
     {...dataAttributes}
     {...props}
@@ -44,7 +48,7 @@ const small = size === 'xs' || size === 'sm' ? 'true' : 'false'
         {mark.paths.map(({ fill, d }) => <path fill={fill} d={d} />)}
       </svg>
     )}
-    {label}
+    {!loading && label}
   </Button>
   {lastUsed && <span class={lastUsedBadgeVariants({ small })}>Last used</span>}
 </div>

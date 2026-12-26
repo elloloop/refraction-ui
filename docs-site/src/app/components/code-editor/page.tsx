@@ -4,7 +4,13 @@ import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
 const codeEditorProps = [
-  { name: 'value', type: 'string', default: "''", description: 'The code.' },
+  { name: 'value', type: 'string', description: 'The code. Without it the editor keeps its own.' },
+  {
+    name: 'defaultValue',
+    type: 'string',
+    default: "''",
+    description: 'The code at the start, for an editor that keeps its own. In Astro, `value` is this.',
+  },
   { name: 'onChange', type: '(value: string) => void', description: 'Called with the whole code when it changes.' },
   {
     name: 'language',
@@ -13,6 +19,7 @@ const codeEditorProps = [
     description: 'The language named in the header, such as `ts` or `python`. The code itself stays plain text.',
   },
   { name: 'placeholder', type: 'string', description: 'Shown while there is no code.' },
+  { name: 'size', type: "'sm' | 'default' | 'lg'", default: "'default'", description: 'The size of the code.' },
   { name: 'readOnly', type: 'boolean', default: 'false', description: 'The code can be read and copied, not changed.' },
   {
     name: 'theme',
@@ -26,6 +33,12 @@ const codeEditorProps = [
     type: 'Array<{ label: string; onClick: () => void }>',
     description:
       'Buttons in the header. In Astro each one has only a `label`, and a press sends `rfr-code-editor-action` with it.',
+  },
+  {
+    name: 'aria-label',
+    type: 'string',
+    default: "'Code editor - ' and the language",
+    description: 'What a screen reader calls the code.',
   },
   { name: 'className', type: 'string', description: 'Classes for the outer element.' },
 ]

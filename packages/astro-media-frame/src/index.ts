@@ -6,6 +6,7 @@ export {
   mediaFrameVariants,
   mediaFrameLabelVariants,
   type MediaFrameRatio,
+  type MediaFrameLabelAlignment,
   type MediaFrameLabelPosition,
   type MediaFrameTone,
   type MediaFrameOrientation,

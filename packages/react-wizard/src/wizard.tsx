@@ -5,6 +5,7 @@ import {
   getNextIndex,
   getPrevIndex,
   canAdvance,
+  showStep,
   wizardVariants,
   wizardRailVariants,
   wizardStepItemVariants,
@@ -15,11 +16,11 @@ import {
   wizardConnectorVariants,
   wizardContentClass,
   wizardFooterClass,
-  wizardPrimaryButtonVariants,
-  wizardSecondaryButtonVariants,
+  wizardStepTriggerVariants,
   type WizardStep,
   type WizardOrientation,
 } from '@refraction-ui/wizard'
+import { Button } from '@refraction-ui/react-button'
 import { cn } from '@refraction-ui/shared'
 
 export type { WizardStep, WizardOrientation }
@@ -67,6 +68,22 @@ export interface WizardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 
   completeLabel?: React.ReactNode
   /** Label for the Skip button (shown on optional steps only). */
   skipLabel?: React.ReactNode
+  /** What an optional step says below its label. */
+  optionalLabel?: React.ReactNode
+  /** What a screen reader calls the list of steps. */
+  progressLabel?: string
+  /**
+   * Work is under way, such as sending the answers: the main button shows a
+   * spinner, and the wizard stays on its step.
+   */
+  loading?: boolean
+  /** The words beside that spinner, such as `Sending…`. */
+  loadingLabel?: string
+  /**
+   * Lets a press on a finished step go back to it, with the same `onStepChange`
+   * as Back.
+   */
+  openFinishedSteps?: boolean
   /**
    * Content for the active step. Either pass a render prop that receives the
    * current step index, or plain children shown for every step.
@@ -107,6 +124,11 @@ export const Wizard = React.forwardRef<HTMLDivElement, WizardProps>(
       backLabel = 'Back',
       completeLabel = 'Complete',
       skipLabel = 'Skip',
+      optionalLabel = '(Optional)',
+      progressLabel = 'Progress',
+      loading = false,
+      loadingLabel,
+      openFinishedSteps = false,
       children,
       className,
       ...props
@@ -117,33 +139,28 @@ export const Wizard = React.forwardRef<HTMLDivElement, WizardProps>(
     const [internal, setInternal] = React.useState(defaultStep)
     const currentIndex = isControlled ? stepProp : internal
 
-    const advance = React.useCallback(() => {
-      if (!canAdvance(currentIndex, steps.length)) {
-        onComplete?.()
-        return
-      }
-      const next = getNextIndex(currentIndex, steps.length)
-      if (!isControlled) setInternal(next)
-      onStepChange?.(next)
-    }, [currentIndex, steps.length, isControlled, onStepChange, onComplete])
+    const goTo = (index: number) => {
+      if (index === currentIndex) return
+      if (!isControlled) setInternal(index)
+      onStepChange?.(index)
+    }
 
-    const back = React.useCallback(() => {
-      if (currentIndex === 0) return
-      const prev = getPrevIndex(currentIndex)
-      if (!isControlled) setInternal(prev)
-      onStepChange?.(prev)
-    }, [currentIndex, isControlled, onStepChange])
+    const advance = () => {
+      if (canAdvance(currentIndex, steps.length)) goTo(getNextIndex(currentIndex, steps.length))
+      else onComplete?.()
+    }
 
-    const skip = React.useCallback(() => {
-      advance()
-    }, [advance])
+    const railRef = React.useRef<HTMLElement>(null)
+    React.useEffect(() => {
+      if (railRef.current) showStep(railRef.current, currentIndex)
+    }, [currentIndex, orientation])
 
     const stepStates = React.useMemo(
       () => getStepState(steps, currentIndex),
       [steps, currentIndex],
     )
 
-    const isLastStep = currentIndex === steps.length - 1
+    const isLastStep = !canAdvance(currentIndex, steps.length)
     const currentStep = steps[currentIndex]
     const isOptional = currentStep?.optional ?? false
 
@@ -164,21 +181,26 @@ export const Wizard = React.forwardRef<HTMLDivElement, WizardProps>(
         >
           {/* Step Rail */}
           <nav
-            aria-label="Progress"
+            ref={railRef}
+            aria-label={progressLabel}
             className={wizardRailVariants({ orientation })}
           >
             {stepStates.map((state, i) => {
               const isLast = i === stepStates.length - 1
+              const current = state.status === 'current' ? 'step' : undefined
+              const opens = openFinishedSteps && state.status !== 'upcoming'
               return (
                 <div
                   key={state.step.id}
+                  data-slot="step"
                   className={wizardStepItemVariants({
                     orientation,
                     status: state.status,
                   })}
                 >
                   <span
-                    aria-current={state.status === 'current' ? 'step' : undefined}
+                    data-slot="step-indicator"
+                    aria-current={opens ? undefined : current}
                     className={wizardStepIndicatorVariants({ status: state.status })}
                   >
                     {state.status === 'complete' ? (
@@ -191,10 +213,23 @@ export const Wizard = React.forwardRef<HTMLDivElement, WizardProps>(
                     <span
                       className={wizardStepLabelVariants({ status: state.status })}
                     >
-                      {state.step.label}
+                      {opens ? (
+                        <button
+                          type="button"
+                          data-slot="step-trigger"
+                          aria-current={current}
+                          disabled={loading}
+                          className={wizardStepTriggerVariants()}
+                          onClick={() => goTo(state.index)}
+                        >
+                          {state.step.label}
+                        </button>
+                      ) : (
+                        state.step.label
+                      )}
                     </span>
                     {state.step.optional && (
-                      <span className={wizardStepOptionalClass}>(Optional)</span>
+                      <span className={wizardStepOptionalClass}>{optionalLabel}</span>
                     )}
                   </div>
                   {!isLast && (
@@ -218,32 +253,23 @@ export const Wizard = React.forwardRef<HTMLDivElement, WizardProps>(
             </div>
 
             <div className={wizardFooterClass}>
-              <button
-                type="button"
-                disabled={currentIndex === 0}
-                className={wizardSecondaryButtonVariants()}
-                onClick={back}
+              <Button
+                variant="outline"
+                disabled={currentIndex === 0 || loading}
+                onClick={() => goTo(getPrevIndex(currentIndex))}
               >
                 {backLabel}
-              </button>
+              </Button>
 
               {isOptional && (
-                <button
-                  type="button"
-                  className={wizardSecondaryButtonVariants()}
-                  onClick={skip}
-                >
+                <Button variant="outline" disabled={loading} onClick={advance}>
                   {skipLabel}
-                </button>
+                </Button>
               )}
 
-              <button
-                type="button"
-                className={wizardPrimaryButtonVariants()}
-                onClick={advance}
-              >
+              <Button loading={loading} loadingLabel={loadingLabel} onClick={advance}>
                 {isLastStep ? completeLabel : nextLabel}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

@@ -5,16 +5,20 @@ import { cn, type Align } from '@refraction-ui/shared'
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Which edge of the trigger it lines up with (default: start) */
   align?: Align
+  /** Gap between trigger and menu in px. Defaults to 4. */
+  sideOffset?: number
 }
 
-const { align = 'start', id, class: className, ...props } = Astro.props
+const { align = 'start', sideOffset, id, class: className, style, ...props } = Astro.props
+const gap = sideOffset === undefined ? undefined : `${sideOffset}px`
 // The first attribute is read by dropdown-menu-parts.ts.
 ---
 
 <div
   data-rfr-dropdown-content={id ?? ''}
   data-align={align}
-  class={cn('absolute left-0 top-full mt-1 w-max', menuContentVariants(), className)}
+  class={cn('absolute start-0 top-full mt-1 w-max', menuContentVariants(), className)}
+  style={gap === undefined ? style : typeof style === 'string' ? `margin-top:${gap};${style}` : { 'margin-top': gap, ...style }}
   {...{ role: 'menu', tabindex: '-1', hidden: true, ...props }}
 >
   <slot />

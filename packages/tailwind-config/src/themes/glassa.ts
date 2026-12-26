@@ -17,13 +17,25 @@
  *   Signal     — Slack + Linear (teal, dense, productive)
  *   Pulse      — Spotify + Discord (blurple, bold, playful)
  *   Mono       — Stripe docs + GitHub (slate, technical, code-first)
+ *
+ * Five more themes, which the Flutter package has too, are in palettes.ts.
  */
 
 import { categoryTokens } from './categories.js'
+import { creativeTheme, fintechTheme, minimalTheme, productivityTheme, wellnessTheme } from './palettes.js'
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
+
+/** How high surfaces stand over the page. */
+export interface ThemeShadows {
+  sm: string
+  md: string
+  lg: string
+  /** Defaults to `lg`. */
+  xl?: string
+}
 
 export interface ThemeDefinition {
   name: string
@@ -59,9 +71,20 @@ export interface ThemeDefinition {
   // ═══════════════════════════════════════════
   // DEPTH & ELEVATION
   // ═══════════════════════════════════════════
-  shadows: { sm: string; md: string; lg: string }
+  shadows: ThemeShadows
   cardShadow: string
   buttonShadow: string
+  /** Of menus, popovers and pickers. Defaults to `shadows.lg`. */
+  dropdownShadow?: string
+  /** Of dialogs, sheets and floating panels. Defaults to `shadows.xl`. */
+  dialogShadow?: string
+  /** What is different in the dark; the rest is as in the light, but for glass, which is then the page's background. */
+  dark?: Partial<
+    Pick<
+      ThemeDefinition,
+      'shadows' | 'cardShadow' | 'buttonShadow' | 'dropdownShadow' | 'dialogShadow' | 'overlayOpacity' | 'glassBackground'
+    >
+  >
 
   // ═══════════════════════════════════════════
   // TRANSPARENCY & GLASS
@@ -187,6 +210,7 @@ export const refractionTheme: ThemeDefinition = {
       '--placeholder': '240 4% 47%',
       '--surface-subtle': '240 5% 97%',
       '--border-subtle': '240 6% 95%',
+      '--overlay': '240 10% 10%',
       // Extended status roles
       '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
@@ -272,6 +296,7 @@ export const refractionTheme: ThemeDefinition = {
       '--placeholder': '240 5% 51%',
       '--surface-subtle': '240 10% 6%',
       '--border-subtle': '240 5% 13%',
+      '--overlay': '240 10% 4%',
       // Extended status roles
       '--positive': '142 71% 45%',
       '--positive-foreground': '240 10% 10%',
@@ -301,9 +326,9 @@ export const refractionTheme: ThemeDefinition = {
     },
   },
   fonts: {
-    sans: "'Inter', system-ui, sans-serif",
-    heading: "'Inter', system-ui, sans-serif",
-    mono: "'JetBrains Mono', ui-monospace, monospace",
+    sans: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    heading: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
   },
   headingWeight: '600',
   headingLetterSpacing: '-0.02em',
@@ -320,11 +345,13 @@ export const refractionTheme: ThemeDefinition = {
     sm: '0 1px 2px 0 rgb(0 0 0 / 0.03)',
     md: '0 2px 4px -1px rgb(0 0 0 / 0.04), 0 1px 2px -1px rgb(0 0 0 / 0.03)',
     lg: '0 6px 10px -2px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.03)',
+    xl: '0 12px 20px -4px rgb(0 0 0 / 0.06), 0 4px 6px -4px rgb(0 0 0 / 0.03)',
   },
   cardShadow: '0 1px 2px 0 rgb(0 0 0 / 0.03)',
   buttonShadow: 'none',
 
   overlayOpacity: '0.5',
+  dark: { overlayOpacity: '0.65', glassBackground: 'rgba(20, 20, 24, 0.7)' },
   backdropBlur: '8px',
   glassBackground: 'rgba(252, 252, 253, 0.8)',
 
@@ -427,6 +454,7 @@ export const luxeTheme: ThemeDefinition = {
       '--placeholder': '220 5% 47%',
       '--surface-subtle': '220 5% 97%',
       '--border-subtle': '220 6% 96%',
+      '--overlay': '0 0% 12%',
       // Extended status roles
       '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
@@ -509,6 +537,7 @@ export const luxeTheme: ThemeDefinition = {
       '--placeholder': '220 5% 52%',
       '--surface-subtle': '0 0% 9%',
       '--border-subtle': '220 5% 13%',
+      '--overlay': '0 0% 7%',
       // Extended status roles
       '--positive': '142 71% 45%',
       '--positive-foreground': '240 10% 10%',
@@ -562,6 +591,7 @@ export const luxeTheme: ThemeDefinition = {
   buttonShadow: '0 1px 3px 0 rgb(0 0 0 / 0.04)',
 
   overlayOpacity: '0.35',
+  dark: { overlayOpacity: '0.5' },
   backdropBlur: '20px',
   glassBackground: 'rgba(255, 255, 255, 0.85)',
 
@@ -667,6 +697,7 @@ export const warmTheme: ThemeDefinition = {
       '--placeholder': '25 8% 45%',
       '--surface-subtle': '33 24% 97%',
       '--border-subtle': '30 12% 93%',
+      '--overlay': '15 20% 12%',
       // Extended status roles
       '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
@@ -749,6 +780,7 @@ export const warmTheme: ThemeDefinition = {
       '--placeholder': '30 8% 50%',
       '--surface-subtle': '15 15% 7%',
       '--border-subtle': '20 10% 13%',
+      '--overlay': '15 15% 5%',
       // Extended status roles
       '--positive': '142 71% 45%',
       '--positive-foreground': '240 10% 10%',
@@ -802,6 +834,7 @@ export const warmTheme: ThemeDefinition = {
   buttonShadow: 'none',
 
   overlayOpacity: '0.45',
+  dark: { overlayOpacity: '0.6' },
   backdropBlur: '12px',
   glassBackground: 'rgba(255, 252, 248, 0.85)',
 
@@ -906,6 +939,7 @@ export const signalTheme: ThemeDefinition = {
       '--placeholder': '210 8% 47%',
       '--surface-subtle': '200 8% 97%',
       '--border-subtle': '210 10% 93%',
+      '--overlay': '210 15% 12%',
       // Extended status roles
       '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
@@ -988,6 +1022,7 @@ export const signalTheme: ThemeDefinition = {
       '--placeholder': '210 8% 51%',
       '--surface-subtle': '210 14% 7%',
       '--border-subtle': '210 10% 13%',
+      '--overlay': '210 15% 5%',
       // Extended status roles
       '--positive': '142 71% 45%',
       '--positive-foreground': '240 10% 10%',
@@ -1041,6 +1076,7 @@ export const signalTheme: ThemeDefinition = {
   buttonShadow: 'none',
 
   overlayOpacity: '0.6',
+  dark: { overlayOpacity: '0.75' },
   backdropBlur: '0px',
   glassBackground: 'rgba(255, 255, 255, 0.95)',
 
@@ -1145,6 +1181,7 @@ export const pulseTheme: ThemeDefinition = {
       '--placeholder': '240 6% 46%',
       '--surface-subtle': '240 9% 95%',
       '--border-subtle': '240 8% 93%',
+      '--overlay': '240 10% 10%',
       // Extended status roles
       '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
@@ -1227,6 +1264,7 @@ export const pulseTheme: ThemeDefinition = {
       '--placeholder': '260 6% 51%',
       '--surface-subtle': '260 13% 7%',
       '--border-subtle': '260 6% 13%',
+      '--overlay': '260 15% 5%',
       // Extended status roles
       '--positive': '142 71% 45%',
       '--positive-foreground': '240 10% 10%',
@@ -1280,6 +1318,7 @@ export const pulseTheme: ThemeDefinition = {
   buttonShadow: '0 2px 4px 0 rgb(0 0 0 / 0.08)',
 
   overlayOpacity: '0.5',
+  dark: { overlayOpacity: '0.65' },
   backdropBlur: '16px',
   glassBackground: 'rgba(248, 247, 252, 0.8)',
 
@@ -1384,6 +1423,7 @@ export const monoTheme: ThemeDefinition = {
       '--placeholder': '210 10% 45%',
       '--surface-subtle': '210 16% 96%',
       '--border-subtle': '210 14% 93%',
+      '--overlay': '210 15% 20%',
       // Extended status roles
       '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
@@ -1467,6 +1507,7 @@ export const monoTheme: ThemeDefinition = {
       '--placeholder': '210 8% 50%',
       '--surface-subtle': '210 14% 7%',
       '--border-subtle': '210 8% 13%',
+      '--overlay': '210 15% 5%',
       // Extended status roles
       '--positive': '142 71% 45%',
       '--positive-foreground': '240 10% 10%',
@@ -1520,6 +1561,7 @@ export const monoTheme: ThemeDefinition = {
   buttonShadow: 'none',
 
   overlayOpacity: '0.65',
+  dark: { overlayOpacity: '0.8' },
   backdropBlur: '0px',
   glassBackground: 'rgba(246, 249, 252, 0.95)',
 
@@ -1556,6 +1598,11 @@ export const THEMES: Record<string, ThemeDefinition> = {
   signal: signalTheme,
   pulse: pulseTheme,
   mono: monoTheme,
+  minimal: minimalTheme,
+  fintech: fintechTheme,
+  wellness: wellnessTheme,
+  creative: creativeTheme,
+  productivity: productivityTheme,
 }
 
 export const DEFAULT_THEME = 'refraction'
@@ -1576,18 +1623,36 @@ export const glassaTheme = {
 // ---------------------------------------------------------------------------
 
 /**
+ * The shadows of a theme and the opacity of the shade behind a dialog, as CSS
+ * variables. They can be stronger in the dark.
+ */
+export function getDepthVariables(theme: ThemeDefinition, mode: 'light' | 'dark'): Record<string, string> {
+  const depth = mode === 'dark' ? { ...theme, ...theme.dark } : theme
+  const { shadows } = depth
+  const xl = shadows.xl ?? shadows.lg
+  return {
+    '--shadow-sm': shadows.sm,
+    '--shadow-md': shadows.md,
+    '--shadow-lg': shadows.lg,
+    '--shadow-xl': xl,
+    '--card-shadow': depth.cardShadow,
+    '--button-shadow': depth.buttonShadow,
+    '--dropdown-shadow': depth.dropdownShadow ?? shadows.lg,
+    '--dialog-shadow': depth.dialogShadow ?? xl,
+    '--overlay-opacity': depth.overlayOpacity,
+  }
+}
+
+/**
  * Generate a full CSS string from a ThemeDefinition for injection into a
  * <style> tag or CSS file. Covers colors, typography, layout, shadows,
  * and all branding tokens.
  */
 export function generateThemeCSS(theme: ThemeDefinition = refractionTheme): string {
-  const colorVarsLight = Object.entries(theme.colors.light)
-    .map(([key, value]) => `  ${key}: ${value};`)
-    .join('\n')
-
-  const colorVarsDark = Object.entries(theme.colors.dark)
-    .map(([key, value]) => `  ${key}: ${value};`)
-    .join('\n')
+  const declare = (variables: Record<string, string>) =>
+    Object.entries(variables)
+      .map(([key, value]) => `  ${key}: ${value};`)
+      .join('\n')
 
   const typographyVars = [
     `  --font-sans: ${theme.fonts.sans};`,
@@ -1608,17 +1673,8 @@ export function generateThemeCSS(theme: ThemeDefinition = refractionTheme): stri
     `  --card-radius: ${theme.cardRadius};`,
   ].join('\n')
 
-  const shadowVars = [
-    `  --shadow-sm: ${theme.shadows.sm};`,
-    `  --shadow-md: ${theme.shadows.md};`,
-    `  --shadow-lg: ${theme.shadows.lg};`,
-    `  --card-shadow: ${theme.cardShadow};`,
-    `  --button-shadow: ${theme.buttonShadow};`,
-  ].join('\n')
-
   const brandingVars = [
-    // Glass & overlay
-    `  --overlay-opacity: ${theme.overlayOpacity};`,
+    // Glass
     `  --backdrop-blur: ${theme.backdropBlur};`,
     `  --glass-bg: ${theme.glassBackground};`,
     // Spacing & density
@@ -1651,7 +1707,7 @@ export function generateThemeCSS(theme: ThemeDefinition = refractionTheme): stri
     ':root {',
     '  color-scheme: light;',
     '  /* Colors */',
-    colorVarsLight,
+    declare(theme.colors.light),
     '',
     '  /* Typography */',
     typographyVars,
@@ -1659,8 +1715,8 @@ export function generateThemeCSS(theme: ThemeDefinition = refractionTheme): stri
     '  /* Layout */',
     layoutVars,
     '',
-    '  /* Shadows */',
-    shadowVars,
+    '  /* Shadows & overlay */',
+    declare(getDepthVariables(theme, 'light')),
     '',
     '  /* Branding */',
     brandingVars,
@@ -1669,7 +1725,10 @@ export function generateThemeCSS(theme: ThemeDefinition = refractionTheme): stri
     "[data-theme='dark'],",
     '.dark {',
     '  color-scheme: dark;',
-    colorVarsDark,
+    declare(theme.colors.dark),
+    // The glass of the light would be a pale pane in the dark.
+    declare({ '--glass-bg': theme.dark?.glassBackground ?? 'hsl(var(--background) / 0.8)' }),
+    ...(theme.dark ? ['', '  /* Shadows & overlay */', declare(getDepthVariables(theme, 'dark'))] : []),
     '}',
     '',
   ].join('\n')
