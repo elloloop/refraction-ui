@@ -286,6 +286,10 @@ export const eventCalendarFoldedClass = [
 export const eventCalendarEventBodyClass =
   'flex h-full w-full min-w-0 items-center gap-x-1.5 gap-y-0.5 [@container_(min-height:2rem)]:flex-col [@container_(min-height:2rem)]:items-stretch'
 
+/** The part of a covered block that shows. Lower than a line, it has no words. */
+export const eventCalendarCoveredClass =
+  'block w-full min-w-0 self-start overflow-hidden [container-type:size] [&>span]:[@container_(max-height:0.93rem)]:invisible'
+
 /** Event title text. It goes before the other words where room is short. */
 export const eventCalendarEventTitleClass =
   'min-w-0 truncate font-medium [@container_(min-height:3rem)]:line-clamp-2 [@container_(min-height:3rem)]:whitespace-normal'

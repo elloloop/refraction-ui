@@ -354,6 +354,13 @@ export function EventCalendarTimeGrid({
                           date={day.date}
                           wiring={wiring}
                           roomBelow={folded > 0 && inside}
+                          // Its words keep above what lies over it: the padding and the hairline off.
+                          wordsHeight={
+                            segment.coveredAt === undefined
+                              ? undefined
+                              : // Of the block's own height, which is what 100cqh is here.
+                                `calc((100cqh + 8px) * ${(segment.coveredAt - segment.startMinutes) / (segment.endMinutes - segment.startMinutes)} - 4px)`
+                          }
                           style={{
                             top: slotsHigh((segment.startMinutes - slot.minutes) / grid.slotMinutes),
                             height: slotsHigh((segment.endMinutes - segment.startMinutes) / grid.slotMinutes, EVENT_GAP),

@@ -135,6 +135,7 @@ export {
   eventCalendarEventVariants,
   eventCalendarFoldedClass,
   type EventCalendarEventAppearance,
+  eventCalendarCoveredClass,
   eventCalendarEventBodyClass,
   eventCalendarEventTitleClass,
   eventCalendarChipMetaClass,

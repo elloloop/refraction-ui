@@ -1188,12 +1188,32 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
 
   static bool _roomForMore(_Piece piece) => piece.to - piece.from >= 45;
 
+  /// The height of [piece] above the first event of a cascade that lies over it.
+  static double? _shows(
+    _Piece piece,
+    List<_Piece> pieces,
+    bool cascade,
+    double Function(int minutes) y,
+  ) {
+    if (!cascade) return null;
+    int? over;
+    for (final other in pieces) {
+      if (other.from > piece.from &&
+          other.from < piece.to &&
+          (over == null || other.from < over)) {
+        over = other.from;
+      }
+    }
+    return over == null ? null : y(over) - y(piece.from);
+  }
+
   Widget _event(
     _Piece piece,
     DateTime day, {
     required _EventLayout layout,
     String? lead,
     bool roomBelow = false,
+    double? shows,
   }) {
     final event = piece.entry.value;
     final text = _describe(event);
@@ -1217,6 +1237,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
         layout: layout,
         tint: widget.eventAppearance == RefractionEventCalendarAppearance.tint,
         roomBelow: roomBelow,
+        shows: shows,
         continuesBefore: piece.continuesBefore,
         continuesAfter: piece.continuesAfter,
         onPressed:
@@ -1834,6 +1855,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                   day,
                   layout: _EventLayout.timed,
                   roomBelow: piece.folded > 0 && _roomForMore(piece),
+                  shows: _shows(piece, pieces, cascade, y),
                 ),
               ),
               if (piece.folded > 0)
@@ -2286,6 +2308,9 @@ class _EventBlock extends StatelessWidget {
 
   /// Whether it leaves room below its words for a "+N more" on it.
   final bool roomBelow;
+
+  /// How much of its height shows, when another event lies over the rest.
+  final double? shows;
   final bool continuesBefore;
   final bool continuesAfter;
 
@@ -2303,6 +2328,7 @@ class _EventBlock extends StatelessWidget {
     required this.layout,
     required this.tint,
     required this.roomBelow,
+    required this.shows,
     required this.continuesBefore,
     required this.continuesAfter,
     required this.onPressed,
@@ -2368,13 +2394,38 @@ class _EventBlock extends StatelessWidget {
   static TextStyle _titleOf(TextStyle style) =>
       style.copyWith(fontWeight: FontWeight.w500);
 
+  /// Keeps the words of a covered block above what lies over it.
+  Widget _covered(Widget words) {
+    final shows = this.shows;
+    if (shows == null) return words;
+    return LayoutBuilder(
+      builder: (context, constraints) => Align(
+        alignment: AlignmentDirectional.topStart,
+        child: SizedBox(
+          width: constraints.maxWidth,
+          // The room above the text and the hairline are not for words.
+          height: math.max(
+            0,
+            math.min(constraints.maxHeight, shows - inset - 1),
+          ),
+          child: words,
+        ),
+      ),
+    );
+  }
+
   /// Title over time; a short event has room for one line only.
   Widget _timed(BuildContext context, TextStyle style) => LayoutBuilder(
     builder: (context, constraints) {
       const gap = 2.0;
       final scale = MediaQuery.textScalerOf(context).scale;
       final width = constraints.maxWidth;
-      final lines = constraints.maxHeight / (_lineOf(context, style) + gap);
+      final line = _lineOf(context, style);
+      // Whole lines only: a covered block with no room for one has none.
+      if (shows != null && constraints.maxHeight < line) {
+        return const SizedBox.shrink();
+      }
+      final lines = (constraints.maxHeight + gap) / (line + gap);
       if (lines < 2) {
         return OverflowBox(
           alignment: AlignmentDirectional.centerStart,
@@ -2480,7 +2531,7 @@ class _EventBlock extends StatelessWidget {
                   roomBelow ? _More.room : inset,
                 ),
                 child: layout == _EventLayout.timed
-                    ? _timed(context, style)
+                    ? _covered(_timed(context, style))
                     : _bar(context, style),
               ),
             ],

@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   eventCalendarChipMetaClass,
+  eventCalendarCoveredClass,
   eventCalendarEventBodyClass,
   eventCalendarEventLeadClass,
   eventCalendarEventMetaClass,
@@ -36,6 +37,8 @@ export interface EventCalendarEventButtonProps {
   appearance?: EventCalendarEventAppearance
   /** The block leaves room below its words for a "+N more" on it. */
   roomBelow?: boolean
+  /** How high the words of a timed block may be, when another event lies over its lower part. */
+  wordsHeight?: string
   /** Short leading text for chips (e.g. the start time). */
   lead?: string
   style?: React.CSSProperties
@@ -57,6 +60,7 @@ export function EventCalendarEventButton({
   continuesAfter = false,
   appearance = 'solid',
   roomBelow = false,
+  wordsHeight,
   lead,
   style,
 }: EventCalendarEventButtonProps) {
@@ -99,7 +103,16 @@ export function EventCalendarEventButton({
     >
       {continuesBefore && <span aria-hidden="true">{'‹'}</span>}
       {lead && layout !== 'timed' && <span className={eventCalendarEventLeadClass}>{lead}</span>}
-      {layout === 'timed' ? <span className={eventCalendarEventBodyClass}>{words}</span> : words}
+      {layout !== 'timed' ? (
+        words
+      ) : wordsHeight ? (
+        // A box as high as what shows, so that whole lines are chosen by its height.
+        <span data-covered="" className={eventCalendarCoveredClass} style={{ height: wordsHeight, maxHeight: '100%' }}>
+          <span className={eventCalendarEventBodyClass}>{words}</span>
+        </span>
+      ) : (
+        <span className={eventCalendarEventBodyClass}>{words}</span>
+      )}
       {continuesAfter && (
         <span aria-hidden="true" className="ms-auto">
           {'›'}

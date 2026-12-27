@@ -460,6 +460,8 @@ export interface EventCalendarPositionedSegment extends EventCalendarTimedSegmen
   lane: EventCalendarLane
   /** Where it lies in a cascade; absent when events stand in columns. */
   cascade?: EventCalendarCascade
+  /** The minute of the day from which a later event of a cascade lies over it. */
+  coveredAt?: number
   /** Top edge as a fraction of the visible day window (0–1). */
   top: number
   /** Height as a fraction of the visible day window (0–1). */
@@ -483,10 +485,12 @@ export function layoutEventCalendarDay(
   return segments.flatMap((segment, index) => {
     const place = cascade?.[index]
     if (cascade && !place) return []
+    const over = intervals.filter((other, at) => cascade?.[at] && other.start > intervals[index].start && overlaps(other, intervals[index]))
     return {
       ...segment,
       lane: lanes[index],
       ...(place ? { cascade: place } : {}),
+      ...(over.length ? { coveredAt: Math.min(...over.map((other) => other.start)) } : {}),
       top: (segment.startMinutes - bounds.dayStartMinutes) / windowMinutes,
       height: (segment.endMinutes - segment.startMinutes) / windowMinutes,
     }

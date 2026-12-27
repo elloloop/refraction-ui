@@ -518,6 +518,16 @@ describe('a quiet cascade', () => {
     expect(container.querySelector('[data-folded]')).toBeNull()
   })
 
+  it('keeps the words of a covered event above the event that covers it', () => {
+    render({ events, eventOverlap: 'cascade' })
+    const covered = $('[data-event-id="planning"] [data-covered]')
+    expect(covered.textContent).toContain('planning')
+    // Half of its two hours show above "call".
+    expect(covered.getAttribute('style')).toContain('100cqh')
+    expect(covered.getAttribute('style')).toContain('0.5')
+    expect(container.querySelector('[data-event-id="call"] [data-covered]')).toBeNull()
+  })
+
   it('keeps columns and solid fills unless asked', () => {
     render({ events })
     expect($('[data-event-id="busy"]').getAttribute('data-appearance')).toBe('solid')
