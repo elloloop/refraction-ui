@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next'
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants'
+import { watchGuideMap, writeGuideMap } from './scripts/guide-map.mjs'
 import { watchPreviewMap, writePreviewMap } from './scripts/preview-map.mjs'
 import { withWorkspaceSources } from './scripts/workspace-sources.mjs'
 
@@ -117,7 +118,11 @@ const nextConfig: NextConfig = {
 
 export default function config(phase: string): NextConfig {
   writePreviewMap()
-  if (phase === PHASE_DEVELOPMENT_SERVER) watchPreviewMap()
+  writeGuideMap()
+  if (phase === PHASE_DEVELOPMENT_SERVER) {
+    watchPreviewMap()
+    watchGuideMap()
+  }
   // Reads the packages as they are written, so that none has to be built first.
   return process.env.REFRACTION_SOURCES ? withWorkspaceSources(nextConfig) : nextConfig
 }

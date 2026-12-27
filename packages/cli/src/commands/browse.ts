@@ -62,7 +62,8 @@ export function readUrl(address: string): string {
   throw new CliError(`${address} is not an address.`, 'Write it as http://localhost:3000/settings.')
 }
 
-async function arrive(page: Page, url: string, { wait, click = [] }: PageOptions): Promise<void> {
+/** Opens the page and does what the options ask for before it is looked at. */
+export async function arrive(page: Page, url: string, { wait, click = [] }: PageOptions): Promise<void> {
   await page.open(url)
   if (wait) await page.waitFor(wait)
   for (const name of click) await page.click(name)

@@ -7,6 +7,7 @@ export interface SiteLink {
 
 export const siteLinks: SiteLink[] = [
   { name: 'Components', href: '/components/' },
+  { name: 'Layouts', href: '/layouts/' },
   { name: 'Examples', href: '/examples/' },
   { name: 'Theme', href: '/theme/' },
   { name: 'Analytics', href: '/analytics/' },
@@ -28,3 +29,9 @@ export const isIndex = (pathname: string) => withSlash(pathname) === '/component
 
 /** The component a page is about, if it is about one. */
 export const slugOf = (pathname: string) => /^\/components\/([\w-]+)\/?$/.exec(pathname)?.[1]
+
+/** The layout or the rule a page is about, if it is about one. */
+export const guideIdOf = (pathname: string) => /^\/layouts\/([\w-]+)\/?$/.exec(pathname)?.[1]
+
+/** The screen of a layout alone. */
+export const isScreenAlone = (pathname: string) => /^\/layouts\/[\w-]+\/view\/?$/.test(pathname)

@@ -40,7 +40,8 @@ export const breadcrumbItemVariants = cva({
     active: {
       true: 'text-[color:var(--rfr-breadcrumbs-current-fg,hsl(var(--foreground)))] [font-weight:var(--rfr-breadcrumbs-current-font-weight,500)]',
       false:
-        'rounded-[var(--rfr-breadcrumbs-radius,calc(var(--radius)-2px))] hover:text-[color:var(--rfr-breadcrumbs-fg-hover,hsl(var(--foreground)))] focus-visible:text-[color:var(--rfr-breadcrumbs-fg-hover,hsl(var(--foreground)))] focus-visible:[outline:2px_solid_var(--rfr-breadcrumbs-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',
+        // The words cut themselves short, which would cut a wider ::after too, so the room to press is their own.
+        '[@media(pointer:coarse)]:-mx-1.5 [@media(pointer:coarse)]:-my-2.5 [@media(pointer:coarse)]:px-1.5 [@media(pointer:coarse)]:py-3 rounded-[var(--rfr-breadcrumbs-radius,calc(var(--radius)-2px))] hover:text-[color:var(--rfr-breadcrumbs-fg-hover,hsl(var(--foreground)))] focus-visible:text-[color:var(--rfr-breadcrumbs-fg-hover,hsl(var(--foreground)))] focus-visible:[outline:2px_solid_var(--rfr-breadcrumbs-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',
     },
   },
   defaultVariants: {

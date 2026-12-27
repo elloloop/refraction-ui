@@ -5,7 +5,7 @@ import type { Context } from '../context.js'
 import { declaredLibrary, packageRoot } from '../project/project.js'
 import { findLibrary, isPub } from '../project/pub.js'
 import { catalogFromTypes } from './installed.js'
-import { CATALOG_SCHEMA, type Catalog } from './types.js'
+import { CATALOG_SCHEMA, type Catalog, type Guide } from './types.js'
 
 /** Where a published package keeps its CLI files. */
 export const CLI_DIR = 'cli'
@@ -50,5 +50,23 @@ export function loadCatalog({ io, assetsDir }: Context, dir = io.cwd): Loaded {
   return {
     catalog: own,
     note: `${installed.name} ${installed.version} is installed here and has no catalogue this CLI can read. This is ${own.package} ${own.version}, so check a prop against the installed types before you use it.`,
+  }
+}
+
+export interface LoadedGuides extends Loaded {
+  guides: Guide[]
+}
+
+/** The guides of the installed version, or the CLI's own when that version is from before there were any. */
+export function loadGuides(context: Context): LoadedGuides {
+  const loaded = loadCatalog(context)
+  if (loaded.catalog.guides) return { ...loaded, guides: loaded.catalog.guides }
+  const { package: name, version } = loaded.catalog
+  const own = readCatalog(join(context.assetsDir, CATALOG_FILE))
+  if (own?.package !== name || !own.guides) throw new CliError(`${name} ${version} came without guides.`, 'See what a newer version brings with `refraction update`.')
+  return {
+    ...loaded,
+    guides: own.guides,
+    note: `${name} ${version} is installed here and came without guides. These are those of ${own.version}, so look a component up with \`refraction show\` before you use it.`,
   }
 }

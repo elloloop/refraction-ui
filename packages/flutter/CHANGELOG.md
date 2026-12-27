@@ -1,3 +1,10 @@
+## 0.53.1
+
+- Add `dart run refraction_ui:refraction guide`: layouts for the common kinds of screen, such as
+  a dashboard, settings and sign-in, with the Dart code of each, and rules for arranging an app.
+  `refraction map` checks the plan of an app before its screens are written, and
+  `refraction review <url>` says where a screen that runs in a browser breaks the rules.
+
 ## 0.53.0
 
 The look of most widgets changes a little, and each can now be styled. How to keep an old

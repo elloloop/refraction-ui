@@ -184,19 +184,27 @@
     "@refraction-ui/react-waveform": "workspace:*",
     "@refraction-ui/react-wizard": "workspace:*",
     "@refraction-ui/tailwind-config": "workspace:*",
+    "marked": "14.0.0",
     "next": "15.5.29",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "shiki": "4.0.2"
+    "shiki": "4.0.2",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.3",
+    "@testing-library/dom": "10.4.1",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
     "@types/node": "22.0.0",
     "@types/react": "19.0.0",
     "@types/react-dom": "19.0.0",
     "autoprefixer": "10.4.0",
+    "jsdom": "29.0.2",
     "postcss": "8.5.14",
     "tailwindcss": "4.3.3",
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "vitest": "3.2.6"
   }
 }

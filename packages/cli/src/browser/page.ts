@@ -86,6 +86,8 @@ export class Page {
 
   private async resize(width: number, height: number): Promise<void> {
     await this.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: this.view.scale, mobile: this.view.mobile })
+    // A page asks `(pointer: coarse)` to know that it is used with a finger.
+    await this.send('Emulation.setTouchEmulationEnabled', { enabled: this.view.mobile })
   }
 
   async open(url: string): Promise<void> {

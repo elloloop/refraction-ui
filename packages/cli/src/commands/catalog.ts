@@ -3,20 +3,25 @@ import type { Context } from '../context.js'
 import accepted from '../catalog/accepted-differences.json'
 import { partName } from '../catalog/counterparts.js'
 import { loadCatalog, type Loaded } from '../catalog/load.js'
-import { findComponent, searchCatalog } from '../catalog/search.js'
+import { findComponent, findGuide, searchCatalog, searchGuides } from '../catalog/search.js'
 import { mainPart, type AcceptedDifference } from '../catalog/sync.js'
-import type { Catalog, Component, Part, Prop, TypeShape } from '../catalog/types.js'
+import type { Catalog, Component, Guide, Part, Prop, TypeShape } from '../catalog/types.js'
 import { columns, count, firstSentence, indent, oneLine } from '../text.js'
 
 const DEFAULT_LIMIT = 10
+const DEFAULT_GUIDES = 3
 const SUGGESTIONS = 3
 
-function withNote({ note }: Loaded, text: string): string {
+export function withNote({ note }: Loaded, text: string): string {
   return note ? `note: ${note}\n\n${text}` : text
 }
 
 function summaryOf({ id, title, category, summary, parts }: Component) {
   return { id, title, category, summary, parts: parts.map((part) => part.name) }
+}
+
+export function guideSummaryOf({ id, title, kind, summary }: Guide) {
+  return { id, title, kind, summary }
 }
 
 /** `refraction list` */
@@ -40,22 +45,27 @@ export function list(context: Context, options: { category?: string }): Result {
 export function search(context: Context, words: string[], options: { limit?: number }): Result {
   const loaded = loadCatalog(context)
   const query = words.join(' ')
-  const matches = searchCatalog(loaded.catalog, query).slice(0, options.limit ?? DEFAULT_LIMIT)
-  const data = { query, note: loaded.note, matches: matches.map(({ component }) => summaryOf(component)) }
-  if (!matches.length) {
-    return { data, text: withNote(loaded, `Nothing matches "${query}". \`refraction list\` shows every component.`), exitCode: 1 }
+  const components = searchCatalog(loaded.catalog, query).slice(0, options.limit ?? DEFAULT_LIMIT).map(({ component }) => component)
+  const guides = searchGuides(loaded.catalog.guides ?? [], query).slice(0, options.limit ?? DEFAULT_GUIDES)
+  const data = { query, note: loaded.note, matches: components.map(summaryOf), guides: guides.map(guideSummaryOf) }
+  if (!components.length && !guides.length) {
+    return { data, text: withNote(loaded, `Nothing matches "${query}". \`refraction list\` shows every component, and \`refraction guide\` every guide.`), exitCode: 1 }
   }
-  const rows = matches.map(({ component }) => [component.id, firstSentence(component.summary)])
-  return { data, text: withNote(loaded, `${columns(rows)}\n\nSee one with \`refraction show ${matches[0].component.id}\`.`) }
+  const text = [
+    ...(components.length ? [columns(components.map(({ id, summary }) => [id, firstSentence(summary)])), `See one with \`refraction show ${components[0].id}\`.`] : []),
+    ...(guides.length ? [`Guides\n${columns(guides.map(({ id, kind, summary }) => [id, kind, firstSentence(summary)]), '  ')}`, `Read one with \`refraction guide ${guides[0].id}\`.`] : []),
+  ].join('\n\n')
+  return { data, text: withNote(loaded, text) }
 }
 
 export function requireComponent(catalog: Catalog, name: string): Component {
   const component = findComponent(catalog, name)
   if (component) return component
+  const guide = findGuide(catalog.guides ?? [], name)
   const close = searchCatalog(catalog, name).slice(0, SUGGESTIONS).map((match) => match.component.id)
   throw new CliError(
     `${catalog.package} ${catalog.version} has no component called ${name}.`,
-    close.length ? `Did you mean ${close.join(', ')}?` : 'List every component with `refraction list`.',
+    guide ? `It is a guide: \`refraction guide ${guide.id}\`.` : close.length ? `Did you mean ${close.join(', ')}?` : 'List every component with `refraction list`.',
   )
 }
 

@@ -5,19 +5,23 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { restoreSiteTheme } from '@/lib/site-theme'
 import { ComponentFrame } from './component-frame'
-import { ComponentLinks, Sidebar, ThemeLinks } from './sidebar'
 import { Mark } from './icons'
+import { GuideLinks } from './layouts/guide-links'
 import { MobileNav } from './mobile-nav'
+import { ComponentLinks, Sidebar, ThemeLinks } from './sidebar'
 import { SiteHeader } from './site-header'
-import { isIndex, isWithin, slugOf } from './site-links'
+import { guideIdOf, isIndex, isScreenAlone, isWithin, slugOf, withSlash } from './site-links'
 
-const width = 'mx-auto flex max-w-[90rem] gap-10 px-4 sm:px-6 lg:px-10'
+const columns = 'mx-auto flex gap-10 px-4 sm:px-6 lg:px-10'
+const width = `${columns} max-w-[90rem]`
+/** For a page that shows a whole screen. */
+const roomyWidth = `${columns} max-w-[100rem]`
 
 /** The room each kind of page needs: the gallery takes it all, a text only what reads well. */
 function Page({ pathname, children }: { pathname: string; children: ReactNode }) {
   const slug = slugOf(pathname)
 
-  if (isIndex(pathname)) return <main id="content">{children}</main>
+  if (isIndex(pathname) || withSlash(pathname) === '/layouts/') return <main id="content">{children}</main>
 
   if (slug) {
     return (
@@ -29,6 +33,19 @@ function Page({ pathname, children }: { pathname: string; children: ReactNode })
           <ComponentFrame key={slug} slug={slug}>
             {children}
           </ComponentFrame>
+        </main>
+      </div>
+    )
+  }
+
+  if (guideIdOf(pathname)) {
+    return (
+      <div className={roomyWidth}>
+        <Sidebar label="Layouts">
+          <GuideLinks />
+        </Sidebar>
+        <main id="content" className="min-w-0 flex-1 pb-20 pt-8">
+          {children}
         </main>
       </div>
     )
@@ -60,6 +77,9 @@ export function SiteFrame({ children }: { children: ReactNode }) {
     if (!setsTheme) restoreSiteTheme({ clear: mounted.current })
     mounted.current = true
   }, [setsTheme])
+
+  // Seen in a frame of another page, or in a window of its own.
+  if (isScreenAlone(pathname)) return children
 
   if (isExample) {
     return (

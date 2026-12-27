@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { categories, hrefOf, placeOf } from '@/app/components/catalog'
@@ -9,6 +9,21 @@ import { slugOf, themeLinks, withSlash } from './site-links'
 
 const rowClass =
   'relative flex min-h-8 items-center rounded-[calc(var(--radius)-2px)] px-3 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground max-lg:min-h-10 aria-[current]:bg-muted aria-[current]:font-medium aria-[current]:text-foreground'
+
+/** A row under the name of its group, with a mark at the page being read. */
+export const childRowClass = `${rowClass} pl-6 before:absolute before:left-3 before:h-3.5 before:w-[3px] before:-skew-x-[14deg] before:bg-primary before:opacity-0 aria-[current]:before:opacity-100`
+
+/** Scrolls a list of links to the page being read. */
+export function useCurrentInView(list: RefObject<HTMLElement | null>, current?: string) {
+  useEffect(() => {
+    const link = list.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    const box = link?.closest<HTMLElement>('[data-scrolls]')
+    if (!link || !box) return
+    const { top, bottom } = link.getBoundingClientRect()
+    const frame = box.getBoundingClientRect()
+    if (top < frame.top + 40 || bottom > frame.bottom - 40) box.scrollTop += top - frame.top - frame.height / 3
+  }, [list, current])
+}
 
 /** Every component by category, with the one being read in view. */
 export function ComponentLinks() {
@@ -21,14 +36,7 @@ export function ComponentLinks() {
     if (here) setOpen((ids) => (ids.includes(here) ? ids : [...ids, here]))
   }, [here])
 
-  useEffect(() => {
-    const link = list.current?.querySelector<HTMLElement>('[aria-current="page"]')
-    const box = link?.closest<HTMLElement>('[data-scrolls]')
-    if (!link || !box) return
-    const { top, bottom } = link.getBoundingClientRect()
-    const frame = box.getBoundingClientRect()
-    if (top < frame.top + 40 || bottom > frame.bottom - 40) box.scrollTop += top - frame.top - frame.height / 3
-  }, [slug])
+  useCurrentInView(list, slug)
 
   return (
     <ul ref={list} className="space-y-0.5">
@@ -59,7 +67,7 @@ export function ComponentLinks() {
                       href={hrefOf(component)}
                       prefetch={false}
                       aria-current={component.slug === slug ? 'page' : undefined}
-                      className={`${rowClass} pl-6 before:absolute before:left-3 before:h-3.5 before:w-[3px] before:-skew-x-[14deg] before:bg-primary before:opacity-0 aria-[current]:before:opacity-100`}
+                      className={childRowClass}
                     >
                       {component.name}
                     </Link>

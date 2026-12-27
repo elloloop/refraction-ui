@@ -56,6 +56,13 @@ core. The same component behaves the same in React, Astro, or Flutter.
 6. Add a changeset bumping the affected metas; land it and merge the Version PR
    to publish.
 
+## Adding a screen layout or a design rule
+
+Write `packages/cli/guides/<id>/guide.md`. A layout also needs its screen in
+React (`docs-site/src/app/layouts/<id>/screen.tsx`) and in Flutter
+(`packages/flutter/example/lib/layouts/<id>.dart`, with underscores): the builds
+and the CLI tests fail without them. `CLAUDE.md` → "Guides" has the details.
+
 ## Build conventions (read before authoring a component)
 
 `CLAUDE.md` → **"Component build playbook"** has the exact, hard-won rules. The

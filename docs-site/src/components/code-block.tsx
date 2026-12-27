@@ -1,16 +1,21 @@
 'use client'
 
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { CopyButton } from './copy-button'
 import { useFramework, type Framework } from './framework-context'
 import { FrameworkTabs, frameworkNames } from './framework-tabs'
 import { highlight } from './highlight'
+import { Icon } from './icons'
 
 interface CodeBlockProps {
   code?: string
   frameworks?: Partial<Record<Framework, string>>
   language?: string
   showLineNumbers?: boolean
+  /** Stands at the head in place of the name of the language. */
+  head?: ReactNode
+  /** Shows this many lines first, and the rest when asked. Copying takes all of them. */
+  fold?: number
 }
 
 /** The theme's own text colours, so that code changes with the page around it. */
@@ -31,21 +36,28 @@ const colours = {
 const languageNames: Record<string, string> = {
   bash: 'Shell',
   css: 'CSS',
+  dart: 'Dart',
+  html: 'HTML',
   javascript: 'JavaScript',
   json: 'JSON',
   text: 'Text',
   ts: 'TypeScript',
   tsx: 'TSX',
+  yaml: 'YAML',
 }
 
 /** A page writes a comment where there is no example to show yet. */
 const isWritten = (code?: string) => Boolean(code && !/^\s*<!--[^>]*(pending|available via)[^>]*-->\s*$/.test(code))
 
-export function CodeBlock({ code, frameworks, language = 'tsx', showLineNumbers = false }: CodeBlockProps) {
+export function CodeBlock({ code, frameworks, language = 'tsx', showLineNumbers = false, head, fold = Infinity }: CodeBlockProps) {
   const { framework } = useFramework()
   const options = (Object.keys(frameworks ?? {}) as Framework[]).filter((name) => isWritten(frameworks?.[name]))
   const shown = options.includes(framework) ? framework : options[0]
-  const source = ((shown && frameworks?.[shown]) || code || '').trim()
+  const written = ((shown && frameworks?.[shown]) || code || '').trim()
+  const lines = written.split('\n')
+  const folds = lines.length > fold
+  const [unfolded, setUnfolded] = useState(false)
+  const source = folds && !unfolded ? lines.slice(0, fold).join('\n') : written
   const lang = shown === 'astro' ? 'astro' : language
   const [drawn, setDrawn] = useState({ source: '', html: '' })
 
@@ -77,7 +89,9 @@ export function CodeBlock({ code, frameworks, language = 'tsx', showLineNumbers 
       className="overflow-hidden rounded-[var(--card-radius,var(--radius))] border border-border bg-card"
     >
       <div className="flex h-11 items-center justify-between gap-3 border-b border-border pl-4 pr-1.5">
-        {shown && options.length > 1 ? (
+        {head ? (
+          <div className="-ml-2">{head}</div>
+        ) : shown && options.length > 1 ? (
           <div className="-ml-2">
             <FrameworkTabs value={shown} options={options} />
           </div>
@@ -86,7 +100,7 @@ export function CodeBlock({ code, frameworks, language = 'tsx', showLineNumbers 
             {shown ? frameworkNames[shown] : (languageNames[language] ?? language)}
           </span>
         )}
-        <CopyButton text={source} label="Copy the code" />
+        <CopyButton text={written} label="Copy the code" />
       </div>
       <div
         tabIndex={0}
@@ -106,6 +120,26 @@ export function CodeBlock({ code, frameworks, language = 'tsx', showLineNumbers 
           </pre>
         )}
       </div>
+      {folds && (
+        <button
+          type="button"
+          aria-expanded={unfolded}
+          onClick={({ currentTarget }) => {
+            setUnfolded(!unfolded)
+            // What was read is gone from above the button, and the page would stay far below it.
+            if (unfolded) requestAnimationFrame(() => currentTarget.scrollIntoView({ block: 'center' }))
+          }}
+          className="flex h-11 w-full items-center justify-center gap-1.5 border-t border-border text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:[outline-offset:-2px]"
+        >
+          {unfolded ? 'Show less' : `Show all ${lines.length} lines`}
+          <Icon
+            name="chevron"
+            width={14}
+            height={14}
+            className={`text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${unfolded ? 'rotate-180' : ''}`}
+          />
+        </button>
+      )}
     </div>
   )
 }

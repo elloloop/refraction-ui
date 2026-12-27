@@ -37,6 +37,8 @@ const catalog = embedCli({
   colors,
   // Each component is a private package and, under the same name, its headless core.
   codeOf: (origin) => [join(packagesDir, origin, 'src'), join(packagesDir, origin.replace(/^react-/, ''), 'src')],
+  guidesDir: join(packagesDir, 'cli/guides'),
+  layoutsDir: join(docsSite, 'src/app/layouts'),
 })
 
 const withExamples = catalog.components.filter((component) => component.examples.length)
@@ -85,4 +87,4 @@ writeFileSync(join(output, 'preview.css'), css)
 for (const file of ['catalog.json', 'refraction.js', 'skills', 'templates', 'preview/preview.js', 'preview/preview.css']) {
   if (!existsSync(join(packageDir, 'cli', file))) throw new Error(`[embed-cli] cli/${file} was not written`)
 }
-console.log(`[embed-cli] ${catalog.components.length} components, ${withExamples.length} with examples`)
+console.log(`[embed-cli] ${catalog.components.length} components, ${withExamples.length} with examples, and ${catalog.guides.length} guides`)

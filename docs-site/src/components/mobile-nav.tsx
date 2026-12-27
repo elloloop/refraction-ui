@@ -5,9 +5,17 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Sheet, SheetClose, SheetContent, SheetTitle } from '@refraction-ui/react-sheet'
 import { Icon } from './icons'
+import { GuideLinks } from './layouts/guide-links'
 import { useMobileNav } from './mobile-nav-context'
 import { ComponentLinks, ThemeLinks } from './sidebar'
 import { isWithin, siteLinks } from './site-links'
+
+/** What the part of the site that is open has in it. */
+function SectionLinks({ pathname }: { pathname: string }) {
+  if (isWithin(pathname, '/theme/')) return <ThemeLinks />
+  if (isWithin(pathname, '/layouts/')) return <GuideLinks />
+  return <ComponentLinks />
+}
 
 /** The menu of a small screen. */
 export function MobileNav() {
@@ -55,7 +63,7 @@ export function MobileNav() {
             })}
           </ul>
           <div className="mt-3 border-t border-border pt-3">
-            {isWithin(pathname, '/theme/') ? <ThemeLinks /> : <ComponentLinks />}
+            <SectionLinks pathname={pathname} />
           </div>
         </nav>
       </SheetContent>
