@@ -75,12 +75,30 @@ class QuestionFlowFieldHost {
     required this.submitted,
     this.loadOptions,
     required this.known,
+    this.rows = false,
+    this.choiceStyle,
+    this.choiceBorderColor,
+    this.choiceChosenBorderColor,
+    this.choiceRadius,
+    this.choiceBorderWidth,
+    this.choiceChosenBackground,
   });
 
   final QuestionFlowLabels labels;
 
   /// Whether letters and digits choose, so their keys are shown.
   final bool keys;
+
+  /// One question at a time: choices are bordered rows.
+  final bool rows;
+  final TextStyle? choiceStyle;
+  final Color? choiceBorderColor;
+
+  /// The outline and the tick of a chosen row.
+  final Color? choiceChosenBorderColor;
+  final double? choiceRadius;
+  final double? choiceBorderWidth;
+  final Color? choiceChosenBackground;
 
   /// A choice that may be the whole answer: by a press, never by arrows.
   final void Function(Object? value) choose;
@@ -214,62 +232,127 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
     });
   }
 
+  /// One choice. In a row the radio or checkbox is there but unseen, so it
+  /// keeps its role and its keys, and the row shows its state and focus.
   Widget _row({
     required Widget control,
     required String label,
+    required bool chosen,
     required VoidCallback onTap,
     String? description,
     String? letter,
   }) {
     final data = RefractionTheme.of(context).data;
-    return MergeSemantics(
+    final host = widget.host;
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: data.resolvedTypography.body
+              .copyWith(color: data.colors.foreground)
+              .merge(host.choiceStyle),
+        ),
+        if (description != null)
+          Text(
+            description,
+            style: data.resolvedTypography.label.copyWith(
+              color: data.colors.mutedForeground,
+            ),
+          ),
+      ],
+    );
+    Widget press(Widget child) => MergeSemantics(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
-          child: Row(
-            children: [
-              control,
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          label,
-                          style: data.resolvedTypography.body.copyWith(
-                            color: data.colors.foreground,
-                          ),
-                        ),
-                        if (widget.host.keys &&
-                            letter != null &&
-                            letter.isNotEmpty &&
-                            _hovers)
-                          ExcludeSemantics(
-                            child: RefractionShortcutBadge(keys: [letter]),
-                          ),
-                      ],
-                    ),
-                    if (description != null)
-                      Text(
-                        description,
-                        style: data.resolvedTypography.label.copyWith(
-                          color: data.colors.mutedForeground,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          child: child,
         ),
       ),
+    );
+    if (!host.rows) {
+      return press(
+        Row(
+          children: [
+            control,
+            const SizedBox(width: 12),
+            Expanded(child: words),
+          ],
+        ),
+      );
+    }
+    final accent = host.choiceChosenBorderColor ?? data.colors.primary;
+    return _ChoiceRow(
+      builder: (context, hovered, focused) {
+        final radius = BorderRadius.circular(
+          host.choiceRadius ?? data.borderRadius,
+        );
+        return press(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: chosen
+                  ? host.choiceChosenBackground ?? accent.withValues(alpha: 0.1)
+                  : null,
+              borderRadius: radius,
+              border: Border.all(
+                width: host.choiceBorderWidth ?? 1,
+                color: widget.data.error != null
+                    ? data.colors.destructiveText
+                    : chosen || hovered
+                    ? accent
+                    : host.choiceBorderColor ??
+                          data.colors.mutedForeground.withValues(alpha: 0.35),
+              ),
+            ),
+            // Inside the row, so nothing around the flow cuts it off.
+            foregroundDecoration: focused
+                ? BoxDecoration(
+                    borderRadius: radius,
+                    border: Border.all(color: data.colors.ring, width: 2),
+                  )
+                : null,
+            child: Stack(
+              alignment: AlignmentDirectional.centerStart,
+              children: [
+                Positioned.directional(
+                  textDirection: Directionality.of(context),
+                  start: 0,
+                  child: Opacity(
+                    opacity: 0,
+                    alwaysIncludeSemantics: true,
+                    child: control,
+                  ),
+                ),
+                Row(
+                  children: [
+                    if (host.keys &&
+                        letter != null &&
+                        letter.isNotEmpty &&
+                        _hovers) ...[
+                      ExcludeSemantics(
+                        child: RefractionShortcutBadge(keys: [letter]),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(child: words),
+                    const SizedBox(width: 12),
+                    SizedBox.square(
+                      dimension: 16,
+                      child: chosen
+                          ? Icon(Icons.check, size: 16, color: accent)
+                          : null,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -360,6 +443,7 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
         description: description,
         letter: questionFlowLetter(at),
         onTap: press,
+        chosen: on,
         control: many
             ? RefractionCheckbox(value: on, onChanged: (_) => press())
             : RefractionRadio<bool>(
@@ -370,6 +454,7 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
       );
       list = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
         children: [
           for (final (at, option) in shown.indexed)
             choice(
@@ -526,6 +611,7 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
       case 'yes-no':
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
           children: [
             for (final (label, answer) in [
               (host.labels.yes, true),
@@ -534,6 +620,7 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
               _row(
                 label: label,
                 letter: label.characters.first.toUpperCase(),
+                chosen: value == answer,
                 onTap: () => host.choose(answer),
                 control: RefractionRadio<bool>(
                   value: answer,
@@ -607,4 +694,40 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
   }
 
   bool _arrowed = false;
+}
+
+/// Knows whether a choice row is under the pointer, or holds the focus that the
+/// keyboard moved there.
+class _ChoiceRow extends StatefulWidget {
+  const _ChoiceRow({required this.builder});
+
+  final Widget Function(BuildContext context, bool hovered, bool focused)
+  builder;
+
+  @override
+  State<_ChoiceRow> createState() => _ChoiceRowState();
+}
+
+class _ChoiceRowState extends State<_ChoiceRow> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onFocusChange: (focused) => setState(() => _focused = focused),
+    child: MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: widget.builder(
+        context,
+        _hovered,
+        _focused &&
+            FocusManager.instance.highlightMode ==
+                FocusHighlightMode.traditional,
+      ),
+    ),
+  );
 }

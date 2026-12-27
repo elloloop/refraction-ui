@@ -34,6 +34,12 @@ class RefractionQuestionFlowStyle
     this.titleStyle,
     this.descriptionStyle,
     this.errorStyle,
+    this.choiceStyle,
+    this.choiceBorderColor,
+    this.choiceChosenBorderColor,
+    this.choiceRadius,
+    this.choiceBorderWidth,
+    this.choiceChosenBackground,
   });
 
   /// Widest that the flow gets.
@@ -48,6 +54,18 @@ class RefractionQuestionFlowStyle
   final TextStyle? descriptionStyle;
   final TextStyle? errorStyle;
 
+  /// Words of a choice, and of yes and no.
+  final TextStyle? choiceStyle;
+
+  /// Outline of a choice that is not chosen.
+  final Color? choiceBorderColor;
+
+  /// Outline and tick of a chosen one, and its tint if no background is set.
+  final Color? choiceChosenBorderColor;
+  final double? choiceRadius;
+  final double? choiceBorderWidth;
+  final Color? choiceChosenBackground;
+
   @override
   RefractionQuestionFlowStyle merge(RefractionQuestionFlowStyle? other) {
     if (other == null) return this;
@@ -59,6 +77,14 @@ class RefractionQuestionFlowStyle
       descriptionStyle:
           other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
       errorStyle: other.errorStyle?.merge(errorStyle) ?? errorStyle,
+      choiceStyle: other.choiceStyle?.merge(choiceStyle) ?? choiceStyle,
+      choiceBorderColor: choiceBorderColor ?? other.choiceBorderColor,
+      choiceChosenBorderColor:
+          choiceChosenBorderColor ?? other.choiceChosenBorderColor,
+      choiceRadius: choiceRadius ?? other.choiceRadius,
+      choiceBorderWidth: choiceBorderWidth ?? other.choiceBorderWidth,
+      choiceChosenBackground:
+          choiceChosenBackground ?? other.choiceChosenBackground,
     );
   }
 }
@@ -199,6 +225,7 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
   bool _sending = false;
   bool _sendFailed = false;
   bool _saveFailed = false;
+
   /// The Continue under way, so that a second press waits for it.
   Object? _busy;
   QuestionFlowResponse? _done;
@@ -697,8 +724,14 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
     final style = RefractionComponentStyle.resolve(context, widget.style);
     final type = data.resolvedTypography;
     final gap = style?.gap ?? data.spacingLg;
+    // One question at a time, the question is the screen: larger where there
+    // is room.
+    final large = !_page && MediaQuery.sizeOf(context).width >= 640;
     final titleStyle = type.title
-        .copyWith(color: data.colors.foreground)
+        .copyWith(
+          color: data.colors.foreground,
+          fontSize: large ? (type.title.fontSize ?? 20) * 1.2 : null,
+        )
         .merge(style?.titleStyle);
     final muted = type.label
         .copyWith(color: data.colors.mutedForeground)
@@ -849,6 +882,13 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
                     submitted: () => unawaited(_advance()),
                     loadOptions: widget.loadOptions,
                     known: _known,
+                    rows: !_page,
+                    choiceStyle: style?.choiceStyle,
+                    choiceBorderColor: style?.choiceBorderColor,
+                    choiceChosenBorderColor: style?.choiceChosenBorderColor,
+                    choiceRadius: style?.choiceRadius,
+                    choiceBorderWidth: style?.choiceBorderWidth,
+                    choiceChosenBackground: style?.choiceChosenBackground,
                   ),
                 );
           if (widget.renderQuestion != null) {
@@ -1012,7 +1052,12 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: style?.width ?? 576),
-              child: SizedBox(width: double.infinity, child: body),
+              // Room at each side for a focus ring, which the scroll view
+              // would cut off.
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: SizedBox(width: double.infinity, child: body),
+              ),
             ),
           ),
         ),

@@ -288,6 +288,79 @@ void main() {
     expect(sent, isEmpty);
   });
 
+  testWidgets('one at a time has a large title and rows with a tick', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: survey,
+          defaultCurrentId: 'role',
+          autoAdvance: false,
+          style: const RefractionQuestionFlowStyle(
+            choiceChosenBorderColor: Color(0xFF008000),
+          ),
+        ),
+      ),
+    );
+    double size(String text) => tester
+        .widget<Text>(find.textContaining(text))
+        .textSpan!
+        .style!
+        .fontSize!;
+    final large = size('Your role');
+    expect(find.byIcon(Icons.check), findsNothing);
+    final rows = find.byType(RefractionRadio<bool>);
+    final first = tester.getRect(find.text('Developer'));
+    final second = tester.getRect(find.text('Designer'));
+    expect(second.center.dy - first.center.dy, greaterThanOrEqualTo(52));
+    expect(rows, findsNWidgets(2));
+    // The whole row is pressable, far from its words.
+    await tester.tapAt(Offset(first.left + 400, first.center.dy));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.check)).color,
+      const Color(0xFF008000),
+    );
+
+    tester.view
+      ..physicalSize = const Size(390, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    expect(size('Your role'), lessThan(large));
+  });
+
+  testWidgets('on a page keeps plain controls, with room for their ring', (
+    tester,
+  ) async {
+    // Narrower than the flow's own width, so nothing centres it away from the
+    // edge.
+    tester.view
+      ..physicalSize = const Size(390, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: survey,
+          mode: RefractionQuestionFlowMode.page,
+        ),
+      ),
+    );
+    expect(find.byIcon(Icons.check), findsNothing);
+    final flow = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(RefractionQuestionFlow),
+            matching: find.byType(SingleChildScrollView),
+          )
+          .first,
+    );
+    final radio = tester.getRect(find.byType(RefractionRadio<bool>).first);
+    expect(radio.left - flow.left, greaterThanOrEqualTo(4));
+  });
+
   testWidgets('loads options, drops stale results, and tries again', (
     tester,
   ) async {
