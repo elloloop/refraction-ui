@@ -19,7 +19,8 @@ export default defineConfig([
     format: ['esm'],
     platform: 'node',
     target: 'node22',
-    external: ['typescript'],
+    // Both are CommonJS and ask for Node's own modules, and both are installed where this runs.
+    external: ['typescript', 'yaml'],
     dts: true,
   },
 ])

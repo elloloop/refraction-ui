@@ -70,7 +70,7 @@ export function ThemeSwitcher() {
         className="flex h-9 items-center gap-2 rounded-[var(--button-radius)] border border-border bg-background pl-2 pr-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
       >
         <Swatch themeKey={active} />
-        <span className="hidden min-w-[4.5rem] text-left md:inline">
+        <span className="hidden min-w-[4.5rem] text-left md:inline lg:max-xl:hidden">
           {siteThemes.find(({ key }) => key === active)?.name}
         </span>
         <Icon

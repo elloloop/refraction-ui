@@ -36,10 +36,10 @@ export function SiteHeader() {
         </Link>
 
         <nav aria-label="Main" className="hidden lg:block">
-          <ul className="flex items-center gap-1">
+          <ul className="flex items-center gap-1 lg:max-xl:gap-0">
             {siteLinks.map(({ name, href, external }) => {
               const active = !external && isWithin(pathname, href)
-              const className = `flex h-9 items-center gap-1 rounded-[calc(var(--radius)-2px)] px-3 text-sm transition-colors hover:text-foreground ${
+              const className = `flex h-9 items-center gap-1 rounded-[calc(var(--radius)-2px)] px-3 text-sm transition-colors hover:text-foreground lg:max-xl:px-2 ${
                 active ? 'font-medium text-foreground' : 'text-muted-foreground'
               }`
               return (

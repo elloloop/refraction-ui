@@ -83,6 +83,34 @@ export interface Token {
   description?: string
 }
 
+/** A `layout` is about one kind of screen and comes with its code. A `rule` is about arranging a product. */
+export type GuideKind = 'layout' | 'rule'
+
+/** What the code of a layout is written in. Astro has none of its own and is shown React's. */
+export type CodeFramework = Exclude<Framework, 'astro'>
+
+export interface GuideCode {
+  framework: CodeFramework
+  /** One file with the whole screen, and data to replace. */
+  text: string
+}
+
+export interface Guide {
+  id: string
+  title: string
+  kind: GuideKind
+  summary: string
+  synonyms: string[]
+  /** The components it names, by id. A package other than React's may not have every one. */
+  components: string[]
+  /** Other guides, by id. */
+  related: string[]
+  /** Its sections, in Markdown. */
+  text: string
+  /** Only a layout has code. */
+  code?: GuideCode
+}
+
 export interface Catalog {
   schema: number
   package: string
@@ -94,4 +122,6 @@ export interface Catalog {
   /** Every type-only export. */
   typeExports: Record<string, string[]>
   tokens: Token[]
+  /** Absent in a catalogue from before there were guides. */
+  guides?: Guide[]
 }

@@ -213,5 +213,8 @@ const catalog = embedCli({
   colors,
   // The build copies each component and, under the same name, its headless core into dist.
   codeOf: (origin) => [path.join(distDir, origin), path.join(distDir, origin.replace(/^astro-/, ''))],
+  guidesDir: path.join(rootPackagesDir, 'cli', 'guides'),
+  // There is no Astro code for a layout, so the command shows React's and says so.
+  layoutsDir: path.resolve(rootPackagesDir, '..', 'docs-site', 'src', 'app', 'layouts'),
 });
-console.log(`Embedded the refraction command with ${catalog.components.length} components.`);
+console.log(`Embedded the refraction command with ${catalog.components.length} components and ${catalog.guides.length} guides.`);

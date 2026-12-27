@@ -259,8 +259,8 @@ describe('refraction skills', () => {
     expect((await refraction(['skills', 'add', '--agent', 'nope'], { cwd })).err).toContain('The agents are claude, agents.')
   })
 
-  it('names only commands and options that exist', async () => {
-    const text = readFileSync(join(assets(), 'skills/refraction-ui/SKILL.md'), 'utf8')
+  it.each(['refraction-ui', 'refraction-ui-flutter'])('names only commands and options that exist: %s', async (name) => {
+    const text = readFileSync(join(import.meta.dirname, '../skills', name, 'SKILL.md'), 'utf8')
     const cwd = folder()
     for (const [, command, rest] of text.matchAll(/`refraction ([a-z]+)([^`]*)`/g)) {
       const help = await refraction(['help', command], { cwd })

@@ -44,7 +44,9 @@ describe('the default theme, where it is written out again', () => {
       ]),
     )
   /** The variables in the light and in the dark, where those that stay the same are written once. */
-  const modes = (css: string) => {
+  const modes = (source: string) => {
+    // Sizes for a finger are not values of the theme.
+    const css = source.replace(/@media \(pointer: coarse\) \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
     const at = css.search(/\n(\.dark|\[data-theme=.dark.\])\s*[,{]/)
     expect(at).toBeGreaterThan(0)
     const light = values(css.slice(0, at))

@@ -8,7 +8,11 @@
     },
     "@refraction-ui/react#build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs-site/src/app/components/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs-site/src/app/components/**",
+        "$TURBO_ROOT$/docs-site/src/app/layouts/**"
+      ],
       "outputs": ["dist/**", "cli/**"]
     },
     "@refraction-ui/astro#build": {
@@ -16,9 +20,46 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/docs-site/src/app/components/**",
+        "$TURBO_ROOT$/docs-site/src/app/layouts/**",
         "$TURBO_ROOT$/packages/react-meta/src/styles.css"
       ],
       "outputs": ["dist/**", "cli/**"]
+    },
+    "@refraction-ui/cli#test": {
+      "dependsOn": ["build", "^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs-site/src/app/layouts/**",
+        "$TURBO_ROOT$/packages/flutter/example/lib/layouts/**"
+      ],
+      "outputs": ["coverage/**"]
+    },
+    "@refraction-ui/cli#test:coverage": {
+      "dependsOn": ["build", "^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs-site/src/app/layouts/**",
+        "$TURBO_ROOT$/packages/flutter/example/lib/layouts/**"
+      ],
+      "outputs": ["coverage/**"]
+    },
+    "refraction-ui-docs#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/cli/guides/**",
+        "$TURBO_ROOT$/packages/flutter/example/lib/layouts/**"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "refraction-ui-docs#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/cli/guides/**",
+        "$TURBO_ROOT$/packages/flutter/example/lib/layouts/**"
+      ],
+      "outputs": ["coverage/**"]
     },
     "lint": {
       "dependsOn": ["^lint"]

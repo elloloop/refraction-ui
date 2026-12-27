@@ -1,6 +1,6 @@
 ---
 name: refraction-ui
-description: Build and change interfaces with Refraction UI, using its `refraction` command to find components, read their real props, draw them and check the result. Use when adding or changing a screen, form, dialog, table, menu, button or any other interface in a project that depends on @refraction-ui/react or @refraction-ui/astro, when choosing colours or theme tokens, when a Refraction component looks wrong or has no styles, or when updating Refraction.
+description: Build and change interfaces with Refraction UI, using its `refraction` command to pick a screen layout, find components, read their real props, draw them and check the result. Use when adding or changing a screen, form, dialog, table, menu, button or any other interface in a project that depends on @refraction-ui/react or @refraction-ui/astro, when choosing colours or theme tokens, when a Refraction component looks wrong or has no styles, or when updating Refraction.
 ---
 
 # Building with Refraction UI
@@ -14,11 +14,18 @@ is longer: use it in scripts, not to read.
 
 ## Before you write interface code
 
-1. Find the component by what it is for: `refraction search "pick a date"`.
-2. Read it: `refraction show date-picker`. It prints the import line, every prop with its type
+1. Decide where the screen sits: `refraction guide product-structure` for the areas and screens of
+   the product, `refraction guide navigation` for how people reach them.
+   For more than one screen, write the plan down first as that guide shows and run `refraction map`
+   on it: it finds screens nobody can reach and tasks that take too many steps.
+2. Pick a layout: `refraction guide` lists them, and `refraction guide list-detail` prints one with
+   the code of the whole screen. Start from that code, keep its arrangement and put in your own
+   data and words. `--no-code` prints the guide alone, for a screen that is there already.
+3. Find the component by what it is for: `refraction search "pick a date"`.
+4. Read it: `refraction show date-picker`. It prints the import line, every prop with its type
    and default, the types those props need, and an example. Use no prop that is not listed.
    For the same screen in Flutter, the line `In Flutter:` names the widget.
-3. If you are choosing between two, look at them: `refraction preview date-picker --theme dark`
+5. If you are choosing between two, look at them: `refraction preview date-picker --theme dark`
    writes a PNG and prints its path. Open the file. Add `--example <name>` for one example, or
    `--props '{"variant":"outline"}' --text Save` for exactly the one you plan to use. `preview`
    is in the React package only.
@@ -35,13 +42,18 @@ is longer: use it in scripts, not to read.
 
 ## Before you say it is done
 
-1. `refraction check --since <base branch>` reports only the lines you changed. Fix every error,
+1. Go through "Mistakes" in the layout you started from and "Check" in the rules it names, such as
+   `refraction guide actions` and `refraction guide states`.
+2. `refraction check --since <base branch>` reports only the lines you changed. Fix every error,
    and every warning that is yours. For a deliberate exception, put this on the line above:
    `// refraction-ignore-next-line raw-control` and say why in the same comment.
-2. Look at the running app: `refraction screen localhost:3000/settings` in light and
+3. Look at the running app: `refraction screen localhost:3000/settings` in light and
    `--theme dark`, and `--device phone`. Open the pictures. `--click "Open menu"` reaches what is
    behind a button. The command also prints errors the page reported.
-3. `refraction layout localhost:3000/settings` prints roles and names. A button or field without
+4. `refraction review localhost:3000/settings`, and again with `--device phone`, says where the
+   arrangement breaks the rules, such as two main actions or targets too small for a finger. Each
+   finding names its guide. Fix every error, and every warning that is yours.
+5. `refraction layout localhost:3000/settings` prints roles and names. A button or field without
    a name is a bug: people who use a screen reader cannot tell what it does.
 
 ## When something is wrong

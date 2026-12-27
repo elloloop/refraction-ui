@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach } from 'vitest'
 import { SKILL, TEMPLATE } from '../src/catalog/frameworks.js'
-import type { Catalog } from '../src/catalog/types.js'
+import type { Catalog, Guide } from '../src/catalog/types.js'
+import { generateGuides } from '../src/generate/guides.js'
 import type { Io } from '../src/io.js'
 import { run } from '../src/program.js'
 
@@ -74,6 +75,31 @@ export function sampleCatalog(changes: Partial<Catalog> = {}): Catalog {
     ],
     ...changes,
   }
+}
+
+const section = (heading: string) => `## ${heading}\n\nText.`
+const guideFile = (fields: string[], headings: string[]) => ['---', ...fields, '---', '', headings.map(section).join('\n\n'), ''].join('\n')
+
+/** Two guides as their authors leave them: a layout with its code in both languages, and a rule. */
+export function guideFiles(): Record<string, string> {
+  return {
+    'guides/order-list/guide.md': guideFile(
+      ['id: order-list', 'title: Order list', 'kind: layout', 'summary: Orders to filter and open.', 'synonyms: [table view, index page]', 'components: [data-table, button]', 'related: [buttons]'],
+      ['Use it when', 'Use something else when', 'Arrangement', 'Actions', 'States', 'Small screens', 'Mistakes'],
+    ),
+    'guides/buttons/guide.md': guideFile(
+      ['id: buttons', 'title: Buttons', 'kind: rule', 'summary: Where each button goes.', 'synonyms: [call to action, 404]', 'components: [button]', 'related: [order-list]'],
+      ['The rule', 'How to decide', 'Examples', 'Check'],
+    ),
+    'layouts/order-list/screen.tsx': `'use client'\n\nimport { useState } from 'react'\nimport {\n  Button,\n  DataTable,\n} from '@refraction-ui/react'\n\nexport default function Screen() {\n  const [open, setOpen] = useState(false)\n  return <Button onClick={() => setOpen(!open)}>Open</Button>\n}\n`,
+    'layouts/order_list.dart': `import 'package:flutter/widgets.dart';\nimport 'package:refraction_ui/refraction_ui.dart';\n\nclass OrderListLayout extends StatelessWidget {}\n`,
+  }
+}
+
+/** The same two as a catalogue has them. */
+export function sampleGuides(): Guide[] {
+  const dir = folder(guideFiles())
+  return generateGuides({ guidesDir: join(dir, 'guides'), layoutsDir: join(dir, 'layouts'), framework: 'react' })
 }
 
 const packageDir = join(import.meta.dirname, '..')

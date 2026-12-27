@@ -1,0 +1,62 @@
+{
+  "families": [
+    {
+      "id": "see-and-find",
+      "name": "See and find",
+      "about": "Where people start, look for something and open it.",
+      "tint": 1,
+      "layouts": [
+        { "id": "app-frame", "size": "lead" },
+        { "id": "dashboard" },
+        { "id": "data-list" },
+        { "id": "list-detail" },
+        { "id": "record" },
+        { "id": "search" }
+      ]
+    },
+    {
+      "id": "work-on-it",
+      "name": "Work on it",
+      "about": "Where the day's work is done.",
+      "tint": 5,
+      "layouts": [
+        { "id": "board", "size": "wide" },
+        { "id": "schedule", "size": "phone" },
+        { "id": "conversation", "size": "phone" },
+        { "id": "workspace", "size": "wide" }
+      ]
+    },
+    {
+      "id": "fill-in-and-set-up",
+      "name": "Fill in and set up",
+      "about": "Where people tell you something, and change it later.",
+      "tint": 2,
+      "layouts": [{ "id": "form-page" }, { "id": "step-by-step" }, { "id": "settings" }]
+    },
+    {
+      "id": "arrive-and-read",
+      "name": "Arrive and read",
+      "about": "What people see before they are in, on the first day, and when they read.",
+      "tint": 4,
+      "layouts": [
+        { "id": "landing-page", "size": "wide" },
+        { "id": "sign-in", "size": "phone" },
+        { "id": "first-run" },
+        { "id": "plans-and-billing" },
+        { "id": "article" }
+      ]
+    }
+  ],
+  "rules": [
+    "product-structure",
+    "navigation",
+    "page-tab-dialog",
+    "actions",
+    "states",
+    "forms",
+    "words",
+    "hierarchy-and-spacing",
+    "showing-data",
+    "small-screens"
+  ]
+}

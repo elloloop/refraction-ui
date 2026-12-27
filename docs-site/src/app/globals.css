@@ -377,6 +377,22 @@
   --rfr-highlight-text-font-weight: inherit;
 }
 
+/* A finger needs 44 px, and Safari on iPhone zooms into a field whose text is under 16 px.
+   The page of a component shows it as it comes. */
+@media (pointer: coarse) {
+  :root:not(:has([data-component-page])) {
+    --input-height: 2.75rem;
+    --rfr-pagination-height: 2.75rem;
+    --rfr-tabs-trigger-height: 2.75rem;
+    --rfr-segmented-control-item-height: 2.75rem;
+    --rfr-input-font-size: 1rem;
+    --rfr-textarea-font-size: 1rem;
+    --rfr-native-select-font-size: 1rem;
+    --rfr-search-bar-font-size: 1rem;
+    --rfr-composer-font-size: 1rem;
+  }
+}
+
 @layer base {
   * {
     @apply border-border;

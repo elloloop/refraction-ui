@@ -1,6 +1,6 @@
 ---
 name: refraction-ui-flutter
-description: Build and change Flutter interfaces with Refraction UI, using its `refraction` command to find widgets, read their real parameters and check the result. Use when adding or changing a screen, form, dialog, table, menu or any other interface in a Flutter app that depends on `refraction_ui`.
+description: Build and change Flutter interfaces with Refraction UI, using its `refraction` command to pick a screen layout, find widgets, read their real parameters and check the result. Use when adding or changing a screen, form, dialog, table, menu or any other interface in a Flutter app that depends on `refraction_ui`.
 ---
 
 # Building with Refraction UI in Flutter
@@ -14,8 +14,15 @@ is longer: use it in scripts, not to read.
 
 ## Before you write interface code
 
-1. Find the widget by what it is for: `refraction search "pick a date"`.
-2. Read it: `refraction show date-picker`. It prints the import line, every parameter with its
+1. Decide where the screen sits: `refraction guide product-structure` for the areas and screens of
+   the product, `refraction guide navigation` for how people reach them.
+   For more than one screen, write the plan down first as that guide shows and run `refraction map`
+   on it: it finds screens nobody can reach and tasks that take too many steps.
+2. Pick a layout: `refraction guide` lists them, and `refraction guide list-detail` prints one with
+   the code of the whole screen. Start from that code, keep its arrangement and put in your own
+   data and words. `--no-code` prints the guide alone, for a screen that is there already.
+3. Find the widget by what it is for: `refraction search "pick a date"`.
+4. Read it: `refraction show date-picker`. It prints the import line, every parameter with its
    type and default, the enums and classes those parameters need, and an example. Use no
    parameter that is not listed. A parameter marked `?` may be left out. For the same screen in
    React, the line `In React:` names the component.
@@ -34,12 +41,14 @@ is longer: use it in scripts, not to read.
 
 ## Before you say it is done
 
-1. `refraction check --since <base branch>` reports only the lines you changed. Fix every error,
+1. Go through "Mistakes" in the layout you started from and "Check" in the rules it names, such as
+   `refraction guide actions` and `refraction guide states`.
+2. `refraction check --since <base branch>` reports only the lines you changed. Fix every error,
    and every warning that is yours. For a deliberate exception, put this on the line above:
    `// refraction-ignore-next-line raw-control` and say why in the same comment.
-2. `flutter analyze` and the tests still decide whether the code is right: `refraction check`
+3. `flutter analyze` and the tests still decide whether the code is right: `refraction check`
    only finds what they cannot, such as a Material widget where Refraction has one.
-3. When the app runs on the web, look at it: `refraction screen localhost:8080` in light and
+4. When the app runs on the web, look at it: `refraction screen localhost:8080` in light and
    `--theme dark`, and `--device phone`. Open the pictures.
 
 ## When something is wrong

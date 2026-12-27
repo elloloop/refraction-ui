@@ -1,4 +1,4 @@
-import type { Catalog, Component, Part } from './types.js'
+import type { Catalog, Component, Guide, Part } from './types.js'
 
 /** What people call a component elsewhere, and the ids it has here. */
 const SYNONYMS: Record<string, string[]> = {
@@ -37,6 +37,9 @@ const SYNONYMS: Record<string, string[]> = {
 /** Words that say nothing about a component. */
 const FILLER = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'is', 'it', 'of', 'on', 'or', 'some', 'that', 'the', 'this', 'to', 'with'])
 
+/** Words that say nothing about one guide, because every guide is about them. */
+const GUIDE_FILLER = new Set([...FILLER, 'app', 'layout', 'page', 'screen', 'ui', 'view'])
+
 const WEIGHT = { exact: 100, start: 40, name: 25, synonym: 60, summary: 8, prop: 3 }
 
 export interface Match {
@@ -44,8 +47,12 @@ export interface Match {
   score: number
 }
 
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+}
+
 export function searchCatalog(catalog: Catalog, query: string): Match[] {
-  const all = query.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  const all = wordsOf(query)
   const words = all.filter((word) => !FILLER.has(word))
   const phrase = all.join('-')
   return catalog.components
@@ -92,4 +99,41 @@ export function findComponent(catalog: Catalog, name: string): Component | undef
     catalog.components.find((component) => component.parts.some((part) => part.name.toLowerCase() === wanted.replace(/[-\s]/g, ''))) ??
     catalog.components.find((component) => component.parts.some((part) => part.name.toLowerCase().startsWith(`${wanted}.`)))
   )
+}
+
+/** The guides about these words, best first. */
+export function searchGuides(guides: Guide[], query: string): Guide[] {
+  const phrase = wordsOf(query).join('-')
+  const words = wordsOf(query).filter((word) => !GUIDE_FILLER.has(word))
+  return guides
+    .map((guide) => ({ guide, score: scoreGuide(guide, phrase, words) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || a.guide.id.localeCompare(b.guide.id))
+    .map(({ guide }) => guide)
+}
+
+function scoreGuide({ id, title, synonyms, summary }: Guide, phrase: string, words: string[]): number {
+  const names = [id, title, ...synonyms].map(wordsOf)
+  const exact = names.some((name) => name.join('-') === phrase) ? WEIGHT.exact : 0
+  const telling = names.map((name) => name.filter((word) => !GUIDE_FILLER.has(word))).filter((name) => name.length)
+  const whole = telling.some((name) => name.every((token) => words.some((word) => isWord(token, word)))) ? WEIGHT.synonym : 0
+  const named = words.filter((word) => telling.flat().some((token) => isWord(token, word)))
+  const summarised = words.filter((word) => wordsOf(summary).some((token) => isWord(token, word)))
+  // Most searches are for a component. A guide that only shares a word with one would be in the way.
+  if (!whole && words.some((word) => !named.includes(word) && !summarised.includes(word))) return exact
+  return exact + whole + named.length * WEIGHT.name + summarised.length * WEIGHT.summary
+}
+
+const SHORTEST_START = 3
+
+/** A plural and the start of a word count as the word: `forms` is `form`, and `nav` is `navigation`. */
+function isWord(token: string, word: string): boolean {
+  if (word.length < SHORTEST_START) return token === word
+  return token.startsWith(word.length > SHORTEST_START ? word.replace(/s$/, '') : word)
+}
+
+/** A guide by its id or its title, in any case. */
+export function findGuide(guides: Guide[], name: string): Guide | undefined {
+  const wanted = wordsOf(name).join('-')
+  return guides.find((guide) => guide.id === wanted) ?? guides.find((guide) => wordsOf(guide.title).join('-') === wanted)
 }

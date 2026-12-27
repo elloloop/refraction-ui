@@ -9,11 +9,15 @@ import { check } from './commands/check.js'
 import { create } from './commands/create.js'
 import { describe } from './commands/describe.js'
 import { doctor } from './commands/doctor.js'
+import { guide } from './commands/guide.js'
 import { info } from './commands/info.js'
 import { init } from './commands/init.js'
+import { map } from './commands/map.js'
 import { preview } from './commands/preview.js'
+import { review } from './commands/review.js'
 import { addSkill, listSkills, removeSkill } from './commands/skills.js'
 import { update } from './commands/update.js'
+import { RULES as REVIEW_RULES } from './review/rules.js'
 import { join } from 'node:path'
 
 const OK = 0
@@ -95,10 +99,13 @@ function addLookUp(command: Define, context: Context, answer: Answer): void {
   command('list', 'list every component')
     .option('--category <name>', 'only one category')
     .action((options) => answer(list(context, options)))
-  command('search <words...>', 'find a component by what it is for')
-    .option('--limit <number>', 'how many to show', positive)
+  command('search <words...>', 'find a component or a guide by what it is for')
+    .option('--limit <number>', 'how many of each to show', positive)
     .action((words, options) => answer(search(context, words, options)))
   command('show <component...>', 'show the imports, props, types and an example of a component').action((names) => answer(show(context, names)))
+  command('guide [id]', 'list the screen layouts and design rules, or print one with its code')
+    .option('--no-code', 'leave out the code of the layout')
+    .action((id, options) => answer(guide(context, id, options)))
   command('tokens [filter]', 'list the theme tokens, or show the values of those that match').action((filter) => answer(tokens(context, filter)))
 }
 
@@ -113,6 +120,9 @@ function addProject(command: Define, context: Context, answer: Answer): void {
     .option('--all', 'list every finding, however many there are')
     .option('--strict', 'exit with 1 for a warning too')
     .action((paths, options) => answer(check(context, paths, options)))
+  command('map [file]', 'check the screen map of a product, screen-map.md by default')
+    .option('--strict', 'exit with 1 for a warning too')
+    .action((file, options) => answer(map(context, file, options)))
   command('describe', 'list what this project uses and where').action(() => answer(describe(context)))
   command('info [field]', 'print versions and paths').action((field) => answer(info(context, field)))
   command('update', 'show what a newer version changes for this project')
@@ -146,6 +156,11 @@ function addPictures(command: Define, context: Context, answer: Answer): void {
     .option('--flat', 'a list, not a tree')
     .option('--full', 'keep containers that only hold other things')
     .action((url, options) => answer(layout(context, url, options)))
+  withPage(command('review <url>', 'measure a running page and list what is arranged badly'))
+    .option('--rule <name>', `only this rule; repeat for more (${Object.keys(REVIEW_RULES).join(', ')})`, collect)
+    .option('--all', 'list every finding, also those that are alike')
+    .option('--strict', 'exit with 1 for a warning too')
+    .action((url, options) => answer(review(context, url, options)))
 }
 
 function addSetUp(command: Define, context: Context, answer: Answer): void {
