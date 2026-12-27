@@ -188,6 +188,8 @@ export 'src/components/combobox.dart';
 export 'src/components/multi_combobox.dart';
 export 'src/components/link_card.dart';
 export 'src/components/progress_display.dart';
+export 'src/components/question_flow.dart';
+export 'src/components/question_flow_definition.dart';
 export 'src/components/radio.dart';
 export 'src/components/slider.dart';
 export 'src/components/segmented_control.dart';

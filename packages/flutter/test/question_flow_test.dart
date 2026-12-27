@@ -1,0 +1,476 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
+final survey = QuestionFlowDefinition.fromJson({
+  'version': 1,
+  'id': 'survey',
+  'welcome': {'title': 'Hello'},
+  'questions': [
+    {
+      'id': 'name',
+      'type': 'short-text',
+      'title': 'Your name?',
+      'required': true,
+      'checkKey': 'name',
+    },
+    {
+      'id': 'role',
+      'type': 'single-choice',
+      'title': 'Your role, {{name|friend}}?',
+      'required': true,
+      'options': [
+        {'value': 'dev', 'label': 'Developer'},
+        {'value': 'design', 'label': 'Designer'},
+      ],
+    },
+    {'id': 'news', 'type': 'yes-no', 'title': 'News?'},
+    {'id': 'score', 'type': 'rating', 'title': 'Score?'},
+    {'id': 'notes', 'type': 'long-text', 'title': 'Notes?'},
+  ],
+  'endings': [
+    {'id': 'end', 'title': 'Thanks, {{name}}'},
+  ],
+});
+
+QuestionFlowDefinition one(Map<String, Object?> question) =>
+    QuestionFlowDefinition.fromJson({
+      'version': 1,
+      'id': 'd',
+      'questions': [question],
+    });
+
+Future<void> key(
+  WidgetTester tester,
+  LogicalKeyboardKey key, {
+  LogicalKeyboardKey? held,
+  String? character,
+}) async {
+  if (held != null) await tester.sendKeyDownEvent(held);
+  await tester.sendKeyEvent(key, character: character);
+  if (held != null) await tester.sendKeyUpEvent(held);
+  await tester.pumpAndSettle();
+}
+
+Future<void> press(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text));
+  await tester.tap(find.text(text));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  styleTests();
+  testWidgets('is answered from start to end with the keyboard', (
+    tester,
+  ) async {
+    final sent = <QuestionFlowResponse>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: survey,
+          responseId: 'r1',
+          onSubmit: (result) async => sent.add(result),
+        ),
+      ),
+    );
+    await press(tester, 'Start');
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(find.text('Answer this question to continue.'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'Sam');
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(find.textContaining('Your role, Sam?'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.keyA, character: 'a');
+    expect(find.textContaining('News?'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.keyY, character: 'y');
+    expect(find.textContaining('Score?'), findsOneWidget);
+    await key(
+      tester,
+      LogicalKeyboardKey.arrowUp,
+      held: LogicalKeyboardKey.altLeft,
+    );
+    expect(find.textContaining('News?'), findsOneWidget);
+    await key(
+      tester,
+      LogicalKeyboardKey.arrowDown,
+      held: LogicalKeyboardKey.altLeft,
+    );
+    await key(tester, LogicalKeyboardKey.digit4, character: '4');
+    expect(find.textContaining('Notes?'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'Hello');
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(sent, isEmpty);
+    await key(
+      tester,
+      LogicalKeyboardKey.enter,
+      held: LogicalKeyboardKey.controlLeft,
+    );
+    expect(sent.single.toJson(), {
+      'definitionId': 'survey',
+      'responseId': 'r1',
+      'endingId': 'end',
+      'answers': [
+        {'questionId': 'name', 'type': 'short-text', 'value': 'Sam'},
+        {'questionId': 'role', 'type': 'single-choice', 'value': 'dev'},
+        {'questionId': 'news', 'type': 'yes-no', 'value': true},
+        {'questionId': 'score', 'type': 'rating', 'value': 4},
+        {'questionId': 'notes', 'type': 'long-text', 'value': 'Hello'},
+      ],
+    });
+    expect(find.text('Thanks, Sam'), findsOneWidget);
+  });
+
+  testWidgets('system Back goes one question back', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(definition: survey, defaultCurrentId: 'role'),
+      ),
+    );
+    await press(tester, 'Designer');
+    expect(find.textContaining('News?'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Your role'), findsOneWidget);
+  });
+
+  testWidgets('keeps the answers when sending fails, and never sends twice', (
+    tester,
+  ) async {
+    final ids = <String>[];
+    var gate = Completer<void>();
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: survey,
+          defaultCurrentId: 'notes',
+          defaultAnswers: const {'name': 'Sam', 'role': 'dev'},
+          onSubmit: (result) {
+            ids.add(result.responseId);
+            return gate.future;
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('Submit'));
+    await tester.pump();
+    await tester.tap(find.byType(RefractionButton).last);
+    await tester.pump();
+    expect(ids, hasLength(1));
+    gate.completeError(Exception('offline'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('still here'), findsOneWidget);
+    gate = Completer<void>()..complete();
+    await press(tester, 'Try again');
+    expect(ids[1], ids[0]);
+    expect(find.text('Thanks, Sam'), findsOneWidget);
+  });
+
+  testWidgets('checks with the app, and saves the latest draft only', (
+    tester,
+  ) async {
+    final drafts = <QuestionFlowResponse>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: survey,
+          defaultCurrentId: 'name',
+          checkAnswer: (_, value, _) async =>
+              value == 'Sam' ? 'That name is taken.' : null,
+          saveProgress: (draft) async {
+            drafts.add(draft);
+            throw Exception('no');
+          },
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(EditableText), 'Sam');
+    await press(tester, 'Continue');
+    expect(find.text('That name is taken.'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'An');
+    await tester.enterText(find.byType(EditableText), 'Ana');
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+    expect(drafts.single.toAnswers(), {'name': 'Ana'});
+    expect(find.text('Your progress is not saved yet.'), findsOneWidget);
+    await press(tester, 'Continue');
+    expect(find.textContaining('Your role, Ana?'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700));
+  });
+
+  testWidgets('loads options, drops stale results, and tries again', (
+    tester,
+  ) async {
+    final calls = <Completer<List<QuestionFlowOption>>>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: one({
+            'id': 'city',
+            'type': 'single-choice',
+            'title': 'City?',
+            'optionsKey': 'c',
+          }),
+          loadOptions: (_, {required query, required answers}) {
+            calls.add(Completer());
+            return calls.last.future;
+          },
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(find.text('Loading the choices'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'pa');
+    await tester.pump(const Duration(milliseconds: 300));
+    calls[1].complete(const [QuestionFlowOption(value: 'par', label: 'Paris')]);
+    calls[0].complete(const [QuestionFlowOption(value: 'old', label: 'Old')]);
+    await tester.pumpAndSettle();
+    expect(find.text('Paris'), findsOneWidget);
+    expect(find.text('Old'), findsNothing);
+    await tester.enterText(find.byType(EditableText), 'zz');
+    await tester.pump(const Duration(milliseconds: 300));
+    calls[2].completeError(Exception('x'));
+    await tester.pumpAndSettle();
+    expect(find.text('The choices could not be loaded.'), findsOneWidget);
+    await press(tester, 'Try again');
+    await tester.pump(const Duration(milliseconds: 1));
+    calls[3].complete(const []);
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing found.'), findsOneWidget);
+  });
+
+  testWidgets('stores what the upload returned, after a second try', (
+    tester,
+  ) async {
+    var tries = 0;
+    final sent = <QuestionFlowResponse>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: one({
+            'id': 'cv',
+            'type': 'file',
+            'title': 'CV?',
+            'required': true,
+          }),
+          pickFiles: (_) async => const [
+            QuestionFlowPickedFile(name: 'cv.pdf', size: 3),
+          ],
+          uploadFile: (file, _) async {
+            if (++tries == 1) throw Exception('x');
+            return {'url': '/f/1', 'name': file.name};
+          },
+          onSubmit: (result) async => sent.add(result),
+        ),
+      ),
+    );
+    await press(tester, 'Drop files here or click to upload');
+    await press(tester, 'Submit');
+    expect(find.text('The upload failed.'), findsWidgets);
+    await tester.tap(find.bySemanticsLabel(RegExp('Retry cv.pdf')).first);
+    await tester.pumpAndSettle();
+    await press(tester, 'Submit');
+    expect(sent.single.answers.single.value, [
+      {'url': '/f/1', 'name': 'cv.pdf'},
+    ]);
+  });
+
+  testWidgets('asks all that apply on one page, and names every error', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: survey,
+          mode: RefractionQuestionFlowMode.page,
+        ),
+      ),
+    );
+    await press(tester, 'Submit');
+    expect(find.text('Answer this question to continue.'), findsNWidgets(2));
+  });
+
+  testWidgets('takes several choices, words of their own and a number', (
+    tester,
+  ) async {
+    final sent = <QuestionFlowResponse>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: QuestionFlowDefinition.fromJson({
+            'version': 1,
+            'id': 'd',
+            'questions': [
+              {
+                'id': 'tools',
+                'type': 'multiple-choice',
+                'title': 'Tools?',
+                'allowOther': true,
+                'options': [
+                  {'value': 'a', 'label': 'Alpha'},
+                  {'value': 'b', 'label': 'Beta'},
+                ],
+              },
+              {'id': 'years', 'type': 'number', 'title': 'Years?', 'max': 50},
+            ],
+          }),
+          onSubmit: (result) async => sent.add(result),
+        ),
+      ),
+    );
+    await press(tester, 'Beta');
+    await press(tester, 'Other');
+    await tester.enterText(find.byType(EditableText), 'Gamma');
+    await press(tester, 'Continue');
+    await tester.enterText(find.byType(EditableText), '99');
+    await press(tester, 'Submit');
+    expect(sent, isEmpty);
+    await tester.enterText(find.byType(EditableText), '7');
+    await press(tester, 'Submit');
+    expect(sent.single.toAnswers(), {
+      'tools': ['b', 'Gamma'],
+      'years': 7,
+    });
+  });
+
+  testWidgets('shows loading, a failed load and a custom type', (tester) async {
+    var retried = false;
+    await tester.pumpWidget(themed(const RefractionQuestionFlow()));
+    expect(find.text('Loading the questions'), findsOneWidget);
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          loadError: true,
+          onRetryLoad: () => retried = true,
+        ),
+      ),
+    );
+    await press(tester, 'Try again');
+    expect(retried, isTrue);
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          key: const ValueKey('custom'),
+          definition: one({'id': 'c', 'type': 'colour', 'title': 'Colour?'}),
+          questionTypes: {
+            'colour': (flow) => TextButton(
+              onPressed: () => flow.setValue('red'),
+              child: Text('${flow.value ?? 'none'}'),
+            ),
+          },
+        ),
+      ),
+    );
+    await press(tester, 'none');
+    expect(find.text('red'), findsOneWidget);
+  });
+
+  testWidgets('fits a phone at twice the text size, above the keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: RefractionQuestionFlow(
+                definition: survey,
+                defaultCurrentId: 'role',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      themed(
+        Scaffold(
+          body: RefractionQuestionFlow(
+            definition: survey,
+            defaultCurrentId: 'name',
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(EditableText));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 420);
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.text('Continue')).dy, lessThan(640 - 420));
+  });
+
+  for (final (name, id) in [
+    ('a choice', 'role'),
+    ('a text', 'name'),
+    ('a rating', 'score'),
+  ]) {
+    expectReadableInEveryTheme(
+      'question flow at $name',
+      () => RefractionQuestionFlow(definition: survey, defaultCurrentId: id),
+    );
+  }
+}
+
+// The style wins over the theme's style, which wins over the tokens.
+void styleTests() {
+  testWidgets('takes its look from the style, then the theme, then tokens', (
+    tester,
+  ) async {
+    Future<double?> size(
+      RefractionQuestionFlowStyle? own, {
+      bool themed_ = false,
+    }) async {
+      var data = RefractionThemeData.minimalLight();
+      if (themed_) {
+        data = data.copyWith(
+          componentStyles: const [
+            RefractionQuestionFlowStyle(titleStyle: TextStyle(fontSize: 30)),
+          ],
+        );
+      }
+      await tester.pumpWidget(
+        themed(
+          RefractionQuestionFlow(
+            definition: survey,
+            defaultCurrentId: 'name',
+            style: own,
+          ),
+          theme: data,
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester
+          .widget<Text>(find.textContaining('Your name?'))
+          .textSpan!
+          .style!
+          .fontSize;
+    }
+
+    final token = await size(null);
+    expect(await size(null, themed_: true), 30);
+    expect(
+      await size(
+        const RefractionQuestionFlowStyle(titleStyle: TextStyle(fontSize: 40)),
+        themed_: true,
+      ),
+      40,
+    );
+    expect(token, isNot(30));
+  });
+}
