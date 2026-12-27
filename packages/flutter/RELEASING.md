@@ -30,23 +30,28 @@ When it needs something new in `refraction_ui`, raise its constraint and release
 `refraction_ui` first. In this repository a path override hides a version that is not on
 pub.dev yet; an app would find that it cannot be resolved.
 
-**The first version is published by hand**, as pub.dev lets a workflow publish only a package
-that exists:
+## `refraction_ui_media`
 
-1. Release the `refraction_ui` it asks for (0.53.0).
+`packages/flutter_media` too, with the tag `refraction_ui_media-v0.2.1` and the workflow
+`.github/workflows/flutter-media-publish.yml`.
+
+## A new package
+
+**The first version is published by hand**, as pub.dev lets a workflow publish only a package
+that exists. This is done for the packages above. For another one:
+
+1. Release the `refraction_ui` it asks for.
 2. From a clean, up-to-date `main`, signed in as an uploader of `refraction_ui`:
    ```sh
-   cd packages/flutter_clipboard
+   cd packages/<folder>
    flutter pub get
    dart pub publish --dry-run   # a hint about the overridden refraction_ui is expected
    dart pub publish
    ```
-3. On `pub.dev/packages/refraction_ui_clipboard/admin`, turn on "Publishing from GitHub
-   Actions" with repository `elloloop/refraction-ui`, tag pattern
-   `refraction_ui_clipboard-v{{version}}` and the required environment `pub.dev`. If
-   `refraction_ui` belongs to a publisher, transfer this package to it.
-4. In the GitHub Environment `pub.dev`, add `refraction_ui_clipboard-v*` to the tags that may
-   deploy.
+3. On `pub.dev/packages/<package>/admin`, turn on "Publishing from GitHub Actions" with
+   repository `elloloop/refraction-ui`, tag pattern `<package>-v{{version}}` and the required
+   environment `pub.dev`. If `refraction_ui` belongs to a publisher, transfer this package to it.
+4. In the GitHub Environment `pub.dev`, add `<package>-v*` to the tags that may deploy.
 
 ## Prerequisites (one-time, already done)
 
@@ -57,7 +62,7 @@ These are configured and don't need to be redone for routine releases. Listed he
    - Tag pattern: `refraction_ui-v{{version}}`
    - Environment: `pub.dev`
    - `push` and `workflow_dispatch` events both enabled.
-2. **GitHub Environment** — the repo has an Environment named `pub.dev` with a deployment-tag rule restricting it to tags matching `refraction_ui-v*`. No required reviewers (single-maintainer flow).
+2. **GitHub Environment** — the repo has an Environment named `pub.dev` with a deployment-tag rule restricting it to tags matching `refraction_ui-v*`, `refraction_ui_clipboard-v*` or `refraction_ui_media-v*`. No required reviewers (single-maintainer flow).
 3. **Workflow** — `.github/workflows/flutter-publish.yml` runs in the `pub.dev` environment with `permissions: id-token: write`, exchanging a short-lived OIDC token for a temporary pub.dev publish token. **No long-lived secrets are stored.**
 
 ## Release procedure

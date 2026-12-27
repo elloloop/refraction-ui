@@ -14,15 +14,22 @@ export const config = {
   },
   beforeScreenshot: async (page: Page) => {
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    // The window has just grown to the height of the page. The page is told again, as it may not
-    // have noticed yet, and then no more: the shot itself also changes the window for a moment.
-    // Otherwise "On this page" marks a section in some runs and not in others.
+    // "On this page" marks the section at a fifth of the window, and Lost Pixel grows the window to
+    // the height of the page only after this. So the page takes that height for its window from now
+    // on: the mark is the same whenever the page works it out, before, during or after the shot.
+    if (new URL(page.url()).pathname.startsWith('/components/')) {
+      await page.evaluate(() => {
+        const root = document.documentElement
+        Object.defineProperty(root, 'clientHeight', { get: () => root.scrollHeight })
+        // In the window as it was, there may be no mark yet.
+        window.dispatchEvent(new Event('resize'))
+      })
+      await page.locator('nav[aria-label="On this page"] [aria-current]').waitFor()
+    }
     await page.evaluate(async () => {
       const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
-      window.dispatchEvent(new Event('resize'))
       await frame()
       await frame()
-      window.addEventListener('resize', (event) => event.stopImmediatePropagation(), true)
     })
     await page.addStyleTag({ content: '*, ::before, ::after { transition: none !important }' })
     await page.locator('nextjs-portal [data-next-mark-loading="false"]').first().waitFor()
