@@ -202,6 +202,92 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
   });
 
+  testWidgets('goes on while a dropped check is still under way', (
+    tester,
+  ) async {
+    final answered = <Completer<String?>>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: survey,
+          defaultCurrentId: 'name',
+          checkAnswer: (_, _, _) {
+            answered.add(Completer());
+            return answered.last.future;
+          },
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(EditableText), 'Sam');
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+    await tester.enterText(find.byType(EditableText), 'Ada');
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+    expect(answered, hasLength(2));
+    // The dropped check says something at last: nothing happens.
+    answered[0].complete('That name is taken.');
+    await tester.pump();
+    expect(find.text('That name is taken.'), findsNothing);
+    await tester.tap(find.byType(RefractionButton).last);
+    await tester.pump();
+    expect(answered, hasLength(2));
+    answered[1].complete(null);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Your role, Ada?'), findsOneWidget);
+  });
+
+  testWidgets('saves the draft again after a failed submit', (tester) async {
+    final drafts = <QuestionFlowResponse>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: survey,
+          defaultCurrentId: 'notes',
+          defaultAnswers: const {'name': 'Sam', 'role': 'dev'},
+          saveProgress: (draft) async => drafts.add(draft),
+          onSubmit: (_) async => throw Exception('offline'),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(EditableText), 'Last words');
+    await press(tester, 'Submit');
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+    expect(drafts.single.currentId, 'notes');
+    expect(drafts.single.toAnswers()['notes'], 'Last words');
+  });
+
+  testWidgets('does not keep a file that there is nowhere to send', (
+    tester,
+  ) async {
+    final changes = <Map<String, Object?>>[];
+    final sent = <QuestionFlowResponse>[];
+    final said = <String>[];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => said.add(message ?? '');
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: one({'id': 'cv', 'type': 'file', 'title': 'CV?'}),
+          pickFiles: (_) async => const [
+            QuestionFlowPickedFile(name: 'cv.pdf', size: 3),
+          ],
+          onAnswersChange: changes.add,
+          onSubmit: (result) async => sent.add(result),
+        ),
+      ),
+    );
+    await press(tester, 'Drop files here or click to upload');
+    debugPrint = print;
+    expect(find.text('The upload failed.'), findsWidgets);
+    expect(changes.every((a) => (a['cv']! as List).isEmpty), isTrue);
+    expect(said.single, contains('uploadFile'));
+    await press(tester, 'Submit');
+    expect(sent, isEmpty);
+  });
+
   testWidgets('loads options, drops stale results, and tries again', (
     tester,
   ) async {

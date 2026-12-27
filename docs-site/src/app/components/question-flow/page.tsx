@@ -88,6 +88,11 @@ export default function QuestionFlowPage() {
         </p>
         <CodeBlock code={stored} language="json" />
         <CodeBlock code={server} language="ts" />
+        <p className="text-sm text-muted-foreground">
+          <code>validateResponse</code> cannot know the options of a question with <code>optionsKey</code>, so your
+          backend must check that value itself. A <code>pattern</code> is a regular expression that runs as written,
+          and it comes from whoever writes the definition: let only people you trust write definitions.
+        </p>
       </section>
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">Keyboard</h2>

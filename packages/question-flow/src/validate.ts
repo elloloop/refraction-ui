@@ -92,7 +92,11 @@ export function validateAnswer(
   }
 }
 
-/** Checks a response again, as a server does: the problems by question, and the answers that apply. */
+/**
+ * Checks a response again, as a server does: the problems by question, and the answers that apply.
+ * The options of a question with `optionsKey` are not known here, so the backend checks that value
+ * itself. A `pattern` runs as written: let only people you trust write definitions.
+ */
 export function validateResponse(
   definition: QuestionFlowDefinition,
   answers: Answers,
@@ -115,6 +119,12 @@ export interface DefinitionProblem {
 type Loose = Record<string, unknown>
 const isObject = (value: unknown): value is Loose => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isWords = (value: unknown): value is string => typeof value === 'string' && value !== ''
+
+/** An id is a key of the answers, so it may not be a name every object already has. */
+const ID = /^[A-Za-z][A-Za-z0-9_-]*$/
+const TAKEN = [
+  'constructor', 'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable', 'toLocaleString', 'toString', 'valueOf',
+]
 
 /** Every problem with a definition read from JSON. An empty list means it can be used. */
 export function validateDefinition(json: unknown): DefinitionProblem[] {
@@ -157,7 +167,8 @@ export function validateDefinition(json: unknown): DefinitionProblem[] {
     const at = `questions[${i}]`
     if (!isObject(question)) return void add(at, 'A question is an object.')
     if (!isWords(question.id)) add(`${at}.id`, 'An id is needed.')
-    else if (question.id === END) add(`${at}.id`, 'The id `end` is taken.')
+    else if (!ID.test(question.id)) add(`${at}.id`, 'An id is a letter, then letters, digits, `_` or `-`.')
+    else if (question.id === END || TAKEN.includes(question.id)) add(`${at}.id`, `The id \`${question.id}\` is taken.`)
     else if (seen.has(question.id)) add(`${at}.id`, 'Another question has this id.')
     else seen.add(question.id)
     if (!isWords(question.type)) add(`${at}.type`, 'A type is needed.')
@@ -186,6 +197,20 @@ export function validateDefinition(json: unknown): DefinitionProblem[] {
         } catch {
           add(`${at}.pattern`, 'The pattern is not a regular expression.')
         }
+      }
+    }
+
+    for (const key of ['min', 'max'] as const) {
+      const limit = question[key]
+      if (limit === undefined) continue
+      if (question.type === 'date') {
+        if (typeof limit !== 'string' || !isDate(limit)) add(`${at}.${key}`, 'This is a date, as YYYY-MM-DD.')
+      } else if (question.type === 'rating' && key === 'max') {
+        if (!(Number.isInteger(limit) && (limit as number) >= 2 && (limit as number) <= 10)) {
+          add(`${at}.max`, 'A rating goes up to a whole number from 2 to 10.')
+        }
+      } else if (question.type === 'number' || question.type === 'rating' || question.type === 'multiple-choice') {
+        if (!Number.isFinite(limit)) add(`${at}.${key}`, 'This is a number.')
       }
     }
 

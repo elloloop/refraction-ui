@@ -3,7 +3,7 @@ import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QuestionFlow, type QuestionFlowDefinition, type QuestionFlowProps } from '../src/index.js'
+import { QuestionFlow, type QuestionFlowDefinition, type QuestionFlowProps, type QuestionFlowResponse } from '../src/index.js'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -260,6 +260,62 @@ describe('the connections', () => {
     expect(onSubmit.mock.calls[0][0].answers).toEqual([
       { questionId: 'cv', type: 'file', value: [{ url: '/f/1', name: 'cv.pdf' }] },
     ])
+  })
+})
+
+describe('when something goes wrong part way', () => {
+  it('goes on with the new answer while a dropped check is still under way', async () => {
+    const answered: Array<(message: string | null) => void> = []
+    const checkAnswer = vi.fn(() => new Promise<string | null>((done) => answered.push(done)))
+    await show({ checkAnswer, defaultCurrentId: 'name' })
+    await type('Sam')
+    await press('Continue')
+    await type('Ada')
+    await press('Continue')
+    expect(checkAnswer).toHaveBeenCalledTimes(2)
+    // The dropped check says something at last: nothing happens.
+    await act(async () => answered[0]('That name is taken.'))
+    expect(container.querySelector('[role=alert]')).toBeNull()
+    await press('Continue')
+    expect(checkAnswer).toHaveBeenCalledTimes(2)
+    await act(async () => answered[1](null))
+    expect(title()).toContain('Your role, Ada?')
+  })
+
+  it('saves the draft again after a failed submit', async () => {
+    vi.useFakeTimers()
+    const saveProgress = vi.fn(async (_draft: QuestionFlowResponse) => {})
+    const onSubmit = vi.fn(async () => {
+      throw new Error('offline')
+    })
+    await show({ saveProgress, onSubmit, defaultCurrentId: 'notes', defaultAnswers: { name: 'Sam', role: 'design' } })
+    await type('Last words', 'textarea')
+    await press('Submit')
+    await act(() => vi.advanceTimersByTimeAsync(700))
+    expect(saveProgress).toHaveBeenCalledTimes(1)
+    expect(saveProgress.mock.calls[0][0]).toMatchObject({ currentId: 'notes' })
+    expect(saveProgress.mock.calls[0][0].answers).toContainEqual({ questionId: 'notes', type: 'long-text', value: 'Last words' })
+  })
+
+  it('does not keep a file that there is nowhere to send', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const onAnswersChange = vi.fn()
+    const onSubmit = vi.fn()
+    await show({
+      onAnswersChange,
+      onSubmit,
+      defaultCurrentId: 'cv',
+      definition: { version: 1, id: 'd', questions: [{ id: 'cv', type: 'file', title: 'CV?' }] },
+    })
+    const input = $<HTMLInputElement>('input[type=file]')
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'cv.pdf')], configurable: true })
+    await act(async () => void input.dispatchEvent(new Event('change', { bubbles: true })))
+    expect(container.textContent).toContain('The upload failed.')
+    expect(onAnswersChange.mock.calls.every(([answers]) => answers.cv.length === 0)).toBe(true)
+    expect(warn.mock.calls[0][0]).toContain('uploadFile')
+    await press('Submit')
+    expect(onSubmit).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 })
 

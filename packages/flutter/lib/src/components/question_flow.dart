@@ -199,7 +199,8 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
   bool _sending = false;
   bool _sendFailed = false;
   bool _saveFailed = false;
-  bool _busy = false;
+  /// The Continue under way, so that a second press waits for it.
+  Object? _busy;
   QuestionFlowResponse? _done;
   int _direction = 1;
   int _check = 0;
@@ -316,14 +317,21 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
   }
 
   // ── Answers and steps ───────────────────────────────────────
+  /// A check that is dropped no longer holds Continue back, however long it
+  /// takes.
+  void _dropCheck() {
+    if (_checking) _busy = null;
+    _check++;
+    _checking = false;
+  }
+
   void _setAnswer(String id, Object? value) {
     final next = {...widget.answers ?? _own, id: value};
     setState(() {
       _own = next;
       _errors.remove(id);
       _sendFailed = false;
-      _check++;
-      _checking = false;
+      _dropCheck();
     });
     widget.onAnswersChange?.call(next);
     _save();
@@ -332,8 +340,7 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
   void _goTo(String id, [int way = 1]) {
     setState(() {
       _direction = way;
-      _check++;
-      _checking = false;
+      _dropCheck();
       _sendFailed = false;
       _started = true;
       _ownId = id;
@@ -395,10 +402,14 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
 
   Future<void> _advance() async {
     final current = _current;
-    if (widget.definition == null || current == null || _busy || _sending) {
+    if (widget.definition == null ||
+        current == null ||
+        _busy != null ||
+        _sending) {
       return;
     }
-    _busy = true;
+    final turn = Object();
+    _busy = turn;
     try {
       final now = _path;
       final at = now.indexWhere((q) => q.id == current.id);
@@ -430,7 +441,7 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
       }
       await _submit();
     } finally {
-      _busy = false;
+      if (identical(_busy, turn)) _busy = null;
     }
   }
 
@@ -452,7 +463,14 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
         if (mounted) _node.requestFocus();
       });
     } catch (_) {
-      if (mounted) setState(() => _sendFailed = true);
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _sendFailed = true;
+        });
+        // The draft that waited was dropped for the submit, so it is saved again.
+        _save();
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -538,12 +556,17 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
     // Removed files, and a flow that is gone, take no more news.
     bool there() => mounted && (_uploads[id]?.contains(upload) ?? false);
     if (send == null) {
-      upload.value = {'name': file.name, 'size': file.size, 'type': file.type};
-      upload.entry = upload.entry.copyWith(
-        status: RefractionFileStatus.complete,
-        progress: 100,
+      debugPrint(
+        'refraction_ui: a file question needs `uploadFile`; without it the '
+        'file is not kept.',
       );
-      return _publish(id);
+      setState(() {
+        upload.entry = upload.entry.copyWith(
+          status: RefractionFileStatus.error,
+          error: _labels.uploadFailed,
+        );
+      });
+      return;
     }
     setState(() {
       upload.entry = upload.entry.copyWith(

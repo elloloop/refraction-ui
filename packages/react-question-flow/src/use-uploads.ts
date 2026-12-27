@@ -1,6 +1,7 @@
 import * as React from 'react'
 import type { FileEntry } from '@refraction-ui/react-file-upload'
 import type { JsonValue, Question } from '@refraction-ui/question-flow'
+import { devWarn } from '@refraction-ui/shared'
 
 export type UploadFile = (
   file: File,
@@ -85,10 +86,9 @@ export function useUploads(
     }
     const send = latest.current.upload
     if (!send) {
-      // With nowhere to send it, the answer is what is known of the file.
-      one.value = { name: file.name, size: file.size, type: file.type }
-      update({ status: 'complete', progress: 100 })
-      publish(questionId)
+      devWarn('react-question-flow/upload', 'A file question needs `uploadFile`; without it the file is not kept.')
+      update({ status: 'error', error: failedWords })
+      render()
       return
     }
     const controller = new AbortController()

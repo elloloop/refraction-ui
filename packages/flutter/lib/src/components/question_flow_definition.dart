@@ -777,6 +777,19 @@ class QuestionFlowAnswerProblem {
 
 final RegExp _email = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
+/// An id is a key of the answers, so it may not be a name every object of the
+/// web already has: a definition is read by both.
+final RegExp _idPattern = RegExp(r'^[A-Za-z][A-Za-z0-9_-]*$');
+const List<String> _takenIds = [
+  'constructor',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  'toLocaleString',
+  'toString',
+  'valueOf',
+];
+
 bool _isDate(String value) {
   final parts = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
   if (parts == null) return false;
@@ -884,6 +897,10 @@ QuestionFlowAnswerProblem? validateAnswer(
 }
 
 /// Checks a response again, as a server does.
+///
+/// The options of a question with `optionsKey` are not known here, so the
+/// backend checks that value itself. A `pattern` runs as written: let only
+/// people you trust write definitions.
 ({
   bool valid,
   Map<String, QuestionFlowAnswerProblem> problems,
@@ -988,8 +1005,10 @@ List<QuestionFlowDefinitionProblem> validateDefinition(Object? json) {
     final id = question['id'];
     if (!_words(id)) {
       add('$at.id', 'An id is needed.');
-    } else if (id == questionFlowEnd) {
-      add('$at.id', 'The id `end` is taken.');
+    } else if (!_idPattern.hasMatch(id as String)) {
+      add('$at.id', 'An id is a letter, then letters, digits, `_` or `-`.');
+    } else if (id == questionFlowEnd || _takenIds.contains(id)) {
+      add('$at.id', 'The id `$id` is taken.');
     } else if (!seen.add(id)) {
       add('$at.id', 'Another question has this id.');
     }
@@ -1025,6 +1044,27 @@ List<QuestionFlowDefinitionProblem> validateDefinition(Object? json) {
           RegExp(pattern);
         } on FormatException {
           add('$at.pattern', 'The pattern is not a regular expression.');
+        }
+      }
+    }
+
+    for (final key in ['min', 'max']) {
+      final limit = question[key];
+      if (limit == null) continue;
+      final type = question['type'];
+      if (type == 'date') {
+        if (limit is! String || !_isDate(limit)) {
+          add('$at.$key', 'This is a date, as YYYY-MM-DD.');
+        }
+      } else if (type == 'rating' && key == 'max') {
+        if (limit is! num || limit % 1 != 0 || limit < 2 || limit > 10) {
+          add('$at.max', 'A rating goes up to a whole number from 2 to 10.');
+        }
+      } else if (type == 'number' ||
+          type == 'rating' ||
+          type == 'multiple-choice') {
+        if (limit is! num || !limit.isFinite) {
+          add('$at.$key', 'This is a number.');
         }
       }
     }

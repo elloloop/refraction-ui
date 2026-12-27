@@ -760,6 +760,442 @@
     "endings[1].id",
     "endings[1].title"
    ]
+  },
+  {
+   "name": "the id 'constructor'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "constructor",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'toString'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "toString",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'valueOf'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "valueOf",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'hasOwnProperty'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "hasOwnProperty",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'toLocaleString'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "toLocaleString",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'isPrototypeOf'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "isPrototypeOf",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'propertyIsEnumerable'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "propertyIsEnumerable",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id '__proto__'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "__proto__",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id '1a'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "1a",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'a b'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "a b",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'a.b'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "a.b",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "a rating up to 1",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "rating",
+      "title": "B",
+      "max": 1
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a rating up to 11",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "rating",
+      "title": "B",
+      "max": 11
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a rating up to 2.5",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "rating",
+      "title": "B",
+      "max": 2.5
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a rating up to '5'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "rating",
+      "title": "B",
+      "max": "5"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a number with words for limits",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "number",
+      "title": "B",
+      "min": "1",
+      "max": "9"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].min",
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a date with limits that are no date",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "date",
+      "title": "B",
+      "min": 5,
+      "max": "2025-02-30"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].min",
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a count of choices in words",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "multiple-choice",
+      "title": "B",
+      "options": [
+       {
+        "value": "x",
+        "label": "X"
+       }
+      ],
+      "max": "2"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a rating with a least in words",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "rating",
+      "title": "B",
+      "min": "1"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].min"
+   ]
   }
  ]
 }

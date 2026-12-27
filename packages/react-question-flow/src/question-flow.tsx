@@ -189,7 +189,11 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
   }
 
   const checkRef = React.useRef<AbortController>(undefined)
+  /** The Continue under way, so that a second press waits for it. */
+  const busyRef = React.useRef<object>(undefined)
   const stopCheck = () => {
+    // A check that is dropped no longer holds Continue back, however long it takes.
+    if (checkRef.current) busyRef.current = undefined
     checkRef.current?.abort()
     checkRef.current = undefined
     setChecking(false)
@@ -298,17 +302,20 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
       setDone(result)
     } catch {
       setSendFailed(true)
+      // The draft that waited was dropped for the submit, so it is saved again.
+      sendingRef.current = false
+      save(answersRef.current, latest.current.currentId)
     } finally {
       sendingRef.current = false
       setSending(false)
     }
   }
 
-  const busyRef = React.useRef(false)
   /** Continue: check what is on screen, then go on or send. */
   const advance = async () => {
     if (!definition || !current || busyRef.current || sendingRef.current) return
-    busyRef.current = true
+    const turn = {}
+    busyRef.current = turn
     try {
       const now = questionPath(definition, answersRef.current)
       const at = now.findIndex(({ id }) => id === current.id)
@@ -335,7 +342,7 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
       }
       await submit()
     } finally {
-      busyRef.current = false
+      if (busyRef.current === turn) busyRef.current = undefined
     }
   }
 
