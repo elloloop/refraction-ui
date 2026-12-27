@@ -1,4 +1,4 @@
-## Unreleased
+## 0.53.0
 
 The look of most widgets changes a little, and each can now be styled. How to keep an old
 look is in
