@@ -450,7 +450,7 @@ void main() {
           name: 'Ada',
           pinned: true,
           handRaised: true,
-          reaction: const Text('A'),
+          reaction: const Text('!'),
           style: style,
         ),
       ),
@@ -461,15 +461,15 @@ void main() {
         tester.widget<Container>(badge(inside)).decoration! as BoxDecoration;
     final pin = find.byIcon(Icons.push_pin_outlined);
     final hand = find.byIcon(Icons.back_hand_outlined);
-    final reaction = find.text('A');
+    final reaction = find.text('!');
 
     await pump();
     for (final inside in [pin, hand, reaction]) {
       expect(tester.getSize(badge(inside)).height, 28);
       expect(look(inside).border, isNull);
     }
-    expect(tester.getSize(pin).width, 16);
-    expect(tester.getSize(hand).width, 16);
+    expect(tester.widget<Icon>(pin).size, 16);
+    expect(tester.widget<Icon>(hand).size, 16);
     expect(DefaultTextStyle.of(tester.element(reaction)).style.fontSize, 16);
     expect(look(reaction).color, look(pin).color);
 
@@ -484,7 +484,7 @@ void main() {
       expect(tester.getSize(badge(inside)).height, 42);
       expect(look(inside).borderRadius, BorderRadius.circular(6));
     }
-    expect(tester.getSize(pin).width, 24);
+    expect(tester.widget<Icon>(pin).size, 24);
     expect(DefaultTextStyle.of(tester.element(reaction)).style.fontSize, 24);
     expect(look(reaction).color, colors.card);
     expect(look(pin).color, colors.card);

@@ -114,6 +114,16 @@ jobs:
         working-directory: packages/flutter
         # Only OS-specific visual baselines are excluded; behavior gates PRs.
         run: flutter test --exclude-tags golden
+      - name: Test the add-on packages
+        run: |
+          for package in flutter_media flutter_clipboard; do
+            (
+              cd "packages/$package"
+              flutter pub get
+              dart analyze lib
+              flutter test --exclude-tags golden
+            )
+          done
       - name: Go through the examples with the keyboard
         working-directory: packages/flutter/example
         run: |

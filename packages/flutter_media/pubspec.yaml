@@ -1,6 +1,6 @@
 name: refraction_ui_media
 description: "Opt-in media and video-conferencing components for Refraction UI — carries the native video_player plugin so the core stays plugin-free."
-version: 0.1.1
+version: 0.2.0
 homepage: https://elloloop.github.io/refraction-ui
 repository: https://github.com/elloloop/refraction-ui
 issue_tracker: https://github.com/elloloop/refraction-ui/issues

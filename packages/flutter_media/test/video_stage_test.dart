@@ -491,7 +491,12 @@ void main() {
     expect(fillAround(tester, dots), isNot(colors.accent));
 
     await press(tester, 'Options for Ada Lovelace');
-    expect(fillAround(tester, dots), colors.accent);
+    // The dots are a cross now.
+    final cross = find.descendant(
+      of: find.byTooltip('Options for Ada Lovelace'),
+      matching: find.byIcon(Icons.close),
+    );
+    expect(fillAround(tester, cross), colors.accent);
   });
 
   testWidgets('a page ends at the start of a tile', (tester) async {
