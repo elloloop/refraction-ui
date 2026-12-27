@@ -16,6 +16,7 @@ import {
   questionFlowErrorClass,
   questionFlowHintClass,
   questionFlowStepClass,
+  questionFlowStepTitleClass,
   questionFlowTitleClass,
   questionPath,
   questionProgress,
@@ -470,6 +471,9 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
   const recall = (text: string) =>
     recallAnswers(text, definition, answers, Object.fromEntries(known), labels)
 
+  // One question at a time, the title is what the screen is about.
+  const titleClass = onePage ? questionFlowTitleClass : cn(questionFlowTitleClass, questionFlowStepTitleClass)
+
   if (done) {
     const ending = endingFor(definition, answers)
     return (
@@ -478,7 +482,7 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
           slots.ending({ ending, result: done })
         ) : (
           <div data-slot="ending" className={cn(questionFlowStepClass, classNames.ending)}>
-            <h2 ref={endingRef} tabIndex={-1} role="status" data-slot="title" className={questionFlowTitleClass}>
+            <h2 ref={endingRef} tabIndex={-1} role="status" data-slot="title" className={titleClass}>
               {ending ? recall(ending.title) : labels.done}
             </h2>
             {ending?.description && <p className={questionFlowDescriptionClass}>{recall(ending.description)}</p>}
@@ -490,7 +494,7 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
 
   const welcome = definition.welcome && (
     <div data-slot="welcome" className={cn(questionFlowStepClass, classNames.welcome)}>
-      <h2 className={questionFlowTitleClass}>{definition.welcome.title}</h2>
+      <h2 className={titleClass}>{definition.welcome.title}</h2>
       {definition.welcome.description && <p className={questionFlowDescriptionClass}>{definition.welcome.description}</p>}
     </div>
   )
@@ -545,6 +549,7 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
         context={context}
         labels={labels}
         keys={shortcuts && !onePage}
+        rows={!onePage}
         loadOptions={loadOptions}
         known={known}
         uploads={uploads}
@@ -558,7 +563,7 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
     const group = isGroup(question)
     const words = recall(question.title)
     const heading = (
-      <Title id={titleId} tabIndex={-1} data-slot="title" className={questionFlowTitleClass}>
+      <Title id={titleId} tabIndex={-1} data-slot="title" className={titleClass}>
         {group || custom || question.type === 'statement' || question.type === 'file' ? words : <label htmlFor={fieldId}>{words}</label>}
         {!question.required && question.type !== 'statement' && (
           <span className={`${questionFlowDescriptionClass} ms-2 font-normal`}>{labels.optional}</span>

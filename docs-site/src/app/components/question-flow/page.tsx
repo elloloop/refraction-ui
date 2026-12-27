@@ -5,10 +5,16 @@ import { InstallCommand } from '@/components/install-command'
 
 const flowProps = [
   { name: 'definition', type: 'QuestionFlowDefinition', description: 'The questions, as plain JSON. It may arrive late.' },
-  { name: 'loading, loadError, onRetryLoad', type: 'boolean, boolean, () => void', description: 'What shows while the definition is on its way, or when it could not be had.' },
+  { name: 'loading', type: 'boolean', description: 'Set while the definition is on its way.' },
+  { name: 'loadError', type: 'boolean', description: 'Set when the definition could not be loaded.' },
+  { name: 'onRetryLoad', type: '() => void', description: 'Shows a Try again button after a failed load.' },
   { name: 'mode', type: "'one-at-a-time' | 'page'", default: "'one-at-a-time'", description: 'One question per step, or every question that applies on one form page with one submit.' },
-  { name: 'answers, defaultAnswers, onAnswersChange', type: 'Answers', description: 'The answers by question id, when you keep them or want to resume.' },
-  { name: 'currentId, defaultCurrentId, onCurrentIdChange', type: 'string', description: 'The question on screen. A default skips the welcome.' },
+  { name: 'answers', type: 'Answers', description: 'The answers by question id, when you keep them.' },
+  { name: 'defaultAnswers', type: 'Answers', description: 'The answers to start from, to resume.' },
+  { name: 'onAnswersChange', type: '(answers) => void', description: 'Called on every change.' },
+  { name: 'currentId', type: 'string', description: 'The question on screen, when you keep it.' },
+  { name: 'defaultCurrentId', type: 'string', description: 'The question to start at. It skips the welcome.' },
+  { name: 'onCurrentIdChange', type: '(id) => void', description: 'Called when the question changes.' },
   { name: 'responseId', type: 'string', description: 'The id of this response. Made once per flow when not given.' },
   { name: 'loadOptions', type: '(key, { query, answers, signal }) => Promise<QuestionOption[]>', description: 'Options of a question with `optionsKey`, with a search box. Stale results are dropped.' },
   { name: 'checkAnswer', type: '(key, value, { answers, signal }) => Promise<string | null>', description: 'Runs on Continue for a question with `checkKey`. Return null, or what is wrong.' },
@@ -23,7 +29,8 @@ const flowProps = [
   { name: 'labels', type: 'Partial<QuestionFlowLabels>', description: 'Every word the flow says, for translation.' },
   { name: 'questionTypes', type: 'Record<string, (context) => ReactNode>', description: 'Draws the types of your own that a definition names.' },
   { name: 'renderQuestion', type: '(context, field) => ReactNode', description: 'Draws around or in place of any field.' },
-  { name: 'slots, classNames', type: 'object', description: 'Your own welcome, header, footer, ending, loading and load error; classes for welcome, header, question, footer and ending.' },
+  { name: 'slots', type: 'QuestionFlowSlots', description: 'Your own welcome, header, footer, ending, loading and load error.' },
+  { name: 'classNames', type: 'QuestionFlowClassNames', description: 'Classes for welcome, header, question, footer and ending.' },
 ]
 
 const usage = `import { QuestionFlow } from '@refraction-ui/react'

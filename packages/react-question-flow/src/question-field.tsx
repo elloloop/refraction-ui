@@ -1,10 +1,14 @@
 import * as React from 'react'
 import {
+  questionFlowCheckClass,
   questionFlowChoiceClass,
+  questionFlowChoiceListClass,
+  questionFlowChoiceRadioClass,
   questionFlowDescriptionClass,
   questionFlowErrorClass,
   questionFlowFieldClass,
-  questionFlowHintClass,
+  questionFlowKeyClass,
+  questionFlowRowClass,
   type Answer,
   type Answers,
   type Question,
@@ -21,6 +25,7 @@ import { NativeSelect } from '@refraction-ui/react-native-select'
 import { RadioGroup, RadioItem } from '@refraction-ui/react-radio'
 import { RatingScale } from '@refraction-ui/react-rating-scale'
 import { Textarea } from '@refraction-ui/react-textarea'
+import { cn } from '@refraction-ui/shared'
 import { useOptions, type LoadOptions } from './use-options.js'
 import type { Uploads } from './use-uploads.js'
 
@@ -59,6 +64,8 @@ export interface QuestionFieldProps {
   labels: QuestionFlowLabels
   /** Whether letters and digits choose, so their keys are shown. */
   keys: boolean
+  /** One question at a time: choices are bordered rows. */
+  rows: boolean
   loadOptions?: LoadOptions
   known: Map<string, QuestionOption[]>
   uploads: Uploads
@@ -66,13 +73,59 @@ export interface QuestionFieldProps {
 
 /** The key that chooses, shown where a pointer can hover. */
 function Key({ show, name }: { show: boolean; name: string }) {
-  if (!show) return null
+  if (!show || !name) return null
   return (
-    <span aria-hidden="true" className={`${questionFlowHintClass} ms-2 align-middle`}>
+    <span aria-hidden="true" className={questionFlowKeyClass}>
       <ShortcutBadge keys={[name]} platform={false} />
     </span>
   )
 }
+
+interface ChoiceWords {
+  rows: boolean
+  keys: boolean
+  /** The key of this choice. */
+  name: string
+  chosen: boolean
+  description?: string
+  children: React.ReactNode
+}
+
+/** What a choice says: in a row, its key, its words and a tick. */
+function Words({ rows, keys, name, chosen, description, children }: ChoiceWords) {
+  const words = (
+    <>
+      {children}
+      {description && <span className={`${questionFlowDescriptionClass} block`}>{description}</span>}
+    </>
+  )
+  if (!rows) return <span className="min-w-0 break-words">{words}</span>
+  return (
+    <span className="flex w-full min-w-0 items-center gap-3">
+      <Key show={keys} name={name} />
+      <span className="min-w-0 flex-1 break-words">{words}</span>
+      <svg
+        aria-hidden="true"
+        data-slot="check"
+        className={cn(questionFlowCheckClass, !chosen && 'invisible')}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M20 6 9 17l-5-5" />
+      </svg>
+    </span>
+  )
+}
+
+/** The classes of the element around a radio, and of its label. */
+const radioLook = (rows: boolean) =>
+  rows
+    ? { around: 'flex', label: questionFlowRowClass }
+    : { around: questionFlowChoiceClass, label: questionFlowChoiceRadioClass }
 
 const letter = (at: number) => (at < 26 ? String.fromCharCode(65 + at) : '')
 
@@ -105,7 +158,7 @@ function NumberInput({ context }: { context: QuestionContext }) {
   )
 }
 
-function Choices({ context, labels, keys, loadOptions, known }: QuestionFieldProps) {
+function Choices({ context, labels, keys, rows, loadOptions, known }: QuestionFieldProps) {
   const { question, value, answers, setValue, control, titleId } = context
   const many = question.type === 'multiple-choice'
   const dropdown = !many && question.settings?.display === 'dropdown'
@@ -131,11 +184,12 @@ function Choices({ context, labels, keys, loadOptions, known }: QuestionFieldPro
   }
 
   const words = (option: QuestionOption, at: number) => (
-    <>
+    <Words rows={rows} keys={keys} name={letter(at)} chosen={!other && chosen.includes(option.value)} description={option.description}>
       {option.label}
-      <Key show={keys} name={letter(at)} />
-    </>
+    </Words>
   )
+  const radio = radioLook(rows)
+  const boxClass = rows ? questionFlowRowClass : questionFlowChoiceClass
 
   let list: React.ReactNode
   if (dropdown) {
@@ -162,23 +216,25 @@ function Choices({ context, labels, keys, loadOptions, known }: QuestionFieldPro
     )
   } else if (many) {
     list = (
-      <div role="group" aria-labelledby={titleId} aria-describedby={control['aria-describedby']} className="flex flex-col gap-1">
-        {shown.map((option, at) => (
-          <label key={option.value} className={questionFlowChoiceClass}>
-            <Checkbox
-              data-choice={at}
-              checked={chosen.includes(option.value)}
-              aria-invalid={control['aria-invalid']}
-              onCheckedChange={(on) => toggle(option.value, on === true)}
-            />
-            <span className="min-w-0 break-words">
-              {words(option, at)}
-              {option.description && <span className={`${questionFlowDescriptionClass} block`}>{option.description}</span>}
-            </span>
-          </label>
-        ))}
+      <div role="group" aria-labelledby={titleId} aria-describedby={control['aria-describedby']} className={questionFlowChoiceListClass}>
+        {shown.map((option, at) => {
+          const on = chosen.includes(option.value)
+          return (
+            <label key={option.value} className={boxClass} data-state={on ? 'checked' : 'unchecked'}>
+              <Checkbox
+                data-choice={at}
+                checked={on}
+                aria-invalid={control['aria-invalid']}
+                onCheckedChange={(next) => toggle(option.value, next === true)}
+              />
+              <Words rows={rows} keys={keys} name={letter(at)} chosen={on} description={option.description}>
+                {option.label}
+              </Words>
+            </label>
+          )
+        })}
         {question.allowOther && (
-          <label className={questionFlowChoiceClass}>
+          <label className={boxClass} data-state={other ? 'checked' : 'unchecked'}>
             <Checkbox
               data-choice={shown.length}
               checked={other}
@@ -187,10 +243,9 @@ function Choices({ context, labels, keys, loadOptions, known }: QuestionFieldPro
                 if (on !== true && written !== undefined) toggle(written, false)
               }}
             />
-            <span>
+            <Words rows={rows} keys={keys} name={letter(shown.length)} chosen={other}>
               {labels.other}
-              <Key show={keys} name={letter(shown.length)} />
-            </span>
+            </Words>
           </label>
         )}
       </div>
@@ -200,6 +255,7 @@ function Choices({ context, labels, keys, loadOptions, known }: QuestionFieldPro
       <RadioGroup
         {...control}
         aria-labelledby={titleId}
+        className={questionFlowChoiceListClass}
         value={other ? OTHER : (chosen[0] ?? '')}
         onValueChange={(next) => {
           setOtherOpen(next === OTHER)
@@ -207,17 +263,18 @@ function Choices({ context, labels, keys, loadOptions, known }: QuestionFieldPro
         }}
       >
         {shown.map((option, at) => (
-          <span key={option.value} data-choice={at} className={questionFlowChoiceClass}>
-            <RadioItem value={option.value} description={option.description} className="w-full">
+          <span key={option.value} data-choice={at} className={radio.around}>
+            <RadioItem value={option.value} className={radio.label}>
               {words(option, at)}
             </RadioItem>
           </span>
         ))}
         {question.allowOther && (
-          <span data-choice={shown.length} data-other="" className={questionFlowChoiceClass}>
-            <RadioItem value={OTHER} className="w-full">
-              {labels.other}
-              <Key show={keys} name={letter(shown.length)} />
+          <span data-choice={shown.length} data-other="" className={radio.around}>
+            <RadioItem value={OTHER} className={radio.label}>
+              <Words rows={rows} keys={keys} name={letter(shown.length)} chosen={other}>
+                {labels.other}
+              </Words>
             </RadioItem>
           </span>
         )}
@@ -273,7 +330,7 @@ function Choices({ context, labels, keys, loadOptions, known }: QuestionFieldPro
 
 /** The field of a built-in type: Refraction's own, tied to the title and the error. */
 export function QuestionField(props: QuestionFieldProps): React.ReactElement | null {
-  const { context, labels, keys, uploads } = props
+  const { context, labels, keys, rows, uploads } = props
   const { question, value, setValue, control, titleId } = context
   const text = typeof value === 'string' ? value : ''
 
@@ -305,24 +362,28 @@ export function QuestionField(props: QuestionFieldProps): React.ReactElement | n
     case 'single-choice':
     case 'multiple-choice':
       return <Choices {...props} />
-    case 'yes-no':
+    case 'yes-no': {
+      const look = radioLook(rows)
       return (
         <RadioGroup
           {...control}
           aria-labelledby={titleId}
+          className={questionFlowChoiceListClass}
           value={value === true ? 'yes' : value === false ? 'no' : ''}
           onValueChange={(next) => setValue(next === 'yes')}
         >
           {(['yes', 'no'] as const).map((one) => (
-            <span key={one} data-choice={one} className={questionFlowChoiceClass}>
-              <RadioItem value={one} className="w-full">
-                {labels[one]}
-                <Key show={keys} name={labels[one].charAt(0).toUpperCase()} />
+            <span key={one} data-choice={one} className={look.around}>
+              <RadioItem value={one} className={look.label}>
+                <Words rows={rows} keys={keys} name={labels[one].charAt(0).toUpperCase()} chosen={value === (one === 'yes')}>
+                  {labels[one]}
+                </Words>
               </RadioItem>
             </span>
           ))}
         </RadioGroup>
       )
+    }
     case 'rating':
       return (
         <RatingScale

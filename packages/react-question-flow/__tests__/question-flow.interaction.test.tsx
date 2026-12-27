@@ -319,6 +319,45 @@ describe('when something goes wrong part way', () => {
   })
 })
 
+describe('how a question looks', () => {
+  it('one at a time has a large title and rows with the key first and a tick when chosen', async () => {
+    await show({ defaultCurrentId: 'role', autoAdvance: false })
+    expect($('[data-slot=title]').className).toContain('sm:text-[length:var(--rfr-question-flow-title-font-size,var(--font-size-2xl')
+    const row = () => $('[data-question=role] label')
+    expect(row().textContent).toBe('ADeveloper')
+    expect(row().className).toContain('min-h-11')
+    expect(row().querySelector('[data-slot=check]')!.getAttribute('class')).toContain('invisible')
+    await act(async () => $('[role=radio]').click())
+    expect(row().dataset.state).toBe('checked')
+    expect(row().querySelector('[data-slot=check]')!.getAttribute('class')).not.toContain('invisible')
+  })
+
+  it('on a page keeps plain radios and boxes, of one size and spacing', async () => {
+    await show({
+      mode: 'page',
+      definition: {
+        version: 1,
+        id: 'd',
+        questions: (['single-choice', 'multiple-choice'] as const).map((type) => ({
+          id: type,
+          type,
+          title: type,
+          options: [{ value: 'a', label: 'A thing' }],
+        })),
+      },
+    })
+    expect(container.querySelector('[data-slot=check]')).toBeNull()
+    expect($('[data-slot=title]').className).not.toContain('sm:text-')
+    const [one, many] = [$('[role=radio]').closest('label')!, $('[role=checkbox]').closest('label')!]
+    for (const label of [one, many]) {
+      expect(label.className).toContain('gap-3')
+      expect(label.className).toContain('text-[length:var(--rfr-question-flow-choice-font-size')
+    }
+    expect(one.className).toContain('[--rfr-radio-font-size:var(--rfr-question-flow-choice-font-size')
+    for (const group of [$('[role=radiogroup]'), $('[role=group]')]) expect(group.className).toContain('gap-2')
+  })
+})
+
 describe('the page', () => {
   it('asks all that apply, with one submit that names every error', async () => {
     const onSubmit = vi.fn()
