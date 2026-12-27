@@ -241,7 +241,8 @@
     "@types/react-dom": "19.0.0",
     "postcss": "8.5.23",
     "react": "19.0.0",
-    "react-dom": "19.0.0"
+    "react-dom": "19.0.0",
+    "@refraction-ui/react-question-flow": "workspace:*"
   },
   "publishConfig": {
     "access": "public"
