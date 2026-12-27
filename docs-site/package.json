@@ -189,7 +189,8 @@
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "shiki": "4.0.2",
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "@refraction-ui/react-question-flow": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.3",

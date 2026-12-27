@@ -576,17 +576,16 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
       </>
     )
     const shared = {
-      key: question.id,
       'data-question': question.id,
       className: cn(questionFlowStepClass, classNames.question),
     }
     return group ? (
-      <fieldset {...shared}>
+      <fieldset key={question.id} {...shared}>
         <legend className="mb-3 w-full p-0">{heading}</legend>
         {body}
       </fieldset>
     ) : (
-      <div {...shared}>
+      <div key={question.id} {...shared}>
         {heading}
         {body}
       </div>
