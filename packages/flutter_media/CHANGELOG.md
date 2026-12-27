@@ -1,4 +1,4 @@
-## Unreleased
+## 0.2.0
 
 - Add `RefractionVideoStage`, the videos of a call as a grid or as one large video with the
   others in a rail, with pinning and zoom.

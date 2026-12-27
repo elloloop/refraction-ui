@@ -114,6 +114,12 @@ jobs:
         working-directory: packages/flutter
         # Only OS-specific visual baselines are excluded; behavior gates PRs.
         run: flutter test --exclude-tags golden
+      - name: Test refraction_ui_media
+        working-directory: packages/flutter_media
+        run: |
+          flutter pub get
+          dart analyze lib
+          flutter test --exclude-tags golden
       - name: Go through the examples with the keyboard
         working-directory: packages/flutter/example
         run: |

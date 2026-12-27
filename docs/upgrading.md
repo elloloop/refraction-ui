@@ -185,7 +185,7 @@ How the names are built is in [component-quality.md](./component-quality.md). Th
 
 ## Flutter: from `refraction_ui` 0.52
 
-No class was removed. `refraction_ui_media` 0.1 needs its next release beside this one.
+No class was removed. With `refraction_ui_media`, take 0.2.0 beside this one.
 
 ### Images from the clipboard have their own package
 

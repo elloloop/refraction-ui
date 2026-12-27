@@ -420,6 +420,8 @@ void main() {
       expect(tester.takeException(), isNull);
 
       await controller.initialize();
+      // Loading ends with the platform's word that it does not play yet.
+      await tester.pump();
       await controller.play();
       await tester.pump();
       await controller.pause();
@@ -439,7 +441,9 @@ void main() {
       final controller = await ready(tester);
       await controller.play();
       await tester.pump(const Duration(seconds: 4));
+      // One pump hands the event over, the next one draws it.
       fakePlatform.wait(true);
+      await tester.pump();
       await tester.pump();
       expect(find.byType(RefractionSpinner), findsOneWidget);
       expect(find.bySemanticsLabel('Loading'), findsOneWidget);
@@ -447,6 +451,7 @@ void main() {
       expect(shown(tester), isTrue);
 
       fakePlatform.wait(false);
+      await tester.pump();
       await tester.pump();
       expect(find.byType(RefractionSpinner), findsNothing);
       await controller.pause();
