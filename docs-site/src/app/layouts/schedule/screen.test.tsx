@@ -240,7 +240,7 @@ describe('Schedule on a phone', () => {
 
   it('has the calendars and the time zone in a sheet', async () => {
     await show({}, 390)
-    await press(find('header button', 'Calendars'))
+    await press(find('section[aria-label="Agenda"] button', 'Calendars'))
     await press(field('Product team', dialog()))
     await press(find('button', 'Done', dialog()))
     expect(eventsNamed('Pricing page review')).toHaveLength(0)

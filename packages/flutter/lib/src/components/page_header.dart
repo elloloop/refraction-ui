@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../internal/action_row.dart';
@@ -118,11 +119,14 @@ class RefractionPageHeader extends StatelessWidget {
          'headingLevel must be from 1 to 6',
        );
 
-  /// A window narrower than this is a phone, for [fullWidthActions].
+  /// A window narrower than this is a phone.
   static const double _phone = 640;
 
-  /// The width that the actions always leave to the text beside them.
+  /// The width that the actions leave to the text beside them.
   static const double _textWidth = 256;
+
+  /// The same for a description on a phone, where otherwise the title decides.
+  static const double _phoneTextWidth = 192;
 
   /// The letters of the kicker stand closer than in the theme's kicker, which
   /// is for a heading of a marketing page.
@@ -139,6 +143,11 @@ class RefractionPageHeader extends StatelessWidget {
     final style = RefractionComponentStyle.resolve(context, this.style);
     final gap = style?.gap ?? theme.spacingLg;
 
+    // On a phone the actions stand beside the title whenever the two fit on one
+    // line. A description takes the width there is, and does not count.
+    final phone = MediaQuery.sizeOf(context).width < _phone;
+    Widget wrapped(Widget words) =>
+        actions.isEmpty || !phone ? words : _NoIntrinsicWidth(child: words);
     final text = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,22 +177,24 @@ class RefractionPageHeader extends StatelessWidget {
           ),
         ),
         if (description != null)
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: style?.descriptionWidth ?? _readableWidth,
-            ),
-            child: DefaultTextStyle(
-              style: type.body
-                  .copyWith(color: colors.mutedForeground)
-                  .merge(style?.descriptionStyle),
-              child: description!,
+          wrapped(
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: style?.descriptionWidth ?? _readableWidth,
+              ),
+              child: DefaultTextStyle(
+                style: type.body
+                    .copyWith(color: colors.mutedForeground)
+                    .merge(style?.descriptionStyle),
+                child: description!,
+              ),
             ),
           ),
       ],
     );
     if (actions.isEmpty) return text;
 
-    final fill = fullWidthActions && MediaQuery.sizeOf(context).width < _phone;
+    final fill = fullWidthActions && phone;
     final buttons = ActionRow(
       gap: style?.actionsGap ?? theme.spacingSm,
       fill: fill,
@@ -198,7 +209,12 @@ class RefractionPageHeader extends StatelessWidget {
       );
     }
     return WordsAndControl(
-      wordsMinWidth: _textWidth,
+      wordsMinWidth: !phone
+          ? _textWidth
+          : description == null
+          ? 0
+          : _phoneTextWidth,
+      wholeWords: phone,
       gap: gap,
       belowGap: gap,
       // A title alone stands level with the actions beside it.
@@ -207,4 +223,21 @@ class RefractionPageHeader extends StatelessWidget {
       control: buttons,
     );
   }
+}
+
+/// A child that asks for no width of its own, and takes what it is given.
+class _NoIntrinsicWidth extends SingleChildRenderObjectWidget {
+  const _NoIntrinsicWidth({required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderNoIntrinsicWidth();
+}
+
+class _RenderNoIntrinsicWidth extends RenderProxyBox {
+  @override
+  double computeMinIntrinsicWidth(double height) => 0;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => 0;
 }

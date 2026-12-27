@@ -111,7 +111,7 @@ enum _Kind {
 }
 
 const _teams = ['Customer', 'Support', 'Warehouse', 'Payments'];
-const _stepSize = Size(216, 64);
+const _stepSize = Size(232, 76);
 
 /// The sheet the diagram is drawn on. Steps sit around its middle, so that
 /// there is room on every side.
@@ -773,7 +773,7 @@ class _StepCardState extends State<_StepCard> {
                       children: [
                         Text(
                           step.title,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: type.label.copyWith(
                             color: colors.cardForeground,
@@ -1647,7 +1647,8 @@ class _EditorState extends State<_Editor> {
           for (final step in _diagram.steps)
             RefractionListItem(
               density: RefractionListItemDensity.compact,
-              title: Text(step.title),
+              // A step is found by its name, so it wraps and is not cut.
+              title: Text(step.title, maxLines: 2),
               leading: Icon(
                 step.kind.icon,
                 size: 16,
@@ -2192,7 +2193,7 @@ class _Opening extends StatelessWidget {
                           spacing: 48,
                           children: [
                             for (var i = 0; i < 4; i += 1)
-                              const RefractionSkeleton(width: 216, height: 64),
+                              const RefractionSkeleton(width: 232, height: 76),
                           ],
                         ),
                       ),

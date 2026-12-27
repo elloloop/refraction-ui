@@ -7,8 +7,10 @@ import {
   eventCalendarEventTitleClass,
   eventCalendarEventVariants,
   type EventCalendarEvent,
+  type EventCalendarEventAppearance,
   type EventCalendarEventText,
 } from '@refraction-ui/event-calendar'
+import { cn } from '@refraction-ui/shared'
 
 /** Shared wiring every rendered event needs from the calendar root. */
 export interface EventCalendarEventWiring {
@@ -31,6 +33,9 @@ export interface EventCalendarEventButtonProps {
   wiring: EventCalendarEventWiring
   continuesBefore?: boolean
   continuesAfter?: boolean
+  appearance?: EventCalendarEventAppearance
+  /** The block leaves room below its words for a "+N more" on it. */
+  roomBelow?: boolean
   /** Short leading text for chips (e.g. the start time). */
   lead?: string
   style?: React.CSSProperties
@@ -50,6 +55,8 @@ export function EventCalendarEventButton({
   wiring,
   continuesBefore = false,
   continuesAfter = false,
+  appearance = 'solid',
+  roomBelow = false,
   lead,
   style,
 }: EventCalendarEventButtonProps) {
@@ -81,7 +88,11 @@ export function EventCalendarEventButton({
       data-color={color}
       data-continues-before={continuesBefore ? '' : undefined}
       data-continues-after={continuesAfter ? '' : undefined}
-      className={eventCalendarEventVariants({ color, layout, opens: wiring.opens ? 'true' : 'false' })}
+      data-appearance={appearance}
+      className={cn(
+        eventCalendarEventVariants({ color, layout, appearance, opens: wiring.opens ? 'true' : 'false' }),
+        roomBelow && 'pb-6',
+      )}
       style={style}
       onClick={(press) => wiring.onSelect(event, press.currentTarget)}
       onKeyDown={(keyEvent) => wiring.onKeyDown(keyEvent, focusKey, date)}

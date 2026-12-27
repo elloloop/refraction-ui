@@ -35,11 +35,12 @@ export const reactionBarTokens: TokenContract = {
 }
 
 export const reactionBarStyles =
-  'flex flex-wrap items-center gap-[var(--rfr-reaction-bar-gap,0.25rem)]'
+  'flex flex-wrap items-center gap-[var(--rfr-reaction-bar-gap,0.25rem)] [@media(pointer:coarse)]:gap-[max(0.5rem,var(--rfr-reaction-bar-gap,0.25rem))]'
 
 /** What every button in the bar shares: one height, one outline, one focus ring. */
 const reactionButtonStyles =
-  'inline-flex h-[var(--rfr-reaction-bar-height,1.75rem)] min-w-[var(--rfr-reaction-bar-height,1.75rem)] shrink-0 select-none items-center justify-center rounded-[var(--rfr-reaction-bar-radius,var(--radius-pill,9999px))] border-[length:var(--rfr-reaction-bar-border-width,max(1px,var(--border-width,1px)))] border-solid text-[length:var(--rfr-reaction-bar-font-size,var(--font-size-xs,0.75rem))] leading-none [font-weight:var(--rfr-reaction-bar-font-weight,500)] transition-colors motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-reaction-bar-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]'
+  // A finger presses 44 by 44 px around a button, which is drawn as it is.
+  'relative [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:size-full [@media(pointer:coarse)]:after:min-h-[max(44px,2.75rem)] [@media(pointer:coarse)]:after:min-w-[max(44px,2.75rem)] [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 inline-flex h-[var(--rfr-reaction-bar-height,1.75rem)] min-w-[var(--rfr-reaction-bar-height,1.75rem)] shrink-0 select-none items-center justify-center rounded-[var(--rfr-reaction-bar-radius,var(--radius-pill,9999px))] border-[length:var(--rfr-reaction-bar-border-width,max(1px,var(--border-width,1px)))] border-solid text-[length:var(--rfr-reaction-bar-font-size,var(--font-size-xs,0.75rem))] leading-none [font-weight:var(--rfr-reaction-bar-font-weight,500)] transition-colors motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-reaction-bar-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]'
 
 export const reactionPillVariants = cva({
   base: `${reactionButtonStyles} gap-1 px-[var(--rfr-reaction-bar-padding-x,0.5rem)]`,

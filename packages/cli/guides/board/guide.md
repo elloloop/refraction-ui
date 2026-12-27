@@ -53,7 +53,7 @@ A card holds only what helps to choose the next one, at most 5 facts:
 
 - What needs doing, in up to 2 lines. This is the card's name.
 - What or whom it is for, in one muted line.
-- What stops it, as a badge: "Waiting for a part". Only while something does.
+- What stops it, as a quiet badge with a dot (`StatusBadge`): "Waiting for a part". Only while something does. A solid badge would be louder than the card's name.
 - The day it is due and how long it takes: "Due today", "45 min". A late one says "Late" in words, not only in red.
 - Who does it, as an avatar with a name for screen readers.
 

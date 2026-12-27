@@ -613,6 +613,9 @@ function Search({
 /* -------------------- The area inside: any other layout goes here -------------------- */
 
 function Rows({ entries, found, label }: { entries: Entry[]; found?: string; label: string }) {
+  // The time and the status have a column each, as wide in every row, so that both line up.
+  const timed = entries.some((entry) => entry.meta)
+  const marked = entries.some((entry) => entry.status)
   return (
     <div className="rounded-lg border border-border bg-card p-1.5 text-card-foreground">
       <ListItemGroup context="navigation" aria-label={label}>
@@ -621,9 +624,13 @@ function Rows({ entries, found, label }: { entries: Entry[]; found?: string; lab
             key={id}
             title={title}
             subtitle={detail}
-            meta={meta}
             selected={id === found}
-            trailing={status && <StatusBadge {...STATUS[status]} />}
+            trailing={
+              <span className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
+                {timed && <span className="text-xs tabular-nums text-muted-foreground sm:w-32 sm:text-end">{meta}</span>}
+                {marked && <span className="flex justify-end sm:w-24 sm:justify-start">{status && <StatusBadge {...STATUS[status]} />}</span>}
+              </span>
+            }
           />
         ))}
       </ListItemGroup>

@@ -28,6 +28,10 @@ class WordsAndControl extends MultiChildRenderObjectWidget {
   /// Whether the control stays at the end when it is below.
   final bool belowAtEnd;
 
+  /// Whether the words also need the width of their longest line: the control
+  /// goes below rather than break them.
+  final bool wholeWords;
+
   /// Whether the two start at the same height in a row, where they are centred
   /// on each other without it.
   final bool besideAtTop;
@@ -41,6 +45,7 @@ class WordsAndControl extends MultiChildRenderObjectWidget {
     required this.belowGap,
     this.belowAtEnd = false,
     this.besideAtTop = false,
+    this.wholeWords = false,
     required Widget words,
     required Widget control,
   }) : super(children: [words, control]);
@@ -55,6 +60,7 @@ class WordsAndControl extends MultiChildRenderObjectWidget {
         belowGap: belowGap,
         belowAtEnd: belowAtEnd,
         besideAtTop: besideAtTop,
+        wholeWords: wholeWords,
         textDirection: Directionality.of(context),
       );
 
@@ -68,6 +74,7 @@ class WordsAndControl extends MultiChildRenderObjectWidget {
       belowGap: belowGap,
       belowAtEnd: belowAtEnd,
       besideAtTop: besideAtTop,
+      wholeWords: wholeWords,
       textDirection: Directionality.of(context),
     );
   }
@@ -87,8 +94,10 @@ class _RenderWordsAndControl extends RenderBox
     required double belowGap,
     required bool belowAtEnd,
     required bool besideAtTop,
+    required bool wholeWords,
     required TextDirection textDirection,
-  }) : _wordsMinWidth = wordsMinWidth,
+  }) : _wholeWords = wholeWords,
+       _wordsMinWidth = wordsMinWidth,
        _wordsMinShare = wordsMinShare,
        _wordsLead = wordsLead,
        _gap = gap,
@@ -104,6 +113,7 @@ class _RenderWordsAndControl extends RenderBox
   double _belowGap;
   bool _belowAtEnd;
   bool _besideAtTop;
+  bool _wholeWords;
   TextDirection _textDirection;
 
   void update({
@@ -114,6 +124,7 @@ class _RenderWordsAndControl extends RenderBox
     required double belowGap,
     required bool belowAtEnd,
     required bool besideAtTop,
+    required bool wholeWords,
     required TextDirection textDirection,
   }) {
     if (wordsMinWidth == _wordsMinWidth &&
@@ -123,6 +134,7 @@ class _RenderWordsAndControl extends RenderBox
         belowGap == _belowGap &&
         belowAtEnd == _belowAtEnd &&
         besideAtTop == _besideAtTop &&
+        wholeWords == _wholeWords &&
         textDirection == _textDirection) {
       return;
     }
@@ -133,6 +145,7 @@ class _RenderWordsAndControl extends RenderBox
     _belowGap = belowGap;
     _belowAtEnd = belowAtEnd;
     _besideAtTop = besideAtTop;
+    _wholeWords = wholeWords;
     _textDirection = textDirection;
     markNeedsLayout();
   }
@@ -148,7 +161,10 @@ class _RenderWordsAndControl extends RenderBox
   /// The width of the words beside the control, or null where it goes below.
   double? _besideWidth(double width) {
     final words = width - _controlWidth - _gap;
-    final enough = math.min(_wordsMinWidth, _wordsMinShare * width);
+    var enough = math.min(_wordsMinWidth, _wordsMinShare * width);
+    if (_wholeWords) {
+      enough = math.max(enough, _words.getMaxIntrinsicWidth(double.infinity));
+    }
     return words >= enough + _wordsLead ? words : null;
   }
 

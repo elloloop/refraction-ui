@@ -904,7 +904,7 @@ function Page({ state, onStart = async () => {} }: LandingPageProps) {
               {QUESTIONS.map((item) => (
                 <AccordionItem key={item.id} value={item.id}>
                   <AccordionTrigger>{item.question}</AccordionTrigger>
-                  <AccordionContent className="max-w-xl">{item.answer}</AccordionContent>
+                  <AccordionContent className="max-w-md">{item.answer}</AccordionContent>
                 </AccordionItem>
               ))}
             </Accordion>

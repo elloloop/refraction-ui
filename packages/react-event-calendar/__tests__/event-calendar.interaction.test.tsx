@@ -497,3 +497,30 @@ describe('keyboard between events', () => {
     expect(document.activeElement).toBe($('[data-event-id="review"]'))
   })
 })
+
+describe('a quiet cascade', () => {
+  const meeting = (id: string, start: number, end: number): EventCalendarEvent => ({
+    id,
+    title: id,
+    start: { date: '2026-10-14', minutes: start },
+    end: { date: '2026-10-14', minutes: end },
+  })
+  const events = [meeting('planning', 9 * H, 11 * H), meeting('call', 10 * H, 11 * H), meeting('busy', 10 * H, 10 * H + 45)]
+
+  it('folds what starts together into "+1 more", which opens the day with all of them', () => {
+    render({ events, eventOverlap: 'cascade', eventAppearance: 'tint', onSelectEvent: () => {} })
+    expect(container.querySelector('[data-event-id="busy"]')).toBeNull()
+    expect($('[data-event-id="call"]').style.insetInlineStart).toBe('calc(0.875rem)')
+    expect($('[data-event-id="call"]').getAttribute('data-appearance')).toBe('tint')
+    expect($('[data-folded]').textContent).toBe('+1 more')
+    click($('[data-folded]'))
+    expect(container.querySelector('[data-event-id="busy"]')).not.toBeNull()
+    expect(container.querySelector('[data-folded]')).toBeNull()
+  })
+
+  it('keeps columns and solid fills unless asked', () => {
+    render({ events })
+    expect($('[data-event-id="busy"]').getAttribute('data-appearance')).toBe('solid')
+    expect(container.querySelector('[data-folded]')).toBeNull()
+  })
+})

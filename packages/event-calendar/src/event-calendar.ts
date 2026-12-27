@@ -15,6 +15,7 @@ import {
   getEventCalendarOverflow,
   getEventCalendarPlaceholders,
   layoutEventCalendarDay,
+  type EventCalendarOverlap,
   splitEventCalendarEvents,
   splitEventCalendarMonthEvents,
   stackEventCalendarSpans,
@@ -236,6 +237,10 @@ export interface EventCalendarOptions {
   dayEndHour?: number
   slotMinutes?: number
   maxEventsPerCell?: number
+  /** How events at the same time share a day of the week view. A day on its own has columns. */
+  eventOverlap?: EventCalendarOverlap
+  /** An event that a cascade always shows, such as the one just saved. */
+  leadEventId?: string
   labels?: Partial<EventCalendarLabels>
   /** The events are on their way. */
   loading?: boolean
@@ -312,6 +317,8 @@ export function createEventCalendar(options: EventCalendarOptions): EventCalenda
     weekStartsOn = EVENT_CALENDAR_DEFAULT_WEEK_STARTS_ON,
     locale = EVENT_CALENDAR_DEFAULT_LOCALE,
     maxEventsPerCell = EVENT_CALENDAR_DEFAULT_MAX_EVENTS_PER_CELL,
+    eventOverlap = 'columns',
+    leadEventId,
     loading = false,
   } = options
   const labels = resolveEventCalendarLabels(options.labels)
@@ -388,7 +395,7 @@ export function createEventCalendar(options: EventCalendarOptions): EventCalenda
       isHour: isEventCalendarHour(minutes),
     })),
     allDay: stackEventCalendarSpans(split.allDay),
-    timed: split.timed.map((segments) => layoutEventCalendarDay(segments, grid)),
+    timed: split.timed.map((segments) => layoutEventCalendarDay(segments, grid, view === 'week' ? eventOverlap : 'columns', leadEventId)),
     now: getEventCalendarNowPosition(now, visible, grid),
     weeks: [],
     placeholders: placeholdersFor([...split.allDay, ...split.timed.flat()]),

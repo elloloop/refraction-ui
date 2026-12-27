@@ -83,6 +83,25 @@ void main() {
     expect(tester.getTopLeft(actionFinder), Offset.zero);
   });
 
+  testWidgets('on a phone they stand beside the title whenever both fit', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const header = RefractionPageHeader(
+      title: Text('Jobs'),
+      description: Text('2 waiting for you, and a few more words than fit'),
+      actions: [action],
+    );
+    await tester.pumpWidget(app(header, width: 358));
+    expect(tester.getTopRight(actionFinder), const Offset(358, 0));
+    // With less than 192 for the description it goes below.
+    await tester.pumpWidget(app(header, width: 300));
+    expect(tester.getTopLeft(actionFinder).dx, 0);
+    expect(tester.getTopLeft(actionFinder).dy, greaterThan(0));
+  });
+
   testWidgets('many actions go below the text, on as many lines as they need', (
     tester,
   ) async {

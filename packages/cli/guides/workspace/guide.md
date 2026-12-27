@@ -29,7 +29,7 @@ The work comes first. At 1440 px wide it has at least 60% of the window with bot
 1. **Top bar**, 48 px, the full width. Left: back to the list, the switch for the left panel, the name (the page's one `h1`, renamed by pressing it), the saved state. Right: who else is here, version history, the switch for the right panel, a menu with the rest, Share.
 2. **The work**, the main region. A drawing or diagram: `InfiniteCanvas`. Code: `CodeEditor` with `EditorTabs` above it. Text: `RichEditor` in a column of 640 to 720 px.
 3. **Right panel**, 256 to 420 px: the details of the selection. Nothing selected: the details of the whole thing, never an empty panel.
-4. **Left panel**, 208 to 400 px: what is in the thing, as a list of steps, pages, layers or files. Pressing a line selects it and brings it into view.
+4. **Left panel**, 208 to 400 px: what is in the thing, as a list of steps, pages, layers or files. Pressing a line selects it and brings it into view. A step's name wraps to 2 lines, in the list and in the diagram; make the nodes big enough that no name in the work is cut off.
 5. **Tools**. On a canvas they float, centred, 12 px above the bottom edge. For text they are one 40 px row under the top bar. In order: what the pointer does, undo and redo, then zoom.
 
 Rules for the parts:

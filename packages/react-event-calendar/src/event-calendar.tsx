@@ -22,6 +22,8 @@ import {
   type EventCalendarDate,
   type EventCalendarDateTime,
   type EventCalendarEvent,
+  type EventCalendarEventAppearance,
+  type EventCalendarOverlap,
   type EventCalendarLabels,
   type EventCalendarModel,
   type EventCalendarView,
@@ -82,6 +84,16 @@ export interface EventCalendarProps extends React.HTMLAttributes<HTMLDivElement>
   slotMinutes?: number
   /** Event rows a month cell shows before collapsing into "+N more". */
   maxEventsPerCell?: number
+  /**
+   * How events that are on at the same time share a day of the week view: `columns` side by side,
+   * or `cascade`, each a step in from the one below, for titles that stay readable in a narrow day.
+   * Events of a cascade that start together are counted in "+N more", which opens the day.
+   */
+  eventOverlap?: EventCalendarOverlap
+  /** An event that a cascade always shows, such as the one just saved. */
+  leadEventId?: string
+  /** `solid` fills an event with its colour; `tint` is a quiet wash with a strong edge. */
+  eventAppearance?: EventCalendarEventAppearance
   /** Overrides for visible and announced strings. */
   labels?: Partial<EventCalendarLabels>
   /** The events are on their way. Blocks stand for them where there are none yet; those there are stay. */
@@ -173,6 +185,9 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
       dayEndHour,
       slotMinutes,
       maxEventsPerCell,
+      eventOverlap = 'columns',
+      leadEventId,
+      eventAppearance = 'solid',
       labels,
       loading = false,
       className,
@@ -198,10 +213,12 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
           dayEndHour,
           slotMinutes,
           maxEventsPerCell,
+          eventOverlap,
+          leadEventId,
           labels,
           loading,
         }),
-      [view, date, now, events, weekStartsOn, locale, dayStartHour, dayEndHour, slotMinutes, maxEventsPerCell, labels, loading],
+      [view, date, now, events, weekStartsOn, locale, dayStartHour, dayEndHour, slotMinutes, maxEventsPerCell, eventOverlap, leadEventId, labels, loading],
     )
     const { grid } = model
 
@@ -372,9 +389,9 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
           {loading ? model.labels.loading : ''}
         </span>
         {view === 'month' ? (
-          <EventCalendarMonthGrid {...gridProps} onShowMore={showDay} />
+          <EventCalendarMonthGrid {...gridProps} appearance={eventAppearance} onShowMore={showDay} />
         ) : (
-          <EventCalendarTimeGrid {...gridProps} />
+          <EventCalendarTimeGrid {...gridProps} appearance={eventAppearance} onShowMore={showDay} />
         )}
       </div>
     )

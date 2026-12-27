@@ -1,3 +1,12 @@
+## 0.54.0
+
+- Add `eventAppearance: RefractionEventCalendarAppearance.tint` to `RefractionEventCalendar` for
+  quiet fills, `eventOverlap: RefractionEventCalendarOverlap.cascade` for titles that stay
+  readable where times overlap, and `leadEventId` for an event a cascade always shows.
+- On a phone, `RefractionPageHeader` puts its actions beside the title whenever both fit.
+- A finger above or below a `RefractionReactionBar` presses the button there.
+- The layouts and guides are tidier on a phone and a desktop.
+
 ## 0.53.1
 
 - Add `dart run refraction_ui:refraction guide`: layouts for the common kinds of screen, such as

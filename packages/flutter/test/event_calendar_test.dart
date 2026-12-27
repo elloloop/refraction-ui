@@ -830,8 +830,9 @@ void main() {
           textDirection: direction,
           child: Builder(
             builder: (context) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(scale)),
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
               child: Scaffold(
                 body: SingleChildScrollView(
                   child: Center(
@@ -1655,8 +1656,9 @@ void main() {
         themed(
           Builder(
             builder: (context) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(alwaysUse24HourFormat: true),
+              data: MediaQuery.of(
+                context,
+              ).copyWith(alwaysUse24HourFormat: true),
               child: RefractionEventCalendar(
                 now: _now,
                 events: const [],
@@ -1781,5 +1783,53 @@ void main() {
       expect(views, [_day]);
       await mouse.removePointer();
     });
+  });
+
+  testWidgets('a quiet cascade counts what starts together and opens the day', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      themed(
+        RefractionEventCalendar(
+          now: _now,
+          weekStartsOn: DateTime.monday,
+          dayStartHour: 8,
+          dayEndHour: 14,
+          eventOverlap: RefractionEventCalendarOverlap.cascade,
+          eventAppearance: RefractionEventCalendarAppearance.tint,
+          onSelectEvent: (_) {},
+          events: [
+            _event(
+              'planning',
+              DateTime(2026, 10, 14, 9),
+              DateTime(2026, 10, 14, 11),
+            ),
+            _event(
+              'call',
+              DateTime(2026, 10, 14, 10),
+              DateTime(2026, 10, 14, 11),
+            ),
+            _event(
+              'busy',
+              DateTime(2026, 10, 14, 10),
+              DateTime(2026, 10, 14, 10, 45),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('busy'), findsNothing);
+    final step =
+        tester.getTopLeft(find.text('call')).dx -
+        tester.getTopLeft(find.text('planning')).dx;
+    expect(step, moreOrLessEquals(12));
+    await tester.tap(find.text('+1 more'));
+    await tester.pumpAndSettle();
+    expect(find.text('busy'), findsOneWidget);
+    expect(find.text('+1 more'), findsNothing);
   });
 }

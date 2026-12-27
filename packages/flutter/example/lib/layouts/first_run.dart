@@ -461,29 +461,58 @@ class _FirstRunState extends State<_FirstRun> {
             ),
           ],
         ),
-      if (_jobs.isNotEmpty) _rows([for (final job in _jobs) _jobRow(job)]),
-      if (_samples)
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _MutedText(
-                  '${_sampleJobs.length} samples to look around with. Only '
-                  'you see them.',
-                ),
-                _SmallButton(text: 'Remove samples', onPressed: _removeSamples),
-              ],
+      if (!empty) _allJobs(),
+    ];
+  }
+
+  /// A card with the same edges as the set-up list above it, and a heading of
+  /// its own.
+  Widget _allJobs() {
+    final theme = context.refractionTheme;
+    return RefractionCard(
+      // The rows have room of their own at their sides.
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Semantics(
+              header: true,
+              headingLevel: 2,
+              child: Text(
+                'All jobs',
+                style: theme.resolvedTypography.title.copyWith(fontSize: 16),
+              ),
+            ),
+          ),
+          if (_jobs.isNotEmpty) _rows([for (final job in _jobs) _jobRow(job)]),
+          if (_samples) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _MutedText(
+                    '${_sampleJobs.length} samples to look around with. Only '
+                    'you see them.',
+                  ),
+                  _SmallButton(
+                    text: 'Remove samples',
+                    onPressed: _removeSamples,
+                  ),
+                ],
+              ),
             ),
             _rows([for (final job in _sampleJobs) _jobRow(job, sample: true)]),
           ],
-        ),
-    ];
+        ],
+      ),
+    );
   }
 
   /// Give it `onTap` to open the job.

@@ -33,7 +33,7 @@ related: [app-frame, navigation, list-detail, page-tab-dialog, showing-data, for
 | Region | 390 | 768 | 1440 |
 | --- | --- | --- | --- |
 | Areas | 2 to 5: bottom bar. 6 or 7: drawer. Never both | Rail, icons | Rail, names |
-| Page header | Title; the actions wrap below it. The main action and a "More actions" menu | Title, up to 2 actions beside it | Title, up to 3 |
+| Page header | The main action beside the title if both fit, else below. Then a "More actions" menu | Title, up to 2 actions beside it | Title, up to 3 |
 | Search and filters | Search, and one "Filters" button with a count that opens a bottom sheet | Search and 2 filters | Search and 3 filters |
 | Table | List: name, one muted line, one line with status and amount | Table, up to 5 columns | Table, up to 7 |
 | Numbers | One under another; the 3 that matter first | 2 in a row | 3 or 4 |
@@ -49,6 +49,8 @@ related: [app-frame, navigation, list-detail, page-tab-dialog, showing-data, for
 | Board | One column of 280 px and the edge of the next; scrolls sideways | 2 columns | 3 or 4 |
 | Calendar | `day`. A week leaves about 40 px for a day | `week` | `week` or `month` |
 | Chart | Full width, 200 px high, up to 6 labels | 230 px high | 230 px or more |
+
+**Where the main button goes on a phone (under 640 px).** Beside the title whenever the title and the button fit on one line at 390 px, otherwise below the text. A description does not count: it takes the width beside them, down to 192 px, and with less the button goes below. `PageHeader` does this by itself in both. Do not force it with a class.
 
 **How, in React.**
 
@@ -80,6 +82,7 @@ related: [app-frame, navigation, list-detail, page-tab-dialog, showing-data, for
 | `Checkbox`, `Switch` | 16 and 20 px high | The whole row is the label: `<label className="flex min-h-11 items-center gap-3">` |
 | `Tabs`, `SegmentedControl`, `Pagination` | 32 and 36 px | `--rfr-tabs-trigger-height`, `--rfr-segmented-control-item-height` and `--rfr-pagination-height: 2.75rem` in the same place |
 | `ListItem` | 56 px, compact 44 | Nothing |
+| `ReactionBar` | 28 px, pressed on 44 | Nothing |
 
 **The keyboard on the screen** takes about 40% of a phone's height.
 

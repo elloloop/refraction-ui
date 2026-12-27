@@ -4,7 +4,6 @@ import * as React from 'react'
 import {
   Avatar,
   AvatarFallback,
-  Badge,
   Button,
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +28,7 @@ import {
   SheetHeader,
   SheetTitle,
   Skeleton,
+  StatusBadge,
   Snackbar,
   Textarea,
   cn,
@@ -675,9 +675,7 @@ function RepairCard({
         <p className="text-xs text-muted-foreground">{[repair.bike, repair.customer].filter(Boolean).join(', ')}</p>
       )}
       {repair.blocked && (
-        <Badge variant="warning">
-          {repair.blocked}
-        </Badge>
+        <StatusBadge label={repair.blocked} dotColor="warning" className="self-start" />
       )}
       <div className="flex min-h-6 items-center gap-3 text-xs text-muted-foreground">
         <span className={cn(isLate(repair) && 'font-medium text-destructive-text')}>{dueLabel(repair)}</span>

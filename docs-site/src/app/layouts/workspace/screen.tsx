@@ -57,8 +57,9 @@ interface Remark { id: string; step: string; who: string; when: string; text: st
 
 const KINDS: Record<Kind, string> = { start: 'Start', step: 'Step', decision: 'Decision', end: 'End' }
 const TEAMS = ['Customer', 'Support', 'Warehouse', 'Payments']
-const STEP_WIDTH = 216
-const STEP_HEIGHT = 64
+const STEP_WIDTH = 232
+/** Room for a name of two lines and the line under it. */
+const STEP_HEIGHT = 76
 
 const step = (id: string, x: number, y: number, kind: Kind, name: string, by: string, takes: string, notes = ''): Step =>
   ({ id, x, y, kind, name, by, takes, notes })
@@ -624,7 +625,8 @@ function Editor({ start, viewer }: { start: Diagram; viewer: boolean }) {
           <ListItem
             key={item.id}
             density="compact"
-            title={item.name || 'Untitled step'}
+            // A step is found by its name, so it wraps and is not cut.
+            title={<span className="line-clamp-2 whitespace-normal">{item.name || 'Untitled step'}</span>}
             leading={<Icon name={item.kind} className="h-4 w-4 text-muted-foreground" />}
             selected={item.id === selectedId}
             onTap={() => showStep(item)}
@@ -851,7 +853,7 @@ function Editor({ start, viewer }: { start: Diagram; viewer: boolean }) {
                   >
                     <Icon name={item.kind} className="h-4 w-4 shrink-0 text-primary" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate">{item.name || 'Untitled step'}</span>
+                      <span className="line-clamp-2 whitespace-normal">{item.name || 'Untitled step'}</span>
                       <span className="block truncate text-xs font-normal text-muted-foreground">{[item.by, item.takes].filter(Boolean).join(' · ')}</span>
                     </span>
                     {talk > 0 && (
