@@ -101,4 +101,35 @@ void main() {
       'Developer: Go, Rust',
     );
   });
+
+  group('text made to be slow', () {
+    const email = QuestionFlowQuestion(id: 'mail', type: 'email', title: 'M');
+    const flow = QuestionFlowDefinition(id: 'slow', questions: [email]);
+
+    test('takes real addresses and refuses broken ones', () {
+      for (final good in ['a@b.co', 'first.last+tag@mail.example.co.uk']) {
+        expect(validateAnswer(email, good), isNull, reason: good);
+      }
+      for (final bad in ['a@b', 'a@b.', 'a@.co', 'a@b..co', 'a@b@c.co']) {
+        expect(validateAnswer(email, bad), isNotNull, reason: bad);
+      }
+    });
+
+    test('answers at once', () {
+      final watch = Stopwatch()..start();
+      expect(validateAnswer(email, '!@!.${'!.' * 100000}'), isNotNull);
+      final text = '{{{{z${' ' * 200000}';
+      expect(recallAnswers(text, flow, const {}), text);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
+    test('still reads a name with spaces around it', () {
+      expect(
+        recallAnswers('To {{ mail }}{{ gone | nobody }}', flow, const {
+          'mail': 'a@b.co',
+        }),
+        'To a@b.conobody',
+      );
+    });
+  });
 }

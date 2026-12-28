@@ -197,7 +197,8 @@ export function recallAnswers(
   options: Readonly<Record<string, readonly QuestionOption[]>> = {},
   labels: QuestionFlowLabels = DEFAULT_QUESTION_FLOW_LABELS,
 ): string {
-  return text.replace(/\{\{\s*([^{}|]+?)\s*(?:\|([^{}]*))?\}\}/g, (_, id: string, fallback = '') => {
+  return text.replace(/\{\{([^{}|]+)(?:\|([^{}]*))?\}\}/g, (_, name: string, fallback = '') => {
+    const id = name.trim()
     const question = definition.questions.find((one) => one.id === id)
     const words = question ? answerLabel(question, answers[id], options[id], labels) : ''
     return words || fallback.trim()

@@ -151,3 +151,25 @@ describe('the draft saver', () => {
     vi.useRealTimers()
   })
 })
+
+describe('text made to be slow', () => {
+  const email = { id: 'mail', type: 'email', title: 'Mail' } as const
+  const flow = { id: 'slow', questions: [email] }
+
+  it('takes real addresses and refuses broken ones', () => {
+    for (const good of ['a@b.co', 'first.last+tag@mail.example.co.uk']) expect(validateAnswer(email, good)).toBeUndefined()
+    for (const bad of ['a@b', 'a@b.', 'a@.co', 'a@b..co', 'a b@c.co', 'a@b@c.co']) expect(validateAnswer(email, bad)).toBeDefined()
+  })
+
+  it('answers at once', () => {
+    const start = performance.now()
+    expect(validateAnswer(email, `!@!.${'!.'.repeat(100_000)}`)).toBeDefined()
+    const text = `{{{{z${' '.repeat(200_000)}`
+    expect(recallAnswers(text, flow, {})).toBe(text)
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
+  it('still reads a name with spaces around it', () => {
+    expect(recallAnswers('To {{ mail }}{{ gone | nobody }}', flow, { mail: 'a@b.co' })).toBe('To a@b.conobody')
+  })
+})

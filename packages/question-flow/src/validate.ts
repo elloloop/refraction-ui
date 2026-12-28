@@ -5,7 +5,8 @@ import { CONDITION_OPERATORS, type Answer, type Answers, type Question, type Que
 /** The longest `pattern` a definition may carry. */
 export const MAX_PATTERN_LENGTH = 200
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// No part can match what the next one matches, so a long wrong address is refused as fast as a short one.
+const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/
 
 export type AnswerProblemCode = Extract<
   keyof QuestionFlowLabels,

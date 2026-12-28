@@ -700,22 +700,21 @@ String recallAnswers(
   QuestionFlowAnswers answers, {
   Map<String, List<QuestionFlowOption>> options = const {},
   QuestionFlowLabels labels = const QuestionFlowLabels(),
-}) => text.replaceAllMapped(
-  RegExp(r'\{\{\s*([^{}|]+?)\s*(?:\|([^{}]*))?\}\}'),
-  (match) {
-    final id = match[1]!;
-    final question = definition.questions.where((q) => q.id == id).firstOrNull;
-    final words = question == null
-        ? ''
-        : questionAnswerLabel(
-            question,
-            answers[id],
-            options: options[id] ?? const [],
-            labels: labels,
-          );
-    return words.isEmpty ? (match[2] ?? '').trim() : words;
-  },
-);
+}) => text.replaceAllMapped(RegExp(r'\{\{([^{}|]+)(?:\|([^{}]*))?\}\}'), (
+  match,
+) {
+  final id = match[1]!.trim();
+  final question = definition.questions.where((q) => q.id == id).firstOrNull;
+  final words = question == null
+      ? ''
+      : questionAnswerLabel(
+          question,
+          answers[id],
+          options: options[id] ?? const [],
+          labels: labels,
+        );
+  return words.isEmpty ? (match[2] ?? '').trim() : words;
+});
 
 List<QuestionFlowStoredAnswer> _storedAnswers(
   QuestionFlowAnswers answers,
@@ -775,7 +774,9 @@ class QuestionFlowAnswerProblem {
   final String message;
 }
 
-final RegExp _email = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+// No part can match what the next one matches, so a long wrong address is
+// refused as fast as a short one.
+final RegExp _email = RegExp(r'^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$');
 
 /// An id is a key of the answers, so it may not be a name every object of the
 /// web already has: a definition is read by both.
