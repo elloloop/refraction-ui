@@ -10,10 +10,10 @@ function makeFiles(): DiffFile[] {
 }
 
 describe('createDiffViewer — initial state', () => {
-  it('applies defaults: side-by-side, dark theme, sidebar open, first file active', () => {
+  it('applies defaults: side-by-side, the palette of the page, sidebar open, first file active', () => {
     const api = createDiffViewer({ files: makeFiles() })
     expect(api.state.viewMode).toBe('side-by-side')
-    expect(api.state.theme).toBe('dark')
+    expect(api.state.theme).toBe('light')
     expect(api.state.sidebarOpen).toBe(true)
     expect(api.state.activeFileIndex).toBe(0)
   })
@@ -41,11 +41,11 @@ describe('createDiffViewer — initial state', () => {
   })
 
   it('exposes region ARIA props and initial data attributes', () => {
-    const api = createDiffViewer({ files: makeFiles(), theme: 'light' })
+    const api = createDiffViewer({ files: makeFiles(), theme: 'dark' })
     expect(api.ariaProps.role).toBe('region')
     expect(api.ariaProps['aria-label']).toBe('Diff viewer')
     expect(api.dataAttributes['data-view-mode']).toBe('side-by-side')
-    expect(api.dataAttributes['data-theme']).toBe('light')
+    expect(api.dataAttributes['data-theme']).toBe('dark')
     expect(api.dataAttributes['data-file-count']).toBe('3')
     expect(api.dataAttributes).not.toHaveProperty('data-sidebar-collapsed')
   })

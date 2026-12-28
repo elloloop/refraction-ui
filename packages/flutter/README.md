@@ -154,7 +154,13 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
-void main() => runApp(const App());
+void main() => runApp(
+  RefractionThemeProvider(
+    light: RefractionThemeData.light(),
+    dark: RefractionThemeData.dark(),
+    child: const App(),
+  ),
+);
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -163,10 +169,9 @@ class App extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'My App',
-      home: RefractionTheme(
-        data: RefractionThemeData.light(),
-        child: const HomePage(),
-      ),
+      themeMode: RefractionThemeProvider.of(context).mode,
+      darkTheme: ThemeData.dark(),
+      home: const HomePage(),
     );
   }
 }
@@ -189,7 +194,7 @@ class HomePage extends StatelessWidget {
 }
 ```
 
-That's the whole setup. Wrap once in `RefractionTheme`, use widgets anywhere below.
+That's the whole setup. Wrap once in `RefractionThemeProvider`, use widgets anywhere below. The app is light or dark as the device is, until the person chooses.
 
 ---
 
@@ -198,6 +203,8 @@ That's the whole setup. Wrap once in `RefractionTheme`, use widgets anywhere bel
 Theming is the heart of `refraction_ui`. There is **one place** to configure how everything looks: the `RefractionThemeData` you pass to `RefractionTheme`. Change a token, and every widget that uses it follows. To change one kind of widget everywhere, give the theme a style for it in `componentStyles`; to change a single widget, pass that style as its `style`. The widget's own style wins over the theme's, and the theme's wins over the tokens.
 
 ### Use a built-in theme
+
+`RefractionThemeData.light()` and `.dark()` are the `refraction` theme, the same as the web's default, token for token.
 
 ```dart
 RefractionTheme(
@@ -211,7 +218,7 @@ RefractionTheme(
 ```dart
 RefractionTheme(
   data: RefractionThemeData.light().copyWith(
-    colors: const RefractionColors.light().copyWith(
+    colors: RefractionColors.light.copyWith(
       primary: const Color(0xFF6366F1),         // brand indigo
       primaryForeground: Colors.white,
     ),
@@ -253,7 +260,7 @@ Because the React/Astro packages and this Flutter package consume the **same tok
 
 ```dart
 // Web team's tokens.json -> these RefractionColors values
-RefractionColors.light().copyWith(
+RefractionColors.light.copyWith(
   primary: Color(0xFF<from-tokens.json>),
   // …
 )

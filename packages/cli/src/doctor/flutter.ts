@@ -11,9 +11,11 @@ import { checkImports, checkLatest, type Check, type DoctorOptions } from './che
 
 /** The widget that hands the theme to every Refraction widget below it. */
 const THEME = 'RefractionTheme'
+/** Gives the app the light or the dark theme, by the person's choice or their device's. */
+const PROVIDER = 'RefractionThemeProvider'
 /** What starts a Flutter app, and so marks the package that has to provide the theme. */
 const START = 'runApp'
-export const WRAP_APP = `runApp(${THEME}(data: RefractionThemeData.light(), child: const MyApp()))`
+export const WRAP_APP = `runApp(${PROVIDER}(light: RefractionThemeData.light(), dark: RefractionThemeData.dark(), child: const MyApp()))`
 
 /** Everything doctor looks at in one Dart package, in the order a person would fix it. */
 export async function checkFlutterProject(context: Context, project: Project, options: DoctorOptions): Promise<Check[]> {
@@ -53,7 +55,7 @@ export function themeState(project: Project): ThemeState {
     const source = readFileSync(join(project.dir, file), 'utf8')
     if (!source.includes(THEME) && !source.includes(START)) continue
     const scan = scanDart(source)
-    if (scan.calls.some((call) => call.name === THEME)) return 'present'
+    if (scan.calls.some((call) => call.name === THEME || call.name === PROVIDER)) return 'present'
     startsApp ||= scan.names.has(START)
   }
   return startsApp ? 'missing' : 'no-app'

@@ -5,6 +5,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 
 void main() {
+  final background = RefractionThemeData.light().colors.background;
+
   Widget buildTestApp(Widget child) {
     return RefractionTheme(
       data: RefractionThemeData.light(),
@@ -649,10 +651,10 @@ void main() {
       );
       final container = tester.widget<Container>(
         find
-            .byWidgetPredicate((w) => w is Container && w.color == Colors.white)
+            .byWidgetPredicate((w) => w is Container && w.color == background)
             .first,
       );
-      expect(container.color, Colors.white);
+      expect(container.color, background);
     });
 
     testWidgets('notches have black background', (WidgetTester tester) async {
@@ -703,7 +705,7 @@ void main() {
       );
       // Find the screen container that wraps the child
       final screenContainer = find
-          .byWidgetPredicate((w) => w is Container && w.color == Colors.white)
+          .byWidgetPredicate((w) => w is Container && w.color == background)
           .first;
       expect(screenContainer, findsOneWidget);
     });

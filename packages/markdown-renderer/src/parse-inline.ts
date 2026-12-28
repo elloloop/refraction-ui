@@ -14,8 +14,11 @@ export function escapeHtml(text: string): string {
  * of a script, such as ` onClick={…}`; behind an entity it does not.
  */
 export function escapeExact(text: string): string {
-  return escapeHtml(text).replace(/(\son\w+\s*|(?:href|src)\s*(?==\s*javascript))=/gi, '$1&#61;')
+  return escapeHtml(text).replace(/((?:^|[\s/])on\w+\s*|(?:href|src)\s*(?==\s*javascript))=/gi, '$1&#61;')
 }
+
+/** Escapes words, so that `either/on=1` is not cleaned away as the attribute of a script. */
+const escapeText = (text: string) => escapeHtml(text).replace(/(\/on\w+\s*)=/gi, '$1&#61;')
 
 /** The addresses that `[text][name]` and `[name]` lead to, by their name in small letters. */
 export type LinkReferences = Map<string, { url: string; title?: string }>
@@ -124,7 +127,7 @@ const runsScript = (url: string) =>
 const withoutEscapes = (text: string) => text.replace(/\\([!-/:-@[-`{-~])/g, '$1')
 
 /** The description of a picture is escaped already. */
-const escapeAlt = (html: string) => html.replace(/(\son\w+\s*)=/gi, '$1&#61;')
+const escapeAlt = (html: string) => html.replace(/((?:^|[\s/])on\w+\s*)=/gi, '$1&#61;')
 
 /** Names of addresses are the same in capitals, and with more room between the words. */
 export const referenceName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -177,7 +180,7 @@ export function parseInline(text: string, options: InlineOptions = {}): string {
   let index = 0
 
   const flush = () => {
-    if (plain) pieces.push(piece(escapeHtml(plain)))
+    if (plain) pieces.push(piece(escapeText(plain)))
     plain = ''
   }
   const add = (html: string, end: number) => {
@@ -288,7 +291,7 @@ export function parseInline(text: string, options: InlineOptions = {}): string {
       const match = matchAt(wrappedAddress, text, index)
       if (match) {
         const url = match[1].includes(':') ? match[1] : `mailto:${match[1]}`
-        add(link(escapeHtml(match[1]), url), wrappedAddress.lastIndex)
+        add(link(escapeText(match[1]), url), wrappedAddress.lastIndex)
       } else {
         plain += character
         index++
@@ -305,7 +308,7 @@ export function parseInline(text: string, options: InlineOptions = {}): string {
       const match = matchAt(brackets.length > 0 ? bareAddressInLink : bareAddress, text, index)
       if (match) {
         const address = trimAddress(match[0])
-        add(link(escapeHtml(address), /^www\./i.test(address) ? `http://${address}` : address), index + address.length)
+        add(link(escapeText(address), /^www\./i.test(address) ? `http://${address}` : address), index + address.length)
       } else {
         plain += character
         index++

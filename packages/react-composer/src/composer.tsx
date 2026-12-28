@@ -107,7 +107,7 @@ export const DEFAULT_COMPOSER_STRINGS: RefractionComposerStrings = {
   editingLabel: 'Editing message',
   cancelEditLabel: 'Cancel edit',
   accessoryPanelLabel: 'Emoji and stickers',
-  resultsAnnouncement: (count) => `${count} suggestions available`,
+  resultsAnnouncement: (count) => (count === 1 ? '1 suggestion available' : `${count} suggestions available`),
 }
 
 // ---------------------------------------------------------------------------

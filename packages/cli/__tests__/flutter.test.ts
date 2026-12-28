@@ -442,7 +442,9 @@ describe('refraction doctor in a Flutter app', () => {
     const bare = `import 'package:flutter/material.dart';\nvoid main() => runApp(const App());\n`
     const { theme } = checks(await doctor(flutterApp({ 'lib/main.dart': bare }), pubDev('1.0.0')))
     expect(theme).toMatchObject({ status: 'fail', message: 'Nothing here makes a RefractionTheme, and every Refraction widget looks for one above it.' })
-    expect(theme.fix).toContain('runApp(RefractionTheme(data: RefractionThemeData.light(), child: const MyApp()))')
+    expect(theme.fix).toContain('runApp(RefractionThemeProvider(light: RefractionThemeData.light(), dark: RefractionThemeData.dark(), child: const MyApp()))')
+    const following = bare.replace('const App()', 'RefractionThemeProvider(light: RefractionThemeData.light(), dark: RefractionThemeData.dark(), child: const App())')
+    expect(checks(await doctor(flutterApp({ 'lib/main.dart': following }), pubDev('1.0.0'))).theme).toMatchObject({ status: 'ok' })
     // A package of widgets leaves the theme to the app that uses it, and a mention is not a theme.
     const widgets = flutterApp({ 'lib/main.dart': `import '${MAIN}';\n// RefractionTheme is given by the app.\nfinal a = 1;` })
     expect(checks(await doctor(widgets, pubDev('1.0.0'))).theme).toMatchObject({ status: 'info' })
@@ -528,7 +530,7 @@ describe('setting up a Flutter app', () => {
     expect(await init(folder({ 'pubspec.yaml': 'name: app' }))).toMatchObject({ code: 1, out: `Left for you\n  - Add the library, then run this again:\n      flutter pub add ${FLUTTER}` })
     expect((await init(flutterApp({}, null))).out).toContain('Get the packages, then run this again:\n      flutter pub get')
     const bare = flutterApp({ 'lib/main.dart': 'void main() => runApp(const App());' })
-    expect((await init(bare)).out).toContain('Wrap the app in the theme, where it starts:\n      runApp(RefractionTheme(')
+    expect((await init(bare)).out).toContain('Wrap the app in the theme, where it starts:\n      runApp(RefractionThemeProvider(')
   })
 
   it('gives coding agents the skill that is about Flutter', async () => {

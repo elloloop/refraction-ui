@@ -65,7 +65,7 @@ export const diffViewerVariants = cva({
     },
   },
   defaultVariants: {
-    theme: 'dark',
+    theme: 'light',
     fullscreen: 'true',
   },
 })
@@ -79,7 +79,7 @@ const theme = { light: '', dark: '' }
 export const sidebarVariants = cva({
   base: 'shrink-0 overflow-auto border-solid border-0 border-e-[length:var(--rfr-diff-viewer-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-diff-viewer-border,hsl(var(--border)))] bg-[var(--rfr-diff-viewer-sidebar-bg,hsl(var(--sidebar-background,var(--muted))))]',
   variants: { theme },
-  defaultVariants: { theme: 'dark' },
+  defaultVariants: { theme: 'light' },
 })
 
 /** "Files (3)" above the files. */
@@ -99,7 +99,7 @@ export const sidebarItemVariants = cva({
   },
   defaultVariants: {
     active: 'false',
-    theme: 'dark',
+    theme: 'light',
   },
 })
 
@@ -110,7 +110,7 @@ export const sidebarItemFolderStyles =
 export const tabBarVariants = cva({
   base: 'flex shrink-0 items-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-solid border-0 border-b-[length:var(--rfr-diff-viewer-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-diff-viewer-border,hsl(var(--border)))] bg-[var(--rfr-diff-viewer-sidebar-bg,hsl(var(--sidebar-background,var(--muted))))]',
   variants: { theme },
-  defaultVariants: { theme: 'dark' },
+  defaultVariants: { theme: 'light' },
 })
 
 export const tabVariants = cva({
@@ -126,14 +126,14 @@ export const tabVariants = cva({
   },
   defaultVariants: {
     active: 'false',
-    theme: 'dark',
+    theme: 'light',
   },
 })
 
 export const statusBarVariants = cva({
   base: 'flex h-[var(--rfr-diff-viewer-status-bar-height,1.75rem)] shrink-0 items-center gap-3 whitespace-nowrap border-solid border-0 border-t-[length:var(--rfr-diff-viewer-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-diff-viewer-border,hsl(var(--border)))] bg-[var(--rfr-diff-viewer-status-bar-bg,hsl(var(--sidebar-background,var(--muted))))] px-3 font-mono text-[length:var(--rfr-diff-viewer-font-size,var(--font-size-xs,0.75rem))] tabular-nums text-[color:var(--rfr-diff-viewer-status-bar-fg,hsl(var(--muted-foreground)))]',
   variants: { theme },
-  defaultVariants: { theme: 'dark' },
+  defaultVariants: { theme: 'light' },
 })
 
 export const addedCountStyles = 'text-[color:var(--rfr-diff-viewer-added-fg,hsl(var(--success-text,var(--success))))]'

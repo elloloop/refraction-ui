@@ -724,7 +724,7 @@ void main() {
       final colors = RefractionThemeData.light().colors;
       expect(await look(), (
         colors.foreground.withValues(alpha: 0.5),
-        colors.background,
+        colors.sidebarBackground,
       ));
       const themed = <RefractionComponentStyle<dynamic>>[
         RefractionAppShellStyle(

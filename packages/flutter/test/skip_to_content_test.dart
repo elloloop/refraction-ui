@@ -185,7 +185,7 @@ void main() {
     );
 
     final decoration = container.decoration as BoxDecoration;
-    expect(decoration.color, themeData.colors.background);
+    expect(decoration.color, themeData.colors.popover);
 
     final border = decoration.border as Border;
     expect(border.top.color, themeData.colors.border);

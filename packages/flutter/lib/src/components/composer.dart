@@ -684,10 +684,10 @@ class RefractionComposerStrings {
 
   /// Creates the strings bundle.
   const RefractionComposerStrings({
-    this.fieldLabel = 'Message input',
-    this.sendLabel = 'Send message',
+    this.fieldLabel = 'Message',
+    this.sendLabel = 'Send',
     this.stopLabel = 'Stop',
-    this.attachLabel = 'Add attachment',
+    this.attachLabel = 'Attach a file',
     this.suggestionsLabel = 'Suggestions',
     this.suggestionsEmpty = 'No matches',
     this.suggestionsError = "Couldn't load suggestions",
@@ -700,14 +700,16 @@ class RefractionComposerStrings {
   });
 
   /// Accessible label for an attachment chip's remove button.
-  String removeAttachmentLabel(String name) => 'Remove $name';
+  String removeAttachmentLabel(String name) => 'Remove attachment $name';
 
   /// Accessible character counter.
   String counterSemantics(int remaining) => '$remaining characters remaining';
 
   /// Live-region announcement of the suggestion result count.
   String suggestionCount(int count) =>
-      count == 1 ? '1 suggestion' : '$count suggestions';
+      count == 1
+      ? '1 suggestion available'
+      : '$count suggestions available';
 }
 
 /// What the primary-action slot receives so a send ⇄ stop (or send ⇄ mic)
@@ -2202,7 +2204,7 @@ class _RefractionComposerState extends State<RefractionComposer>
       container: true,
       button: true,
       selected: active,
-      label: '${candidate.display}, $triggerId',
+      label: [candidate.display, ?candidate.subtitle].join(', '),
       // The row's accessible surface is exactly its option label; the
       // visual content underneath is presentation-only.
       excludeSemantics: true,
@@ -2274,6 +2276,15 @@ class _RefractionComposerState extends State<RefractionComposer>
 
     final textStyle = look.textStyle;
 
+    final placeholder = widget.disabled
+        ? (widget.disabledPlaceholder ?? widget.placeholder)
+        : widget.placeholder;
+    final placeholderStyle = textStyle.copyWith(
+      color: widget.readOnly && !widget.disabled
+          ? style?.readOnlyPlaceholderColor ?? look.placeholder
+          : look.placeholder,
+    );
+    final named = placeholder == widget.strings.fieldLabel;
     final textField = TextField(
       key: _textFieldKey,
       controller: _textController,
@@ -2322,14 +2333,21 @@ class _RefractionComposerState extends State<RefractionComposer>
       cursorColor: colors.primary,
       style: textStyle,
       decoration: InputDecoration(
-        hintText: widget.disabled
-            ? (widget.disabledPlaceholder ?? widget.placeholder)
-            : widget.placeholder,
-        hintStyle: textStyle.copyWith(
-          color: widget.readOnly && !widget.disabled
-              ? style?.readOnlyPlaceholderColor ?? look.placeholder
-              : look.placeholder,
-        ),
+        // Flutter adds the placeholder to the name. The same words twice would
+        // be read twice.
+        hintText: named ? null : placeholder,
+        hint: named
+            ? ExcludeSemantics(
+                child: Text(
+                  placeholder,
+                  // As Flutter draws a `hintText`.
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge!.merge(placeholderStyle),
+                ),
+              )
+            : null,
+        hintStyle: placeholderStyle,
         isDense: true,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,

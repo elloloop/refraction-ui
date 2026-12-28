@@ -30,7 +30,7 @@ export const Default = {
     original: ORIGINAL,
     modified: MODIFIED,
     language: 'typescript',
-    theme: 'dark',
+    theme: 'light',
     viewMode: 'side-by-side',
     showSidebar: true,
     showTabs: true,

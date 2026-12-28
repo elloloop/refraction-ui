@@ -113,7 +113,7 @@ describe('links', () => {
 
   it('cannot leave its address, however the text is cleaned', () => {
     const html = sanitizeMarkdownHtml(line('[a](<x onclick=b>) [c](/onfocus=d)'))
-    expect(html).toBe('<a href="x onclick&#61;b">a</a> <a href="/onfocus=d">c</a>')
+    expect(html).toBe('<a href="x onclick&#61;b">a</a> <a href="/onfocus&#61;d">c</a>')
   })
 })
 

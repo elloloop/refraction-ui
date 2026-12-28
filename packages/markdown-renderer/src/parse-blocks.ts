@@ -1,5 +1,5 @@
 import { codeTokenClass, highlightCode } from '@refraction-ui/shared'
-import { escapeExact, escapeHtml, parseInline, referenceName } from './parse-inline.js'
+import { escapeExact, parseInline, referenceName } from './parse-inline.js'
 import type { InlineOptions, LinkReferences } from './parse-inline.js'
 
 export interface BlockOptions extends Omit<InlineOptions, 'references'> {
@@ -186,7 +186,7 @@ function codeBlock(code: string, language: string, highlight: boolean): Block {
         .map(({ text, kind }) => (kind ? `<span class="${codeTokenClass(kind)}">${escapeExact(text)}</span>` : escapeExact(text)))
         .join('')
     : escapeExact(code)
-  return { html: `<pre><code${language ? ` class="language-${escapeHtml(language)}"` : ''}>${body}</code></pre>` }
+  return { html: `<pre><code${language ? ` class="language-${escapeExact(language)}"` : ''}>${body}</code></pre>` }
 }
 
 function headingBlock(level: number, text: string, { options, headingId }: Context): Block {

@@ -20,7 +20,8 @@ describe('diff viewer look', () => {
   })
 
   it('takes the dark palette of the theme for dark, and the palette of the page for light', () => {
-    expect(diffViewerVariants().split(' ')).toContain('dark')
+    expect(diffViewerVariants({ theme: 'dark' }).split(' ')).toContain('dark')
+    expect(diffViewerVariants().split(' ')).not.toContain('dark')
     expect(diffViewerVariants({ theme: 'light' }).split(' ')).not.toContain('dark')
   })
 

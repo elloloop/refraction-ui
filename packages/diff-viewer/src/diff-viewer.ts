@@ -35,7 +35,7 @@ export interface DiffViewerProps {
   activeFileIndex?: number
   /** View mode */
   viewMode?: DiffViewMode
-  /** `dark` draws in the dark palette of the theme; `light` in the palette of the page */
+  /** `light`, the default, draws in the palette of the page, light or dark; `dark` always in the dark palette of the theme */
   theme?: DiffViewerTheme
   /** Language for syntax highlighting */
   language?: string
@@ -177,7 +177,7 @@ export function createDiffViewer(props: DiffViewerProps = {}): DiffViewerAPI {
     files = [],
     activeFileIndex = 0,
     viewMode = 'side-by-side',
-    theme = 'dark',
+    theme = 'light',
     language,
     sidebarOpen = true,
     onFileSelect,

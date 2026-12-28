@@ -523,11 +523,11 @@ class RefractionThemeData {
   static RefractionThemeData monoDark() =>
       RefractionThemeData._web(web.monoDark());
 
-  /// Default light theme. Currently aliases [RefractionThemeData.minimalLight].
-  factory RefractionThemeData.light() => RefractionThemeData.minimalLight();
+  /// The default light theme, which is the web's default too: [refractionLight].
+  factory RefractionThemeData.light() => RefractionThemeData.refractionLight();
 
-  /// Default dark theme. Currently aliases [RefractionThemeData.minimalDark].
-  factory RefractionThemeData.dark() => RefractionThemeData.minimalDark();
+  /// The default dark theme, which is the web's default too: [refractionDark].
+  factory RefractionThemeData.dark() => RefractionThemeData.refractionDark();
 
   // Mobbin Aesthetics focus on highly diffused, floating, gentle layered shadows rather than stark dark lines.
   static const List<BoxShadow> _lightSoftShadow = [
