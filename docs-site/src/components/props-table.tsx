@@ -59,7 +59,7 @@ export function PropsTable({ props }: PropsTableProps) {
             <th scope="col" className={`${head} w-[22%]`}>
               Prop
             </th>
-            <th scope="col" className={`${head} w-[32%]`}>
+            <th scope="col" className={`${head} w-[30%]`}>
               Type
             </th>
             <th scope="col" className={head}>
