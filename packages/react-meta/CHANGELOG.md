@@ -1,5 +1,18 @@
 # @refraction-ui/react
 
+## 0.39.0
+
+### Minor Changes
+
+- 3dabfa3: DiffViewer follows the page into light and dark by default. It was always dark before; for
+  that, give it `theme="dark"`.
+
+### Patch Changes
+
+- 3dabfa3: The composer tells a screen reader "1 suggestion available" when there is one.
+- 3dabfa3: The Markdown cleaner also takes out event handlers behind a slash or a quote, as in
+  `<svg/onload=…>`.
+
 ## 0.38.0
 
 ### Minor Changes

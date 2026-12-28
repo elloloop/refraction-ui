@@ -1,5 +1,17 @@
 # @refraction-ui/astro
 
+## 0.32.0
+
+### Minor Changes
+
+- 3dabfa3: DiffViewer follows the page into light and dark by default. It was always dark before; for
+  that, give it `theme="dark"`.
+
+### Patch Changes
+
+- 3dabfa3: The Markdown cleaner also takes out event handlers behind a slash or a quote, as in
+  `<svg/onload=…>`.
+
 ## 0.31.0
 
 ### Minor Changes
