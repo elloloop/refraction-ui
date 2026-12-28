@@ -4,17 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/refraction_theme.dart';
-import 'button.dart';
-import 'checkbox.dart';
-import 'date_picker.dart';
-import 'file_upload.dart';
-import 'input.dart';
-import 'keyboard_shortcut.dart';
-import 'question_flow_definition.dart';
-import 'radio.dart';
-import 'rating_scale.dart';
-import 'select.dart';
-import 'textarea.dart';
+import '../components/button.dart';
+import '../components/checkbox.dart';
+import '../components/date_picker.dart';
+import '../components/file_upload.dart';
+import '../components/input.dart';
+import '../components/keyboard_shortcut.dart';
+import '../components/question_flow_definition.dart';
+import '../components/radio.dart';
+import '../components/rating_scale.dart';
+import '../components/select.dart';
+import '../components/textarea.dart';
 
 /// A file the app's own picker gave, to hand to the app's upload.
 class QuestionFlowPickedFile {

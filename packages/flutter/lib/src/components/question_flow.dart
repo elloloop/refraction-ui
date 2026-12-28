@@ -10,9 +10,9 @@ import 'file_upload.dart';
 import 'keyboard_shortcut.dart';
 import 'progress_display.dart';
 import 'question_flow_definition.dart';
-import 'question_flow_field.dart';
+import '../internal/question_flow_field.dart';
 
-export 'question_flow_field.dart'
+export '../internal/question_flow_field.dart'
     show QuestionFlowContext, QuestionFlowLoadOptions, QuestionFlowPickedFile;
 
 /// One question per step, or all of them on one page.
