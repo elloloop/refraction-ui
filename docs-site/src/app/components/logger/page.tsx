@@ -475,8 +475,9 @@ export default function LoggerPage() {
             in the same way.
           </li>
           <li>
-            A page has one request on its way at a time. The next goes when the receiver has answered, so a page
-            never holds more than one of a busy receiver&apos;s places. A request with no answer in 30 seconds is given up.
+            A page has one request on its way at a time. The next goes when the receiver has answered, at once if as
+            much as a request carries still waits, so a page never holds more than one of a busy receiver&apos;s places.
+            A request with no answer in 30 seconds is given up.
           </li>
           <li>
             A failed request is retried once while the page is open. A receiver that cannot be reached is paused, for

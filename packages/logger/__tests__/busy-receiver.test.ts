@@ -215,6 +215,44 @@ describe('one request at a time', () => {
     expect(h.most()).toBe(1)
   })
 
+  it('sends a backlog of reports or measurements a request after another, and the rest on the timer', async () => {
+    const receiver = slow()
+    const h = harness(receiver.answer)
+    reports(h.collector, 2 * MAX_BATCH + 5)
+    timings(h.collector, MAX_MEASUREMENT_BATCH + 5)
+    await h.tick()
+    expect(h.sent).toHaveLength(1)
+    receiver.reply()
+    await h.settle()
+    // A full batch of reports still waits: it goes as soon as the first request is taken.
+    expect(h.sent.map((entry) => entry.body.logs?.length)).toEqual([MAX_BATCH, MAX_BATCH])
+    expect(h.sent.map((entry) => entry.body.measurements?.length)).toEqual([MAX_MEASUREMENT_BATCH, 5])
+    receiver.reply()
+    await h.settle()
+    // Less than a batch is left: it waits for the timer.
+    expect(h.sent).toHaveLength(2)
+    await h.tick()
+    expect(h.sent.map((entry) => entry.body.logs?.length)).toEqual([MAX_BATCH, MAX_BATCH, 5])
+    receiver.reply()
+    await h.settle()
+    timings(h.collector, 2 * MAX_MEASUREMENT_BATCH + 5, 100)
+    await h.settle()
+    // From rest, reports and measurements wait for the timer however many there are.
+    expect(h.sent).toHaveLength(3)
+    await h.tick()
+    receiver.reply()
+    await h.settle()
+    // The same for measurements alone: a full batch still waits, so it goes at once.
+    expect(h.sent.slice(3).map((entry) => entry.body.measurements?.length)).toEqual([
+      MAX_MEASUREMENT_BATCH,
+      MAX_MEASUREMENT_BATCH,
+    ])
+    receiver.reply()
+    await h.settle()
+    expect(h.sent).toHaveLength(5)
+    expect(h.most()).toBe(1)
+  })
+
   it('sends nothing else while a refused batch waits for its retry', async () => {
     const answers: Delivery[] = [{ ...BUSY, retryAfterMs: 10_000 }]
     const h = harness(() => answers.shift() ?? TAKEN)

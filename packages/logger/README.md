@@ -166,9 +166,9 @@ telemetry.measure('app_start', 1234)
   and 20 measurements. It goes on the 5 second timer, or as soon as 50 spans
   wait, so a screen that makes many calls at once does not overrun the queue
   between two ticks. A page has one request on its way at a time: the next
-  goes when the receiver has answered, and none is made while a failed
-  request waits for its retry or sending is paused. What is made meanwhile
-  waits in its queue. Retries and pauses are the reports' own. When the page
+  goes when the receiver has answered, at once if as much as a request
+  carries still waits, and none is made while a failed request waits for its
+  retry or sending is paused. What is made meanwhile waits in its queue. Retries and pauses are the reports' own. When the page
   closes, reports go first and spans fill what is left of the keepalive
   budget.
 

@@ -15,7 +15,9 @@ import {
  * the receiver a request every few seconds, not one each. A page has one
  * request on its way at a time: whatever else is ready waits for the
  * receiver's answer, so a page never holds more than one of the receiver's
- * places. Only a page being hidden or closed sends all it has at once.
+ * places. When that answer comes and as much as a request carries still
+ * waits, the next goes at once. Only a page being hidden or closed sends all
+ * it has at once.
  */
 export const BATCH_DELAY_MS = 5_000
 /** The most items one request carries; what is left waits for the next. */
@@ -592,7 +594,7 @@ export function createCollector(options: CollectorOptions): Collector {
    * ends. A batch waiting for its retry goes before anything newer, once its
    * wait is over. Otherwise a batch of what waits goes when `due` (the timer
    * came due, or a pause ended), when an app's own flush is still going out,
-   * or when a full batch of spans waits.
+   * or when a full batch waits.
    */
   function next(due: boolean): void {
     if (stopped || inFlight > 0) return
@@ -613,8 +615,22 @@ export function createCollector(options: CollectorOptions): Collector {
       send(batch, false, 1)
       return
     }
-    if (due || draining || spanQueue.length >= MAX_SPAN_BATCH) sendBatch(draining)
+    if (due || draining || fullBatchWaits()) sendBatch(draining)
     else if (waiting() || isCounting()) wait()
+  }
+
+  /**
+   * Whether as much as one request carries waits, of any kind. With one
+   * request at a time a slow receiver lets the queues fill, and a pause leaves
+   * them full: what waits then goes a request after another, not one each
+   * timer, so less comes in past a full queue meanwhile.
+   */
+  function fullBatchWaits(): boolean {
+    return (
+      queue.length >= MAX_BATCH ||
+      spanQueue.length >= MAX_SPAN_BATCH ||
+      measurementQueue.length >= MAX_MEASUREMENT_BATCH
+    )
   }
 
   /** Sends one batch of what waits, counted copies too when `all`, and waits again for what is left. */
