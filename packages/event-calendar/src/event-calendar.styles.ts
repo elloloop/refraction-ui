@@ -211,27 +211,27 @@ export const eventCalendarSlotVariants = cva({
 export const eventCalendarEventVariants = cva({
   base: [
     'flex min-w-0 overflow-hidden rounded-[var(--rfr-event-calendar-event-radius,min(calc(var(--radius)-4px),8px))] text-start text-[length:var(--rfr-event-calendar-event-font-size,var(--font-size-xs,0.75rem))] leading-tight [box-shadow:0_0_0_1px_var(--rfr-event-calendar-bg,hsl(var(--background)))]',
-    'before:absolute before:inset-y-[3px] before:start-[3px] before:w-[3px] before:rounded-full before:bg-[var(--rfr-event-calendar-event-bar,color-mix(in_srgb,currentColor_45%,transparent))]',
+    // The bar at the start of the block, which each appearance places and colours.
+    'before:absolute',
     'focus-visible:z-20',
     FOCUS_RING,
   ].join(' '),
   variants: {
-    color: {
-      primary: 'bg-[var(--rfr-event-calendar-event-primary-bg,hsl(var(--primary)))] text-[color:var(--rfr-event-calendar-event-primary-fg,hsl(var(--primary-foreground)))]',
-      secondary: 'bg-[var(--rfr-event-calendar-event-secondary-bg,hsl(var(--secondary)))] text-[color:var(--rfr-event-calendar-event-secondary-fg,hsl(var(--secondary-foreground)))]',
-      tertiary: 'bg-[var(--rfr-event-calendar-event-tertiary-bg,hsl(var(--tertiary)))] text-[color:var(--rfr-event-calendar-event-tertiary-fg,hsl(var(--tertiary-foreground)))]',
-      accent: 'bg-[var(--rfr-event-calendar-event-accent-bg,hsl(var(--accent)))] text-[color:var(--rfr-event-calendar-event-accent-fg,hsl(var(--accent-foreground)))]',
-      success: 'bg-[var(--rfr-event-calendar-event-success-bg,hsl(var(--success)))] text-[color:var(--rfr-event-calendar-event-success-fg,hsl(var(--success-foreground)))]',
-      warning: 'bg-[var(--rfr-event-calendar-event-warning-bg,hsl(var(--warning)))] text-[color:var(--rfr-event-calendar-event-warning-fg,hsl(var(--warning-foreground)))]',
-      info: 'bg-[var(--rfr-event-calendar-event-info-bg,hsl(var(--info)))] text-[color:var(--rfr-event-calendar-event-info-fg,hsl(var(--info-foreground)))]',
-      destructive: 'bg-[var(--rfr-event-calendar-event-destructive-bg,hsl(var(--destructive)))] text-[color:var(--rfr-event-calendar-event-destructive-fg,hsl(var(--destructive-foreground)))]',
-      muted: 'bg-[var(--rfr-event-calendar-event-muted-bg,hsl(var(--muted)))] text-[color:var(--rfr-event-calendar-event-muted-fg,hsl(var(--foreground)))]',
-    },
+    /** The calendar's colour: a compound below gives it to the fill or the edge. */
+    color: { primary: '', secondary: '', tertiary: '', accent: '', success: '', warning: '', info: '', destructive: '', muted: '' },
     layout: {
       timed:
         'absolute z-10 py-[3px] ps-2.5 pe-1.5 [container-type:size] data-[continues-before]:rounded-t-none data-[continues-after]:rounded-b-none',
       bar: 'absolute z-10 h-6 items-center gap-1.5 ps-2.5 pe-1.5 data-[continues-before]:rounded-s-none data-[continues-after]:rounded-e-none',
       chip: 'relative h-6 w-full shrink-0 items-center gap-1.5 ps-2.5 pe-1.5 data-[continues-before]:rounded-s-none data-[continues-after]:rounded-e-none',
+    },
+    /**
+     * `solid` fills the block with its colour. `tint` is quiet: a light wash of
+     * the colour, its edge in the full colour and the text of the calendar.
+     */
+    appearance: {
+      solid: 'before:inset-y-[3px] before:start-[3px] before:w-[3px] before:rounded-full before:bg-[var(--rfr-event-calendar-event-bar,color-mix(in_srgb,currentColor_45%,transparent))]',
+      tint: 'bg-[color-mix(in_srgb,var(--event-color)_14%,var(--rfr-event-calendar-bg,hsl(var(--background))))] text-[color:var(--rfr-event-calendar-fg,hsl(var(--foreground)))] before:inset-y-0 before:start-0 before:w-1 before:rounded-none before:bg-[var(--event-color)]',
     },
     /** Whether a press opens it. */
     opens: {
@@ -239,12 +239,45 @@ export const eventCalendarEventVariants = cva({
       false: 'cursor-default',
     },
   },
+  // A secondary, accent or muted fill is as pale as the page: its edge is in a grey that shows.
+  compoundVariants: [
+    { appearance: 'solid', color: 'primary', class: 'bg-[var(--rfr-event-calendar-event-primary-bg,hsl(var(--primary)))] text-[color:var(--rfr-event-calendar-event-primary-fg,hsl(var(--primary-foreground)))]' },
+    { appearance: 'solid', color: 'secondary', class: 'bg-[var(--rfr-event-calendar-event-secondary-bg,hsl(var(--secondary)))] text-[color:var(--rfr-event-calendar-event-secondary-fg,hsl(var(--secondary-foreground)))]' },
+    { appearance: 'solid', color: 'tertiary', class: 'bg-[var(--rfr-event-calendar-event-tertiary-bg,hsl(var(--tertiary)))] text-[color:var(--rfr-event-calendar-event-tertiary-fg,hsl(var(--tertiary-foreground)))]' },
+    { appearance: 'solid', color: 'accent', class: 'bg-[var(--rfr-event-calendar-event-accent-bg,hsl(var(--accent)))] text-[color:var(--rfr-event-calendar-event-accent-fg,hsl(var(--accent-foreground)))]' },
+    { appearance: 'solid', color: 'success', class: 'bg-[var(--rfr-event-calendar-event-success-bg,hsl(var(--success)))] text-[color:var(--rfr-event-calendar-event-success-fg,hsl(var(--success-foreground)))]' },
+    { appearance: 'solid', color: 'warning', class: 'bg-[var(--rfr-event-calendar-event-warning-bg,hsl(var(--warning)))] text-[color:var(--rfr-event-calendar-event-warning-fg,hsl(var(--warning-foreground)))]' },
+    { appearance: 'solid', color: 'info', class: 'bg-[var(--rfr-event-calendar-event-info-bg,hsl(var(--info)))] text-[color:var(--rfr-event-calendar-event-info-fg,hsl(var(--info-foreground)))]' },
+    { appearance: 'solid', color: 'destructive', class: 'bg-[var(--rfr-event-calendar-event-destructive-bg,hsl(var(--destructive)))] text-[color:var(--rfr-event-calendar-event-destructive-fg,hsl(var(--destructive-foreground)))]' },
+    { appearance: 'solid', color: 'muted', class: 'bg-[var(--rfr-event-calendar-event-muted-bg,hsl(var(--muted)))] text-[color:var(--rfr-event-calendar-event-muted-fg,hsl(var(--foreground)))]' },
+    { appearance: 'tint', color: 'primary', class: '[--event-color:var(--rfr-event-calendar-event-primary-bg,hsl(var(--primary)))]' },
+    { appearance: 'tint', color: 'secondary', class: '[--event-color:hsl(var(--muted-foreground))]' },
+    { appearance: 'tint', color: 'tertiary', class: '[--event-color:var(--rfr-event-calendar-event-tertiary-bg,hsl(var(--tertiary)))]' },
+    { appearance: 'tint', color: 'accent', class: '[--event-color:hsl(var(--muted-foreground))]' },
+    { appearance: 'tint', color: 'success', class: '[--event-color:var(--rfr-event-calendar-event-success-bg,hsl(var(--success)))]' },
+    { appearance: 'tint', color: 'warning', class: '[--event-color:var(--rfr-event-calendar-event-warning-bg,hsl(var(--warning)))]' },
+    { appearance: 'tint', color: 'info', class: '[--event-color:var(--rfr-event-calendar-event-info-bg,hsl(var(--info)))]' },
+    { appearance: 'tint', color: 'destructive', class: '[--event-color:var(--rfr-event-calendar-event-destructive-bg,hsl(var(--destructive)))]' },
+    { appearance: 'tint', color: 'muted', class: '[--event-color:hsl(var(--muted-foreground))]' },
+  ],
   defaultVariants: {
     color: 'primary',
     layout: 'timed',
+    appearance: 'solid',
     opens: 'true',
   },
 })
+
+/** How events are filled. */
+export type EventCalendarEventAppearance = 'solid' | 'tint'
+
+/** "+N more" on an event of a cascade, for those that start with it. It opens that day. */
+export const eventCalendarFoldedClass = [
+  'absolute z-20 h-6 whitespace-nowrap rounded-full border border-[color:var(--rfr-event-calendar-border,hsl(var(--border)))] bg-[var(--rfr-event-calendar-bg,hsl(var(--background)))] px-1.5 text-[length:var(--rfr-event-calendar-event-font-size,var(--font-size-xs,0.75rem))] font-medium leading-none text-[color:var(--rfr-event-calendar-fg,hsl(var(--foreground)))]',
+  'after:absolute after:-inset-0.5',
+  'hover:bg-[hsl(var(--accent))] hover:text-[color:hsl(var(--accent-foreground))]',
+  FOCUS_RING,
+].join(' ')
 
 /**
  * The text of an event in the time grid. How it lies follows the height that
@@ -252,6 +285,10 @@ export const eventCalendarEventVariants = cva({
  */
 export const eventCalendarEventBodyClass =
   'flex h-full w-full min-w-0 items-center gap-x-1.5 gap-y-0.5 [@container_(min-height:2rem)]:flex-col [@container_(min-height:2rem)]:items-stretch'
+
+/** The part of a covered block that shows. Lower than a line, it has no words. */
+export const eventCalendarCoveredClass =
+  'block w-full min-w-0 self-start overflow-hidden [container-type:size] [&>span]:[@container_(max-height:0.93rem)]:invisible'
 
 /** Event title text. It goes before the other words where room is short. */
 export const eventCalendarEventTitleClass =

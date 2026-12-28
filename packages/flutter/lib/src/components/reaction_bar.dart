@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../internal/touch_area.dart';
 import '../internal/focus_ring.dart';
 import '../internal/label_tooltip.dart';
 import '../internal/pressable.dart';
@@ -381,51 +382,55 @@ class _RefractionReactionBarState extends State<RefractionReactionBar> {
         : style?.mutedForeground ?? colors.mutedForeground;
     final hoverFill = style?.hoverBackground ?? colors.accent;
 
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: strings.groupLabel,
-      child: Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          for (final reaction in reactions.take(visible))
-            _reaction(reaction, theme, style),
-          if (overflows)
-            _BarButton(
-              key: const ValueKey('overflow'),
-              label: _expanded
-                  ? strings.showLess
-                  : strings.showMoreLabel(hidden),
-              expanded: _expanded,
-              onPressed: () => setState(() => _expanded = !_expanded),
-              background: (hovered) =>
-                  hovered ? hoverFill : style?.background ?? colors.background,
-              foreground: quiet,
-              borderColor: style?.borderColor ?? colors.border,
-              style: style,
-              children: [
-                Text(_expanded ? strings.showLess : strings.showMore(hidden)),
-              ],
-            ),
-          if (widget.onAddReaction != null && widget.showAddButton)
-            Builder(
-              key: const ValueKey('add'),
-              builder: (context) => _BarButton(
-                label: strings.addReaction,
-                onPressed: () => widget.onAddReaction!(context),
-                background: (hovered) => hovered ? hoverFill : null,
+    // Outermost, so that a finger above or below the bar reaches a button too.
+    return TouchArea(
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: strings.groupLabel,
+        child: Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final reaction in reactions.take(visible))
+              _reaction(reaction, theme, style),
+            if (overflows)
+              _BarButton(
+                key: const ValueKey('overflow'),
+                label: _expanded
+                    ? strings.showLess
+                    : strings.showMoreLabel(hidden),
+                expanded: _expanded,
+                onPressed: () => setState(() => _expanded = !_expanded),
+                background: (hovered) => hovered
+                    ? hoverFill
+                    : style?.background ?? colors.background,
                 foreground: quiet,
-                borderColor: style?.addBorderColor ?? Colors.transparent,
-                padded: false,
+                borderColor: style?.borderColor ?? colors.border,
                 style: style,
-                // A smiling face with a plus: a bare plus would read like one
-                // more "+2".
-                children: const [Icon(Icons.add_reaction_outlined, size: 16)],
+                children: [
+                  Text(_expanded ? strings.showLess : strings.showMore(hidden)),
+                ],
               ),
-            ),
-        ],
+            if (widget.onAddReaction != null && widget.showAddButton)
+              Builder(
+                key: const ValueKey('add'),
+                builder: (context) => _BarButton(
+                  label: strings.addReaction,
+                  onPressed: () => widget.onAddReaction!(context),
+                  background: (hovered) => hovered ? hoverFill : null,
+                  foreground: quiet,
+                  borderColor: style?.addBorderColor ?? Colors.transparent,
+                  padded: false,
+                  style: style,
+                  // A smiling face with a plus: a bare plus would read like one
+                  // more "+2".
+                  children: const [Icon(Icons.add_reaction_outlined, size: 16)],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -538,9 +543,11 @@ class _BarButton extends StatelessWidget {
         ? Pressable(onPressed: onPressed, builder: _face)
         // Who reacted is for the keyboard too, also where nothing is pressed.
         : _Shown(focusable: tooltip != null, builder: _face);
-    return tooltip == null
-        ? button
-        : LabelTooltip(label: tooltip!, child: button);
+    return TouchArea(
+      child: tooltip == null
+          ? button
+          : LabelTooltip(label: tooltip!, child: button),
+    );
   }
 
   Widget _face(BuildContext context, bool hovered, bool focused) {

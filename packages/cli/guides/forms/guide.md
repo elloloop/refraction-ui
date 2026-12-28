@@ -3,8 +3,8 @@ id: forms
 title: Forms
 kind: rule
 summary: How to lay out a form, how wide each field is, which control to use, when to validate, and when a change is saved.
-synonyms: [form layout, input fields, validation, field errors, required fields, optional fields, labels, help text, auto-save, save button, unsaved changes, long form, field width]
-components: [form, field, input, textarea, select, native-select, combobox, multi-combobox, checkbox, radio, switch, segmented-control, date-picker, time-picker, password-input, otp-input, file-upload, input-group, slider, wizard, callout, button]
+synonyms: [form layout, input fields, validation, field errors, required fields, optional fields, labels, help text, auto-save, save button, unsaved changes, long form, field width, one question at a time, survey, quiz]
+components: [form, field, input, textarea, select, native-select, combobox, multi-combobox, checkbox, radio, switch, segmented-control, date-picker, time-picker, password-input, otp-input, file-upload, input-group, slider, wizard, question-flow, callout, button]
 related: [form-page, step-by-step, settings, sign-in, actions, states, words, page-tab-dialog]
 ---
 
@@ -61,6 +61,14 @@ Order and grouping:
 | 9 to 15, or 5 to 8 with a file or long text | A page with groups, 1 submit button at the end. See `form-page` |
 | More than 15, or later questions depend on earlier ones | 3 to 6 steps, one subject each. See `step-by-step` |
 | Many settings that do not depend on each other | Sections that save on their own. See `settings` |
+| A survey, a quiz or a sign-up asked of many people once, or questions that are data and change without a release | `QuestionFlow`, one question at a time. See below |
+
+One question at a time or one page:
+
+- One at a time, when answers decide what is asked next, people answer on a phone, or they would give up at the sight of all of it: `QuestionFlow` (Flutter `RefractionQuestionFlow`), 3 to 15 short questions.
+- One page, when there are up to about 15 questions, people compare answers or copy them from a paper, or they fill it in every day. A definition can be shown this way with `mode="page"`.
+- A normal form page, your own fields, when the form edits a record, fields belong side by side or it is part of the product's work. See `form-page`.
+- Never one at a time for a settings screen, or for an expert who types the same answers all day.
 
 Labels and help:
 

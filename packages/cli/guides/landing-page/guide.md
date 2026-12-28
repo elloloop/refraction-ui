@@ -36,7 +36,7 @@ One column of sections, at most 1104 px wide, with one left edge from the bar to
 8. **The main action again**, with the same form and a heading that names the next thing they would do with the product.
 9. **Footer**: the same links, a contact address, privacy and terms.
 
-Between sections there are 96 px above and below, 64 px under 1024 px. A hairline or a quiet background separates two sections, never both a line and a card. The demo is the only thing on the page with a shadow.
+Between sections there are 96 px above and below, 64 px under 1024 px. A hairline or a quiet background separates two sections, never both a line and a card. The demo is the only thing on the page with a shadow. Running text, such as an answer under Questions, is at most 80 characters a line.
 
 Proof is something the reader can check on this page:
 

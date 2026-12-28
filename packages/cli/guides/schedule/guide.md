@@ -36,7 +36,8 @@ The grid of the day and the week:
 
 - Hours from 7 AM to 8 PM in rows of 30 minutes. When an event lies outside, show more hours. `EventCalendar` leaves out what does not fit `dayStartHour` and `dayEndHour` and does not say so.
 - Events of whole days stand in their own row above the hours. One of several days is one bar across them.
-- Overlapping events share the width of the day, side by side. None covers another.
+- Events are tinted with their calendar's colour, with a strong edge and the usual text colour (`eventAppearance="tint"`). Solid blocks compete with each other.
+- Overlapping events step over one another in a week, so each title can be read (`eventOverlap="cascade"`). Events that start within 30 minutes of each other show as the first and "+N more", which opens the day. In the day view they stand side by side.
 - A line marks the present time. Pass `now` from a clock that is renewed every minute.
 
 The month shows at most 3 events per day, then "+2 more", which opens that day.
@@ -69,7 +70,7 @@ Store events with a time as instants (UTC) and show them on the clock of the cho
 
 - **From 1024 px:** the panel is beside the calendar.
 - **768 to 1023 px:** a button "Calendars" in the page header opens the panel as a sheet, with "Done" at its end.
-- **Under 768 px:** a list of the week by day takes the place of the grid. Seven columns on a phone are 50 px wide, and no title fits.
+- **Under 768 px:** the button for the calendars moves beside Today, so that "New event" fits beside the title. A list of the week by day takes the place of the grid. Seven columns on a phone are 50 px wide, and no title fits.
   - On top the period with Today, back and forward, then the 7 days of the week. A dot marks a day with events, a press goes to it.
   - Every day has a heading, "Wed, Oct 14", with a button to add an event on it. A free day says "Nothing planned".
   - An event of several days stands under each of them. The present one has the badge "Now".

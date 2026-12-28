@@ -1,14 +1,17 @@
 import * as React from 'react'
 import {
   eventCalendarChipMetaClass,
+  eventCalendarCoveredClass,
   eventCalendarEventBodyClass,
   eventCalendarEventLeadClass,
   eventCalendarEventMetaClass,
   eventCalendarEventTitleClass,
   eventCalendarEventVariants,
   type EventCalendarEvent,
+  type EventCalendarEventAppearance,
   type EventCalendarEventText,
 } from '@refraction-ui/event-calendar'
+import { cn } from '@refraction-ui/shared'
 
 /** Shared wiring every rendered event needs from the calendar root. */
 export interface EventCalendarEventWiring {
@@ -31,6 +34,11 @@ export interface EventCalendarEventButtonProps {
   wiring: EventCalendarEventWiring
   continuesBefore?: boolean
   continuesAfter?: boolean
+  appearance?: EventCalendarEventAppearance
+  /** The block leaves room below its words for a "+N more" on it. */
+  roomBelow?: boolean
+  /** How high the words of a timed block may be, when another event lies over its lower part. */
+  wordsHeight?: string
   /** Short leading text for chips (e.g. the start time). */
   lead?: string
   style?: React.CSSProperties
@@ -50,6 +58,9 @@ export function EventCalendarEventButton({
   wiring,
   continuesBefore = false,
   continuesAfter = false,
+  appearance = 'solid',
+  roomBelow = false,
+  wordsHeight,
   lead,
   style,
 }: EventCalendarEventButtonProps) {
@@ -81,14 +92,27 @@ export function EventCalendarEventButton({
       data-color={color}
       data-continues-before={continuesBefore ? '' : undefined}
       data-continues-after={continuesAfter ? '' : undefined}
-      className={eventCalendarEventVariants({ color, layout, opens: wiring.opens ? 'true' : 'false' })}
+      data-appearance={appearance}
+      className={cn(
+        eventCalendarEventVariants({ color, layout, appearance, opens: wiring.opens ? 'true' : 'false' }),
+        roomBelow && 'pb-6',
+      )}
       style={style}
       onClick={(press) => wiring.onSelect(event, press.currentTarget)}
       onKeyDown={(keyEvent) => wiring.onKeyDown(keyEvent, focusKey, date)}
     >
       {continuesBefore && <span aria-hidden="true">{'‹'}</span>}
       {lead && layout !== 'timed' && <span className={eventCalendarEventLeadClass}>{lead}</span>}
-      {layout === 'timed' ? <span className={eventCalendarEventBodyClass}>{words}</span> : words}
+      {layout !== 'timed' ? (
+        words
+      ) : wordsHeight ? (
+        // A box as high as what shows, so that whole lines are chosen by its height.
+        <span data-covered="" className={eventCalendarCoveredClass} style={{ height: wordsHeight, maxHeight: '100%' }}>
+          <span className={eventCalendarEventBodyClass}>{words}</span>
+        </span>
+      ) : (
+        <span className={eventCalendarEventBodyClass}>{words}</span>
+      )}
       {continuesAfter && (
         <span aria-hidden="true" className="ms-auto">
           {'›'}

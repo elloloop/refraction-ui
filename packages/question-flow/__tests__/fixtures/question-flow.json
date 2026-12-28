@@ -1,0 +1,1201 @@
+{
+ "definitions": {
+  "signup": {
+   "version": 1,
+   "id": "signup",
+   "revision": "3",
+   "welcome": {
+    "title": "Tell us about you",
+    "buttonLabel": "Start"
+   },
+   "questions": [
+    {
+     "id": "name",
+     "type": "short-text",
+     "title": "What is your name?",
+     "required": true,
+     "minLength": 2,
+     "maxLength": 40
+    },
+    {
+     "id": "email",
+     "type": "email",
+     "title": "Your email, {{name|friend}}?",
+     "required": true
+    },
+    {
+     "id": "role",
+     "type": "single-choice",
+     "title": "What do you do?",
+     "required": true,
+     "options": [
+      {
+       "value": "developer",
+       "label": "Developer"
+      },
+      {
+       "value": "designer",
+       "label": "Designer"
+      },
+      {
+       "value": "other",
+       "label": "Other"
+      }
+     ],
+     "next": [
+      {
+       "when": {
+        "question": "role",
+        "is": "equals",
+        "value": "other"
+       },
+       "to": "goal"
+      }
+     ]
+    },
+    {
+     "id": "languages",
+     "type": "multiple-choice",
+     "title": "Which languages?",
+     "options": [
+      {
+       "value": "go",
+       "label": "Go"
+      },
+      {
+       "value": "rust",
+       "label": "Rust"
+      },
+      {
+       "value": "dart",
+       "label": "Dart"
+      }
+     ],
+     "min": 1,
+     "max": 2,
+     "showWhen": {
+      "question": "role",
+      "is": "equals",
+      "value": "developer"
+     }
+    },
+    {
+     "id": "years",
+     "type": "number",
+     "title": "How many years?",
+     "min": 0,
+     "max": 80
+    },
+    {
+     "id": "goal",
+     "type": "long-text",
+     "title": "What do you want to do?"
+    },
+    {
+     "id": "news",
+     "type": "yes-no",
+     "title": "News by email?",
+     "next": [
+      {
+       "when": {
+        "question": "news",
+        "is": "equals",
+        "value": false
+       },
+       "to": "end"
+      }
+     ]
+    },
+    {
+     "id": "score",
+     "type": "rating",
+     "title": "How was this?",
+     "max": 5
+    },
+    {
+     "id": "start",
+     "type": "date",
+     "title": "When do you start?",
+     "min": "2026-01-01",
+     "max": "2027-12-31"
+    },
+    {
+     "id": "code",
+     "type": "short-text",
+     "title": "Invite code",
+     "pattern": "[A-Z]{3}-\\d+",
+     "patternMessage": "Like ABC-12."
+    }
+   ],
+   "endings": [
+    {
+     "id": "dev",
+     "title": "Welcome, developer",
+     "when": {
+      "all": [
+       {
+        "question": "role",
+        "is": "equals",
+        "value": "developer"
+       },
+       {
+        "question": "languages",
+        "is": "includes",
+        "value": "go"
+       }
+      ]
+     }
+    },
+    {
+     "id": "quiet",
+     "title": "No mail then",
+     "when": {
+      "question": "news",
+      "is": "equals",
+      "value": false
+     }
+    },
+    {
+     "id": "done",
+     "title": "Thank you, {{name}}"
+    }
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "nothing answered",
+   "definition": "signup",
+   "answers": {},
+   "path": [
+    "name",
+    "email",
+    "role",
+    "years",
+    "goal",
+    "news",
+    "score",
+    "start",
+    "code"
+   ],
+   "problems": {
+    "name": "required",
+    "email": "required",
+    "role": "required"
+   },
+   "kept": {},
+   "ending": "done",
+   "progress": [
+    [
+     "name",
+     1,
+     10
+    ],
+    [
+     "role",
+     3,
+     10
+    ]
+   ]
+  },
+  {
+   "name": "a developer",
+   "definition": "signup",
+   "answers": {
+    "name": "Sam",
+    "email": "sam@example.com",
+    "role": "developer",
+    "languages": [
+     "go",
+     "dart"
+    ],
+    "years": 4,
+    "news": true,
+    "score": 5,
+    "start": "2026-05-01",
+    "code": "ABC-12"
+   },
+   "path": [
+    "name",
+    "email",
+    "role",
+    "languages",
+    "years",
+    "goal",
+    "news",
+    "score",
+    "start",
+    "code"
+   ],
+   "problems": {},
+   "kept": {
+    "name": "Sam",
+    "email": "sam@example.com",
+    "role": "developer",
+    "languages": [
+     "go",
+     "dart"
+    ],
+    "years": 4,
+    "news": true,
+    "score": 5,
+    "start": "2026-05-01",
+    "code": "ABC-12"
+   },
+   "ending": "dev",
+   "progress": [
+    [
+     "role",
+     3,
+     10
+    ],
+    [
+     "languages",
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "name": "other skips ahead and keeps what is off the path",
+   "definition": "signup",
+   "answers": {
+    "name": "Sam",
+    "email": "sam@example.com",
+    "role": "other",
+    "languages": [
+     "go"
+    ],
+    "years": 4,
+    "news": false,
+    "score": 2
+   },
+   "path": [
+    "name",
+    "email",
+    "role",
+    "goal",
+    "news"
+   ],
+   "problems": {},
+   "kept": {
+    "name": "Sam",
+    "email": "sam@example.com",
+    "role": "other",
+    "news": false
+   },
+   "ending": "quiet",
+   "progress": [
+    [
+     "role",
+     3,
+     10
+    ],
+    [
+     "goal",
+     4,
+     8
+    ],
+    [
+     "news",
+     5,
+     8
+    ]
+   ]
+  },
+  {
+   "name": "a designer does not see languages",
+   "definition": "signup",
+   "answers": {
+    "name": "Sam",
+    "email": "sam@example.com",
+    "role": "designer",
+    "news": false
+   },
+   "path": [
+    "name",
+    "email",
+    "role",
+    "years",
+    "goal",
+    "news"
+   ],
+   "problems": {},
+   "kept": {
+    "name": "Sam",
+    "email": "sam@example.com",
+    "role": "designer",
+    "news": false
+   },
+   "ending": "quiet",
+   "progress": [
+    [
+     "years",
+     4,
+     9
+    ],
+    [
+     "news",
+     6,
+     9
+    ]
+   ]
+  },
+  {
+   "name": "every rule is checked",
+   "definition": "signup",
+   "answers": {
+    "name": "S",
+    "email": "nope",
+    "role": "pilot",
+    "years": -1,
+    "news": "yes",
+    "score": 9,
+    "start": "2026-02-30",
+    "code": "abc"
+   },
+   "path": [
+    "name",
+    "email",
+    "role",
+    "years",
+    "goal",
+    "news",
+    "score",
+    "start",
+    "code"
+   ],
+   "problems": {
+    "name": "minLength",
+    "email": "email",
+    "role": "option",
+    "years": "min",
+    "news": "invalid",
+    "score": "max",
+    "start": "date",
+    "code": "pattern"
+   },
+   "ending": "done"
+  },
+  {
+   "name": "choice counts",
+   "definition": "signup",
+   "answers": {
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "email": "sam@example.com",
+    "role": "developer",
+    "languages": [
+     "go",
+     "rust",
+     "dart"
+    ],
+    "start": "2025-12-31",
+    "years": 99
+   },
+   "path": [
+    "name",
+    "email",
+    "role",
+    "languages",
+    "years",
+    "goal",
+    "news",
+    "score",
+    "start",
+    "code"
+   ],
+   "problems": {
+    "name": "maxLength",
+    "languages": "maxChoices",
+    "start": "minDate",
+    "years": "max"
+   },
+   "ending": "dev"
+  }
+ ],
+ "invalid": [
+  {
+   "name": "not an object",
+   "definition": [],
+   "errors": [
+    ""
+   ]
+  },
+  {
+   "name": "nothing in it",
+   "definition": {},
+   "errors": [
+    "version",
+    "id",
+    "questions"
+   ]
+  },
+  {
+   "name": "the same id twice",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "an id that is taken",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "end",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "no type or title",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "",
+      "title": ""
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].type",
+    "questions[1].title"
+   ]
+  },
+  {
+   "name": "unknown target",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "short-text",
+      "title": "B",
+      "next": [
+       {
+        "to": "zzz"
+       }
+      ]
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].next[0].to"
+   ]
+  },
+  {
+   "name": "unknown question and comparison",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "short-text",
+      "title": "B",
+      "showWhen": {
+       "any": [
+        {
+         "question": "zzz",
+         "is": "answered"
+        },
+        {
+         "not": {
+          "question": "a",
+          "is": "like"
+         }
+        },
+        {
+         "question": "a",
+         "is": "equals"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].showWhen.any[0].question",
+    "questions[1].showWhen.any[1].not.is",
+    "questions[1].showWhen.any[2].value"
+   ]
+  },
+  {
+   "name": "a loop",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "short-text",
+      "title": "B",
+      "next": [
+       {
+        "to": "a"
+       }
+      ]
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].next"
+   ]
+  },
+  {
+   "name": "a way out of a loop is still a loop",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "short-text",
+      "title": "B",
+      "next": [
+       {
+        "when": {
+         "question": "a",
+         "is": "answered"
+        },
+        "to": "a"
+       }
+      ]
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].next"
+   ]
+  },
+  {
+   "name": "a pattern that does not read",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "short-text",
+      "title": "B",
+      "pattern": "("
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].pattern"
+   ]
+  },
+  {
+   "name": "a pattern that is too long",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "short-text",
+      "title": "B",
+      "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].pattern"
+   ]
+  },
+  {
+   "name": "choices with no options",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "single-choice",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].options"
+   ]
+  },
+  {
+   "name": "bad options",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "multiple-choice",
+      "title": "B",
+      "options": [
+       {
+        "value": "x",
+        "label": "X"
+       },
+       {
+        "value": "x",
+        "label": "Y"
+       },
+       {
+        "value": ""
+       }
+      ]
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].options[1].value",
+    "questions[1].options[2]"
+   ]
+  },
+  {
+   "name": "bad endings",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "short-text",
+      "title": "B"
+     }
+    ],
+    "endings": [
+     {
+      "id": "e",
+      "title": "E"
+     },
+     {
+      "id": "e",
+      "title": ""
+     }
+    ]
+   },
+   "errors": [
+    "endings[1].id",
+    "endings[1].title"
+   ]
+  },
+  {
+   "name": "the id 'constructor'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "constructor",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'toString'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "toString",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'valueOf'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "valueOf",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'hasOwnProperty'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "hasOwnProperty",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'toLocaleString'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "toLocaleString",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'isPrototypeOf'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "isPrototypeOf",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'propertyIsEnumerable'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "propertyIsEnumerable",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id '__proto__'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "__proto__",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id '1a'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "1a",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'a b'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "a b",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "the id 'a.b'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "a.b",
+      "type": "short-text",
+      "title": "B"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].id"
+   ]
+  },
+  {
+   "name": "a rating up to 1",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "rating",
+      "title": "B",
+      "max": 1
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a rating up to 11",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "rating",
+      "title": "B",
+      "max": 11
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a rating up to 2.5",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "rating",
+      "title": "B",
+      "max": 2.5
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a rating up to '5'",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "rating",
+      "title": "B",
+      "max": "5"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a number with words for limits",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "number",
+      "title": "B",
+      "min": "1",
+      "max": "9"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].min",
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a date with limits that are no date",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "date",
+      "title": "B",
+      "min": 5,
+      "max": "2025-02-30"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].min",
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a count of choices in words",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "multiple-choice",
+      "title": "B",
+      "options": [
+       {
+        "value": "x",
+        "label": "X"
+       }
+      ],
+      "max": "2"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].max"
+   ]
+  },
+  {
+   "name": "a rating with a least in words",
+   "definition": {
+    "version": 1,
+    "id": "d",
+    "questions": [
+     {
+      "id": "a",
+      "type": "short-text",
+      "title": "A"
+     },
+     {
+      "id": "b",
+      "type": "rating",
+      "title": "B",
+      "min": "1"
+     }
+    ]
+   },
+   "errors": [
+    "questions[1].min"
+   ]
+  }
+ ]
+}

@@ -31,7 +31,7 @@ The first screen is the product's own first area, with its real title, navigatio
    - 3 to 5 tasks, one row each: a mark, a title that starts with a verb, one sentence on what it brings, one button.
    - The first task is the one that shows what the product is for. Each takes under 2 minutes and opens the real dialog or page, the same one that is used later.
    - Tasks have no fixed order. None is locked behind another.
-3. **The area itself**, empty and useful: what will be here in one sentence, the main action, and a way to look around with samples.
+3. **The area itself**, empty and useful: what will be here in one sentence, the main action, and a way to look around with samples. Once it holds something, give its list a heading ("All jobs") and the same left and right edges as the set-up list.
 4. **Every other area** has an empty state of its own, with the action that fills it. Somebody who never opens the list still finds everything.
 
 **A task marks itself done.** Work it out from the data: "Create your first job" is done when the account has a job, wherever it was made. Nobody ticks a box. If the job is deleted, the task is open again. `Checklist` is for boxes that people tick, so build the rows from an `ol` and `Button`.

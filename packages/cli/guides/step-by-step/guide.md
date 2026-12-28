@@ -3,8 +3,8 @@ id: step-by-step
 title: Step by step
 kind: layout
 summary: A task of 3 to 6 steps that depend on each other, one question a step, with progress, a way back, a review before the final act and a finished screen.
-synonyms: [wizard, stepper, multi-step form, multi step form, guided flow, checkout, application form, booking flow, return an order, progress steps, review and submit, confirmation page, save and resume]
-components: [steps, progress-display, button, field, checkbox, radio, input, native-select, textarea, callout, skeleton, wizard]
+synonyms: [wizard, stepper, multi-step form, multi step form, guided flow, checkout, application form, booking flow, return an order, progress steps, review and submit, confirmation page, save and resume, one question at a time, typeform, survey, questionnaire, quiz]
+components: [steps, progress-display, button, field, checkbox, radio, input, native-select, textarea, callout, skeleton, wizard, question-flow]
 related: [form-page, forms, first-run, page-tab-dialog, actions, states, words, small-screens]
 ---
 
@@ -24,6 +24,8 @@ A single form is better in most cases. People see how much is asked, fill it in 
 - The tasks can be done in any order, or left out: the set-up list in `first-run`.
 - One value of something that exists is changed: `record` or `settings`, never the whole flow again.
 - More than 6 steps: drop what you can find out yourself, then join steps about the same subject.
+
+- A survey, a quiz or an onboarding with one short question a screen, where nothing is hard to take back: `QuestionFlow` (Flutter `RefractionQuestionFlow`). It takes the questions, their branching and endings as JSON, asks one at a time with the keyboard, and hands your functions drafts and the result. It has no list of steps and no review.
 
 ## Arrangement
 

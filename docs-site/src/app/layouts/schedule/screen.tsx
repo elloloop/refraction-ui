@@ -263,6 +263,7 @@ const ICONS = {
   back: 'M15 18l-6-6 6-6',
   forward: 'M9 18l6-6-6-6',
   add: 'M12 5v14M5 12h14',
+  calendars: 'M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
   close: 'M18 6L6 18M6 6l12 12',
   alert: 'M12 8v5M12 16.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
 }
@@ -512,9 +513,10 @@ interface AgendaProps {
   onDateChange: (date: EventCalendarDate) => void
   onOpen: (id: string) => void
   onAdd: (date: EventCalendarDate) => void
+  onCalendars: () => void
 }
 
-function Agenda({ model, events, entries, now, isLoading, onDateChange, onOpen, onAdd }: AgendaProps) {
+function Agenda({ model, events, entries, now, isLoading, onDateChange, onOpen, onAdd, onCalendars }: AgendaProps) {
   const list = React.useRef<HTMLOListElement>(null)
   const firstDay = model.days[0].date
   const scrollToDay = React.useCallback((day: EventCalendarDate) => {
@@ -544,6 +546,7 @@ function Agenda({ model, events, entries, now, isLoading, onDateChange, onOpen, 
         >
           Today
         </Button>
+        <IconButton label="Calendars" icon={<Icon path={ICONS.calendars} />} onClick={onCalendars} />
         <IconButton label="Previous week" icon={<Icon path={ICONS.back} />} onClick={() => onDateChange(addEventCalendarDays(firstDay, -7))} />
         <IconButton label="Next week" icon={<Icon path={ICONS.forward} />} onClick={() => onDateChange(addEventCalendarDays(firstDay, 7))} />
       </div>
@@ -855,6 +858,9 @@ function Schedule({ initialState }: { initialState: ScreenState }) {
     setDraft(newDraft({ start: at(target, minutes), end: at(target, minutes + SLOT_MINUTES), allDay: false }))
   }
 
+  /** The event saved last, which a cascade always shows. */
+  const [lastSaved, setLastSaved] = React.useState<string>()
+
   const save = (saved: Draft) => {
     const { start, end } = draftTimes(saved)
     const existing = entries.find((entry) => entry.id === saved.id)
@@ -868,6 +874,7 @@ function Schedule({ initialState }: { initialState: ScreenState }) {
       end: saved.allDay ? addEventCalendarDays(saved.lastDate, 1) : toInstant(end, zone),
     }
     setEntries((current) => [...current.filter(({ id }) => id !== entry.id), entry])
+    setLastSaved(entry.id)
     // What was just saved is on screen: its calendar is shown and its day is in view.
     setHidden((current) => new Set([...current].filter((id) => id !== entry.calendar)))
     setDate(saved.date)
@@ -937,9 +944,12 @@ function Schedule({ initialState }: { initialState: ScreenState }) {
             description={<span role="status">{summary}</span>}
             actions={
               <>
-                <Button variant="outline" className="max-md:min-h-11 lg:hidden" onClick={() => setPanelOpen(true)}>
-                  Calendars
-                </Button>
+                {/* On a phone this stands with the week, so that the main button fits beside the title. */}
+                {!isPhone && (
+                  <Button variant="outline" className="max-md:hidden lg:hidden" onClick={() => setPanelOpen(true)}>
+                    Calendars
+                  </Button>
+                )}
                 <Button className="max-md:min-h-11" disabled={!isReady} onClick={() => startDraft()}>
                   <Icon path={ICONS.add} />
                   New event
@@ -976,6 +986,7 @@ function Schedule({ initialState }: { initialState: ScreenState }) {
                 onDateChange={setDate}
                 onOpen={setPageId}
                 onAdd={startDraft}
+                onCalendars={() => setPanelOpen(true)}
               />
             ) : (
               <div
@@ -988,6 +999,10 @@ function Schedule({ initialState }: { initialState: ScreenState }) {
                 <EventCalendar
                   aria-label="Events"
                   style={GRID_HEIGHT}
+                  // Quiet fills, and titles that stay readable where times overlap.
+                  eventAppearance="tint"
+                  eventOverlap="cascade"
+                  leadEventId={lastSaved}
                   events={events}
                   now={now}
                   view={view}

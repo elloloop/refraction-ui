@@ -15,6 +15,7 @@ import {
   type EventCalendarDate,
   type EventCalendarModel,
   type EventCalendarMonthItem,
+  type EventCalendarEventAppearance,
 } from '@refraction-ui/event-calendar'
 import { cn } from '@refraction-ui/shared'
 import { EventCalendarEventButton, type EventCalendarEventWiring } from './event-calendar-event.js'
@@ -33,6 +34,7 @@ export function monthFocusKey(eventId: string, date: EventCalendarDate): string 
 
 export interface EventCalendarMonthGridProps {
   model: EventCalendarModel
+  appearance: EventCalendarEventAppearance
   titleId: string
   cursor: EventCalendarCursor
   wiring: EventCalendarEventWiring
@@ -64,6 +66,7 @@ export function EventCalendarMonthGrid({
   onCursorChange,
   onGridKeyDown,
   onShowMore,
+  appearance,
 }: EventCalendarMonthGridProps) {
   const dayDrag = drag.drag?.kind === 'day' ? drag.drag : null
 
@@ -163,6 +166,7 @@ export function EventCalendarMonthGrid({
                   {cell.visible.map((item) => (
                     <EventCalendarEventButton
                       key={item.event.id}
+                      appearance={appearance}
                       event={item.event}
                       text={model.describeEvent(item.event)}
                       layout="chip"

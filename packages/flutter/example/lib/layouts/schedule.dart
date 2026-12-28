@@ -397,6 +397,9 @@ enum _Choice { open, edit }
 class _ScheduleLayoutState extends State<ScheduleLayout> {
   late ScheduleLayoutState _state;
   late List<_Entry> _entries;
+
+  /// The event saved last, which a cascade always shows.
+  String? _lastSaved;
   final _hidden = <_Source>{};
   _Zone _zone = _Zone.newYork;
   RefractionEventCalendarView _view = RefractionEventCalendarView.week;
@@ -513,6 +516,7 @@ class _ScheduleLayoutState extends State<ScheduleLayout> {
       notes: old?.notes,
     );
     setState(() {
+      _lastSaved = entry.id;
       _entries = [
         for (final other in _entries)
           if (other.id != entry.id) other,
@@ -645,7 +649,9 @@ class _ScheduleLayoutState extends State<ScheduleLayout> {
             title: const Text('Calendar'),
             description: _summary(events, view, phone: phone),
             actions: [
-              if (!wide)
+              // On a phone this stands with the week, so that the main button
+              // fits beside the title.
+              if (!wide && !phone)
                 RefractionButton(
                   variant: RefractionButtonVariant.outline,
                   size: size,
@@ -692,6 +698,7 @@ class _ScheduleLayoutState extends State<ScheduleLayout> {
                     onDateChanged: (day) => setState(() => _date = day),
                     onOpen: _openPage,
                     onAdd: (day) => _create(view, day: day),
+                    onCalendars: _showPanel,
                   ),
                   _ => _grid(events, constraints.maxHeight),
                 },
@@ -777,6 +784,10 @@ class _ScheduleLayoutState extends State<ScheduleLayout> {
             child: RefractionEventCalendar(
               events: events,
               now: _zone.clock(_now),
+              // Quiet fills, and titles that stay readable where times overlap.
+              eventAppearance: RefractionEventCalendarAppearance.tint,
+              eventOverlap: RefractionEventCalendarOverlap.cascade,
+              leadEventId: _lastSaved,
               view: _view,
               onViewChanged: (view) => setState(() => _view = view),
               date: _date,
@@ -1304,8 +1315,10 @@ class _Agenda extends StatefulWidget {
     required this.onDateChanged,
     required this.onOpen,
     required this.onAdd,
+    required this.onCalendars,
   });
 
+  final VoidCallback onCalendars;
   final DateTime firstDay;
   final DateTime today;
 
@@ -1397,6 +1410,11 @@ class _AgendaState extends State<_Agenda> {
                   _goTo(widget.today);
                 },
                 child: Text(_words.today),
+              ),
+              RefractionIconButton(
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: 'Calendars',
+                onPressed: widget.onCalendars,
               ),
               RefractionIconButton(
                 icon: const Icon(Icons.chevron_left),

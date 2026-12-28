@@ -27,6 +27,7 @@ In order of importance. Sizes are for 1024 px and wider.
 
 1. **Content region.** Everything the sidebar and the top bar leave. It alone scrolls. Padding 24 px above and below, 32 px at the sides (24 px under 1024, 16 px under 640). The content is centred and at most 1152 px wide, unless the layout inside names its own width. Put that width on an element inside the region, so that the scrollbar stays at the edge of the window.
 2. **Page header.** First thing in the content region, not in the top bar: the area's name as the only `h1`, the same word as in the sidebar, and the main action at the end of the line. One line under it only when it says something, such as "2 waiting for you". 24 px to what follows.
+   In the rows of the content, the time and the status each have a column of their own, so that they line up from row to row.
 3. **Sidebar.** 256 px wide, at the start, full height. From the top: workspace switcher (44 px), the areas (44 px each, icon and name, most used first), Settings alone at the foot. A count stands only on an area where something waits for this person.
 4. **Top bar.** 56 px high, a line under it. From the start: the button that narrows the sidebar, search (at most 448 px wide, with ⌘K or Ctrl+K printed on it), notifications, account.
 5. **Workspace switcher.** Square mark of 32 px, name, up-down arrows. It opens a menu of the workspaces with a tick on the open one. With a single workspace show the name and no arrows.

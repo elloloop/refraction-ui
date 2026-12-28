@@ -2072,5 +2072,28 @@
     "component": "steps",
     "option": "RefractionStepsStyle.titleColor",
     "reason": "On the web --rfr-steps-fg is the colour of the title and of the description."
+  },
+  {
+    "component": "question-flow",
+    "option": [
+      "QuestionFlow.slots",
+      "RefractionQuestionFlow.welcomeBuilder",
+      "RefractionQuestionFlow.headerBuilder",
+      "RefractionQuestionFlow.footerBuilder",
+      "RefractionQuestionFlow.endingBuilder",
+      "RefractionQuestionFlow.loadingBuilder",
+      "RefractionQuestionFlow.loadErrorBuilder"
+    ],
+    "reason": "Your own parts are one slots object on the web and builder parameters in Flutter, as each platform does it."
+  },
+  {
+    "component": "question-flow",
+    "option": "QuestionFlow.classNames",
+    "reason": "Class names are the web's; a Flutter widget takes a style."
+  },
+  {
+    "component": "question-flow",
+    "option": "RefractionQuestionFlow.pickFiles",
+    "reason": "A browser has its own file picker, and a Flutter app brings one."
   }
 ]

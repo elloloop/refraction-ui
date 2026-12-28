@@ -124,6 +124,7 @@
       {"slug": "pagination", "name": "Pagination", "about": "One page at a time", "also": ["pages", "next", "previous"], "sketch": "nav"},
       {"slug": "steps", "name": "Steps", "about": "Where you are in a process", "also": ["stepper", "progress", "checkout"], "size": "wide", "sketch": "steps"},
       {"slug": "wizard", "name": "Wizard", "about": "A long form, one step at a time", "also": ["stepper", "onboarding", "multi-step"], "sketch": "steps"},
+      {"slug": "question-flow", "name": "Question Flow", "about": "One question at a time, from a definition", "also": ["survey", "quiz", "typeform", "conversational form", "questionnaire"], "size": "wide", "sketch": "steps"},
       {"slug": "step-card", "name": "Step Card", "about": "A setup step that knows when it is done", "also": ["permissions", "onboarding", "checklist"], "sketch": "card"},
       {"slug": "table-of-contents", "name": "Table of Contents", "about": "The headings of a page, and which one you are at", "also": ["toc", "on this page", "outline"], "sketch": "list"},
       {"slug": "skip-to-content", "name": "Skip to Content", "about": "Straight past the menu, for keyboard users", "also": ["skip link", "accessibility", "a11y"], "sketch": "nav"},

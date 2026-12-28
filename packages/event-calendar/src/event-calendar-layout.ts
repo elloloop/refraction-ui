@@ -396,30 +396,105 @@ export function layoutEventCalendarLanes(
   return lanes
 }
 
+/**
+ * How events that are on at the same time share a day: `columns` side by side,
+ * or `cascade`, each a small step in from the one below it, so that a narrow day
+ * keeps room for the titles.
+ */
+export type EventCalendarOverlap = 'columns' | 'cascade'
+
+/** An event that starts this soon after another would cover its title. */
+export const EVENT_CALENDAR_CASCADE_MINUTES = 30
+
+/** Steps in that a cascade takes at the most. A deeper event lies on the last one. */
+export const EVENT_CALENDAR_CASCADE_LEVELS = 3
+
+/** Where one interval lies in a cascade. */
+export interface EventCalendarCascade {
+  /** Steps in from the start of the day. */
+  level: number
+  /** How many starting with it are not drawn and are counted on it. */
+  folded: number
+}
+
+/**
+ * Lay out intervals as a cascade. One that starts within
+ * {@link EVENT_CALENDAR_CASCADE_MINUTES} of another it overlaps is folded into
+ * it: `null` in its place, and counted there. Returns one entry per input.
+ */
+export function layoutEventCalendarCascade(
+  items: readonly EventCalendarLaneInput[],
+  lead = -1,
+): (EventCalendarCascade | null)[] {
+  // The lead is placed before those it would be folded into, so it is shown.
+  const starts = items.map((item) => item.start)
+  const first = items[lead]
+  if (first) {
+    const near = items.filter((item) => overlaps(item, first) && first.start - item.start < EVENT_CALENDAR_CASCADE_MINUTES)
+    starts[lead] = Math.min(first.start, ...near.map((item) => item.start))
+  }
+  const order = items
+    .map((_, index) => index)
+    .sort((a, b) => starts[a] - starts[b] || Number(b === lead) - Number(a === lead) || items[b].end - items[a].end || a - b)
+
+  const placed: (EventCalendarCascade | null)[] = new Array(items.length).fill(null)
+  const shown: { index: number; place: EventCalendarCascade }[] = []
+  for (const index of order) {
+    const item = items[index]
+    const under = shown.filter((other) => overlaps(items[other.index], item))
+    const host = under.find((other) => item.start - items[other.index].start < EVENT_CALENDAR_CASCADE_MINUTES)
+    if (host) {
+      host.place.folded++
+      continue
+    }
+    const step = under.reduce((most, other) => Math.max(most, other.place.level + 1), 0)
+    const place = { level: Math.min(step, EVENT_CALENDAR_CASCADE_LEVELS), folded: 0 }
+    placed[index] = place
+    shown.push({ index, place })
+  }
+  return placed
+}
+
 /** A timed segment with its lane and its position as fractions of the day column. */
 export interface EventCalendarPositionedSegment extends EventCalendarTimedSegment {
   lane: EventCalendarLane
+  /** Where it lies in a cascade; absent when events stand in columns. */
+  cascade?: EventCalendarCascade
+  /** The minute of the day from which a later event of a cascade lies over it. */
+  coveredAt?: number
   /** Top edge as a fraction of the visible day window (0–1). */
   top: number
   /** Height as a fraction of the visible day window (0–1). */
   height: number
 }
 
-/** Lane-layout one day's timed segments and position them within the day window. */
+/**
+ * Lay out one day's timed segments within the day window. In a cascade the
+ * folded segments are left out and counted on the one they are folded into.
+ */
 export function layoutEventCalendarDay(
   segments: readonly EventCalendarTimedSegment[],
   bounds: EventCalendarDayBounds,
+  overlap: EventCalendarOverlap = 'columns',
+  leadEventId?: string,
 ): EventCalendarPositionedSegment[] {
   const windowMinutes = bounds.dayEndMinutes - bounds.dayStartMinutes
-  const lanes = layoutEventCalendarLanes(
-    segments.map((segment) => ({ start: segment.startMinutes, end: segment.endMinutes })),
-  )
-  return segments.map((segment, index) => ({
-    ...segment,
-    lane: lanes[index],
-    top: (segment.startMinutes - bounds.dayStartMinutes) / windowMinutes,
-    height: (segment.endMinutes - segment.startMinutes) / windowMinutes,
-  }))
+  const intervals = segments.map((segment) => ({ start: segment.startMinutes, end: segment.endMinutes }))
+  const lanes = layoutEventCalendarLanes(intervals)
+  const cascade = overlap === 'cascade' ? layoutEventCalendarCascade(intervals, segments.findIndex(({ event }) => event.id === leadEventId)) : null
+  return segments.flatMap((segment, index) => {
+    const place = cascade?.[index]
+    if (cascade && !place) return []
+    const over = intervals.filter((other, at) => cascade?.[at] && other.start > intervals[index].start && overlaps(other, intervals[index]))
+    return {
+      ...segment,
+      lane: lanes[index],
+      ...(place ? { cascade: place } : {}),
+      ...(over.length ? { coveredAt: Math.min(...over.map((other) => other.start)) } : {}),
+      top: (segment.startMinutes - bounds.dayStartMinutes) / windowMinutes,
+      height: (segment.endMinutes - segment.startMinutes) / windowMinutes,
+    }
+  })
 }
 
 // ---------------------------------------------------------------------------

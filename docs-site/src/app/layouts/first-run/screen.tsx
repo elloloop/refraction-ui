@@ -373,6 +373,7 @@ function Jobs({
   onShowSamples: () => void
   onRemoveSamples: () => void
 }) {
+  const heading = React.useId()
   if (jobs.length === 0 && !samples) {
     return (
       <Region label="All jobs">
@@ -393,10 +394,15 @@ function Jobs({
     )
   }
 
+  // A card with the same edges as the set-up list above it, and a heading of its own.
   return (
-    <Region label="All jobs">
+    <Card asChild padding="compact">
+      <section aria-labelledby={heading} className="flex flex-col gap-3">
+        <h2 id={heading} className="text-base font-semibold">
+          All jobs
+        </h2>
       {jobs.length > 0 && (
-        <ListItemGroup context="navigation" aria-label="Jobs">
+        <ListItemGroup context="navigation" aria-label="Jobs" className="-mx-3">
           {jobs.map((job) => (
             <JobRow key={job.id} job={job} />
           ))}
@@ -410,14 +416,15 @@ function Jobs({
               Remove samples
             </Button>
           </div>
-          <ListItemGroup context="navigation" aria-label="Sample jobs">
+          <ListItemGroup context="navigation" aria-label="Sample jobs" className="-mx-3">
             {SAMPLE_JOBS.map((job) => (
               <JobRow key={job.id} job={job} sample />
             ))}
           </ListItemGroup>
         </>
       )}
-    </Region>
+      </section>
+    </Card>
   )
 }
 

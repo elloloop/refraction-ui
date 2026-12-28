@@ -3,6 +3,8 @@ import {
   eventCalendarAllDayCellVariants,
   eventCalendarColumnHeaderVariants,
   eventCalendarDayNumberVariants,
+  eventCalendarFoldedClass,
+  type EventCalendarEventAppearance,
   eventCalendarFractionToSlot,
   eventCalendarGutterClass,
   eventCalendarNowLineClass,
@@ -20,6 +22,7 @@ import {
   EVENT_CALENDAR_MINUTES_PER_HOUR,
   EVENT_CALENDAR_MINUTES_PER_DAY,
   type EventCalendarCreateRange,
+  type EventCalendarDate,
   type EventCalendarCursor,
   type EventCalendarModel,
   type EventCalendarPositionedSegment,
@@ -43,6 +46,11 @@ const EVENT_GAP = '0.125rem'
 const NOW_SCROLL_ANCHOR = 1 / 3
 const PERCENT = 100
 
+/** How far in a step of a cascade goes. */
+const CASCADE_STEP_REM = 0.75
+/** The shortest block that has room for "+N more" below its title. */
+const ROOM_FOR_MORE_MINUTES = 45
+
 /** Focus key of an event piece drawn in a time-grid day column. */
 export function timedFocusKey(segment: EventCalendarPositionedSegment): string {
   return `${segment.event.id}@${segment.dayIndex}`
@@ -55,6 +63,9 @@ export function allDayFocusKey(eventId: string): string {
 
 export interface EventCalendarTimeGridProps {
   model: EventCalendarModel
+  appearance: EventCalendarEventAppearance
+  /** Opens one day, where all the events of a "+N more" have their place. */
+  onShowMore: (date: EventCalendarDate) => void
   titleId: string
   cursor: EventCalendarCursor
   wiring: EventCalendarEventWiring
@@ -92,6 +103,8 @@ function slotIndexOf(minutes: number, model: EventCalendarModel): number {
  */
 export function EventCalendarTimeGrid({
   model,
+  appearance,
+  onShowMore,
   titleId,
   cursor,
   wiring,
@@ -258,6 +271,7 @@ export function EventCalendarTimeGrid({
                       event={segment.event}
                       text={model.describeEvent(segment.event)}
                       layout="bar"
+                      appearance={appearance}
                       focusKey={allDayFocusKey(segment.event.id)}
                       date={day.date}
                       wiring={wiring}
@@ -322,23 +336,60 @@ export function EventCalendarTimeGrid({
                     }
                   }}
                 >
-                  {segments.map((segment) => (
-                    <EventCalendarEventButton
-                      key={timedFocusKey(segment)}
-                      event={segment.event}
-                      text={model.describeEvent(segment.event)}
-                      layout="timed"
-                      focusKey={timedFocusKey(segment)}
-                      date={day.date}
-                      wiring={wiring}
-                      style={{
-                        top: slotsHigh((segment.startMinutes - slot.minutes) / grid.slotMinutes),
-                        height: slotsHigh((segment.endMinutes - segment.startMinutes) / grid.slotMinutes, EVENT_GAP),
-                        insetInlineStart: `calc(${percent(segment.lane.left)} + ${EVENT_GAP})`,
-                        width: `calc(${percent(segment.lane.width)} - 2 * ${EVENT_GAP})`,
-                      }}
-                    />
-                  ))}
+                  {segments.map((segment) => {
+                    const { cascade, lane } = segment
+                    const step = `${(cascade?.level ?? 0) * CASCADE_STEP_REM}rem`
+                    const end = slotsHigh((segment.endMinutes - slot.minutes) / grid.slotMinutes)
+                    const folded = cascade?.folded ?? 0
+                    // A short block has no room for it: it goes right below.
+                    const inside = segment.endMinutes - segment.startMinutes >= ROOM_FOR_MORE_MINUTES
+                    return (
+                      <React.Fragment key={timedFocusKey(segment)}>
+                        <EventCalendarEventButton
+                          event={segment.event}
+                          text={model.describeEvent(segment.event)}
+                          layout="timed"
+                          appearance={appearance}
+                          focusKey={timedFocusKey(segment)}
+                          date={day.date}
+                          wiring={wiring}
+                          roomBelow={folded > 0 && inside}
+                          // Its words keep above what lies over it: the padding and the hairline off.
+                          wordsHeight={
+                            segment.coveredAt === undefined
+                              ? undefined
+                              : // Of the block's own height, which is what 100cqh is here.
+                                `calc((100cqh + 8px) * ${(segment.coveredAt - segment.startMinutes) / (segment.endMinutes - segment.startMinutes)} - 4px)`
+                          }
+                          style={{
+                            top: slotsHigh((segment.startMinutes - slot.minutes) / grid.slotMinutes),
+                            height: slotsHigh((segment.endMinutes - segment.startMinutes) / grid.slotMinutes, EVENT_GAP),
+                            insetInlineStart: cascade
+                              ? `calc(${step} + ${EVENT_GAP})`
+                              : `calc(${percent(lane.left)} + ${EVENT_GAP})`,
+                            width: cascade
+                              ? `calc(100% - ${step} - 2 * ${EVENT_GAP})`
+                              : `calc(${percent(lane.width)} - 2 * ${EVENT_GAP})`,
+                          }}
+                        />
+                        {folded > 0 && (
+                          <button
+                            type="button"
+                            data-folded=""
+                            aria-label={model.labels.showMore(folded, day.label)}
+                            className={eventCalendarFoldedClass}
+                            style={{
+                              top: inside ? `calc(${end} - 1.625rem)` : `calc(${end} + ${EVENT_GAP})`,
+                              insetInlineEnd: `calc(2 * ${EVENT_GAP})`,
+                            }}
+                            onClick={() => onShowMore(day.date)}
+                          >
+                            {model.labels.more(folded)}
+                          </button>
+                        )}
+                      </React.Fragment>
+                    )
+                  })}
                   {slotIndex === 0 &&
                     model.placeholders[dayIndex]?.map(({ startMinutes, endMinutes }) => (
                       <div

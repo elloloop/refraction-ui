@@ -29,9 +29,16 @@ export const pageHeaderTokens: TokenContract = {
 export const pageHeaderClass =
   'flex flex-wrap items-start justify-between gap-[var(--rfr-page-header-gap,1rem)]'
 
-/** Give text a preferred width so actions wrap before squeezing the heading. A title alone stands level with the actions. */
+/**
+ * Give text a preferred width so actions wrap before squeezing the heading. A
+ * title alone stands level with the actions.
+ *
+ * On a phone the actions stand beside the title whenever the two fit on one
+ * line, and below otherwise. So the cluster is as wide as its title there, not
+ * as its description, which takes the width beside them, 12rem at the least.
+ */
 export const pageHeaderTextClass =
-  'flex min-w-0 basis-64 grow flex-col [&:has(>:only-child)]:self-center gap-[var(--rfr-page-header-text-gap,0.25rem)]'
+  'flex min-w-0 basis-64 grow flex-col max-sm:basis-auto max-sm:[&:has(>div)]:min-w-[min(100%,12rem)] [&:has(>:only-child)]:self-center gap-[var(--rfr-page-header-text-gap,0.25rem)]'
 
 /** Small uppercase eyebrow above the title. */
 export const pageHeaderKickerClass =
@@ -43,7 +50,7 @@ export const pageHeaderTitleClass =
 
 /** Supporting copy under the title, capped at a readable measure. */
 export const pageHeaderDescriptionClass =
-  'max-w-[var(--rfr-page-header-description-width,65ch)] break-words text-pretty text-[length:var(--rfr-page-header-description-font-size,var(--font-size-sm,0.875rem))] leading-normal text-[color:var(--rfr-page-header-description-fg,hsl(var(--muted-foreground)))]'
+  'max-w-[var(--rfr-page-header-description-width,65ch)] break-words max-sm:[contain:inline-size] text-pretty text-[length:var(--rfr-page-header-description-font-size,var(--font-size-sm,0.875rem))] leading-normal text-[color:var(--rfr-page-header-description-fg,hsl(var(--muted-foreground)))]'
 
 /** Trailing actions row. It never pushes the page wider: more actions than fit wrap. */
 export const pageHeaderActionsClass =

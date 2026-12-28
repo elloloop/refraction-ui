@@ -65,6 +65,26 @@ enum RefractionEventCalendarColor {
   muted,
 }
 
+/// How events that are on at the same time share a day of the week view.
+enum RefractionEventCalendarOverlap {
+  /// Side by side.
+  columns,
+
+  /// Each a step in from the one below, so that a narrow day keeps room for
+  /// the titles. Those that start together are counted in "+N more".
+  cascade,
+}
+
+/// How events are filled.
+enum RefractionEventCalendarAppearance {
+  /// The block is filled with the event's colour.
+  solid,
+
+  /// A light wash of the colour, its edge in the full colour and the text of
+  /// the calendar.
+  tint,
+}
+
 /// An event on a [RefractionEventCalendar].
 ///
 /// [start] and [end] are read as a wall clock: their year, month, day, hour and
@@ -584,8 +604,9 @@ class _Look {
       : null;
 
   ({Color background, Color hover, Color foreground, Color bar}) eventColors(
-    RefractionEventCalendarColor color,
-  ) {
+    RefractionEventCalendarColor color, {
+    bool tint = false,
+  }) {
     final colors = data.colors;
     final (fill, on) = switch (color) {
       RefractionEventCalendarColor.primary => (
@@ -620,8 +641,25 @@ class _Look {
       RefractionEventCalendarColor.muted => (colors.muted, colors.foreground),
     };
     final own = style?.events[color];
-    final background = own?.background ?? fill;
-    final foreground = own?.foreground ?? on;
+    var background = own?.background ?? fill;
+    var foreground = own?.foreground ?? on;
+    var bar = own?.barColor ?? style?.eventBarColor;
+    if (tint) {
+      // A fill as pale as the page would leave an edge nobody sees.
+      final pale = switch (color) {
+        RefractionEventCalendarColor.secondary ||
+        RefractionEventCalendarColor.accent ||
+        RefractionEventCalendarColor.muted => true,
+        _ => false,
+      };
+      final edge = pale ? colors.mutedForeground : background;
+      bar ??= edge;
+      background = Color.alphaBlend(
+        edge.withValues(alpha: 0.14),
+        this.background,
+      );
+      foreground = this.foreground;
+    }
     return (
       background: background,
       hover:
@@ -631,10 +669,7 @@ class _Look {
             background,
           ),
       foreground: foreground,
-      bar:
-          own?.barColor ??
-          style?.eventBarColor ??
-          foreground.withValues(alpha: 0.45),
+      bar: bar ?? foreground.withValues(alpha: 0.45),
     );
   }
 }
@@ -739,6 +774,16 @@ class RefractionEventCalendar extends StatefulWidget {
   /// [RefractionEventCalendarStyle.gridMaxHeight], or else 560.
   final double? height;
 
+  /// How events at the same time share a day of the week view. A day on its
+  /// own has columns.
+  final RefractionEventCalendarOverlap eventOverlap;
+
+  /// An event that a cascade always shows, such as the one just saved.
+  final String? leadEventId;
+
+  /// How events are filled.
+  final RefractionEventCalendarAppearance eventAppearance;
+
   /// The words and date formats.
   final RefractionEventCalendarLabels labels;
 
@@ -766,6 +811,9 @@ class RefractionEventCalendar extends StatefulWidget {
     this.slotMinutes = 30,
     this.maxEventsPerCell = 3,
     this.height,
+    this.eventOverlap = RefractionEventCalendarOverlap.columns,
+    this.leadEventId,
+    this.eventAppearance = RefractionEventCalendarAppearance.solid,
     this.labels = const RefractionEventCalendarLabels(),
     this.style,
   }) : assert(weekStartsOn >= 1 && weekStartsOn <= 7, 'weekStartsOn is 1 to 7'),
@@ -796,6 +844,9 @@ class _Drag {
 
 class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
   static const double _dayNumberSize = 28;
+
+  /// How far in a step of a cascade goes.
+  static const double _cascadeStep = 12;
 
   /// The room between a line and an event, and between two events.
   static const double _gap = 2;
@@ -1128,11 +1179,41 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
     markedAllDay: event.allDay,
   );
 
+  /// Shows [day] alone, where all its events have their place.
+  void _openDay(DateTime day) {
+    setState(() => _cursorDay = day);
+    _setDate(day);
+    _setView(RefractionEventCalendarView.day);
+  }
+
+  static bool _roomForMore(_Piece piece) => piece.to - piece.from >= 45;
+
+  /// The height of [piece] above the first event of a cascade that lies over it.
+  static double? _shows(
+    _Piece piece,
+    List<_Piece> pieces,
+    bool cascade,
+    double Function(int minutes) y,
+  ) {
+    if (!cascade) return null;
+    int? over;
+    for (final other in pieces) {
+      if (other.from > piece.from &&
+          other.from < piece.to &&
+          (over == null || other.from < over)) {
+        over = other.from;
+      }
+    }
+    return over == null ? null : y(over) - y(piece.from);
+  }
+
   Widget _event(
     _Piece piece,
     DateTime day, {
     required _EventLayout layout,
     String? lead,
+    bool roomBelow = false,
+    double? shows,
   }) {
     final event = piece.entry.value;
     final text = _describe(event);
@@ -1154,6 +1235,9 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
           ?event.category,
         ].join(' · '),
         layout: layout,
+        tint: widget.eventAppearance == RefractionEventCalendarAppearance.tint,
+        roomBelow: roomBelow,
+        shows: shows,
         continuesBefore: piece.continuesBefore,
         continuesAfter: piece.continuesAfter,
         onPressed:
@@ -1499,11 +1583,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                             pieces.length - shown,
                             _labels.longDate(day),
                           ),
-                          onPressed: () {
-                            setState(() => _cursorDay = day);
-                            _setDate(day);
-                            _setView(RefractionEventCalendarView.day);
-                          },
+                          onPressed: () => _openDay(day),
                         ),
                       ),
                   ],
@@ -1664,12 +1744,18 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
     int minutesAt(Offset position) =>
         _snap(_start + (position.dy / slotHeight * _slot).floor());
 
+    final cascade =
+        widget.eventOverlap == RefractionEventCalendarOverlap.cascade &&
+        days.length > 1;
+
     Widget dayColumn(int index, DateTime day) {
       final pieces = timedPieces(
         entries,
         dayNumber(day),
         dayStart: _start,
         dayEnd: _end,
+        cascade: cascade,
+        lead: widget.leadEventId,
       );
       final cursor = _showsCursor && _cursor == day;
       final now = widget.now.hour * 60 + widget.now.minute;
@@ -1747,17 +1833,51 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                   height: math.max(0, y(to) - y(from) - _gap),
                   child: _placeholder,
                 ),
-            for (final piece in pieces)
+            for (final piece in pieces) ...[
               PositionedDirectional(
-                start: border.width + piece.row * lane / piece.columns + _gap,
+                start:
+                    border.width +
+                    (cascade
+                        ? piece.level * _cascadeStep
+                        : piece.row * lane / piece.columns) +
+                    _gap,
                 width: math.max(
                   0,
-                  piece.span * lane / piece.columns - 2 * _gap,
+                  (cascade
+                          ? lane - piece.level * _cascadeStep
+                          : piece.span * lane / piece.columns) -
+                      2 * _gap,
                 ),
                 top: y(piece.from),
                 height: math.max(0, y(piece.to) - y(piece.from) - _gap),
-                child: _event(piece, day, layout: _EventLayout.timed),
+                child: _event(
+                  piece,
+                  day,
+                  layout: _EventLayout.timed,
+                  roomBelow: piece.folded > 0 && _roomForMore(piece),
+                  shows: _shows(piece, pieces, cascade, y),
+                ),
               ),
+              if (piece.folded > 0)
+                PositionedDirectional(
+                  end: 2 * _gap,
+                  // A short block has no room for it: it goes right below.
+                  top: _roomForMore(piece)
+                      ? y(piece.to) - _More.height - 2 * _gap
+                      : y(piece.to),
+                  height: _More.height,
+                  child: _More(
+                    look: _look,
+                    pill: true,
+                    text: _labels.more(piece.folded),
+                    label: _labels.showMore(
+                      piece.folded,
+                      _labels.longDate(day),
+                    ),
+                    onPressed: () => _openDay(day),
+                  ),
+                ),
+            ],
             if (drag != null && !drag.days && drag.anchorDay == day)
               PositionedDirectional(
                 start: border.width + _gap,
@@ -2184,6 +2304,13 @@ class _EventBlock extends StatelessWidget {
   final String meta;
 
   final _EventLayout layout;
+  final bool tint;
+
+  /// Whether it leaves room below its words for a "+N more" on it.
+  final bool roomBelow;
+
+  /// How much of its height shows, when another event lies over the rest.
+  final double? shows;
   final bool continuesBefore;
   final bool continuesAfter;
 
@@ -2199,6 +2326,9 @@ class _EventBlock extends StatelessWidget {
     required this.lead,
     required this.meta,
     required this.layout,
+    required this.tint,
+    required this.roomBelow,
+    required this.shows,
     required this.continuesBefore,
     required this.continuesAfter,
     required this.onPressed,
@@ -2264,13 +2394,38 @@ class _EventBlock extends StatelessWidget {
   static TextStyle _titleOf(TextStyle style) =>
       style.copyWith(fontWeight: FontWeight.w500);
 
+  /// Keeps the words of a covered block above what lies over it.
+  Widget _covered(Widget words) {
+    final shows = this.shows;
+    if (shows == null) return words;
+    return LayoutBuilder(
+      builder: (context, constraints) => Align(
+        alignment: AlignmentDirectional.topStart,
+        child: SizedBox(
+          width: constraints.maxWidth,
+          // The room above the text and the hairline are not for words.
+          height: math.max(
+            0,
+            math.min(constraints.maxHeight, shows - inset - 1),
+          ),
+          child: words,
+        ),
+      ),
+    );
+  }
+
   /// Title over time; a short event has room for one line only.
   Widget _timed(BuildContext context, TextStyle style) => LayoutBuilder(
     builder: (context, constraints) {
       const gap = 2.0;
       final scale = MediaQuery.textScalerOf(context).scale;
       final width = constraints.maxWidth;
-      final lines = constraints.maxHeight / (_lineOf(context, style) + gap);
+      final line = _lineOf(context, style);
+      // Whole lines only: a covered block with no room for one has none.
+      if (shows != null && constraints.maxHeight < line) {
+        return const SizedBox.shrink();
+      }
+      final lines = (constraints.maxHeight + gap) / (line + gap);
       if (lines < 2) {
         return OverflowBox(
           alignment: AlignmentDirectional.centerStart,
@@ -2328,7 +2483,7 @@ class _EventBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = look.eventColors(event.color);
+    final colors = look.eventColors(event.color, tint: tint);
     final style = look.event.copyWith(color: colors.foreground);
     final corners = _corners(Directionality.of(context));
     final onPressed = this.onPressed;
@@ -2355,26 +2510,28 @@ class _EventBlock extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               PositionedDirectional(
-                start: inset,
-                top: inset,
-                bottom: inset,
-                width: inset,
+                start: tint ? 0 : inset,
+                top: tint ? 0 : inset,
+                bottom: tint ? 0 : inset,
+                width: tint ? inset + 1 : inset,
                 child: DecoratedBox(
                   decoration: ShapeDecoration(
                     color: colors.bar,
-                    shape: const StadiumBorder(),
+                    shape: tint
+                        ? const RoundedRectangleBorder()
+                        : const StadiumBorder(),
                   ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
+                padding: EdgeInsetsDirectional.fromSTEB(
                   10,
                   inset,
                   6,
-                  inset,
+                  roomBelow ? _More.room : inset,
                 ),
                 child: layout == _EventLayout.timed
-                    ? _timed(context, style)
+                    ? _covered(_timed(context, style))
                     : _bar(context, style),
               ),
             ],
@@ -2399,11 +2556,20 @@ class _More extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;
 
+  /// A small outlined button over an event, not a line of a month's cell.
+  final bool pill;
+
+  static const double height = 24;
+
+  /// What an event keeps free below its words for it.
+  static const double room = height + 2;
+
   const _More({
     required this.look,
     required this.text,
     required this.label,
     required this.onPressed,
+    this.pill = false,
   });
 
   @override
@@ -2417,16 +2583,26 @@ class _More extends StatelessWidget {
           child: Container(
             alignment: AlignmentDirectional.centerStart,
             // Level with the titles above it.
-            padding: const EdgeInsetsDirectional.only(start: 10, end: 6),
+            padding: pill
+                ? const EdgeInsets.symmetric(horizontal: 6)
+                : const EdgeInsetsDirectional.only(start: 10, end: 6),
             decoration: BoxDecoration(
-              color: hovered ? colors.accent : null,
-              borderRadius: look.eventRadius,
+              color: hovered
+                  ? colors.accent
+                  : pill
+                  ? look.background
+                  : null,
+              borderRadius: pill
+                  ? BorderRadius.circular(height / 2)
+                  : look.eventRadius,
               border: focused
                   ? Border.all(
                       color: look.ring,
                       width: look.data.focusRingWidth,
                       strokeAlign: BorderSide.strokeAlignOutside,
                     )
+                  : pill
+                  ? Border.all(color: look.border)
                   : null,
             ),
             child: Text(
@@ -2436,7 +2612,11 @@ class _More extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: look.caption.copyWith(
                 fontWeight: FontWeight.w500,
-                color: hovered ? colors.accentForeground : null,
+                color: hovered
+                    ? colors.accentForeground
+                    : pill
+                    ? look.foreground
+                    : null,
               ),
             ),
           ),

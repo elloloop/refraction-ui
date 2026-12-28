@@ -1150,7 +1150,55 @@ class _Rows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.refractionTheme.colors;
+    final theme = context.refractionTheme;
+    final colors = theme.colors;
+    final scale = MediaQuery.textScalerOf(context).scale;
+    final narrow = MediaQuery.sizeOf(context).width < 640;
+    // The time and the status have a column each, as wide in every row, so
+    // that both line up.
+    final timed = entries.any((entry) => entry.meta != null);
+    final marked = entries.any((entry) => entry.status != null);
+    final quiet = theme.resolvedTypography.caption.copyWith(
+      color: colors.mutedForeground,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    Widget columns(_Entry entry) {
+      final status = entry.status;
+      final time = Text(
+        entry.meta ?? '',
+        textAlign: TextAlign.end,
+        style: quiet,
+      );
+      final badge = status == null
+          ? const SizedBox.shrink()
+          : RefractionStatusBadge(
+              label: status.label,
+              dotColor: status.dot(colors),
+            );
+      return narrow
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 4,
+              children: [if (timed) time, if (marked) badge],
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 16,
+              children: [
+                if (timed) SizedBox(width: scale(112), child: time),
+                if (marked)
+                  SizedBox(
+                    width: scale(96),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: badge,
+                    ),
+                  ),
+              ],
+            );
+    }
+
     return _Card(
       child: RefractionListItemGroup(
         kind: RefractionListKind.navigation,
@@ -1160,15 +1208,8 @@ class _Rows extends StatelessWidget {
               key: ValueKey(entry.id),
               title: Text(entry.title),
               subtitle: Text(entry.detail),
-              meta: entry.meta == null ? null : Text(entry.meta!),
               selected: entry.id == found,
-              trailing: switch (entry.status) {
-                null => null,
-                final status => RefractionStatusBadge(
-                  label: status.label,
-                  dotColor: status.dot(colors),
-                ),
-              },
+              trailing: columns(entry),
             ),
         ],
       ),

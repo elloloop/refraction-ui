@@ -637,7 +637,11 @@ class _LandingPageLayoutState extends State<LandingPageLayout> {
                     for (final (question, answer) in _questions)
                       RefractionAccordionItem(
                         title: Text(question),
-                        content: Text(answer),
+                        content: ConstrainedBox(
+                          // 80 letters a line at most.
+                          constraints: const BoxConstraints(maxWidth: 448),
+                          child: Text(answer),
+                        ),
                       ),
                   ],
                 ),

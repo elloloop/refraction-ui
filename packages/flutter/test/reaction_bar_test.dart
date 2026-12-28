@@ -201,6 +201,36 @@ void main() {
       expect(tappedId, 'love');
     });
 
+    testWidgets('a finger beside a reaction presses it, within 44 by 44', (
+      tester,
+    ) async {
+      final pressed = <String>[];
+      await tester.pumpWidget(
+        buildTestApp(
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: RefractionReactionBar(
+              reactions: const [
+                RefractionReaction(
+                  id: 'up',
+                  icon: Text('+'),
+                  count: 1,
+                  reactors: ['Ada'],
+                ),
+              ],
+              onToggle: pressed.add,
+            ),
+          ),
+        ),
+      );
+      final box = tester.getRect(find.text('1'));
+      final bar = tester.getRect(find.byType(RefractionReactionBar));
+      await tester.tapAt(Offset(box.center.dx, bar.top - 7));
+      await tester.tapAt(Offset(box.center.dx, bar.bottom + 7));
+      await tester.tapAt(Offset(box.center.dx, bar.bottom + 12));
+      expect(pressed, ['up', 'up']);
+    });
+
     testWidgets('onToggle handles multiple taps', (tester) async {
       int tapCount = 0;
       await tester.pumpWidget(

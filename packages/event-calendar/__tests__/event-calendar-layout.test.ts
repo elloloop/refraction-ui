@@ -5,7 +5,7 @@ import {
   getEventCalendarPlaceholders,
   isEventCalendarAllDayRowEvent,
   layoutEventCalendarDay,
-  layoutEventCalendarLanes,
+  layoutEventCalendarCascade, layoutEventCalendarLanes,
   sortEventCalendarEvents,
   splitEventCalendarEvents,
   splitEventCalendarMonthEvents,
@@ -406,5 +406,41 @@ describe('getEventCalendarOverflow', () => {
     expect(getEventCalendarOverflow(2, 0)).toEqual({ visibleCount: 0, hiddenCount: 2 })
     expect(getEventCalendarOverflow(1, -5)).toEqual({ visibleCount: 1, hiddenCount: 0 })
     expect(getEventCalendarOverflow(-1, 3)).toEqual({ visibleCount: 0, hiddenCount: 0 })
+  })
+})
+
+describe('layoutEventCalendarCascade', () => {
+  const at = (start: number, end: number) => ({ start, end })
+
+  it('steps in an event that starts later, and folds one that would cover a title', () => {
+    expect(layoutEventCalendarCascade([at(600, 690), at(660, 720), at(660, 705)])).toEqual([
+      { level: 0, folded: 0 },
+      { level: 1, folded: 1 },
+      null,
+    ])
+  })
+
+  it('starts again at the edge after a gap, and stops stepping in at the last level', () => {
+    const places = layoutEventCalendarCascade([at(0, 300), at(30, 300), at(60, 300), at(90, 300), at(120, 300), at(400, 460)])
+    expect(places.map((place) => place?.level)).toEqual([0, 1, 2, 3, 3, 0])
+  })
+})
+
+describe('the lead of a cascade', () => {
+  it('is shown, and those that would hide it are folded into it', () => {
+    const items = [
+      { start: 660, end: 720 },
+      { start: 660, end: 690 },
+      { start: 540, end: 600 },
+    ]
+    expect(layoutEventCalendarCascade(items, 1)).toEqual([null, { level: 0, folded: 1 }, { level: 0, folded: 0 }])
+  })
+
+  it('is shown also where it starts later than what it would be folded into', () => {
+    const items = [
+      { start: 660, end: 720 },
+      { start: 675, end: 705 },
+    ]
+    expect(layoutEventCalendarCascade(items, 1)).toEqual([null, { level: 0, folded: 1 }])
   })
 })

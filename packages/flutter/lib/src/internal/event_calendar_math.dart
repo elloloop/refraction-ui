@@ -101,6 +101,12 @@ class CalendarPiece<T> {
   int span = 1;
   int columns = 1;
 
+  /// Steps in from the start of the day, in a cascade.
+  int level = 0;
+
+  /// How many starting with it are not drawn and are counted on it.
+  int folded = 0;
+
   CalendarPiece({
     required this.entry,
     required this.firstIndex,
@@ -152,17 +158,75 @@ List<CalendarPiece<T>> allDayPieces<T>(
 }
 
 /// The timed pieces of one day, cut to the hours shown and set side by side
-/// where they overlap. A piece is drawn at least [minMinutes] long.
+/// where they overlap, or as a [cascade]. A piece is drawn at least
+/// [minMinutes] long.
 List<CalendarPiece<T>> timedPieces<T>(
   List<CalendarEntry<T>> sorted,
   int day, {
   required int dayStart,
   required int dayEnd,
   int minMinutes = 30,
+  bool cascade = false,
+  String? lead,
 }) {
   final pieces = _cut(sorted, day, dayStart, dayEnd, minMinutes);
+  if (cascade) return cascaded(pieces, lead: lead);
   _setColumns(pieces);
   return pieces;
+}
+
+/// An event that starts this soon after another would cover its title.
+const cascadeMinutes = 30;
+
+/// Steps in that a cascade takes at the most.
+const cascadeLevels = 3;
+
+/// The pieces drawn in a cascade, each with its level. One that starts within
+/// [cascadeMinutes] of another it overlaps is left out and counted on it.
+List<CalendarPiece<T>> cascaded<T>(
+  List<CalendarPiece<T>> pieces, {
+  String? lead,
+}) {
+  // The lead is placed before those it would be folded into, so it is shown.
+  final first = pieces.where((piece) => piece.entry.id == lead).firstOrNull;
+  var leadFrom = first?.from ?? 0;
+  if (first != null) {
+    for (final other in pieces) {
+      if (other.from < first.to &&
+          first.from < other.to &&
+          first.from - other.from < cascadeMinutes) {
+        leadFrom = math.min(leadFrom, other.from);
+      }
+    }
+  }
+  int from(CalendarPiece<T> piece) => piece == first ? leadFrom : piece.from;
+  final order = [...pieces]
+    ..sort((a, b) {
+      if (from(a) != from(b)) return from(a) - from(b);
+      if (a == first || b == first) return a == first ? -1 : 1;
+      return b.to - a.to;
+    });
+  final shown = <CalendarPiece<T>>[];
+  for (final piece in order) {
+    final under = [
+      for (final other in shown)
+        if (other.from < piece.to && piece.from < other.to) other,
+    ];
+    final host = under
+        .where((other) => piece.from - other.from < cascadeMinutes)
+        .firstOrNull;
+    if (host != null) {
+      host.folded++;
+      continue;
+    }
+    final step = under.fold(
+      0,
+      (most, other) => math.max(most, other.level + 1),
+    );
+    piece.level = math.min(step, cascadeLevels);
+    shown.add(piece);
+  }
+  return shown;
 }
 
 /// The hours to show so that no event is left out: from [dayStart] to [dayEnd],
