@@ -34,4 +34,4 @@ export const slugOf = (pathname: string) => /^\/components\/([\w-]+)\/?$/.exec(p
 export const guideIdOf = (pathname: string) => /^\/layouts\/([\w-]+)\/?$/.exec(pathname)?.[1]
 
 /** The screen of a layout alone. */
-export const isScreenAlone = (pathname: string) => /^\/layouts\/[\w-]+\/view\/?$/.test(pathname)
+export const isScreenAlone = (pathname: string) => /^\/(layouts\/[\w-]+\/view|components\/question-flow\/full-screen)\/?$/.test(pathname)

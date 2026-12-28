@@ -27,6 +27,11 @@ export interface MarkdownRendererProps
   lineBreaks?: boolean
   /** Whether pictures are shown. Else each is a link of its description. */
   images?: boolean
+  /**
+   * Says which pictures are shown, by their address as it was written, which may
+   * be relative. Any other is a link of its description, and is not loaded.
+   */
+  allowImage?: (url: string) => boolean
   /** The size of the text, and of everything that follows it. */
   size?: 'sm' | 'default' | 'lg'
   /** Draws emoji as pictures, the same on every device. */
@@ -51,6 +56,7 @@ export const MarkdownRenderer = React.forwardRef<HTMLDivElement, MarkdownRendere
       headingIds,
       lineBreaks,
       images = true,
+      allowImage,
       className,
       size,
       emojiArtwork = false,
@@ -59,7 +65,7 @@ export const MarkdownRenderer = React.forwardRef<HTMLDivElement, MarkdownRendere
     },
     ref,
   ) {
-    const coreProps: CoreProps = { content, components, linkResolver, headingIds, lineBreaks, images, highlight: true }
+    const coreProps: CoreProps = { content, components, linkResolver, headingIds, lineBreaks, images, allowImage, highlight: true }
     const api = createMarkdownRenderer(coreProps)
     const classes = cn(proseVariants({ size }), className)
     // A block of code scrolls sideways, so the keyboard has to reach it.

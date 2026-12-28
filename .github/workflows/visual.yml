@@ -5,9 +5,15 @@ on:
     branches: [main]
 
 jobs:
-  visual:
+  visual-part:
+    name: visual (${{ matrix.part }} of 6)
     # Playwright cannot install Chromium on ubuntu-latest (26.04); the visual references are made on 24.04.
     runs-on: ubuntu-24.04
+    strategy:
+      # Every part runs to its end, so that one run shows all the pictures that differ.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
 
@@ -29,9 +35,10 @@ jobs:
         run: pnpm exec playwright install --with-deps
 
       - name: Run Playwright visual tests
-        run: pnpm e2e
+        run: pnpm e2e --shard=${{ matrix.part }}/6
 
       - name: Run Lost Pixel
+        if: matrix.part == 1
         run: |
           pnpm --filter refraction-ui-docs dev > /tmp/refraction-ui-docs.log 2>&1 &
           DOCS_PID=$!
@@ -50,9 +57,22 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: visual-diffs
+          name: visual-diffs-${{ matrix.part }}
           path: |
             e2e/results/
             .lostpixel/current/
             .lostpixel/difference/
           retention-days: 7
+
+  visual:
+    # One result for all the parts. A part that failed, was cancelled or was skipped fails it.
+    if: always()
+    needs: visual-part
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that every part passed
+        env:
+          RESULT: ${{ needs.visual-part.result }}
+        run: |
+          echo "The parts: $RESULT"
+          test "$RESULT" = success

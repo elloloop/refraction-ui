@@ -8,6 +8,9 @@ export default meta
 
 export const OneAtATime = { render: () => <QuestionFlowExamples section="one-at-a-time" /> }
 export const Page = { render: () => <QuestionFlowExamples section="page" /> }
+export const FullScreen = {
+  render: () => <QuestionFlow fullScreen definition={SURVEY} logo={<strong>Survey</strong>} onClose={() => {}} />,
+}
 export const MockedBackend = { render: () => <QuestionFlowExamples section="backend" /> }
 
 const answers = { name: 'Sam', role: 'build', tools: ['editor', 'terminal'], news: true, score: 4 }

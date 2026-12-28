@@ -10,14 +10,22 @@ import {
   fillLabel,
   isEmptyAnswer,
   questionFlowActionsClass,
+  questionFlowBarClass,
+  questionFlowBottomClass,
+  questionFlowBottomInnerClass,
   questionFlowCenteredClass,
   questionFlowClass,
   questionFlowDescriptionClass,
   questionFlowErrorClass,
+  questionFlowFooterClass,
+  questionFlowFullScreenClass,
   questionFlowHintClass,
+  questionFlowMiddleClass,
+  questionFlowScrollClass,
   questionFlowStepClass,
   questionFlowStepTitleClass,
   questionFlowTitleClass,
+  questionFlowTopClass,
   questionPath,
   questionProgress,
   recallAnswers,
@@ -76,6 +84,16 @@ export interface QuestionFlowProps
   /** The id of this response. Made once per flow when not given. */
   responseId?: string
   mode?: 'one-at-a-time' | 'page'
+  /**
+   * Fills the screen: the progress stays at the top, the question is in the middle and scrolls when
+   * it is long, and the buttons stay in reach, above an on-screen keyboard too. Give it a page of
+   * its own, as it covers what else is there.
+   */
+  fullScreen?: boolean
+  /** In full screen, at the start of the top. */
+  logo?: React.ReactNode
+  /** In full screen, shows a close button that calls this. */
+  onClose?: () => void
   labels?: Partial<QuestionFlowLabels>
   progress?: 'bar' | 'count' | 'none'
   motion?: 'slide' | 'fade' | 'none'
@@ -117,6 +135,9 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
     onCurrentIdChange,
     responseId,
     mode = 'one-at-a-time',
+    fullScreen = false,
+    logo,
+    onClose,
     labels: givenLabels,
     progress = 'bar',
     motion = 'slide',
@@ -255,6 +276,35 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
     }
     // Only a new step or a new error moves the focus.
   }, [focus])
+
+  // A keyboard on the screen covers the page in some browsers, so the flow takes what is left.
+  React.useEffect(() => {
+    const viewport = window.visualViewport
+    const node = rootRef.current
+    if (!fullScreen || !viewport || !node) return
+    const fit = () => {
+      // Zoomed in, the person moves over the flow, which keeps its size.
+      if (viewport.scale > 1.01) return
+      node.style.setProperty('--question-flow-top', `${viewport.offsetTop}px`)
+      node.style.setProperty('--question-flow-height', `${viewport.height}px`)
+    }
+    const resized = () => {
+      fit()
+      const active = document.activeElement
+      if (viewport.scale <= 1.01 && active?.closest('[data-slot=field]') && node.contains(active)) {
+        active.scrollIntoView?.({ block: 'nearest' })
+      }
+    }
+    fit()
+    viewport.addEventListener('resize', resized)
+    viewport.addEventListener('scroll', fit)
+    return () => {
+      viewport.removeEventListener('resize', resized)
+      viewport.removeEventListener('scroll', fit)
+      node.style.removeProperty('--question-flow-top')
+      node.style.removeProperty('--question-flow-height')
+    }
+  }, [fullScreen])
 
   const endingRef = React.useRef<HTMLHeadingElement>(null)
   React.useEffect(() => {
@@ -431,41 +481,115 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
     ref: setRoot,
     'data-slot': 'question-flow',
     'data-mode': mode,
-    className: cn(questionFlowClass, align === 'center' && questionFlowCenteredClass, className),
+    'data-full-screen': fullScreen || undefined,
+    className: cn(fullScreen ? questionFlowFullScreenClass : questionFlowClass, align === 'center' && questionFlowCenteredClass, className),
     onKeyDown: handleKeyDown,
     onClick: handleClick,
+    ...(!loadError && (loading || !definition) && { 'aria-busy': true }),
   }
 
-  if (loadError) {
+  /** Puts the parts of a screen in their places: under each other, or over the whole screen. */
+  const layout = (parts: {
+    header?: React.ReactNode
+    content?: React.ReactNode
+    actions?: React.ReactNode
+    footer?: React.ReactNode
+    /** Changes with what is asked, so that each question begins at its top. */
+    step?: string
+    onSubmit?: (event: React.FormEvent) => void
+  }) => {
+    const form = (className: string, children: React.ReactNode) =>
+      parts.onSubmit ? (
+        <form noValidate className={className} onSubmit={parts.onSubmit}>
+          {children}
+        </form>
+      ) : (
+        <div className={className}>{children}</div>
+      )
+    if (!fullScreen) {
+      const body = (
+        <>
+          {parts.content}
+          {parts.actions}
+        </>
+      )
+      return (
+        <div {...rootProps}>
+          {parts.header}
+          {parts.onSubmit ? form('flex min-w-0 flex-col gap-[var(--rfr-question-flow-gap,1.5rem)]', body) : body}
+          {parts.footer}
+        </div>
+      )
+    }
     return (
       <div {...rootProps}>
-        {slots.loadError ? (
-          slots.loadError({ retry: onRetryLoad })
-        ) : (
-          <div className={questionFlowActionsClass}>
-            <p role="alert" className={questionFlowErrorClass}>
-              {labels.flowFailed}
-            </p>
-            {onRetryLoad && (
-              <Button type="button" variant="outline" touchTarget onClick={onRetryLoad}>
-                {labels.retry}
-              </Button>
+        {(logo || onClose || parts.header) && (
+          <div data-slot="top" className={questionFlowTopClass}>
+            {(logo || onClose) && (
+              <div className={questionFlowBarClass}>
+                <div data-slot="logo" className="min-w-0">
+                  {logo}
+                </div>
+                {onClose && (
+                  <Button type="button" variant="ghost" size="icon" touchTarget aria-label={labels.close} onClick={onClose}>
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </Button>
+                )}
+              </div>
             )}
+            {parts.header}
+          </div>
+        )}
+        {form(
+          'flex min-h-0 flex-1 flex-col',
+          <>
+            <div key={parts.step} data-slot="scroll" className={questionFlowScrollClass}>
+              <div className={questionFlowMiddleClass}>{parts.content}</div>
+            </div>
+            {parts.actions && (
+              <div data-slot="bottom" className={questionFlowBottomClass}>
+                <div className={questionFlowBottomInnerClass}>{parts.actions}</div>
+              </div>
+            )}
+          </>,
+        )}
+        {parts.footer && (
+          <div className={questionFlowFooterClass}>
+            <div className={questionFlowBottomInnerClass}>{parts.footer}</div>
           </div>
         )}
       </div>
     )
   }
-  if (loading || !definition) {
-    return (
-      <div {...rootProps} aria-busy="true">
-        {slots.loading ?? (
-          <p role="status" className={questionFlowDescriptionClass}>
-            {labels.loadingFlow}
+
+  if (loadError) {
+    return layout({
+      content: slots.loadError ? (
+        slots.loadError({ retry: onRetryLoad })
+      ) : (
+        <div className={questionFlowActionsClass}>
+          <p role="alert" className={questionFlowErrorClass}>
+            {labels.flowFailed}
           </p>
-        )}
-      </div>
-    )
+          {onRetryLoad && (
+            <Button type="button" variant="outline" touchTarget onClick={onRetryLoad}>
+              {labels.retry}
+            </Button>
+          )}
+        </div>
+      ),
+    })
+  }
+  if (loading || !definition) {
+    return layout({
+      content: slots.loading ?? (
+        <p role="status" className={questionFlowDescriptionClass}>
+          {labels.loadingFlow}
+        </p>
+      ),
+    })
   }
 
   const recall = (text: string) =>
@@ -476,20 +600,18 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
 
   if (done) {
     const ending = endingFor(definition, answers)
-    return (
-      <div {...rootProps}>
-        {slots.ending ? (
-          slots.ending({ ending, result: done })
-        ) : (
-          <div data-slot="ending" className={cn(questionFlowStepClass, classNames.ending)}>
-            <h2 ref={endingRef} tabIndex={-1} role="status" data-slot="title" className={titleClass}>
-              {ending ? recall(ending.title) : labels.done}
-            </h2>
-            {ending?.description && <p className={questionFlowDescriptionClass}>{recall(ending.description)}</p>}
-          </div>
-        )}
-      </div>
-    )
+    return layout({
+      content: slots.ending ? (
+        slots.ending({ ending, result: done })
+      ) : (
+        <div data-slot="ending" className={cn(questionFlowStepClass, classNames.ending)}>
+          <h2 ref={endingRef} tabIndex={-1} role="status" data-slot="title" className={titleClass}>
+            {ending ? recall(ending.title) : labels.done}
+          </h2>
+          {ending?.description && <p className={questionFlowDescriptionClass}>{recall(ending.description)}</p>}
+        </div>
+      ),
+    })
   }
 
   const welcome = definition.welcome && (
@@ -501,24 +623,19 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
 
   if (!onePage && definition.welcome && !started && wantedId === undefined) {
     const start = () => path[0] && goTo(path[0].id)
-    return (
-      <div {...rootProps}>
-        {slots.welcome ? (
-          slots.welcome({ start })
-        ) : (
-          <>
-            {welcome}
-            <div data-slot="actions" className={cn(questionFlowActionsClass, classNames.footer)}>
-              <Button type="button" touchTarget onClick={start}>
-                {definition.welcome.buttonLabel ?? labels.start}
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-    )
+    if (slots.welcome) return layout({ content: slots.welcome({ start }) })
+    return layout({
+      content: welcome,
+      actions: (
+        <div data-slot="actions" className={cn(questionFlowActionsClass, classNames.footer)}>
+          <Button type="button" touchTarget onClick={start}>
+            {definition.welcome.buttonLabel ?? labels.start}
+          </Button>
+        </div>
+      ),
+    })
   }
-  if (!current) return <div {...rootProps} />
+  if (!current) return layout({})
 
   const renderStep = (question: Question, Title: 'h2' | 'h3') => {
     const fieldId = `${uid}${question.id}`
@@ -609,40 +726,33 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
   const last = onePage || path[path.length - 1]?.id === current.id
   const busy = checking || sending
 
-  return (
-    <div {...rootProps}>
-      {!onePage && (
-        <div data-slot="header" className={cn('flex flex-col gap-2', classNames.header)}>
-          {slots.header ? (
-            slots.header({ ...position, question: current })
-          ) : progress === 'bar' ? (
-            <ProgressBar value={position.current - 1} max={position.total} size="sm" aria-label={where} />
-          ) : progress === 'count' ? (
-            <p aria-hidden="true" className={questionFlowDescriptionClass}>
-              {where}
-            </p>
-          ) : null}
-          <div aria-live="polite" className="sr-only">
+  return layout({
+    header: !onePage && (
+      <div data-slot="header" className={cn('flex flex-col gap-2', classNames.header)}>
+        {slots.header ? (
+          slots.header({ ...position, question: current })
+        ) : progress === 'bar' ? (
+          <ProgressBar value={position.current - 1} max={position.total} size="sm" aria-label={where} />
+        ) : progress === 'count' ? (
+          <p aria-hidden="true" className={questionFlowDescriptionClass}>
             {where}
-          </div>
+          </p>
+        ) : null}
+        <div aria-live="polite" className="sr-only">
+          {where}
         </div>
-      )}
-      <form
-        noValidate
-        className="flex min-w-0 flex-col gap-[var(--rfr-question-flow-gap,1.5rem)]"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void advance()
-        }}
-      >
-        {onePage ? (
-          <>
-            {welcome}
-            {path.map((question) => renderStep(question, 'h3'))}
-          </>
-        ) : (
-          renderStep(current, 'h2')
-        )}
+      </div>
+    ),
+    content: onePage ? (
+      <>
+        {welcome}
+        {path.map((question) => renderStep(question, 'h3'))}
+      </>
+    ) : (
+      renderStep(current, 'h2')
+    ),
+    actions: (
+      <>
         {sendFailed && (
           <p role="alert" className={questionFlowErrorClass}>
             {labels.submitFailed}
@@ -673,8 +783,13 @@ export const QuestionFlow = React.forwardRef<HTMLDivElement, QuestionFlowProps>(
             {labels.saveFailed}
           </p>
         )}
-      </form>
-      {slots.footer?.({ question: onePage ? undefined : current, answers })}
-    </div>
-  )
+      </>
+    ),
+    footer: slots.footer?.({ question: onePage ? undefined : current, answers }),
+    step: onePage ? undefined : current.id,
+    onSubmit: (event) => {
+      event.preventDefault()
+      void advance()
+    },
+  })
 })

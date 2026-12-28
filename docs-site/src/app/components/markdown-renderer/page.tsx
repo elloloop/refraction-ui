@@ -9,6 +9,7 @@ const markdownProps = [
   { name: 'headingIds', type: 'boolean', default: 'false', description: 'Gives each heading an id made of its text, `what-to-pack` for “What to pack”, so that links can lead to it. For one document on a page: two with the same headings would have the same ids.' },
   { name: 'lineBreaks', type: 'boolean', default: 'false', description: 'Starts a new line for each one in the text, as in a chat message. Without it, lines that follow each other are one paragraph.' },
   { name: 'images', type: 'boolean', default: 'true', description: 'Whether pictures are shown. Else each is a link of its description, and nothing is loaded from an address that somebody else wrote.' },
+  { name: 'allowImage', type: '(url: string) => boolean', description: 'Says which pictures are shown, by their address as it was written. Any other is a link of its description, and is not loaded.' },
   { name: 'components', type: 'Record<string, ComponentDef>', description: 'Patterns to look for in the text, each `{ type, pattern, props }`. What they match is listed by `createMarkdownRenderer(…).components`; the page still shows the text itself.' },
   { name: 'emojiArtwork', type: 'boolean', default: 'false', description: 'Draws emoji as pictures, the same on every device. Emoji in code stay as characters.' },
   { name: 'twemojiBaseUrl', type: 'string', default: 'a public CDN', description: 'The folder the emoji pictures come from, when you serve them yourself.' },

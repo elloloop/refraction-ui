@@ -21,6 +21,11 @@ export interface MarkdownRendererProps {
   lineBreaks?: boolean
   /** Whether pictures are shown (default true). Else each is a link of its description. */
   images?: boolean
+  /**
+   * Says which pictures are shown, by their address as it was written, which may
+   * be relative. Any other is a link of its description, and is not loaded.
+   */
+  allowImage?: (url: string) => boolean
   /** Marks up blocks of code in a language it knows, for the syntax colours. */
   highlight?: boolean
 }

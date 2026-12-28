@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'button.dart';
 import 'file_upload.dart';
 import 'keyboard_shortcut.dart';
@@ -28,6 +30,7 @@ enum RefractionQuestionFlowAlign { start, center }
 class RefractionQuestionFlowStyle
     extends RefractionComponentStyle<RefractionQuestionFlowStyle> {
   const RefractionQuestionFlowStyle({
+    this.background,
     this.width,
     this.gap,
     this.questionGap,
@@ -41,6 +44,9 @@ class RefractionQuestionFlowStyle
     this.choiceBorderWidth,
     this.choiceChosenBackground,
   });
+
+  /// Behind a flow that fills the screen: a color, a gradient or a picture.
+  final Decoration? background;
 
   /// Widest that the flow gets.
   final double? width;
@@ -70,6 +76,7 @@ class RefractionQuestionFlowStyle
   RefractionQuestionFlowStyle merge(RefractionQuestionFlowStyle? other) {
     if (other == null) return this;
     return RefractionQuestionFlowStyle(
+      background: background ?? other.background,
       width: width ?? other.width,
       gap: gap ?? other.gap,
       questionGap: questionGap ?? other.questionGap,
@@ -114,6 +121,9 @@ class RefractionQuestionFlow extends StatefulWidget {
     this.onCurrentIdChange,
     this.responseId,
     this.mode = RefractionQuestionFlowMode.oneAtATime,
+    this.fullScreen = false,
+    this.logo,
+    this.onClose,
     this.labels = const QuestionFlowLabels(),
     this.progress = RefractionQuestionFlowProgress.bar,
     this.motion = RefractionQuestionFlowMotion.slide,
@@ -151,6 +161,18 @@ class RefractionQuestionFlow extends StatefulWidget {
   /// The id of this response. Made once per flow when not given.
   final String? responseId;
   final RefractionQuestionFlowMode mode;
+
+  /// Fills the screen: the progress stays at the top, the question is in the
+  /// middle and scrolls when it is long, and the buttons stay in reach, above
+  /// the keyboard of a phone too. Give it a route of its own, or the whole body
+  /// of a [Scaffold].
+  final bool fullScreen;
+
+  /// In full screen, at the start of the top.
+  final Widget? logo;
+
+  /// In full screen, shows a close button that calls this.
+  final VoidCallback? onClose;
   final QuestionFlowLabels labels;
   final RefractionQuestionFlowProgress progress;
   final RefractionQuestionFlowMotion motion;
@@ -221,6 +243,7 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
   final Map<String, FocusNode> _fields = {};
   final FocusNode _node = FocusNode(debugLabel: 'question flow');
   final GlobalKey _actions = GlobalKey();
+  final ScrollController _scroll = ScrollController();
   bool _checking = false;
   bool _sending = false;
   bool _sendFailed = false;
@@ -273,6 +296,7 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
     _timer?.cancel();
     _send();
     _node.dispose();
+    _scroll.dispose();
     for (final node in _fields.values) {
       node.dispose();
     }
@@ -372,6 +396,8 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
       _started = true;
       _ownId = id;
     });
+    // Each question begins at its top.
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     widget.onCurrentIdChange?.call(id);
     _focusOn(id);
     _save();
@@ -762,6 +788,10 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
     );
 
     final definition = widget.definition;
+    final full = widget.fullScreen;
+    // In full screen these two stay in place, and only the body scrolls.
+    Widget? top;
+    Widget? bottom;
     Widget body;
     if (widget.loadError) {
       body =
@@ -828,18 +858,16 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
           if (_path.isNotEmpty) _goTo(_path.first.id);
         }
 
-        body =
-            widget.welcomeBuilder?.call(context, start) ??
-            column([
-              ...heading,
-              actions([
-                RefractionButton(
-                  touchTarget: true,
-                  onPressed: start,
-                  child: Text(welcome.buttonLabel ?? _labels.start),
-                ),
-              ]),
-            ], 12);
+        final own = widget.welcomeBuilder?.call(context, start);
+        final buttons = actions([
+          RefractionButton(
+            touchTarget: true,
+            onPressed: start,
+            child: Text(welcome.buttonLabel ?? _labels.start),
+          ),
+        ]);
+        if (own == null && full) bottom = buttons;
+        body = own ?? column([...heading, if (!full) buttons], 12);
       } else if (current == null) {
         body = const SizedBox.shrink();
       } else {
@@ -935,34 +963,32 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
             widget.motion == RefractionQuestionFlowMotion.none ||
             _page;
 
-        body = column([
-          if (!_page)
-            Semantics(
-              liveRegion: true,
-              label: where,
-              child: ExcludeSemantics(
-                child:
-                    widget.headerBuilder?.call(
-                      context,
-                      position.current,
-                      position.total,
-                    ) ??
-                    switch (widget.progress) {
-                      RefractionQuestionFlowProgress.bar =>
-                        RefractionProgressDisplay(
-                          value: (position.current - 1).toDouble(),
-                          max: position.total.toDouble(),
-                          size: ProgressDisplaySize.sm,
-                        ),
-                      RefractionQuestionFlowProgress.count => words(
-                        where,
-                        muted,
+        if (!_page) {
+          top = Semantics(
+            liveRegion: true,
+            label: where,
+            child: ExcludeSemantics(
+              child:
+                  widget.headerBuilder?.call(
+                    context,
+                    position.current,
+                    position.total,
+                  ) ??
+                  switch (widget.progress) {
+                    RefractionQuestionFlowProgress.bar =>
+                      RefractionProgressDisplay(
+                        value: (position.current - 1).toDouble(),
+                        max: position.total.toDouble(),
+                        size: ProgressDisplaySize.sm,
                       ),
-                      RefractionQuestionFlowProgress.none =>
-                        const SizedBox.shrink(),
-                    },
-              ),
+                    RefractionQuestionFlowProgress.count => words(where, muted),
+                    RefractionQuestionFlowProgress.none =>
+                      const SizedBox.shrink(),
+                  },
             ),
+          );
+        }
+        final questions = <Widget>[
           if (_page) ...[
             if (heading.isNotEmpty) column(heading, 8),
             for (final question in path) step(question),
@@ -990,6 +1016,8 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
                 child: step(current),
               ),
             ),
+        ];
+        final below = <Widget>[
           if (_sendFailed) alert(_labels.submitFailed),
           actions([
             if (!_page && path.first.id != current.id)
@@ -1028,7 +1056,13 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
               child: words(_labels.saveFailed, muted),
             ),
           ?widget.footerBuilder?.call(context, answers),
-        ], gap);
+        ];
+        if (full) {
+          body = column(questions, gap);
+          bottom = column(below, 12);
+        } else {
+          body = column([?top, ...questions, ...below], gap);
+        }
       }
     }
 
@@ -1047,17 +1081,124 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
       child: Focus(
         focusNode: _node,
         onKeyEvent: _onKey,
-        child: SingleChildScrollView(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: style?.width ?? 576),
-              // Room at each side for a focus ring, which the scroll view
-              // would cut off.
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: SizedBox(width: double.infinity, child: body),
-              ),
+        child: full
+            ? _screen(data, style, top: top, body: body, bottom: bottom)
+            : SingleChildScrollView(child: _column(style, body)),
+      ),
+    );
+  }
+
+  /// [child] in the middle, as wide as the flow gets.
+  Widget _column(RefractionQuestionFlowStyle? style, Widget child) => Align(
+    alignment: Alignment.topCenter,
+    heightFactor: 1,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: style?.width ?? 576),
+      // Room at each side for a focus ring, which a scroll view would cut off.
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: SizedBox(width: double.infinity, child: child),
+      ),
+    ),
+  );
+
+  Widget _screen(
+    RefractionThemeData data,
+    RefractionQuestionFlowStyle? style, {
+    required Widget? top,
+    required Widget body,
+    required Widget? bottom,
+  }) {
+    final side = MediaQuery.sizeOf(context).width >= 640 ? 24.0 : 16.0;
+    final onClose = widget.onClose;
+    final bar = widget.logo != null || onClose != null;
+    return DecoratedBox(
+      decoration:
+          style?.background ?? BoxDecoration(color: data.colors.background),
+      child: Material(
+        type: MaterialType.transparency,
+        // A Scaffold that makes room for the keyboard leaves no inset here.
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (bar || top != null)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(side, 16, side, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 12,
+                      children: [
+                        if (bar)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            child: Row(
+                              spacing: 16,
+                              children: [
+                                Expanded(
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: widget.logo,
+                                  ),
+                                ),
+                                if (onClose != null)
+                                  RefractionButton(
+                                    variant: RefractionButtonVariant.ghost,
+                                    size: RefractionButtonSize.icon,
+                                    touchTarget: true,
+                                    semanticLabel: _labels.close,
+                                    onPressed: onClose,
+                                    child: const Icon(Icons.close),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ?top,
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, size) => SingleChildScrollView(
+                      controller: _scroll,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: side,
+                        vertical: 24,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: math.max(0, size.maxHeight - 48),
+                        ),
+                        // In the middle when it is short, from its top when it
+                        // is long.
+                        child: Center(
+                          heightFactor: 1,
+                          child: _column(style, body),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (bottom != null)
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: data.colors.border),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: side,
+                        vertical: 16,
+                      ),
+                      child: _column(style, bottom),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

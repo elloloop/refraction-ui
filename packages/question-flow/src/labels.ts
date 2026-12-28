@@ -4,6 +4,7 @@ export interface QuestionFlowLabels {
   continue: string
   submit: string
   back: string
+  close: string
   retry: string
   yes: string
   no: string
@@ -49,6 +50,7 @@ export const DEFAULT_QUESTION_FLOW_LABELS: QuestionFlowLabels = {
   continue: 'Continue',
   submit: 'Submit',
   back: 'Back',
+  close: 'Close',
   retry: 'Try again',
   yes: 'Yes',
   no: 'No',

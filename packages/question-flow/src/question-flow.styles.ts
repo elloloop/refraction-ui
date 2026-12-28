@@ -4,6 +4,7 @@ import type { TokenContract } from '@refraction-ui/shared'
 export const questionFlowTokens: TokenContract = {
   name: 'question-flow',
   tokens: {
+    bg: { variable: '--rfr-question-flow-bg', fallback: 'hsl(var(--background))', description: 'Behind a flow that fills the screen: a colour, a gradient or a picture' },
     width: { variable: '--rfr-question-flow-width', fallback: '36rem', description: 'Widest that the flow gets' },
     gap: { variable: '--rfr-question-flow-gap', fallback: '1.5rem', description: 'Room between progress, question and buttons' },
     'question-gap': { variable: '--rfr-question-flow-question-gap', fallback: '0.75rem', description: 'Room between title, description, field and error' },
@@ -26,6 +27,33 @@ export const questionFlowTokens: TokenContract = {
 // The 4 px at each side are room for a focus ring, where a parent cuts off what is outside.
 export const questionFlowClass =
   'mx-auto flex w-full px-1 max-w-[var(--rfr-question-flow-width,36rem)] flex-col gap-[var(--rfr-question-flow-gap,1.5rem)] text-start outline-none'
+
+/**
+ * `fullScreen`. The two variables are what an on-screen keyboard leaves free,
+ * which the page's own height does not follow in every browser.
+ */
+export const questionFlowFullScreenClass =
+  'fixed inset-x-0 top-[var(--question-flow-top,0px)] z-40 flex h-[var(--question-flow-height,100dvh)] flex-col text-start outline-none [background:var(--rfr-question-flow-bg,hsl(var(--background)))] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]'
+
+/** The logo and the close button, over the progress. */
+export const questionFlowTopClass = 'flex shrink-0 flex-col gap-3 px-4 pt-4 sm:px-6'
+
+export const questionFlowBarClass = 'flex min-h-11 items-center justify-between gap-4'
+
+/** What is between the progress and the buttons, which alone scrolls. */
+export const questionFlowScrollClass = 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6'
+
+/** In the middle when it is short, from its top when it is long. */
+export const questionFlowMiddleClass =
+  'mx-auto flex min-h-full w-full max-w-[var(--rfr-question-flow-width,36rem)] flex-col justify-center gap-[var(--rfr-question-flow-gap,1.5rem)] px-1 py-6'
+
+export const questionFlowBottomClass = 'shrink-0 border-t border-border px-4 py-4 sm:px-6'
+
+/** Under the buttons, outside the form. */
+export const questionFlowFooterClass = 'shrink-0 px-4 pb-4 sm:px-6'
+
+export const questionFlowBottomInnerClass =
+  'mx-auto flex w-full max-w-[var(--rfr-question-flow-width,36rem)] flex-col gap-3 px-1'
 
 /** `align="center"`. */
 export const questionFlowCenteredClass = 'text-center [&_[data-slot=actions]]:justify-center'

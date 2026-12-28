@@ -1,3 +1,13 @@
+## 0.56.0
+
+- `RefractionQuestionFlow` can fill the screen with `fullScreen: true`: the progress stays at the
+  top, the question is in the middle and scrolls when it is long, and the buttons stay in reach,
+  above the keyboard of a phone too. `logo` and `onClose` fill its top, and the `background` of
+  `RefractionQuestionFlowStyle` sets what is behind it.
+- `RefractionMarkdownRenderer` takes `allowImage`, which says by its address whether a picture is
+  shown. Any other is a link of its description and is not loaded. Without it, all pictures are
+  shown as before.
+
 ## 0.55.0
 
 - `RefractionThemeData.light()` and `.dark()`, and `RefractionColors.light` and `.dark`, are now
