@@ -7,7 +7,7 @@ for (const width of [390, 768, 1280]) {
       const errors: string[] = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(`/?rtl=${rtl}`);
-      const field = page.getByRole('textbox', { name: 'Message input' });
+      const field = page.getByRole('textbox', { name: 'Message', exact: true });
       await field.waitFor();
       await field.click();
       await expect(field).toBeFocused();
@@ -52,7 +52,7 @@ for (const width of [390, 768, 1280]) {
   test(`clipboard image and mixed text stage without send at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
-    const field = page.getByRole('textbox', { name: 'Message input' });
+    const field = page.getByRole('textbox', { name: 'Message', exact: true });
     await field.click();
     await expect(field).toBeFocused();
     await page.keyboard.type('before word after');
@@ -93,7 +93,7 @@ for (const width of [390, 768, 1280]) {
 
 test('clipboard stages every image in order, and no other file', async ({ page }) => {
   await page.goto('/');
-  const field = page.getByRole('textbox', { name: 'Message input' });
+  const field = page.getByRole('textbox', { name: 'Message', exact: true });
   await field.click();
   await expect(field).toBeFocused();
   await page.keyboard.type('fixture draft');
@@ -114,7 +114,7 @@ test('clipboard stages every image in order, and no other file', async ({ page }
 
 test('clipboard image above the size limit keeps the draft and says so', async ({ page }) => {
   await page.goto('/');
-  const field = page.getByRole('textbox', { name: 'Message input' });
+  const field = page.getByRole('textbox', { name: 'Message', exact: true });
   await field.click();
   await expect(field).toBeFocused();
   await page.keyboard.type('fixture draft');
@@ -134,7 +134,7 @@ test('clipboard image above the size limit keeps the draft and says so', async (
 test('real browser keyboard paste reads OS clipboard image', async ({ page, context }, testInfo) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
-  const field = page.getByRole('textbox', { name: 'Message input' });
+  const field = page.getByRole('textbox', { name: 'Message', exact: true });
   await field.click();
   await expect(field).toBeFocused();
   await page.keyboard.type('fixture draft');
@@ -157,7 +157,7 @@ for (const undoModifier of ['ControlOrMeta', 'Control']) {
   test(`Unicode clipboard and undo keep complete graphemes (${undoModifier})`, async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');
-    const field = page.getByRole('textbox', { name: 'Message input' });
+    const field = page.getByRole('textbox', { name: 'Message', exact: true });
     await field.click();
     await expect(field).toBeFocused();
     const draft = 'Hello 🔥 ❤️ 🇬🇧 👨‍👩‍👧‍👦 👍🏽 é';

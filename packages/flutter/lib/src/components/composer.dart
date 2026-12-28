@@ -2276,6 +2276,15 @@ class _RefractionComposerState extends State<RefractionComposer>
 
     final textStyle = look.textStyle;
 
+    final placeholder = widget.disabled
+        ? (widget.disabledPlaceholder ?? widget.placeholder)
+        : widget.placeholder;
+    final placeholderStyle = textStyle.copyWith(
+      color: widget.readOnly && !widget.disabled
+          ? style?.readOnlyPlaceholderColor ?? look.placeholder
+          : look.placeholder,
+    );
+    final named = placeholder == widget.strings.fieldLabel;
     final textField = TextField(
       key: _textFieldKey,
       controller: _textController,
@@ -2324,14 +2333,21 @@ class _RefractionComposerState extends State<RefractionComposer>
       cursorColor: colors.primary,
       style: textStyle,
       decoration: InputDecoration(
-        hintText: widget.disabled
-            ? (widget.disabledPlaceholder ?? widget.placeholder)
-            : widget.placeholder,
-        hintStyle: textStyle.copyWith(
-          color: widget.readOnly && !widget.disabled
-              ? style?.readOnlyPlaceholderColor ?? look.placeholder
-              : look.placeholder,
-        ),
+        // Flutter adds the placeholder to the name. The same words twice would
+        // be read twice.
+        hintText: named ? null : placeholder,
+        hint: named
+            ? ExcludeSemantics(
+                child: Text(
+                  placeholder,
+                  // As Flutter draws a `hintText`.
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge!.merge(placeholderStyle),
+                ),
+              )
+            : null,
+        hintStyle: placeholderStyle,
         isDense: true,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,

@@ -67,15 +67,28 @@ Future<void> focusField(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('J1 field exposes textField semantics with a label distinct '
-      'from the placeholder', (tester) async {
+  testWidgets('J1 field exposes textField semantics with a label that does not '
+      'say the placeholder twice', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(buildApp(RefractionComposer(onSubmit: (_) {})));
     final node = tester.getSemantics(find.byType(TextField));
     expect(node, isSemantics(isTextField: true));
-    expect(node.label, contains('Message'));
-    expect(node.label, isNot(equals('Message')));
+    expect(node.label, 'Message');
     expect(find.text('Message'), findsOneWidget, reason: 'placeholder shown');
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.byType(TextField)).label, 'Message');
+    await tester.pumpWidget(
+      buildApp(
+        RefractionComposer(placeholder: 'Write to Ada', onSubmit: (_) {}),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.byType(TextField)).label,
+      'Message\nWrite to Ada',
+    );
     handle.dispose();
   });
 
