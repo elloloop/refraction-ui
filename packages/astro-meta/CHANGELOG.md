@@ -1,5 +1,12 @@
 # @refraction-ui/astro
 
+## 0.33.0
+
+### Minor Changes
+
+- 86c5ff3: `MarkdownRenderer` takes `allowImage`, which says by its address whether a picture is shown. Any other
+  is a link of its description and is not loaded. Without it, all pictures are shown as before.
+
 ## 0.32.0
 
 ### Minor Changes
