@@ -11,9 +11,13 @@ import {
 } from './collector-wire.js'
 
 /**
- * How long a report waits for others to go with it. A page sends one request
- * in each such wait at most, so a burst of failures costs the receiver a
- * request every few seconds, not one each.
+ * How long a report waits for others to go with it. A burst of failures costs
+ * the receiver a request every few seconds, not one each. A page has one
+ * request on its way at a time: whatever else is ready waits for the
+ * receiver's answer, so a page never holds more than one of the receiver's
+ * places. When that answer comes and as much as a request carries still
+ * waits, the next goes at once. Only a page being hidden or closed sends all
+ * it has at once.
  */
 export const BATCH_DELAY_MS = 5_000
 /** The most items one request carries; what is left waits for the next. */
@@ -28,16 +32,11 @@ export const MAX_QUEUE = 50
 export const MAX_SPAN_QUEUE = 100
 /**
  * The most call spans one request carries, beside its reports. This many
- * waiting go at once, without waiting for the timer: a screen that makes a
- * hundred calls as it opens would otherwise overrun the queue between two ticks.
+ * waiting go without waiting for the timer, as soon as no request is on its
+ * way: a screen that makes a hundred calls as it opens would otherwise overrun
+ * the queue between two ticks.
  */
 export const MAX_SPAN_BATCH = 50
-/**
- * The most requests in flight at once that a full batch of call spans sent
- * without waiting for the timer. Past it spans wait in their queue, so a long
- * burst on a stalled network cannot open a request for every batch.
- */
-export const MAX_EARLY_REQUESTS = 4
 /** The most measurements waiting at once; past it one is dropped and counted as a report. */
 export const MAX_MEASUREMENT_QUEUE = 50
 /** The most measurements one request carries, beside its reports. */
@@ -63,16 +62,17 @@ export const MAX_LINES_PER_NAME = 10
  * How long nothing is sent after a request the receiver did not take: doubled
  * with each one lost in a row, up to the most, and reset by one that gets
  * through. A receiver the page cannot reach (an ad blocker, a captive portal,
- * offline) costs it one request every few minutes at most. What is not sent
- * meanwhile is counted, not kept (DROPPED_EVENT).
+ * offline) costs it one request every few minutes at most. What is made
+ * meanwhile waits in its queue, up to the queue's limit, and goes when the
+ * pause ends; a page hidden or closed meanwhile sends nothing into the pause.
  */
 export const FIRST_PAUSE_MS = 30_000
 export const LONGEST_PAUSE_MS = 5 * 60_000
 /**
  * The event that says how many reports never reached the receiver: too many
- * were waiting, the receiver did not take their request, they did not fit in
- * what a closing page may send, or they were made while nothing was being
- * sent. The count goes with the next request the collector makes.
+ * were waiting, the receiver did not take their request, or they did not fit
+ * in what a closing page may send. The count goes with the next request the
+ * collector makes.
  */
 export const DROPPED_EVENT = 'diagnostics_dropped'
 /** The `kind` a DROPPED_EVENT carries when what it counts is call spans, not reports. */
@@ -92,6 +92,12 @@ export const CLOSING_FRAMES = 5
 export const RETRY_DELAY_MS = 2_000
 /** The longest `Retry-After` honoured with a retry; a longer one pauses sending instead. */
 export const LONGEST_RETRY_WAIT_MS = 30_000
+/**
+ * How long `deliverByFetch` waits for the receiver's answer before it gives the
+ * request up as one that may be tried again. Nothing else is sent while a
+ * request is on its way, so one that never ends would hold everything back.
+ */
+export const REQUEST_TIMEOUT_MS = 30_000
 
 /** What came of one request. */
 export interface Delivery {
@@ -105,8 +111,8 @@ export interface Delivery {
 
 /**
  * Sends one request's body. `keepalive` lets a request made as the page closes
- * finish. It must settle: the keepalive bytes of a request are held until it
- * does.
+ * finish. It must settle: until it does, an open page sends nothing else and
+ * the request's keepalive bytes are held.
  */
 export type Deliver = (
   url: string,
@@ -152,17 +158,19 @@ export interface Collector {
   /**
    * Queues a finished call's span in its own queue of MAX_SPAN_QUEUE, the
    * oldest dropped and counted past it. The one that fills a batch
-   * (MAX_SPAN_BATCH) sends it at once, unless a request waits for its retry,
-   * sending is paused or MAX_EARLY_REQUESTS are in flight. Nothing without
-   * `resource`.
+   * (MAX_SPAN_BATCH) sends it at once, unless a request is on its way or
+   * waits for its retry, or sending is paused: then it goes as soon as that
+   * is over. Nothing without `resource`.
    */
   span(span: CollectorSpan): void
   /** Queues a measurement made at `at` (default: now); never counted as a repeat. */
   measurement(item: CollectorMeasurementReport, at?: number): void
   /**
-   * Sends everything waiting now, counted copies too. `closing` (the default) says the page is
-   * being hidden or closed: requests stay within the keepalive budget and are
-   * not retried.
+   * Sends everything waiting, counted copies too. `closing` (the default) says
+   * the page is being hidden or closed: every request goes at once, within the
+   * keepalive budget, and none is retried. Otherwise the page is open: the
+   * batches go one after another, each when the one before is taken, and stop
+   * at one that is not. Nothing is sent during a pause; what waits is kept.
    */
   flush(closing?: boolean): void
   /** Sends nothing more; what is waiting is dropped. */
@@ -182,8 +190,11 @@ function retryAfterOf(response: Response): number | undefined {
 /**
  * The receiver's body, posted as JSON, with no credentials. `keepalive` is
  * the collector's choice: it keeps such requests within the browser's budget.
+ * A request the receiver has not answered within REQUEST_TIMEOUT_MS is aborted.
  */
 export const deliverByFetch: Deliver = async (url, body, init) => {
+  const controller = new AbortController()
+  const giveUp = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -191,6 +202,7 @@ export const deliverByFetch: Deliver = async (url, body, init) => {
       headers: { 'content-type': 'application/json' },
       keepalive: init.keepalive,
       credentials: 'omit',
+      signal: controller.signal,
     })
     if (response.ok) return { taken: true }
     return {
@@ -199,10 +211,12 @@ export const deliverByFetch: Deliver = async (url, body, init) => {
       retryAfterMs: retryAfterOf(response),
     }
   } catch {
-    // No report: this is the collector's own delivery (offline, blocked or
-    // refused by the browser), and reporting it would loop; the caller retries
-    // once or pauses, and says so once.
+    // No report: this is the collector's own delivery (offline, blocked,
+    // refused by the browser or given up), and reporting it would loop; the
+    // caller retries once or pauses, and says so once.
     return { taken: false, retryable: true }
+  } finally {
+    clearTimeout(giveUp)
   }
 }
 
@@ -282,8 +296,8 @@ export function createCollector(options: CollectorOptions): Collector {
   const warn = options.warn ?? ((message: string) => console.warn(message))
   /** What was sent lately or is counted, by key, the oldest first. */
   const counted = new Map<string, Counted>()
-  /** Batches waiting for their one retry; a closing page sends them at once. */
-  const retrying = new Set<Batch>()
+  /** The batch waiting for its one retry, and whether its wait is over; a closing page sends it at once. */
+  let retry: { readonly batch: Batch; due: boolean } | undefined
   let queue: Queued[] = []
   let spanQueue: CollectorSpan[] = []
   let measurementQueue: CollectorMeasurement[] = []
@@ -292,12 +306,15 @@ export function createCollector(options: CollectorOptions): Collector {
   /** Call spans that never reached the receiver, not yet said. */
   let droppedSpans = 0
   let timerSet = false
+  let pauseTimerSet = false
   let pausedUntil = 0
   let nextPause = FIRST_PAUSE_MS
   let warned = false
   let keepaliveBytes = 0
-  /** Requests in flight that a full batch of spans sent before the timer. */
-  let earlyRequests = 0
+  /** Requests the receiver has not answered yet. */
+  let inFlight = 0
+  /** Whether an app's own flush is still going out, a batch after another. */
+  let draining = false
   let stopped = false
 
   /**
@@ -489,8 +506,7 @@ export function createCollector(options: CollectorOptions): Collector {
     return compose(batch.spans.slice(0, low))
   }
 
-  function send(batch: Batch, closing: boolean, attempt: number, early = false): void {
-    if (stopped) return
+  function send(batch: Batch, closing: boolean, attempt: number): void {
     let items = batch
     let body = bodyOf(items)
     let size = bytesOf(body)
@@ -506,7 +522,7 @@ export function createCollector(options: CollectorOptions): Collector {
       keepalive = true
     }
     if (keepalive) keepaliveBytes += size
-    if (early) earlyRequests += 1
+    inFlight += 1
     // A deliver that throws or rejects is a request that did not arrive, never
     // an unhandled rejection in the app.
     void Promise.resolve()
@@ -514,7 +530,7 @@ export function createCollector(options: CollectorOptions): Collector {
       .catch((): Delivery => ({ taken: false, retryable: true }))
       .then((delivery) => {
         if (keepalive) keepaliveBytes -= size
-        if (early) earlyRequests -= 1
+        inFlight -= 1
         contained('delivery', () => settle(items, delivery, closing, attempt))
       })
   }
@@ -522,31 +538,29 @@ export function createCollector(options: CollectorOptions): Collector {
   function settle(batch: Batch, delivery: Delivery, closing: boolean, attempt: number): void {
     if (delivery.taken) {
       nextPause = FIRST_PAUSE_MS
+      next(false)
       return
     }
     const wait = delivery.retryAfterMs ?? RETRY_DELAY_MS
-    if (delivery.retryable === true && attempt === 0 && !closing && !stopped) {
-      if (wait <= LONGEST_RETRY_WAIT_MS) {
-        retrying.add(batch)
-        setTimer(
-          () =>
-            contained('retry', () => {
-              // A closing page may already have sent it.
-              if (!retrying.delete(batch)) return
-              // Sending paused meanwhile: the batch is counted, not sent into the pause.
-              if (now() < pausedUntil) {
-                lose(batch)
-                return
-              }
-              send(batch, false, 1)
-            }),
-          wait,
-        )
-        return
-      }
+    if (delivery.retryable === true && attempt === 0 && !closing && !stopped && wait <= LONGEST_RETRY_WAIT_MS) {
+      const held = { batch, due: false }
+      retry = held
+      setTimer(
+        () =>
+          contained('retry', () => {
+            // A closing page may already have sent it.
+            if (retry !== held) return
+            held.due = true
+            next(false)
+          }),
+        wait,
+      )
+      return
     }
     lose(batch)
+    draining = false
     lost(delivery.retryAfterMs ?? 0)
+    next(false)
   }
 
   function wait(): void {
@@ -555,29 +569,12 @@ export function createCollector(options: CollectorOptions): Collector {
     setTimer(tick, BATCH_DELAY_MS)
   }
 
-  /**
-   * Sends one batch, or every one when `all`, and waits again for what is left.
-   * `early` says a full batch of spans asked for it, not the timer or a flush.
-   */
-  function sendWaiting(all: boolean, closing: boolean, early = false): void {
-    if (stopped) return
-    if (closing) {
-      // Batches waiting for a retry would be lost with the page: they go now.
-      for (const batch of [...retrying]) {
-        retrying.delete(batch)
-        send(batch, true, 1)
-      }
-    }
-    if (now() < pausedUntil) {
-      // An earlier loss count waiting in the queue stands for many reports, not one.
-      lose({ items: queue, spans: spanQueue, measurements: measurementQueue })
-      queue = []
-      spanQueue = []
-      measurementQueue = []
-      // What is counted is kept, and goes once the pause is over.
-      if (isCounting()) wait()
-      return
-    }
+  function waiting(): boolean {
+    return queue.length > 0 || spanQueue.length > 0 || measurementQueue.length > 0
+  }
+
+  /** Puts the counts of what was lost in the queue, to go with the next request. */
+  function queueLosses(): void {
     if (dropped > 0) {
       const count = dropped
       dropped = 0
@@ -588,47 +585,122 @@ export function createCollector(options: CollectorOptions): Collector {
       droppedSpans = 0
       queue.push(droppedItem(count, DROPPED_SPANS))
     }
-    const waiting = (): boolean =>
-      queue.length > 0 || spanQueue.length > 0 || measurementQueue.length > 0
+  }
+
+  /**
+   * Sends an open page's next request, if one may go now. None goes while
+   * another is on its way: when the receiver answers, this runs again. None
+   * goes during a pause: what waits is kept, and this runs again when the pause
+   * ends. A batch waiting for its retry goes before anything newer, once its
+   * wait is over. Otherwise a batch of what waits goes when `due` (the timer
+   * came due, or a pause ended), when an app's own flush is still going out,
+   * or when a full batch waits.
+   */
+  function next(due: boolean): void {
+    if (stopped || inFlight > 0) return
+    const paused = pausedUntil - now()
+    if (paused > 0) {
+      if (pauseTimerSet || !(retry !== undefined || waiting() || isCounting())) return
+      pauseTimerSet = true
+      setTimer(() => {
+        pauseTimerSet = false
+        contained('pause timer', () => next(true))
+      }, paused)
+      return
+    }
+    if (retry !== undefined) {
+      if (!retry.due) return
+      const { batch } = retry
+      retry = undefined
+      send(batch, false, 1)
+      return
+    }
+    if (due || draining || fullBatchWaits()) sendBatch(draining)
+    else if (waiting() || isCounting()) wait()
+  }
+
+  /**
+   * Whether as much as one request carries waits, of any kind. With one
+   * request at a time a slow receiver lets the queues fill, and a pause leaves
+   * them full: what waits then goes a request after another, not one each
+   * timer, so less comes in past a full queue meanwhile.
+   */
+  function fullBatchWaits(): boolean {
+    return (
+      queue.length >= MAX_BATCH ||
+      spanQueue.length >= MAX_SPAN_BATCH ||
+      measurementQueue.length >= MAX_MEASUREMENT_BATCH
+    )
+  }
+
+  /** Sends one batch of what waits, counted copies too when `all`, and waits again for what is left. */
+  function sendBatch(all: boolean): void {
+    queueLosses()
+    releaseCounted(all)
+    if (waiting()) {
+      send(
+        {
+          items: queue.splice(0, MAX_BATCH),
+          spans: spanQueue.splice(0, MAX_SPAN_BATCH),
+          measurements: measurementQueue.splice(0, MAX_MEASUREMENT_BATCH),
+        },
+        false,
+        0,
+      )
+    } else {
+      draining = false
+    }
+    if (waiting() || isCounting()) wait()
+  }
+
+  /**
+   * A page being hidden or closed sends all it has at once, beside any request
+   * on its way: it may get no other chance. Not during a pause: the receiver
+   * just took nothing, so what waits is kept for when the pause ends, which a
+   * page that was only hidden lives to see.
+   */
+  function sendClosing(): void {
+    if (stopped) return
+    if (now() < pausedUntil) {
+      next(false)
+      return
+    }
+    draining = false
+    // A batch waiting for its retry would be lost with the page: it goes now.
+    if (retry !== undefined) {
+      const { batch } = retry
+      retry = undefined
+      send(batch, true, 1)
+    }
+    queueLosses()
     do {
-      releaseCounted(all)
+      releaseCounted(true)
       if (!waiting()) break
       // A closing page shares one keepalive budget across its requests: while
       // more reports wait behind this batch, spans and measurements stay back,
       // so they cannot spend the room a later report needs.
-      const reportsBehind = closing && (queue.length > MAX_BATCH || isCounting())
+      const reportsBehind = queue.length > MAX_BATCH || isCounting()
       send(
         {
           items: queue.splice(0, MAX_BATCH),
           spans: reportsBehind ? [] : spanQueue.splice(0, MAX_SPAN_BATCH),
           measurements: reportsBehind ? [] : measurementQueue.splice(0, MAX_MEASUREMENT_BATCH),
         },
-        closing,
+        true,
         0,
-        early,
       )
-    } while (all && (waiting() || isCounting()))
-    if (waiting() || isCounting()) wait()
+    } while (waiting() || isCounting())
   }
 
-  /**
-   * Whether the spans waiting go now rather than on the timer. Not while a
-   * request the receiver did not take waits for its retry: it may have asked
-   * to be left alone. Not while sending is paused either: what is waiting
-   * would be counted as lost at once, a batch at a time.
-   */
-  function sendsEarly(): boolean {
-    return (
-      spanQueue.length >= MAX_SPAN_BATCH &&
-      earlyRequests < MAX_EARLY_REQUESTS &&
-      retrying.size === 0 &&
-      now() >= pausedUntil
-    )
+  /** An app's own flush: everything waiting goes, a batch after another. */
+  function sendAll(): void {
+    draining = true
+    next(true)
   }
 
   function tick(): void {
     timerSet = false
-    contained('batch timer', () => sendWaiting(false, false))
+    contained('batch timer', () => next(true))
   }
 
   return {
@@ -642,7 +714,7 @@ export function createCollector(options: CollectorOptions): Collector {
         droppedSpans += 1
       }
       spanQueue.push(span)
-      if (sendsEarly()) contained('span batch', () => sendWaiting(false, false, true))
+      if (spanQueue.length >= MAX_SPAN_BATCH) contained('span batch', () => next(false))
       else wait()
     },
     measurement(item, at = now()) {
@@ -654,14 +726,15 @@ export function createCollector(options: CollectorOptions): Collector {
       measurementQueue.push({ ...item, timestamp: new Date(at).toISOString() })
       wait()
     },
-    flush: (closing = true) => contained('flush', () => sendWaiting(true, closing)),
+    flush: (closing = true) => contained('flush', closing ? sendClosing : sendAll),
     stop() {
       stopped = true
       queue = []
       spanQueue = []
       measurementQueue = []
       counted.clear()
-      retrying.clear()
+      retry = undefined
+      draining = false
     },
   }
 }

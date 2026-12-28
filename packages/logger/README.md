@@ -165,10 +165,12 @@ telemetry.measure('app_start', 1234)
   event with `kind: 'spans'`. One request carries up to 20 reports, 50 spans
   and 20 measurements. It goes on the 5 second timer, or as soon as 50 spans
   wait, so a screen that makes many calls at once does not overrun the queue
-  between two ticks; at most 4 such early requests are in flight, and none is
-  made while a failed request waits for its retry or sending is paused.
-  Retries and pauses are the reports' own. When the page closes,
-  reports go first and spans fill what is left of the keepalive budget.
+  between two ticks. A page has one request on its way at a time: the next
+  goes when the receiver has answered, at once if as much as a request
+  carries still waits, and none is made while a failed request waits for its
+  retry or sending is paused. What is made meanwhile waits in its queue. Retries and pauses are the reports' own. When the page
+  closes, reports go first and spans fill what is left of the keepalive
+  budget.
 
 ### Work
 
@@ -253,9 +255,11 @@ Built-ins:
 - `createCollectorSink(options)` — sends to a browser receiver (Grafana Alloy
   `faro.receiver`) in Faro's payload shape, with no third-party code: batches
   of 20 within 5 s, repeats counted (see below), losses counted
-  (`diagnostics_dropped`), a pause that doubles to 5 minutes for a receiver
-  that cannot be reached, one retry while the page is open, and a closing
-  page's requests kept within the browser's 60 KB keepalive budget. With
+  (`diagnostics_dropped`), one request on its way at a time, one retry while
+  the page is open, a pause that doubles to 5 minutes for a receiver that
+  cannot be reached, through which what waits is kept up to each queue's
+  limit, a request with no answer given up after 30 s, and a closing page's
+  requests kept within the browser's 60 KB keepalive budget. With
   `spans`, reported calls and work go as OTLP spans and timings as measurements.
 - `createNoopTelemetry()` — the kill-switch logger (used internally when
   `enabled: false`).

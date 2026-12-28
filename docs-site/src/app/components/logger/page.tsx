@@ -475,13 +475,21 @@ export default function LoggerPage() {
             in the same way.
           </li>
           <li>
+            A page has one request on its way at a time. The next goes when the receiver has answered, at once if as
+            much as a request carries still waits, so a page never holds more than one of a busy receiver&apos;s places.
+            A request with no answer in 30 seconds is given up.
+          </li>
+          <li>
             A failed request is retried once while the page is open. A receiver that cannot be reached is paused, for
-            30 seconds at first and up to 5 minutes, and what it missed is counted in a{' '}
+            30 seconds at first and up to 5 minutes. Nothing is sent during a pause and nothing is thrown away: what is
+            made meanwhile waits, up to each queue&apos;s limit, and goes when the pause ends. What a request that was
+            not taken carried, and what came in past a full queue, is counted in a{' '}
             <code className="text-xs bg-muted px-1 rounded-sm">diagnostics_dropped</code> event.
           </li>
           <li>
             When the page is hidden or closed, what is waiting or counted goes at once, within what the browser lets a
-            closing page send: stacks are cut first, then reports are dropped and counted in the same request.
+            closing page send: stacks are cut first, then reports are dropped and counted in the same request. During
+            a pause it sends nothing and keeps what waits.
           </li>
         </ul>
       </section>
@@ -509,8 +517,8 @@ export default function LoggerPage() {
           </li>
           <li>
             A request carries up to 20 reports, 50 spans and 20 measurements. It goes every 5 seconds, or as soon as
-            50 spans wait. At most 4 such early requests are under way at once, and none is made while a failed
-            request waits for its retry or sending is paused.
+            50 spans wait and no request is on its way. None is made while a failed request waits for its retry or
+            sending is paused: the spans wait in their queue meanwhile.
           </li>
           <li>A closing page sends reports first, then the spans that still fit.</li>
         </ul>
