@@ -101,7 +101,9 @@ final appRouteProvider = NotifierProvider<_RouteNotifier, String>(
 
 class _DarkModeNotifier extends Notifier<bool> {
   @override
-  bool build() => true;
+  bool build() =>
+      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+      Brightness.dark;
   void toggle() => state = !state;
 }
 
@@ -111,7 +113,7 @@ final darkModeProvider = NotifierProvider<_DarkModeNotifier, bool>(
 
 class _PaletteNotifier extends Notifier<String> {
   @override
-  String build() => 'Minimal';
+  String build() => 'Refraction';
   void update(String val) => state = val;
 }
 
@@ -212,10 +214,15 @@ class RefractionDemoApp extends ConsumerWidget {
             : RefractionThemeData.productivityLight();
         break;
       case 'Minimal':
-      default:
         themeData = isDarkMode
             ? RefractionThemeData.minimalDark()
             : RefractionThemeData.minimalLight();
+        break;
+      case 'Refraction':
+      default:
+        themeData = isDarkMode
+            ? RefractionThemeData.dark()
+            : RefractionThemeData.light();
         break;
     }
 
@@ -352,6 +359,7 @@ class _AppShell extends ConsumerWidget {
   ) {
     final palette = ref.watch(paletteProvider);
     final palettes = [
+      {'name': 'Refraction', 'color': RefractionColors.light.primary},
       {'name': 'Minimal', 'color': const Color(0xFF000000)},
       {'name': 'Fintech', 'color': const Color(0xFF00D632)},
       {'name': 'Wellness', 'color': const Color(0xFFFF6E66)},
@@ -809,7 +817,7 @@ class _AppShell extends ConsumerWidget {
         return _buildArticlePage(
           context,
           "Theming",
-          "Refraction UI features 5 beautifully curated archetypes out of the box: Minimal, Fintech, Wellness, Creative, and Productivity. \n\nYou can easily construct these factories like so:\n`RefractionThemeData.minimalDark()` or `RefractionThemeData.fintechLight()` and supply them directly to the `RefractionTheme` container.",
+          "`RefractionThemeData.light()` and `.dark()` are the Refraction theme, the same as on the web. Others are ready too, such as Minimal, Fintech, Wellness, Creative, and Productivity. \n\nYou can easily construct these factories like so:\n`RefractionThemeData.minimalDark()` or `RefractionThemeData.fintechLight()` and supply them directly to the `RefractionTheme` container.",
         );
       case '/docs/resizable-layout':
         return const ResizableLayoutPage();

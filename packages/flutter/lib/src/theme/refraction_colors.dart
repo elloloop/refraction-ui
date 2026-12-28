@@ -990,11 +990,11 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   /// Mono palette, dark mode.
   static final RefractionColors monoDark = _web(web.monoDarkColors);
 
-  /// Default light palette. Currently aliases [minimalLight].
-  static const RefractionColors light = minimalLight;
+  /// The default light palette, which is the web's default too: [refractionLight].
+  static final RefractionColors light = refractionLight;
 
-  /// Default dark palette. Currently aliases [minimalDark].
-  static const RefractionColors dark = minimalDark;
+  /// The default dark palette, which is the web's default too: [refractionDark].
+  static final RefractionColors dark = refractionDark;
 
   /// Returns a copy of this palette with the given tokens replaced.
   ///

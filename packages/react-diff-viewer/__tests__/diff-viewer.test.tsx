@@ -32,7 +32,7 @@ describe('DiffViewer (React)', () => {
   it('exposes view mode, theme, and file count as data attributes', () => {
     const html = renderViewer()
     expect(html).toContain('data-view-mode="side-by-side"')
-    expect(html).toContain('data-theme="dark"')
+    expect(html).toContain('data-theme="light"')
     expect(html).toContain('data-file-count="3"')
   })
 
@@ -123,8 +123,8 @@ describe('DiffViewer (React)', () => {
   })
 
   it('reflects the theme and view-mode props in data attributes', () => {
-    const html = renderViewer({ theme: 'light', viewMode: 'inline' })
-    expect(html).toContain('data-theme="light"')
+    const html = renderViewer({ theme: 'dark', viewMode: 'inline' })
+    expect(html).toContain('data-theme="dark"')
     expect(html).toContain('data-view-mode="inline"')
   })
 

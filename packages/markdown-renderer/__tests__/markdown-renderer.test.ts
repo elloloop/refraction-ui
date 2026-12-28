@@ -227,6 +227,10 @@ describe('linear block parsing of uncontrolled whitespace', () => {
 })
 
 describe('sanitizeMarkdownHtml', () => {
+  it('keeps the value that ends before a handler', () => {
+    expect(sanitizeMarkdownHtml('<img src="x"onerror=a()>')).toBe('<img src="x">')
+  })
+
   it('drops scripts, with or without their other half', () => {
     expect(sanitizeMarkdownHtml('a<script src="x">alert(1)</script>b')).toBe('ab')
     expect(sanitizeMarkdownHtml('a</script>b<script>')).toBe('ab')

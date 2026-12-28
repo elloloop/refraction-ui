@@ -50,7 +50,7 @@ const diffViewerProps = [
   {
     name: 'theme',
     type: "'light' | 'dark'",
-    default: "'dark'",
+    default: "'light'",
     description: '`light` follows the page, into dark as well. `dark` is always dark.',
   },
   {
@@ -134,7 +134,7 @@ const files: DiffFile[] = [
 export function Changes() {
   return (
     <div style={{ height: 360 }}>
-      <DiffViewer files={files} theme="light" statusBarTitle="typed-greeting" />
+      <DiffViewer files={files} statusBarTitle="typed-greeting" />
     </div>
   )
 }`
@@ -152,7 +152,6 @@ const after = 'export const greet = (name: string) => name'
     files={files}
     original={before}
     modified={after}
-    theme="light"
     statusBarTitle="typed-greeting"
   />
 </div>`
@@ -215,8 +214,8 @@ export default function DiffViewerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Light and dark</h2>
         <p className="text-sm text-muted-foreground">
-          The viewer is dark by default, on any page. With <Code>theme=&quot;light&quot;</Code>, as on this page,
-          it follows the page into light and dark, its code included. Monaco has one theme for all the editors
+          The viewer follows the page into light and dark, its code included. With{' '}
+          <Code>theme=&quot;dark&quot;</Code> it is dark on any page. Monaco has one theme for all the editors
           of a page, so viewers shown together need the same one.
         </p>
       </section>

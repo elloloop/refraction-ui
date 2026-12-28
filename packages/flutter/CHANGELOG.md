@@ -1,3 +1,16 @@
+## 0.55.0
+
+- `RefractionThemeData.light()` and `.dark()`, and `RefractionColors.light` and `.dark`, are now
+  the `refraction` theme, which is the web's default too, so an app for phones and one for the
+  web look the same from the start. To keep the old look, name it:
+  `RefractionThemeData.minimalLight()` and `.minimalDark()`. `RefractionColors.light` and `.dark`
+  are not constants any more; `RefractionColors.minimalLight` and `.minimalDark` still are.
+- An app made with `refraction create` is light or dark as the device is, and
+  `refraction doctor` accepts an app in a `RefractionThemeProvider`.
+- A screen reader hears the same names in `RefractionComposer` as in the web's: "Message",
+  "Send", "Attach a file", "Remove attachment" with the name, and how many suggestions are
+  available. A suggestion is read with its second line, and no longer with the id of its trigger.
+
 ## 0.54.0
 
 - Add `eventAppearance: RefractionEventCalendarAppearance.tint` to `RefractionEventCalendar` for

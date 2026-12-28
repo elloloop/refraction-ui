@@ -684,10 +684,10 @@ class RefractionComposerStrings {
 
   /// Creates the strings bundle.
   const RefractionComposerStrings({
-    this.fieldLabel = 'Message input',
-    this.sendLabel = 'Send message',
+    this.fieldLabel = 'Message',
+    this.sendLabel = 'Send',
     this.stopLabel = 'Stop',
-    this.attachLabel = 'Add attachment',
+    this.attachLabel = 'Attach a file',
     this.suggestionsLabel = 'Suggestions',
     this.suggestionsEmpty = 'No matches',
     this.suggestionsError = "Couldn't load suggestions",
@@ -700,14 +700,16 @@ class RefractionComposerStrings {
   });
 
   /// Accessible label for an attachment chip's remove button.
-  String removeAttachmentLabel(String name) => 'Remove $name';
+  String removeAttachmentLabel(String name) => 'Remove attachment $name';
 
   /// Accessible character counter.
   String counterSemantics(int remaining) => '$remaining characters remaining';
 
   /// Live-region announcement of the suggestion result count.
   String suggestionCount(int count) =>
-      count == 1 ? '1 suggestion' : '$count suggestions';
+      count == 1
+      ? '1 suggestion available'
+      : '$count suggestions available';
 }
 
 /// What the primary-action slot receives so a send ⇄ stop (or send ⇄ mic)
@@ -2202,7 +2204,7 @@ class _RefractionComposerState extends State<RefractionComposer>
       container: true,
       button: true,
       selected: active,
-      label: '${candidate.display}, $triggerId',
+      label: [candidate.display, ?candidate.subtitle].join(', '),
       // The row's accessible surface is exactly its option label; the
       // visual content underneath is presentation-only.
       excludeSemantics: true,

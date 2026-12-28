@@ -3,8 +3,28 @@
 What changes for an app that takes a new release, and how to keep the old look where you want it.
 The newest step comes first.
 
-- [Web](#web-from-react-034-astro-028-or-the-tailwind-preset-04)
-- [Flutter](#flutter-from-refraction_ui-052)
+- [Web](#web-from-react-037-or-astro-030)
+- [Flutter](#flutter-from-refraction_ui-054)
+- [Web, before that](#web-from-react-034-astro-028-or-the-tailwind-preset-04)
+- [Flutter, before that](#flutter-from-refraction_ui-052)
+
+## Web: from React 0.37 or Astro 0.30
+
+`DiffViewer` follows the page into light and dark. It was always dark before; for that, give it
+`theme="dark"`.
+
+## Flutter: from `refraction_ui` 0.54
+
+`RefractionThemeData.light()` and `.dark()` are the `refraction` theme now, which is the web's
+default too. To keep the old look, name it: `RefractionThemeData.minimalLight()` and
+`.minimalDark()`.
+
+`RefractionColors.light` and `.dark` changed with them and are not constants any more. Take the
+`const` away where one is used, or name `RefractionColors.minimalLight` or `.minimalDark`.
+
+`RefractionComposer` tells a screen reader the same names as the web's composer. A test that
+finds a part by its name needs the new one: "Message", "Send", "Attach a file" and
+"Remove attachment photo.png". Your own `RefractionComposerStrings` stay as they are.
 
 ## Web: from React 0.34, Astro 0.28 or the Tailwind preset 0.4
 

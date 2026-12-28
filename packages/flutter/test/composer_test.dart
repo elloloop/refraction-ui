@@ -73,7 +73,7 @@ void main() {
     await tester.pumpWidget(buildApp(RefractionComposer(onSubmit: (_) {})));
     final node = tester.getSemantics(find.byType(TextField));
     expect(node, isSemantics(isTextField: true));
-    expect(node.label, contains('Message input'));
+    expect(node.label, contains('Message'));
     expect(node.label, isNot(equals('Message')));
     expect(find.text('Message'), findsOneWidget, reason: 'placeholder shown');
     handle.dispose();
@@ -365,7 +365,7 @@ void main() {
 
     // The accessibility tap target (semantics rect) is the full 44dp
     // despite the 28dp layout slot.
-    final node = tester.getSemantics(find.bySemanticsLabel('Add attachment'));
+    final node = tester.getSemantics(find.bySemanticsLabel('Attach a file'));
     expect(node.rect.width, greaterThanOrEqualTo(44));
     expect(node.rect.height, greaterThanOrEqualTo(44));
     handle.dispose();
@@ -548,7 +548,7 @@ void main() {
     expect(find.text('photo.png'), findsOneWidget);
     expect(find.text('notes.txt'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Remove photo.png'));
+    await tester.tap(find.bySemanticsLabel('Remove attachment photo.png'));
     await tester.pump();
     expect(find.text('photo.png'), findsNothing);
     expect(controller.attachments.single.name, 'notes.txt');
@@ -700,18 +700,18 @@ void main() {
     await tester.enterText(find.byType(TextField), '@');
     await tester.pump();
 
-    expect(find.bySemanticsLabel('Jordan Lee, mention'), findsOneWidget);
+    expect(find.bySemanticsLabel('Jordan Lee'), findsOneWidget);
     final active = tester.getSemantics(
-      find.bySemanticsLabel('Jordan Lee, mention'),
+      find.bySemanticsLabel('Jordan Lee'),
     );
     expect(active, isSemantics(isSelected: true, isButton: true));
     final other = tester.getSemantics(
-      find.bySemanticsLabel('Alex Kim, mention'),
+      find.bySemanticsLabel('Alex Kim'),
     );
     expect(other, isSemantics(isSelected: false));
 
     final panel = tester.getSemantics(
-      find.bySemanticsLabel('Suggestions, 3 suggestions'),
+      find.bySemanticsLabel('Suggestions, 3 suggestions available'),
     );
     expect(panel, isSemantics(isLiveRegion: true));
     handle.dispose();

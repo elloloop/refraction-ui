@@ -32,7 +32,7 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   /** The text after the change; without it, the active file's own */
   modified?: string
   language?: string
-  /** `dark` draws in the dark palette of the theme; `light` in the palette of the page */
+  /** `light`, the default, draws in the palette of the page, light or dark; `dark` always in the dark palette of the theme */
   theme?: DiffViewerTheme
   viewMode?: DiffViewMode
   showSidebar?: boolean
@@ -49,7 +49,7 @@ const {
   original,
   modified,
   language,
-  theme = 'dark',
+  theme = 'light',
   viewMode = 'side-by-side',
   showSidebar = true,
   showTabs = true,

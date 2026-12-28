@@ -86,11 +86,11 @@ export function createMarkdownRenderer(props: MarkdownRendererProps): MarkdownRe
  * Takes out every match. What is left around one can join into a new one, as in
  * `<scr<script>ipt>`, so it goes on until there is nothing more to take out.
  */
-function strip(html: string, pattern: RegExp): string {
+function strip(html: string, pattern: RegExp, keep = ''): string {
   let before: string
   do {
     before = html
-    html = html.replace(pattern, '')
+    html = html.replace(pattern, keep)
   } while (html !== before)
   return html
 }
@@ -111,9 +111,12 @@ export function sanitizeMarkdownHtml(html: string): string {
     sanitized = strip(sanitized, /<script\b[^<]*(?:(?!<\/script\b)<[^<]*)*<\/script\b[^>]*>/gi)
     // A <script> tag without its other half
     sanitized = strip(sanitized, /<\/?script\b[^>]*>/gi)
-    // on* event handler attributes. One space in front is enough to find one, and
-    // keeps a long run of spaces from being read again from each of them.
-    sanitized = strip(sanitized, /\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi)
+    // on* event handler attributes. A browser starts one after a space, after a
+    // slash as in `<svg/onload=…>`, and right after the quote that ends the value
+    // before it. One such character in front is enough to find one, and keeps a
+    // long run of spaces from being read again from each of them. The quote stays,
+    // since it belongs to the value before.
+    sanitized = strip(sanitized, /(?:[\s/]|(["']))on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)?/gi, '$1')
     // javascript: URLs in href and src attributes
     sanitized = sanitized.replace(/(href|src)\s*=\s*(?:["']\s*)?javascript\s*:[^"'>]*/gi, '$1=""')
   } while (sanitized !== before)

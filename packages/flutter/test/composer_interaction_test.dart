@@ -607,7 +607,7 @@ void main() {
                 onAttachRequested: () {},
                 leadingBuilder: customLeading
                     ? (_, _) => IconButton(
-                        tooltip: 'Add attachment',
+                        tooltip: 'Attach a file',
                         onPressed: () {},
                         icon: const Icon(Icons.add),
                       )
@@ -631,10 +631,10 @@ void main() {
                   : node.label;
 
               if ([
-                'Add attachment',
-                'Message input',
+                'Attach a file',
+                'Message',
                 'Emoji',
-                'Send message',
+                'Send',
               ].contains(name)) {
                 result.add(name);
               }
@@ -657,10 +657,10 @@ void main() {
             await edit(tester, value);
             await tester.pumpAndSettle();
             expect(labels(), [
-              'Add attachment',
-              'Message input',
+              'Attach a file',
+              'Message',
               'Emoji',
-              'Send message',
+              'Send',
             ]);
             expectSession(tester);
           }

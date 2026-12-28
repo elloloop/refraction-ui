@@ -73,7 +73,7 @@ function SideBySide() {
   return (
     <div>
       <div className="h-[360px] overflow-hidden rounded-lg border border-border">
-        <DiffViewer files={CHANGES} editorOptions={editorOptions} theme="light" sidebarWidth={200} statusBarTitle="free-shipping" />
+        <DiffViewer files={CHANGES} editorOptions={editorOptions} sidebarWidth={200} statusBarTitle="free-shipping" />
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
         <kbd className={key}>j</kbd> and <kbd className={key}>k</kbd> go to the next and the previous file,{' '}
@@ -86,7 +86,7 @@ function SideBySide() {
 function Inline() {
   return (
     <div className="h-[380px] overflow-hidden rounded-lg border border-border">
-      <DiffViewer files={CHANGES} editorOptions={editorOptions} viewMode="inline" theme="light" showSidebar={false} />
+      <DiffViewer files={CHANGES} editorOptions={editorOptions} viewMode="inline" showSidebar={false} />
     </div>
   )
 }

@@ -40,7 +40,7 @@ export interface DiffViewerProps {
   /** Name of a Monaco theme for the code. Without it the code takes the colours of the viewer. */
   monacoTheme?: string
   /**
-   * `dark` draws in the dark palette of the theme, whatever the page uses; `light` in the palette of the page.
+   * `light`, the default, draws in the palette of the page, light or dark; `dark` always in the dark palette of the theme.
    * Monaco has one theme for all the editors of a page, so viewers that are shown together need the same one.
    */
   theme?: DiffViewerTheme
@@ -120,7 +120,7 @@ export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
       modified,
       language,
       monacoTheme,
-      theme = 'dark',
+      theme = 'light',
       viewMode: controlledViewMode = 'side-by-side',
       showSidebar = true,
       showTabs = true,
