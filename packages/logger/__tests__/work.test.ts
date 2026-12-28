@@ -3,7 +3,6 @@ import {
   BATCH_DELAY_MS,
   DROPPED_EVENT,
   DROPPED_SPANS,
-  MAX_EARLY_REQUESTS,
   MAX_SPAN_BATCH,
   MAX_SPAN_QUEUE,
 } from '../src/collector.js'
@@ -453,7 +452,7 @@ describe('sending work', () => {
   it('shares the call spans’ queue, batches and loss count', async () => {
     const h = setup()
     const call = { ...report(), name: '/notes.v1.NoteService/GetNote' }
-    const made = MAX_EARLY_REQUESTS * MAX_SPAN_BATCH + MAX_SPAN_QUEUE + 10
+    const made = MAX_SPAN_BATCH + MAX_SPAN_QUEUE + 10
     for (let i = 0; i < made; i += 1) {
       if (i % 2 === 0) h.t.reportCall(call)
       else h.t.reportWork(report())

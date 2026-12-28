@@ -9,7 +9,6 @@ import {
   DROPPED_SPANS,
   KEEPALIVE_BUDGET_BYTES,
   MAX_BATCH,
-  MAX_EARLY_REQUESTS,
   MAX_MEASUREMENT_BATCH,
   MAX_MEASUREMENT_QUEUE,
   MAX_SPAN_BATCH,
@@ -125,8 +124,8 @@ function call(overrides: Partial<CallReport> = {}): CallReport {
   }
 }
 
-/** The spans one burst sends before the timer; what comes after them waits in the queue. */
-const SENT_EARLY = MAX_EARLY_REQUESTS * MAX_SPAN_BATCH
+/** The spans one burst sends before the receiver's first answer; what comes after them waits in the queue. */
+const SENT_EARLY = MAX_SPAN_BATCH
 
 /** The `n`th of many distinct span ids. */
 const spanId = (n: number): string => n.toString(16).padStart(16, 'a')
@@ -293,9 +292,9 @@ describe('reportCall', () => {
     for (let i = 0; i < made; i += 1) h.t.reportCall(call({ spanId: spanId(i) }))
     await h.t.flush()
     await h.settle()
-    const early = h.bodies().slice(0, MAX_EARLY_REQUESTS)
+    const early = h.bodies().slice(0, 1)
     expect(early.flatMap((body) => spansOf(body))).toHaveLength(SENT_EARLY)
-    const bodies = h.bodies().slice(MAX_EARLY_REQUESTS)
+    const bodies = h.bodies().slice(1)
     expect(bodies.map((body) => spansOf(body).length)).toEqual([MAX_SPAN_BATCH, MAX_SPAN_BATCH])
     expect(bodies.flatMap((body) => spansOf(body).map((span) => span.spanId))).toEqual(
       Array.from({ length: MAX_SPAN_QUEUE }, (_, i) => spanId(made - MAX_SPAN_QUEUE + i)),
@@ -319,15 +318,16 @@ describe('reportCall', () => {
     h.t.event('rpc_failed', { code: 'unavailable' })
     expect(h.timers.map((timer) => timer.ms)).toEqual([BATCH_DELAY_MS])
     await h.tick()
-    const first = h.bodies()[MAX_EARLY_REQUESTS]
+    // They go with the request after the one that was on its way.
+    const first = h.bodies()[1]
     expect(first?.exceptions?.map((item) => item.value)).toEqual(['cannot read items'])
     expect(first?.logs?.map((item) => item.message)).toEqual(['notes_save_failed'])
     expect(first?.events?.map((item) => item.name)).toEqual(['rpc_failed', DROPPED_EVENT])
     expect(first?.events?.[1]?.attributes).toEqual({ count: '50', kind: DROPPED_SPANS })
     expect(spansOf(first)).toHaveLength(MAX_SPAN_BATCH)
-    // What was left of the spans waits for the next request.
-    await h.tick()
-    expect(spansOf(h.bodies()[MAX_EARLY_REQUESTS + 1])).toHaveLength(MAX_SPAN_BATCH)
+    // What was left of the spans goes with the next request.
+    expect(spansOf(h.bodies()[2])).toHaveLength(MAX_SPAN_BATCH)
+    expect(h.bodies()).toHaveLength(3)
   })
 
   it('keeps a closing page’s requests within the keepalive budget, reports first, spans in what is left', async () => {
@@ -380,14 +380,14 @@ describe('reportCall', () => {
     expect(h.bodies()[1]).toEqual(h.bodies()[0])
   })
 
-  it('counts the spans of a request the receiver did not take apart from its reports, and drops spans while paused', async () => {
+  it('counts the spans of a request the receiver did not take apart from its reports, and keeps spans made while paused', async () => {
     let taking = false
     const h = setup({}, () => (taking ? { taken: true } : { taken: false }))
     h.t.reportCall(call({ spanId: spanId(1) }))
     h.t.reportCall(call({ spanId: spanId(2) }))
     h.t.error('notes_save_failed')
     await h.tick()
-    // Paused: what comes in meanwhile is counted, not kept.
+    // Paused: what comes in meanwhile waits.
     h.t.reportCall(call({ spanId: spanId(3) }))
     await h.tick()
     expect(h.bodies()).toHaveLength(1)
@@ -397,9 +397,9 @@ describe('reportCall', () => {
     await h.tick()
     expect(h.bodies()[1]?.events).toEqual([
       expect.objectContaining({ name: DROPPED_EVENT, attributes: { count: '1' } }),
-      expect.objectContaining({ name: DROPPED_EVENT, attributes: { count: '3', kind: DROPPED_SPANS } }),
+      expect.objectContaining({ name: DROPPED_EVENT, attributes: { count: '2', kind: DROPPED_SPANS } }),
     ])
-    expect(spansOf(h.bodies()[1])).toEqual([])
+    expect(spansOf(h.bodies()[1]).map((span) => span.spanId)).toEqual([spanId(3)])
   })
 
   it('hands the call to every sink that takes calls, after the policy', () => {
@@ -617,14 +617,12 @@ describe('the collector on a closing page', () => {
 
   it('carries a waiting span loss count it cannot fit as spans, not reports', async () => {
     const h = collectorHarness()
+    // One span more than the queue holds, made while the first batch is still on its way.
     for (let i = 0; i <= SENT_EARLY + MAX_SPAN_QUEUE; i += 1) h.collector.span(otlpSpan(i))
-    // The early requests arrive, so the closing page has its whole keepalive budget.
-    await h.settle()
-    expect(h.sent).toHaveLength(MAX_EARLY_REQUESTS)
     for (let i = 0; i < 7; i += 1) h.collector.report(bigLog(`slow_${i}`, 10), `slow_${i}`)
     h.collector.flush(true)
     await h.settle()
-    const closing = h.sent[MAX_EARLY_REQUESTS]?.body
+    const closing = h.sent[1]?.body
     const events = closing?.events ?? []
     const spanCount = events.find((event) => event.attributes.kind === DROPPED_SPANS)
     // The queue's own loss went into the request's report list last, so it is cut first, and the

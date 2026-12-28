@@ -7,7 +7,6 @@ import {
   KEEPALIVE_BUDGET_BYTES,
   LONGEST_PAUSE_MS,
   MAX_BATCH,
-  MAX_EARLY_REQUESTS,
   MAX_MEASUREMENT_BATCH,
   MAX_SPAN_BATCH,
   MAX_SPAN_QUEUE,
@@ -172,7 +171,7 @@ describe('a burst of call spans', () => {
     expect(h.sent[1]?.body.measurements).toHaveLength(5)
   })
 
-  it('makes no request while sending is paused, and says once how many spans that lost', async () => {
+  it('makes no request while sending is paused, and sends the burst when the pause ends', async () => {
     let taking = false
     const h = harness(() => (taking ? { taken: true } : { taken: false, retryable: true }))
     h.collector.report(...saveFailed(0))
@@ -186,15 +185,11 @@ describe('a burst of call spans', () => {
     expect(h.sent).toHaveLength(2)
     taking = true
     h.advance(FIRST_PAUSE_MS)
-    h.collector.report(...saveFailed(1))
     await h.tick()
-    h.collector.report(...saveFailed(2))
     await h.tick()
-    expect(h.sent).toHaveLength(4)
-    expect(losses(h.sent)).toEqual([
-      { count: '1' },
-      { count: String(MAX_SPAN_BATCH + 10), kind: DROPPED_SPANS },
-    ])
+    expect(spanCounts(h.sent.slice(2))).toEqual([MAX_SPAN_BATCH, 10])
+    // Only the report that was refused twice is lost.
+    expect(losses(h.sent)).toEqual([{ count: '1' }])
   })
 
   it('makes no early request while a failed one waits for its retry, and does again once that got through', async () => {
@@ -232,51 +227,58 @@ describe('a burst of call spans', () => {
     expect(losses(h.sent)).toEqual([])
   })
 
-  it('opens no more early requests than its cap on a stalled network, and counts every span not sent', async () => {
-    const h = harness(never)
-    const made = 1_000
-    burst(h.collector, made)
-    await h.settle()
-    expect(spanCounts(h.sent)).toEqual(Array.from({ length: MAX_EARLY_REQUESTS }, () => MAX_SPAN_BATCH))
-    // The timer goes on as before: one request each time, the first with the count.
-    await h.tick()
-    await h.tick()
-    await h.tick()
-    expect(h.sent).toHaveLength(MAX_EARLY_REQUESTS + MAX_SPAN_QUEUE / MAX_SPAN_BATCH)
-    const lost = losses(h.sent)
-    expect(lost).toEqual([{ count: String(made - spanTotal(h.sent)), kind: DROPPED_SPANS }])
-    expect(spanTotal(h.sent)).toBe((MAX_EARLY_REQUESTS * MAX_SPAN_BATCH) + MAX_SPAN_QUEUE)
-  })
-
-  it('may send early again once an early request is taken', async () => {
+  it('opens one request at a time on a stalled network, and counts every span not sent', async () => {
     const finish: (() => void)[] = []
     const h = harness(
       () => new Promise<Delivery>((resolve) => finish.push(() => resolve({ taken: true }))),
     )
-    burst(h.collector, (MAX_EARLY_REQUESTS + 1) * MAX_SPAN_BATCH)
+    const made = 1_000
+    burst(h.collector, made)
     await h.settle()
-    expect(h.sent).toHaveLength(MAX_EARLY_REQUESTS)
+    expect(spanCounts(h.sent)).toEqual([MAX_SPAN_BATCH])
+    // The timer opens no request beside the one that has no answer yet.
+    await h.tick()
+    await h.tick()
+    await h.tick()
+    expect(h.sent).toHaveLength(1)
+    // Once it is answered the queue goes, a request after another, the first with the count.
+    for (let request = 0; request < 3; request += 1) {
+      finish[request]?.()
+      await h.settle()
+    }
+    expect(h.sent).toHaveLength(1 + MAX_SPAN_QUEUE / MAX_SPAN_BATCH)
+    const lost = losses(h.sent)
+    expect(lost).toEqual([{ count: String(made - spanTotal(h.sent)), kind: DROPPED_SPANS }])
+    expect(spanTotal(h.sent)).toBe(MAX_SPAN_BATCH + MAX_SPAN_QUEUE)
+  })
+
+  it('sends the next full batch as soon as the request before it is taken', async () => {
+    const finish: (() => void)[] = []
+    const h = harness(
+      () => new Promise<Delivery>((resolve) => finish.push(() => resolve({ taken: true }))),
+    )
+    burst(h.collector, 2 * MAX_SPAN_BATCH)
+    await h.settle()
+    expect(h.sent).toHaveLength(1)
     finish[0]?.()
     await h.settle()
-    h.collector.span(span(9_999))
-    await h.settle()
-    expect(h.sent).toHaveLength(MAX_EARLY_REQUESTS + 1)
+    expect(h.sent).toHaveLength(2)
     expect(spanCounts(h.sent).at(-1)).toBe(MAX_SPAN_BATCH)
   })
 
-  it('may send as many early again once the ones that broke off are given up and the pause is over', async () => {
+  it('sends early again once a request that broke off is given up and the pause is over', async () => {
     let broken = true
     const h = harness(() => (broken ? Promise.reject(new Error('socket closed')) : never()))
-    burst(h.collector, MAX_EARLY_REQUESTS * MAX_SPAN_BATCH)
+    burst(h.collector, MAX_SPAN_BATCH)
     await h.settle()
     await h.tick()
-    // Each request and its one retry broke off.
-    expect(h.sent).toHaveLength(2 * MAX_EARLY_REQUESTS)
+    // The request and its one retry broke off.
+    expect(h.sent).toHaveLength(2)
     broken = false
     h.advance(LONGEST_PAUSE_MS)
-    burst(h.collector, (MAX_EARLY_REQUESTS + 1) * MAX_SPAN_BATCH)
+    burst(h.collector, 2 * MAX_SPAN_BATCH)
     await h.settle()
-    expect(h.sent).toHaveLength(3 * MAX_EARLY_REQUESTS)
+    expect(h.sent).toHaveLength(3)
   })
 
   it('makes no request after stop', async () => {
@@ -305,11 +307,11 @@ describe('a burst of call spans', () => {
         return META
       },
     })
-    expect(() => burst(h.collector, (MAX_EARLY_REQUESTS + 1) * MAX_SPAN_BATCH)).not.toThrow()
+    expect(() => burst(h.collector, 2 * MAX_SPAN_BATCH)).not.toThrow()
     expect(h.warn).toHaveBeenCalledWith(expect.stringContaining('no location'))
     broken = false
-    burst(h.collector, MAX_EARLY_REQUESTS * MAX_SPAN_BATCH)
+    burst(h.collector, 2 * MAX_SPAN_BATCH)
     await h.settle()
-    expect(h.sent).toHaveLength(MAX_EARLY_REQUESTS)
+    expect(h.sent).toHaveLength(1)
   })
 })

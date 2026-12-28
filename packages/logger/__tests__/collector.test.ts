@@ -13,6 +13,7 @@ import {
   MAX_QUEUE,
   RECEIVER_UNREACHABLE,
   REPEAT_WINDOW_MS,
+  REQUEST_TIMEOUT_MS,
   RETRY_DELAY_MS,
   type Deliver,
   type Delivery,
@@ -190,11 +191,13 @@ describe('createCollector (ported reporter behaviour)', () => {
 
   it('sends the oldest report again once it holds too many, and what it counted with a flush', async () => {
     const h = harness()
-    // Flushed as an open page would be: 200 closing flushes in a row would, rightly,
-    // overrun the keepalive budget, which is not what this test is about.
+    // Flushed as an open page would be, each request taken before the next report: 200 closing
+    // flushes in a row would, rightly, overrun the keepalive budget, which is not what this test
+    // is about.
     for (let i = 0; i <= MAX_KEYS; i += 1) {
       h.collector.report(event(`e${i}`), `e${i}`)
       h.collector.flush(false)
+      await h.settle()
     }
     h.collector.report(event('e0'), 'e0')
     h.collector.report(event(`e${MAX_KEYS}`), `e${MAX_KEYS}`)
@@ -252,13 +255,16 @@ describe('createCollector (ported reporter behaviour)', () => {
     h.collector.report(failure('a'), 'a')
     h.collector.report(failure('b'), 'b')
     await h.tick()
+    // Made during the pause: it waits, and goes with the next request.
     h.collector.report(failure('c'), 'c')
     await h.tick()
     expect(h.bodies()).toHaveLength(1)
     h.advance(FIRST_PAUSE_MS)
     h.collector.report(failure('d'), 'd')
     await h.tick()
-    expect(h.bodies()[1]?.events?.[0]).toMatchObject({ name: DROPPED_EVENT, attributes: { count: '3' } })
+    expect(h.bodies()[1]?.exceptions?.map((item) => item.value)).toEqual(['c', 'd'])
+    expect(h.bodies()[1]?.events?.[0]).toMatchObject({ name: DROPPED_EVENT, attributes: { count: '2' } })
+    // That request was not taken either: its two reports and the two its count stood for are lost.
     take = true
     h.advance(2 * FIRST_PAUSE_MS)
     h.collector.report(failure('e'), 'e')
@@ -272,7 +278,7 @@ describe('createCollector (ported reporter behaviour)', () => {
     expect(h.bodies()[3]?.events).toBeUndefined()
   })
 
-  it('counts what a waiting loss count stands for when a pause drops it', async () => {
+  it('keeps a waiting loss count through a pause, and sends it with what the pause held back', async () => {
     let take = false
     const h = harness(() => ({ taken: take }))
     for (const name of ['a', 'b', 'c']) h.collector.report(failure(name), name)
@@ -281,18 +287,20 @@ describe('createCollector (ported reporter behaviour)', () => {
     h.advance(FIRST_PAUSE_MS)
     for (let i = 0; i < 25; i += 1) h.collector.report(failure(`n${i}`), `n${i}`)
     await h.tick()
-    // The first 20 went and were lost; 5 reports and the count of the first 3 still wait, and are
-    // dropped by the next tick, inside the new pause.
+    // The first 20 went and were lost; 5 reports and the count of the first 3 still wait, and stay
+    // waiting through the new pause.
     await h.tick()
+    expect(h.bodies()).toHaveLength(2)
     take = true
     h.advance(10 * FIRST_PAUSE_MS)
     h.collector.report(failure('z'), 'z')
     await h.tick()
-    const counted = h
-      .bodies()
-      .at(-1)
-      ?.events?.find((item) => item.name === DROPPED_EVENT)
-    expect(counted?.attributes.count).toBe(String(3 + 25))
+    const last = h.bodies().at(-1)
+    expect(last?.exceptions?.map((item) => item.value)).toEqual(['n20', 'n21', 'n22', 'n23', 'n24', 'z'])
+    expect(last?.events?.filter((item) => item.name === DROPPED_EVENT).map((item) => item.attributes.count)).toEqual([
+      '3',
+      '20',
+    ])
   })
 
   it('sends everything waiting when the page is hidden, and nothing when nothing waits', async () => {
@@ -410,7 +418,8 @@ describe('createCollector: one retry', () => {
     h.advance(120_000)
     h.collector.report(failure('c'), 'c')
     await h.tick()
-    expect(h.bodies()[1]?.events?.[0]).toMatchObject({ name: DROPPED_EVENT, attributes: { count: '2' } })
+    expect(h.bodies()[1]?.exceptions?.map((item) => item.value)).toEqual(['b', 'c'])
+    expect(h.bodies()[1]?.events?.[0]).toMatchObject({ name: DROPPED_EVENT, attributes: { count: '1' } })
   })
 
   it('retries only once, then counts the batch and pauses', async () => {
@@ -501,25 +510,6 @@ describe('createCollector: never throws into the app', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('no location'))
     expect(() => collector.flush()).not.toThrow()
   })
-
-  it('counts a retry that comes due while sending is paused, instead of sending it', async () => {
-    let attempts = 0
-    const h = harness((sent) => {
-      attempts += 1
-      if (sent.body.exceptions?.[0]?.value === 'a') return { taken: false, retryable: true }
-      return { taken: false }
-    })
-    h.collector.report(failure('a'), 'a')
-    await h.tick()
-    // a waits for its retry; b is lost meanwhile and pauses sending.
-    h.collector.report(failure('b'), 'b')
-    h.collector.flush(false)
-    await h.settle()
-    const before = h.sent.length
-    await h.tick()
-    expect(h.sent).toHaveLength(before)
-    expect(attempts).toBe(2)
-  })
 })
 
 describe('createCollector: stop', () => {
@@ -549,6 +539,7 @@ describe('deliverByFetch', () => {
       headers: { 'content-type': 'application/json' },
       keepalive: true,
       credentials: 'omit',
+      signal: expect.any(AbortSignal),
     })
   })
 
@@ -573,5 +564,37 @@ describe('deliverByFetch', () => {
       taken: false,
       retryable: true,
     })
+  })
+
+  it('gives up a request the receiver does not answer, and says it may be tried again', async () => {
+    vi.useFakeTimers()
+    try {
+      // A request that ends only when it is aborted, as one on a stalled network does.
+      const fetch = vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+          }),
+      )
+      vi.stubGlobal('fetch', fetch)
+      const delivery = deliverByFetch(RECEIVER, '{}', { keepalive: false })
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1)
+      expect(fetch.mock.calls[0]?.[1].signal?.aborted).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(delivery).resolves.toEqual({ taken: false, retryable: true })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops waiting to give up once the receiver answered', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('ok', { status: 202 })))
+      await deliverByFetch(RECEIVER, '{}', { keepalive: false })
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
