@@ -201,9 +201,9 @@ class RefractionMarkdownRendererStyle
     RefractionMarkdownRendererStyle? own,
     RefractionMarkdownRendererSize size,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionMarkdownRendererStyle>()
-        ?.of(size);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionMarkdownRendererStyle>()?.of(size);
     return own?.of(size).merge(themed) ?? themed;
   }
 }
@@ -255,6 +255,10 @@ class RefractionMarkdownRenderer extends StatefulWidget {
   /// Else each is a link of its description.
   final bool images;
 
+  /// Says which pictures are shown, by their address as it was written, which
+  /// may be relative. Any other is a link of its description, and is not loaded.
+  final bool Function(String url)? allowImage;
+
   /// Whether the markdown should shrink-wrap its contents.
   /// True by default for embedding in scrollable views.
   final bool shrinkWrap;
@@ -277,6 +281,7 @@ class RefractionMarkdownRenderer extends StatefulWidget {
     this.linkResolver,
     this.lineBreaks = false,
     this.images = true,
+    this.allowImage,
     this.shrinkWrap = true,
     this.onTapLink,
     this.semanticLabel = 'Rendered markdown content',
@@ -826,8 +831,9 @@ class _Writer {
             child: CodeScroll(
               code: element.textContent.replaceFirst(RegExp(r'\n$'), ''),
               language: language,
-              style: TextStyle(fontSize: em * 0.875)
-                  .merge(style?.codeBlockStyle),
+              style: TextStyle(
+                fontSize: em * 0.875,
+              ).merge(style?.codeBlockStyle),
               padding: style?.codeBlockPadding,
               syntaxColors: style?.syntaxColors,
               ringColor: style?.focusRingColor,
@@ -1039,7 +1045,7 @@ class _Writer {
       parts.add(TextPart(words, style: around, link: link));
       return;
     }
-    if (!widget.images) {
+    if (!widget.images || !(widget.allowImage?.call(source) ?? true)) {
       void add(TextStyle style, TextLink? link) => parts.add(
         TextPart(words.isEmpty ? source : words, style: style, link: link),
       );

@@ -389,3 +389,71 @@ describe('the page', () => {
     expect(container.textContent).toContain('red')
   })
 })
+
+describe('full screen', () => {
+  const slot = (name: string) => $(`[data-slot=${name}]`)
+
+  it('keeps the progress and the buttons outside what scrolls', async () => {
+    const onClose = vi.fn()
+    const onSubmit = vi.fn()
+    await show({ fullScreen: true, logo: <b>Brand</b>, onClose, onSubmit, slots: { footer: () => <button>Help</button> } })
+    expect(slot('logo').textContent).toBe('Brand')
+    expect(slot('scroll').textContent).toBe('Hello')
+    await press('Start')
+    expect(slot('top').querySelector('[role=progressbar]')).not.toBeNull()
+    expect(slot('scroll').contains(document.activeElement)).toBe(true)
+    expect(slot('bottom').textContent).toContain('Continue')
+    // A button of the app's own must not send the form.
+    expect(button('Help').closest('form')).toBeNull()
+    await type('Sam')
+    await key('Enter')
+    expect(title()).toContain('Your role, Sam?')
+    await act(async () => $('[aria-label=Close]').click())
+    expect(onClose).toHaveBeenCalledTimes(1)
+    await show({ fullScreen: true, onSubmit, answers: { name: 'Sam', role: 'design' }, currentId: 'notes' })
+    await press('Submit')
+    expect(slot('scroll').textContent).toBe('Thanks, Sam')
+  })
+
+  it('has no top without a logo, a close button or progress, and shows the other states', async () => {
+    await show({ fullScreen: true })
+    expect(slot('top')).toBeNull()
+    await show({ fullScreen: true, loading: true })
+    expect(slot('question-flow').getAttribute('aria-busy')).toBe('true')
+    expect(slot('scroll').textContent).toBe('Loading the questions')
+    await show({ fullScreen: true, loadError: true, onRetryLoad: () => {} })
+    expect(slot('scroll').textContent).toContain('Try again')
+  })
+
+  it('takes the height that an on-screen keyboard leaves', async () => {
+    const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 800, scale: 1 })
+    vi.stubGlobal('visualViewport', viewport)
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      await show({ fullScreen: true, defaultCurrentId: 'name' })
+      const flow = slot('question-flow')
+      const height = () => flow.style.getPropertyValue('--question-flow-height')
+      expect(height()).toBe('800px')
+      viewport.height = 450
+      viewport.offsetTop = 30
+      viewport.dispatchEvent(new Event('resize'))
+      expect(height()).toBe('450px')
+      expect(flow.style.getPropertyValue('--question-flow-top')).toBe('30px')
+      expect(scrollIntoView).not.toHaveBeenCalled()
+      $('input').focus()
+      viewport.dispatchEvent(new Event('resize'))
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      // Zooming in is not a keyboard.
+      viewport.scale = 2
+      viewport.height = 225
+      viewport.dispatchEvent(new Event('resize'))
+      expect(height()).toBe('450px')
+      await show({ fullScreen: false, defaultCurrentId: 'name' })
+      expect(height()).toBe('')
+    } finally {
+      vi.unstubAllGlobals()
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+})

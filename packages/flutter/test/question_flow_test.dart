@@ -66,6 +66,7 @@ Future<void> press(WidgetTester tester, String text) async {
 
 void main() {
   styleTests();
+  fullScreenTests();
   testWidgets('is answered from start to end with the keyboard', (
     tester,
   ) async {
@@ -631,5 +632,106 @@ void styleTests() {
       40,
     );
     expect(token, isNot(30));
+  });
+}
+
+void fullScreenTests() {
+  Widget app(Widget flow) => MaterialApp(
+    home: RefractionTheme(
+      data: RefractionThemeData.minimalLight(),
+      child: flow,
+    ),
+  );
+  double bottomOf(WidgetTester tester, String text) =>
+      tester.getBottomLeft(find.widgetWithText(RefractionButton, text)).dy;
+
+  testWidgets('full screen keeps progress and buttons in place, above the '
+      'keyboard too', (tester) async {
+    tester.view
+      ..physicalSize = const Size(390, 700)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var closed = 0;
+    await tester.pumpWidget(
+      app(
+        RefractionQuestionFlow(
+          fullScreen: true,
+          definition: survey,
+          logo: const Text('Brand'),
+          onClose: () => closed++,
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(RefractionQuestionFlow)).height, 700);
+    // The welcome is in the middle of what is between the top and the button.
+    expect(tester.getCenter(find.text('Hello')).dy, closeTo(345, 40));
+    expect(bottomOf(tester, 'Start'), greaterThan(640));
+    await press(tester, 'Start');
+    expect(
+      tester.getTopLeft(find.byType(RefractionProgressDisplay)).dy,
+      lessThan(100),
+    );
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(bottomOf(tester, 'Continue'), lessThanOrEqualTo(400));
+    await tester.enterText(find.byType(EditableText), 'Sam');
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(find.textContaining('Your role, Sam?'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    expect(closed, 1);
+    expect(find.bySemanticsLabel('Close'), findsOneWidget);
+  });
+
+  testWidgets('full screen scrolls a long question from its top', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390, 500)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Map<String, Object?> long(String id) => {
+      'id': id,
+      'type': 'multiple-choice',
+      'title': 'Question $id',
+      'options': [
+        for (var i = 0; i < 20; i++) {'value': '$i', 'label': '$id $i'},
+      ],
+    };
+    await tester.pumpWidget(
+      app(
+        RefractionQuestionFlow(
+          fullScreen: true,
+          definition: QuestionFlowDefinition.fromJson({
+            'version': 1,
+            'id': 'd',
+            'questions': [long('a'), long('b')],
+          }),
+          style: const RefractionQuestionFlowStyle(
+            background: BoxDecoration(color: Color(0xFF123456)),
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration == const BoxDecoration(color: Color(0xFF123456)),
+      ),
+      findsOneWidget,
+    );
+    final before = bottomOf(tester, 'Continue');
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
+    expect(bottomOf(tester, 'Continue'), before);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.textContaining('Question b')).dy,
+      inInclusiveRange(0, 200),
+    );
   });
 }

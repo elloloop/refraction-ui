@@ -29,6 +29,8 @@ export interface InlineOptions {
   lineBreaks?: boolean
   /** Shows pictures. Else each is a link of its description. */
   images?: boolean
+  /** Whether the picture at this address is shown. Else it is a link of its description. */
+  allowImage?: (url: string) => boolean
   references?: LinkReferences
 }
 
@@ -170,7 +172,7 @@ const maxNameLength = 999
 
 /** The words of a paragraph or a heading as HTML. */
 export function parseInline(text: string, options: InlineOptions = {}): string {
-  const { linkResolver, lineBreaks = false, images = true, references } = options
+  const { linkResolver, lineBreaks = false, images = true, allowImage, references } = options
   const pieces: Piece[] = []
   // The brackets that are open: the piece that holds each, and where its text begins.
   const brackets: Array<{ at: number; start: number; image: boolean; active: boolean }> = []
@@ -207,7 +209,7 @@ export function parseInline(text: string, options: InlineOptions = {}): string {
         brackets[around].active = brackets[around].image
       }
     }
-    if (image && images && !runsScript(url)) {
+    if (image && images && !runsScript(url) && (!allowImage || allowImage(url))) {
       // Its text is escaped already, so what is between < and > is a tag made here.
       const alt = html.replace(/<img [^>]*alt="([^"]*)"[^>]*>/g, '$1').split(/<[^>]*>/).join('')
       const source = `src="${escapeExact(url)}" alt="${escapeAlt(alt)}"${titleAttribute(title)}`

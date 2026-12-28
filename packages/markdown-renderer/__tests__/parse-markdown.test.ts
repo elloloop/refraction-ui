@@ -130,6 +130,14 @@ describe('pictures', () => {
     expect(line('![A boat](/boat.png)', { images: false })).toBe('<a href="/boat.png">A boat</a>')
   })
 
+  it('shows only those that the app allows, and links to the others', () => {
+    const allowImage = (url: string) => new URL(url, 'https://a.com').hostname === 'a.com'
+    expect(line('![A boat](/boat.png)', { allowImage })).toContain('<img src="/boat.png"')
+    expect(line('![A boat](//b.com/boat.png)', { allowImage })).toBe('<a href="//b.com/boat.png">A boat</a>')
+    expect(line('![A boat][x]\n\n[x]: https://b.com/?q=1', { allowImage })).not.toContain('<img')
+    expect(line('![A boat](/boat.png)', { allowImage, images: false })).not.toContain('<img')
+  })
+
   it('shows none that is a script', () => {
     expect(line('![a](javascript:b)')).toBe('a')
   })
@@ -250,8 +258,10 @@ describe('a text that nobody can trust', () => {
     ['addresses', 'https://a.b/*'.repeat(20_000)],
     ['bars', '|'.repeat(100_000) + '\n' + '-|'.repeat(50_000)],
   ])('takes no more time than its length asks for: %s', (_, content) => {
-    const start = performance.now()
+    // The time this process worked, not the time that passed, as other work may share the machine.
+    const start = process.cpuUsage()
     read(content)
-    expect(performance.now() - start).toBeLessThan(2_000)
+    const { user, system } = process.cpuUsage(start)
+    expect((user + system) / 1000).toBeLessThan(2_000)
   })
 })

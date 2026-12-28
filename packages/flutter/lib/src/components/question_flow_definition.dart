@@ -392,6 +392,7 @@ class QuestionFlowLabels {
     this.continueLabel = 'Continue',
     this.submit = 'Submit',
     this.back = 'Back',
+    this.close = 'Close',
     this.retry = 'Try again',
     this.yes = 'Yes',
     this.no = 'No',
@@ -437,6 +438,7 @@ class QuestionFlowLabels {
   final String continueLabel;
   final String submit;
   final String back;
+  final String close;
   final String retry;
   final String yes;
   final String no;

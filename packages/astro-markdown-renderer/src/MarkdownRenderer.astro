@@ -23,6 +23,11 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   lineBreaks?: boolean
   /** Whether pictures are shown. Else each is a link of its description. */
   images?: boolean
+  /**
+   * Says which pictures are shown, by their address as it was written, which may
+   * be relative. Any other is a link of its description, and is not loaded.
+   */
+  allowImage?: (url: string) => boolean
   /** The size of the text, and of everything that follows it. */
   size?: 'sm' | 'default' | 'lg'
   /** Draws emoji as pictures, the same on every device. */
@@ -38,6 +43,7 @@ const {
   headingIds,
   lineBreaks,
   images = true,
+  allowImage,
   size,
   emojiArtwork = false,
   twemojiBaseUrl,
@@ -45,7 +51,7 @@ const {
   ...props
 } = Astro.props
 
-const coreProps: CoreProps = { content, components, linkResolver, headingIds, lineBreaks, images, highlight: true }
+const coreProps: CoreProps = { content, components, linkResolver, headingIds, lineBreaks, images, allowImage, highlight: true }
 const api = createMarkdownRenderer(coreProps)
 const classes = cn(proseVariants({ size }), className)
 

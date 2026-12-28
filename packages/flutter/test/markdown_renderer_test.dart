@@ -444,6 +444,21 @@ void main() {
     expect(find.byType(Image), findsNothing);
     await tester.tap(find.text('A boat'));
     expect(opened, ['https://a.com/boat.png']);
+
+    await tester.pumpWidget(
+      themed(
+        RefractionMarkdownRenderer(
+          content: '![A boat](https://a.com/boat.png) ![Two](https://b.com/2)',
+          allowImage: (url) => Uri.parse(url).host == 'a.com',
+          onTapLink: (text, href, title) => opened.add(href),
+        ),
+      ),
+    );
+    expect(find.byType(Image), findsOneWidget);
+    await tester.tapOnText(find.textRange.ofSubstring('Two'));
+    expect(opened.last, 'https://b.com/2');
+    await tester.pumpAndSettle();
+    tester.takeException();
   });
 
   testWidgets('Tab reaches each link and Enter opens it, at the address the '

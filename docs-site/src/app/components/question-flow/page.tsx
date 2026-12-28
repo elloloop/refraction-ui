@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { QuestionFlowExamples } from './examples'
 import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
@@ -9,6 +10,9 @@ const flowProps = [
   { name: 'loadError', type: 'boolean', description: 'Set when the definition could not be loaded.' },
   { name: 'onRetryLoad', type: '() => void', description: 'Shows a Try again button after a failed load.' },
   { name: 'mode', type: "'one-at-a-time' | 'page'", default: "'one-at-a-time'", description: 'One question per step, or every question that applies on one form page with one submit.' },
+  { name: 'fullScreen', type: 'boolean', default: 'false', description: 'Fills the screen: progress at the top, the question in the middle, and the buttons always in reach, above an on-screen keyboard too.' },
+  { name: 'logo', type: 'ReactNode', description: 'In full screen, at the start of the top.' },
+  { name: 'onClose', type: '() => void', description: 'In full screen, shows a close button that calls this.' },
   { name: 'answers', type: 'Answers', description: 'The answers by question id, when you keep them.' },
   { name: 'defaultAnswers', type: 'Answers', description: 'The answers to start from, to resume.' },
   { name: 'onAnswersChange', type: '(answers) => void', description: 'Called on every change.' },
@@ -39,6 +43,13 @@ const usage = `import { QuestionFlow } from '@refraction-ui/react'
   definition={definition}
   saveProgress={(draft) => api.put('/drafts/' + draft.responseId, draft)}
   onSubmit={(result) => api.put('/responses/' + result.responseId, result)}
+/>`
+
+const fullScreen = `<QuestionFlow
+  fullScreen
+  definition={definition}
+  logo={<Logo />}
+  onClose={() => router.push('/')}
 />`
 
 const stored = `{
@@ -77,6 +88,17 @@ export default function QuestionFlowPage() {
         <h2 className="text-xl font-semibold">On one page</h2>
         <p className="text-sm text-muted-foreground">The same definition with <code>mode=&quot;page&quot;</code>.</p>
         <QuestionFlowExamples section="page" />
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Over the whole screen</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code>fullScreen</code> only the question scrolls, and the buttons stay in reach. Give it a page of its
+          own. <code>--rfr-question-flow-bg</code> sets what is behind it: a colour, a gradient or a picture.
+        </p>
+        <CodeBlock code={fullScreen} language="tsx" />
+        <Link href="/components/question-flow/full-screen" className="text-sm underline underline-offset-4">
+          Open the survey over the whole screen
+        </Link>
       </section>
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">With a backend</h2>

@@ -35,3 +35,25 @@ test('question flow: a whole survey from the keyboard', async ({ page }) => {
   await expect(title).toHaveText('Thank you, Abby')
   await expect(title).toBeFocused()
 })
+
+test('question flow: over the whole screen, the buttons stay in reach', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 360 })
+  await page.goto('/components/question-flow/full-screen')
+  // The badge of the development server lies over the corner that the button is in.
+  await page.addStyleTag({ content: 'nextjs-portal { display: none }' })
+  const flow = page.locator('[data-slot=question-flow]')
+  const box = await flow.boundingBox()
+  expect(box).toMatchObject({ x: 0, y: 0, width: 390, height: 360 })
+  await flow.getByRole('button', { name: 'Start' }).click()
+  await flow.getByRole('textbox').fill('Abby')
+  await page.keyboard.press('Enter')
+  await expect(flow.locator('[data-slot=title]')).toHaveText('What do you do, Abby?')
+  // This one is taller than what is left, so it scrolls and the button does not.
+  const scroll = flow.locator('[data-slot=scroll]')
+  expect(await scroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
+  await scroll.evaluate((node) => node.scrollTo(0, node.scrollHeight))
+  await expect(flow.getByRole('button', { name: 'Continue' })).toBeInViewport({ ratio: 1 })
+  await expect(flow.getByRole('progressbar')).toBeInViewport({ ratio: 1 })
+  await flow.getByRole('button', { name: 'Close' }).click()
+  await expect(page).toHaveURL(/\/components\/question-flow\/?$/)
+})
