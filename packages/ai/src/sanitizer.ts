@@ -1,4 +1,28 @@
 /**
+ * Text without its HTML comments and tags. It goes through the text once, so
+ * a long text of open brackets takes no longer than any other.
+ */
+function withoutMarkup(text: string): string {
+  let result = ''
+  let from = 0
+  let start = text.indexOf('<')
+  const lastComment = text.lastIndexOf('-->')
+  const lastTag = text.lastIndexOf('>')
+  while (start !== -1 && start < lastTag) {
+    let end = -1
+    if (text.startsWith('<!--', start) && start + 4 <= lastComment) end = text.indexOf('-->', start + 4) + 3
+    // A tag starts with a name right after "<": "a < b" is not one.
+    else if (/^<\/?[a-zA-Z]/.test(text.slice(start, start + 3))) end = text.indexOf('>', start) + 1
+    if (end !== -1) {
+      result += text.slice(from, start)
+      from = end
+    }
+    start = text.indexOf('<', end === -1 ? start + 1 : end)
+  }
+  return result + text.slice(from)
+}
+
+/**
  * sanitizeForSpeech — converts AI-generated text (with markdown, LaTeX, HTML)
  * into clean, speakable plain text suitable for TTS engines.
  *
@@ -11,12 +35,8 @@ export function sanitizeForSpeech(text: string): string {
 
   // === HTML ===
 
-  // 1. Strip HTML comments
-  result = result.replace(/<!--[\s\S]*?-->/g, '')
-
-  // 2. Strip HTML tags (including self-closing)
-  // A tag starts with a name right after "<": "a < b" is not one.
-  result = result.replace(/<\/?[a-zA-Z][^>]*>/g, '')
+  // 1. and 2. Strip HTML comments and tags (including self-closing)
+  result = withoutMarkup(result)
 
   // === Code blocks (before other markdown to avoid interference) ===
 

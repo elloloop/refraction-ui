@@ -236,6 +236,20 @@ describe('sanitizeForSpeech', () => {
     it('strips HTML comments', () => {
       expect(sanitizeForSpeech('visible <!-- hidden --> text')).toBe('visible text')
     })
+
+    it('strips a comment with a tag in it, and one that is all there is', () => {
+      expect(sanitizeForSpeech('a <!-- <b> 2 > 1 --> b')).toBe('a b')
+      expect(sanitizeForSpeech('<!-- hidden -->')).toBe('')
+    })
+
+    it('leaves brackets that open no tag', () => {
+      expect(sanitizeForSpeech('1 < 2 and <b>3</b> < 4')).toBe('1 < 2 and 3 < 4')
+      expect(sanitizeForSpeech('a <!-- never closed')).toContain('never closed')
+    })
+
+    it('takes a long text of openings without an end', () => {
+      expect(sanitizeForSpeech('<!--'.repeat(50_000) + '<b>x</b>')).toContain('x')
+    })
   })
 
   // --- Whitespace normalization ---
