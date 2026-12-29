@@ -667,7 +667,6 @@
     "option": [
       "RefractionComposer.initialAttachments",
       "RefractionComposer.attachmentTray",
-      "RefractionComposer.onAttachmentAdd",
       "RefractionComposer.onAttachRequested",
       "RefractionComposer.onEvent"
     ],
@@ -689,6 +688,7 @@
   {
     "component": "composer",
     "option": [
+      "RefractionComposerStrings.errorLabel",
       "RefractionComposerStrings.messageLabel",
       "RefractionComposerStrings.removeAttachmentLabel",
       "RefractionComposerStrings.noMatchesLabel",
@@ -1070,6 +1070,11 @@
     "component": "field",
     "option": "RefractionField.hintStaysWithError",
     "reason": "On the web you compose a field from parts, so the hint stays when you keep it there."
+  },
+  {
+    "component": "field",
+    "option": "RefractionFieldStyle.labelDisabledOpacity",
+    "reason": "On the web only the label of a form fades, with --rfr-form-label-disabled-opacity."
   },
   {
     "component": "file-card",
@@ -2088,5 +2093,33 @@
     "component": "question-flow",
     "option": "RefractionQuestionFlow.pickFiles",
     "reason": "A browser has its own file picker, and a Flutter app brings one."
+  },
+  {
+    "component": "ai-provider",
+    "reason": "On the web it is AIProvider, in ai. It draws nothing."
+  },
+  {
+    "component": "analytics-provider",
+    "reason": "On the web it is AnalyticsProvider, in analytics. It draws nothing."
+  },
+  {
+    "component": "auth-guard",
+    "reason": "On the web it is AuthGuard, in auth."
+  },
+  {
+    "component": "auth-provider",
+    "reason": "On the web it is AuthProvider, in auth. It draws nothing."
+  },
+  {
+    "component": "line-icons",
+    "reason": "It draws one of the package's own icons, which the web draws inside its components."
+  },
+  {
+    "component": "telemetry-provider",
+    "reason": "On the web it is the provider in logger. It draws nothing."
+  },
+  {
+    "component": "tts-provider",
+    "reason": "On the web it is TTSProvider, in ai. It draws nothing."
   }
 ]
