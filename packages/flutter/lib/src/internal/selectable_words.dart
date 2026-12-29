@@ -8,10 +8,10 @@ import '../theme/refraction_theme.dart';
 /// or the platform's menu. Words that are set one below the other are copied
 /// on lines of their own.
 ///
-/// For the package's own widgets. It goes around words, above whatever answers
-/// a press: a press target inside it keeps its presses, and one around it would
-/// lose them to the selection. Keep what is not part of the words, such as
-/// line numbers, prompts and the labels of buttons, in [UnselectableWords].
+/// For the package's own widgets. A press target inside it keeps its presses.
+/// One around it, such as a row that opens, would lose them to the selection,
+/// so there it adds none. Keep what is not part of the words, such as line
+/// numbers, prompts and the labels of buttons, in [UnselectableWords].
 ///
 /// Inside a selection area of the app it adds none, so that one selection runs
 /// through the app's words and these. It adds none either where there is no
@@ -32,7 +32,8 @@ class SelectableWords extends StatelessWidget {
     }
     final inArea = SelectionContainer.maybeOf(context) != null;
     if (!inArea &&
-        (Overlay.maybeOf(context) == null ||
+        (_isPressed(context) ||
+            Overlay.maybeOf(context) == null ||
             Localizations.of<MaterialLocalizations>(
                   context,
                   MaterialLocalizations,
@@ -47,6 +48,26 @@ class SelectableWords extends StatelessWidget {
     );
     return inArea ? words : _Area(child: words);
   }
+}
+
+/// Whether a press on what stands at [context] is for a widget around it. What
+/// is around a scroll view or a whole screen, such as a detector that closes
+/// the keyboard, does not count.
+bool _isPressed(BuildContext context) {
+  var pressed = false;
+  context.visitAncestorElements((element) {
+    final widget = element.widget;
+    if (widget is Scrollable || widget is Scaffold || widget is Overlay) {
+      return false;
+    }
+    pressed =
+        widget is GestureDetector &&
+        (widget.onTap != null ||
+            widget.onTapUp != null ||
+            widget.onTapDown != null);
+    return !pressed;
+  });
+  return pressed;
 }
 
 /// A row of a list inside [SelectableWords], which is copied on a line of its

@@ -134,6 +134,30 @@ void main() {
     expect(place(tester).top, -60);
   });
 
+  testWidgets('what is on the canvas can be dragged itself', (tester) async {
+    var dragged = Offset.zero;
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionInfiniteCanvas(
+          child: SizedBox(
+            width: 100,
+            height: 100,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanUpdate: (details) => dragged += details.delta,
+            ),
+          ),
+        ),
+      ),
+    );
+    final thing = find.byType(GestureDetector).last;
+    final before = tester.getTopLeft(thing);
+    await tester.drag(thing, const Offset(60, 30));
+    await tester.pump();
+    expect(dragged, const Offset(60, 30));
+    expect(tester.getTopLeft(thing), before);
+  });
+
   testWidgets('the right button does not drag', (tester) async {
     await tester.pumpWidget(buildTestApp(canvas()));
     final gesture = await tester.startGesture(

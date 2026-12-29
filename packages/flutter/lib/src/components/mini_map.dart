@@ -416,7 +416,6 @@ class _RefractionMiniMapState extends State<RefractionMiniMap> {
     return _sized(
       Semantics(
         container: true,
-        explicitChildNodes: true,
         label: widget.semanticLabel,
         onScrollLeft: () => _moveBy(const Offset(0.5, 0)),
         onScrollRight: () => _moveBy(const Offset(-0.5, 0)),

@@ -41,7 +41,7 @@ export function sanitizeForSpeech(text: string): string {
   // === Code blocks (before other markdown to avoid interference) ===
 
   // 3. Strip fenced code blocks (``` with optional language)
-  result = result.replace(/```[\w]*\n?([\s\S]*?)```/g, '$1')
+  result = result.replace(/```([\s\S]*?)```/g, (_, code: string) => code.replace(/^\w*\n?/, ''))
 
   // 4. Strip inline code backticks
   result = result.replace(/`([^`]+)`/g, '$1')

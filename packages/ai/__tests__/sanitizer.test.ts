@@ -247,6 +247,10 @@ describe('sanitizeForSpeech', () => {
       expect(sanitizeForSpeech('a <!-- never closed')).toContain('never closed')
     })
 
+    it('takes a long fence without an end', () => {
+      expect(sanitizeForSpeech('```' + '0'.repeat(50_000))).toContain('000')
+    })
+
     it('takes a long text of openings without an end', () => {
       expect(sanitizeForSpeech('<!--'.repeat(50_000) + '<b>x</b>')).toContain('x')
     })

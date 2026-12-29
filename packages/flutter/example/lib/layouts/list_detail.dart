@@ -147,8 +147,10 @@ class _ListDetailLayoutState extends State<ListDetailLayout> {
     if (_selectedId case final id?) _afterBuild(() => _focusRow(id));
   }
 
-  void _focusRow(String id) =>
-      _rowFocus[id]?.children.firstOrNull?.requestFocus();
+  void _focusRow(String id) => _rowFocus[id]?.descendants
+      .where((node) => node.canRequestFocus)
+      .firstOrNull
+      ?.requestFocus();
 
   /// On a phone only the next frame has the target of the focus on screen.
   void _afterBuild(VoidCallback action) =>

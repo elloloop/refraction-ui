@@ -386,6 +386,7 @@ class _SidewaysState extends State<_Sideways> {
 
   @override
   Widget build(BuildContext context) => KeyboardScrollRegion(
+    semanticLabel: 'Timeline',
     horizontal: _scroll,
     child: ClipRect(
       // The one way to hand a controller to the scroll view in [FillOrScroll].

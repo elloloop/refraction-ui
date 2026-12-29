@@ -87,7 +87,8 @@ class CanvasFrame extends StatelessWidget {
 ///
 /// A drag that starts on it is its own, also in a page that scrolls, as on a
 /// web element that takes no touch gestures of the page. A press that stays
-/// within [CanvasDragRecognizer.slop] is left to what is pressed.
+/// within [CanvasDragRecognizer.slop] is left to what is pressed, and so is a
+/// drag of something on the canvas that can be dragged itself.
 class CanvasDrag extends StatelessWidget {
   final GestureScaleStartCallback? onStart;
   final GestureScaleUpdateCallback? onUpdate;
@@ -122,6 +123,7 @@ class CanvasDrag extends StatelessWidget {
                   ..onStart = onStart
                   ..onUpdate = onUpdate
                   ..onEnd = onEnd
+                  ..canvas = context.findRenderObject
                   ..gestureSettings = settings,
               ),
         },
@@ -137,6 +139,10 @@ class CanvasDragRecognizer extends ScaleGestureRecognizer {
   /// How far a pointer goes before a press on a canvas is a drag.
   static const double slop = 4;
 
+  /// Where the canvas is. A drag of what is on it and can be dragged itself is
+  /// not one of the canvas.
+  RenderObject? Function()? canvas;
+
   CanvasDragRecognizer({super.debugOwner})
     : super(allowedButtonsFilter: _drags);
 
@@ -145,6 +151,9 @@ class CanvasDragRecognizer extends ScaleGestureRecognizer {
       buttons == kPrimaryButton || buttons == kMiddleMouseButton;
 
   final Map<int, Offset> _down = {};
+
+  /// Pointers that went down on something that can be dragged itself.
+  final Set<int> _elsewhere = {};
 
   @override
   bool isPointerAllowed(PointerDownEvent event) =>
@@ -157,9 +166,33 @@ class CanvasDragRecognizer extends ScaleGestureRecognizer {
     return hit.path.any((entry) => entry.target is RenderEditable);
   }
 
+  /// Whether something on the canvas takes a drag from here.
+  bool _onDraggable(PointerEvent event) {
+    final box = canvas?.call();
+    if (box is! RenderBox) return false;
+    final hit = BoxHitTestResult();
+    box.hitTest(hit, position: box.globalToLocal(event.position));
+    return hit.path.any(
+      (entry) => switch (entry.target) {
+        RenderSemanticsGestureHandler(
+          :final onHorizontalDragUpdate,
+          :final onVerticalDragUpdate,
+        ) =>
+          onHorizontalDragUpdate != null && onVerticalDragUpdate != null,
+        _ => false,
+      },
+    );
+  }
+
+  void _forget(int pointer) {
+    _down.remove(pointer);
+    _elsewhere.remove(pointer);
+  }
+
   @override
   void addAllowedPointer(PointerDownEvent event) {
     _down[event.pointer] = event.position;
+    if (_onDraggable(event)) _elsewhere.add(event.pointer);
     super.addAllowedPointer(event);
   }
 
@@ -168,16 +201,18 @@ class CanvasDragRecognizer extends ScaleGestureRecognizer {
     super.handleEvent(event);
     final from = _down[event.pointer];
     if (event is PointerUpEvent || event is PointerCancelEvent) {
-      _down.remove(event.pointer);
+      _forget(event.pointer);
     } else if (from != null &&
-        (_down.length > 1 || (event.position - from).distance > slop)) {
+        (_down.length > 1 ||
+            !_elsewhere.contains(event.pointer) &&
+                (event.position - from).distance > slop)) {
       resolve(GestureDisposition.accepted);
     }
   }
 
   @override
   void rejectGesture(int pointer) {
-    _down.remove(pointer);
+    _forget(pointer);
     super.rejectGesture(pointer);
   }
 }

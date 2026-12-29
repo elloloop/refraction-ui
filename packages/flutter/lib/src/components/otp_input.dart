@@ -595,6 +595,7 @@ class _RefractionOtpInputState extends State<RefractionOtpInput> {
     final height = style?.height ?? widget.size.heightIn(data);
     final invalid = widget.invalid || FieldStatus.invalidOf(context);
     final digits = widget.type == RefractionOtpInputType.number;
+    final gap = style?.gap ?? _gapIn(data);
 
     // It is only typed into: the boxes draw the characters and the caret.
     final input = TextField(
@@ -621,6 +622,12 @@ class _RefractionOtpInputState extends State<RefractionOtpInput> {
       onChanged: _onEdited,
     );
 
+    final validation = invalid
+        ? SemanticsValidationResult.invalid
+        : SemanticsValidationResult.none;
+    String nameOf(int index) =>
+        '${digits ? 'Digit' : 'Character'} ${index + 1} of ${widget.length}';
+
     Widget box(int index) {
       final character = _boxes[index];
       final filled = character.isNotEmpty;
@@ -631,11 +638,6 @@ class _RefractionOtpInputState extends State<RefractionOtpInput> {
                 style?.borderColor ??
                 colors.foreground.withValues(alpha: 0.4)
           : style?.borderColor;
-      final name =
-          '${digits ? 'Digit' : 'Character'} ${index + 1} of ${widget.length}';
-      final validation = invalid
-          ? SemanticsValidationResult.invalid
-          : SemanticsValidationResult.none;
       // A line of text also where there is none, so that all are as high.
       final drawn = Stack(
         alignment: Alignment.center,
@@ -680,20 +682,14 @@ class _RefractionOtpInputState extends State<RefractionOtpInput> {
               alignment: Alignment.center,
               children: [
                 ExcludeSemantics(child: drawn),
-                if (active)
-                  Semantics(
-                    label: name,
-                    validationResult: validation,
-                    child: input,
-                  )
-                else
+                if (!active)
                   // The other boxes, for a screen reader.
                   Positioned.fill(
                     child: Semantics(
                       container: true,
                       textField: true,
                       enabled: widget.enabled,
-                      label: name,
+                      label: nameOf(index),
                       value: character,
                       validationResult: validation,
                       onTap: widget.enabled ? () => _select(index) : null,
@@ -731,13 +727,32 @@ class _RefractionOtpInputState extends State<RefractionOtpInput> {
               onFocusChange: (_) {
                 if (widget.focusNode?.hasPrimaryFocus ?? false) _focusNext();
               },
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: style?.gap ?? _gapIn(data),
-                // Where there is no room they all grow narrower.
+              child: Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  for (var i = 0; i < widget.length; i++)
-                    Flexible(child: box(i)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: gap,
+                    // Where there is no room they all grow narrower.
+                    children: [
+                      for (var i = 0; i < widget.length; i++)
+                        Flexible(child: box(i)),
+                    ],
+                  ),
+                  // Over the boxes and not in one of them: a web page would
+                  // get a new, empty input with each box, and lose the code.
+                  Positioned.fill(
+                    child: CustomSingleChildLayout(
+                      delegate: _InBox(_active, widget.length, gap),
+                      child: Center(
+                        child: Semantics(
+                          label: nameOf(_active),
+                          validationResult: validation,
+                          child: input,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -812,3 +827,29 @@ RegExp _refused(RefractionOtpInputType type) => switch (type) {
   RefractionOtpInputType.number => RegExp('[^0-9]'),
   RefractionOtpInputType.text => RegExp(r'\s'),
 };
+
+/// Lays its child over one of [count] boxes of one width, [gap] apart.
+class _InBox extends SingleChildLayoutDelegate {
+  const _InBox(this.index, this.count, this.gap);
+
+  final int index;
+  final int count;
+  final double gap;
+
+  double _width(double room) => math.max(0, (room - gap * (count - 1)) / count);
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints.tightFor(
+        width: _width(constraints.maxWidth),
+        height: constraints.maxHeight,
+      );
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) =>
+      Offset(index * (_width(size.width) + gap), 0);
+
+  @override
+  bool shouldRelayout(_InBox old) =>
+      old.index != index || old.count != count || old.gap != gap;
+}

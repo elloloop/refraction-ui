@@ -61,14 +61,23 @@ jobs:
             pnpm exec playwright test --update-snapshots
           fi
 
+      - name: Update Lost Pixel baselines
+        if: ${{ !inputs.grep && github.event_name == 'workflow_dispatch' }}
+        run: |
+          pnpm --filter refraction-ui-docs dev > /tmp/refraction-ui-docs.log 2>&1 &
+          DOCS_PID=$!
+          trap 'kill "$DOCS_PID"' EXIT
+          timeout 60 sh -c 'until curl -fsS http://localhost:3000 >/dev/null; do sleep 1; done'
+          pnpm visual:update
+
       - name: Commit refreshed baselines
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Stage first, then compare the index: a page with no baseline yet
           # gets a brand-new, untracked PNG, which `git diff` never reports.
-          git add e2e/snapshots
-          if git diff --cached --quiet -- e2e/snapshots; then
+          git add e2e/snapshots .lostpixel/baseline
+          if git diff --cached --quiet -- e2e/snapshots .lostpixel/baseline; then
             echo "No baseline changes — nothing to commit."
           else
             # No [skip ci] here on purpose: a head-commit message containing

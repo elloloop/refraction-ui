@@ -116,7 +116,8 @@ export function createHttpSink(options: HttpSinkOptions): AnalyticsSink {
     maxEventBytes = 32_000,
   } = options
 
-  const base = endpoint.replace(/\/+$/, '')
+  let base = endpoint
+  while (base.endsWith('/')) base = base.slice(0, -1)
   const url = `${base}/v${SCHEMA_VERSION}/batch`
   const authHeader = `Basic ${base64(`${writeKey}:`)}`
   // Injection boundary: `sentAt` defaults to ambient time; inject `now` for determinism.

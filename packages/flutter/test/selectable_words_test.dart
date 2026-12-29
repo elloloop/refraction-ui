@@ -255,4 +255,33 @@ void main() {
     expect(find.text('bare'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('words in a row that opens leave it its press', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(
+      app(
+        RefractionListItem(
+          onTap: () => opened++,
+          title: const RefractionHighlightText('Harbour', terms: ['har']),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(RefractionHighlightText));
+    expect(opened, 1);
+    expect(find.byType(SelectionArea), findsNothing);
+  });
+
+  testWidgets('a detector around the whole screen changes nothing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      GestureDetector(
+        onTap: () {},
+        child: app(
+          const RefractionHighlightText('Harbour', terms: ['har']),
+        ),
+      ),
+    );
+    expect(find.byType(SelectionArea), findsOneWidget);
+  });
 }
