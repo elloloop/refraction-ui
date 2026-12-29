@@ -199,10 +199,11 @@ describe('astro-toast (Toaster + Toast composed)', () => {
     expect(html).toMatch(/<button[^>]*aria-label="Dismiss"/)
   })
 
-  it('renders the toaster as a labelled region with a polite and an assertive live region', async () => {
+  it('renders the toaster with its name and a polite and an assertive live region', async () => {
     const html = await render(ToasterComposition)
 
-    openTag(html, 'div', 'data-rfr-toaster', 'role="region"', 'aria-label="Notifications"')
+    // Its script makes it a region with this name while it holds a toast.
+    openTag(html, 'div', 'data-rfr-toaster', 'data-rfr-toaster-label="Notifications"')
     expect(html).toContain('data-rfr-toast-dismiss-label="Dismiss"')
     for (const politeness of ['polite', 'assertive']) {
       expect(html).toMatch(

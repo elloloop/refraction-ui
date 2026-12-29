@@ -361,7 +361,8 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
                           data.colors.mutedForeground.withValues(alpha: 0.35),
               ),
             ),
-            // Around the row, in the room the flow leaves at its sides.
+            // Around the row, in the room the flow leaves at its sides. Never
+            // null: the row would be built anew, and lose the focus.
             foregroundDecoration: focused
                 ? BoxDecoration(
                     borderRadius: radius,
@@ -371,7 +372,7 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
                       strokeAlign: 1 + 2 * _ringOffset / _ringWidth,
                     ),
                   )
-                : null,
+                : const BoxDecoration(),
             child: Stack(
               alignment: AlignmentDirectional.centerStart,
               children: [

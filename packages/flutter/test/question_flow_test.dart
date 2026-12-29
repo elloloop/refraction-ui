@@ -98,6 +98,8 @@ void webLikeTests() {
     await tester.pumpWidget(
       themed(RefractionQuestionFlow(definition: _pickOne(other: true))),
     );
+    // The group names its Tab stop after the first frame.
+    await tester.pump();
     // Into the choices; the flow hears a letter only with the focus in it.
     await key(tester, LogicalKeyboardKey.tab);
     await key(tester, LogicalKeyboardKey.keyC, character: 'c');
