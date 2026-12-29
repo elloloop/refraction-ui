@@ -123,7 +123,8 @@ void main() {
     );
     expect(
       tester.getSize(find.byType(RefractionInput)).width,
-      320 - addon.width - button.width,
+      // Each of the two lines between them has a pixel of its own.
+      320 - addon.width - button.width - 2 * _light.borderWidth,
     );
   });
 
@@ -543,8 +544,14 @@ int _lines(WidgetTester tester) => tester
         matching: find.byWidgetPredicate(
           (widget) =>
               widget is DecoratedBox &&
-              widget.position == DecorationPosition.foreground &&
-              (widget.decoration as BoxDecoration).border != null,
+              switch ((widget.decoration as BoxDecoration).border) {
+                BorderDirectional(:final start) => start.width > 0,
+                Border(:final top, :final bottom) =>
+                  widget.position == DecorationPosition.foreground &&
+                      top.width > 0 &&
+                      bottom.width == 0,
+                _ => false,
+              },
         ),
       ),
     )
@@ -581,4 +588,5 @@ bool _near(Rect a, Rect b) =>
 
 bool _isRing(Symbol method, List<dynamic> arguments) =>
     method == #drawDRRect &&
-    (arguments.last as Paint).color == _light.colors.ring;
+    // A paint keeps its color less exactly than the theme does.
+    (arguments.last as Paint).color.toARGB32() == _light.colors.ring.toARGB32();

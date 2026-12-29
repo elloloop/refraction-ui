@@ -324,6 +324,7 @@ class _RefractionSegmentedControlState<T>
               child: _tabBar(
                 SegmentRow(
                   spacing: style?.segmentGap ?? data.spacingXs,
+                  equal: widget.tabs,
                   children: [
                     for (final (index, item) in items.indexed)
                       MergeSemantics(

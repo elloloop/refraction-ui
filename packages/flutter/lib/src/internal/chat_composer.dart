@@ -144,7 +144,7 @@ class _ChatComposerState extends State<ChatComposer> {
           id: _emoji,
           symbol: ':',
           // Not at the colon alone, and not at a smiley typed by hand.
-          queryPattern: RegExp(r'^[a-zA-Z0-9_+-]+$'),
+          queryPattern: RegExp(r'^[a-zA-Z0-9_+-]{2,}$'),
           maxVisibleResults: _menuRows,
           resolve: _findEmoji,
           buildDisplay: (candidate) => candidate.metadata![_emoji]! as String,
@@ -551,11 +551,8 @@ class _ChatComposerState extends State<ChatComposer> {
                     padding: const EdgeInsetsDirectional.only(
                       start: _groupRoom,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 2,
-                      children: group,
-                    ),
+                    // A group wraps too where even it has no room.
+                    child: Wrap(spacing: 2, children: group),
                   ),
                 ],
               ),

@@ -63,18 +63,17 @@ class EmojiData {
       final score = _score(entry, query);
       if (score != null) scores[entry.emoji] = (score, entry);
     }
-    // An alias finds its emoji also where nothing else of it matches.
+    // An alias can find its emoji better than the emoji's own words do.
     for (final MapEntry(key: alias, value: emoji)
         in kRefractionEmojiAliases.entries) {
-      if (!alias.contains(query) || scores.containsKey(emoji)) continue;
-      scores[emoji] = (
-        alias == query
-            ? 95
-            : alias.startsWith(query)
-            ? 60
-            : 20,
-        emojiEntryForGrapheme(emoji),
-      );
+      if (!alias.contains(query)) continue;
+      final score = alias == query
+          ? 95
+          : alias.startsWith(query)
+          ? 60
+          : 20;
+      if (score <= (scores[emoji]?.$1 ?? -1)) continue;
+      scores[emoji] = (score, emojiEntryForGrapheme(emoji));
     }
     int order(EmojiEntry entry) => kRefractionEmojiNameOrder[entry.emoji] ?? 0;
     final ranked = scores.values.toList()

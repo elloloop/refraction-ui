@@ -446,7 +446,7 @@ void main() {
     expect(tooltipBox(tester).color, brand);
     final text = find.text('Search in this project');
     expect(tester.getSize(text).width, lessThanOrEqualTo(100));
-    expect(tester.widget<Text>(text).style?.fontSize, 17);
+    expect(DefaultTextStyle.of(tester.element(text)).style.fontSize, 17);
   });
 
   testWidgets('the tooltip shows with the focus, and Escape hides it', (

@@ -156,7 +156,7 @@ const TRIGGER_CHARS: readonly TriggerState['type'][] = ['/', '@', ':']
 /** Queries are word-ish (`[\w+-]*`) — a query hitting other punctuation closes the trigger. */
 const TRIGGER_QUERY_PATTERN = /^[\w+-]*$/
 /** Not at the colon alone, and not at a smiley typed by hand. */
-const EMOJI_QUERY_PATTERN = /^[a-z0-9_+-]+$/i
+const EMOJI_QUERY_PATTERN = /^[\w+-]{2,}$/
 
 /**
  * Detect an active `/`, `@`, or `:` trigger immediately before the caret.

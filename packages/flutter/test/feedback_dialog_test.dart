@@ -374,10 +374,11 @@ void main() {
     await tester.tap(submit);
     await tester.pump();
     await tester.tap(find.byKey(const Key('feedback-cancel-button')));
-    // The closing has begun and the dialog is still on screen.
-    await tester.pump(const Duration(milliseconds: 20));
+    // The closing has begun and the dialog is still in the tree: it goes with
+    // the next frame, as on the web.
     expect(comment, findsOneWidget);
     sending.complete();
+    await tester.idle();
     await tester.pumpAndSettle();
     expect(find.text('Thank you for your feedback!'), findsOneWidget);
   });

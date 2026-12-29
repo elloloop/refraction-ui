@@ -426,7 +426,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(fill().a, greaterThan(0));
-    expect(tester.getSize(disc()), const Size.square(36));
+    expect(tester.getSize(disc()), const Size.square(28));
   });
 
   /// The disc of the button that shows [icon].

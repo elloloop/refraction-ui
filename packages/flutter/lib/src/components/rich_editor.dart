@@ -901,7 +901,10 @@ class _FormattedController extends TextEditingController {
         ),
       );
       spans.add(
-        TextSpan(style: look, children: _words(group, base.merge(look))),
+        // Signs in code are part of it.
+        match[3] != null
+            ? TextSpan(text: group, style: look)
+            : TextSpan(style: look, children: _words(group, base.merge(look))),
       );
       spans.add(TextSpan(text: line.substring(end, match.end), style: _unseen));
       from = match.end;

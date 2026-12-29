@@ -189,9 +189,10 @@ void main() {
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(tester.getCenter(find.text('Move')));
-    await tester.pumpAndSettle();
+    // Settling would pass the delay by itself while the row's fill fades in.
+    await tester.pump(const Duration(milliseconds: 99));
     expect(find.text('Archive'), findsNothing);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Archive'), findsOneWidget);
   });

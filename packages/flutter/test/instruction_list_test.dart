@@ -36,25 +36,24 @@ void main() {
     );
   });
 
-  testWidgets(
-    'a step starts as far in as on the web, and numbers are not read',
-    (tester) async {
-      final handle = tester.ensureSemantics();
-      await tester.pumpWidget(
-        themed(
-          const RefractionInstructionList(title: 'Here', steps: ['Look.']),
-          width: 400,
-        ),
-      );
-      final list = tester.getTopLeft(find.byType(RefractionInstructionList));
-      final step = tester.getTopLeft(find.text('Look.', findRichText: true));
-      // The room inside the surface, then the room of the number.
-      expect(step.dx - list.dx, 16 + 20);
-      expect(find.bySemanticsLabel(RegExp(r'1\.')), findsNothing);
-      expect(find.bySemanticsLabel('Here'), findsWidgets);
-      handle.dispose();
-    },
-  );
+  testWidgets('a step starts as far in as on the web, and its number is read', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionInstructionList(title: 'Here', steps: ['Look.']),
+        width: 400,
+      ),
+    );
+    final list = tester.getTopLeft(find.byType(RefractionInstructionList));
+    final step = tester.getTopLeft(find.text('Look.', findRichText: true));
+    // The room inside the surface, then the room of the number.
+    expect(step.dx - list.dx, 16 + 20);
+    expect(find.bySemanticsLabel('1.\nLook.'), findsOneWidget);
+    expect(find.bySemanticsLabel('Here'), findsWidgets);
+    handle.dispose();
+  });
 
   testWidgets('a style beats the theme style, which beats the tokens', (
     tester,

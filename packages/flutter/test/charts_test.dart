@@ -691,7 +691,13 @@ void main() {
       const hole = 60 * 65 / 140;
       expect(
         drawing,
-        paints..circle(radius: (65 + hole) / 2, strokeWidth: 65 - hole),
+        paints..something((method, arguments) {
+          if (method != #drawCircle) return false;
+          final paint = arguments[2] as Paint;
+          expect(arguments[1], closeTo((65 + hole) / 2, 0.001));
+          expect(paint.strokeWidth, closeTo(65 - hole, 0.001));
+          return true;
+        }),
       );
       await pump(tester, Center(child: small(150)));
       expect(drawing, paints..circle(radius: 62.5, strokeWidth: 5));
@@ -1329,8 +1335,9 @@ void main() {
       expect(texts, 5);
       // Two gridlines, and a mark over each of the names.
       expect(rules, hasLength(5));
-      // '1,000' is five letters of 12, with 8 beside it.
-      expect(rules.first.left, 68);
+      // '1,000' is five letters of 12, with 8 beside it, of which the padding
+      // on the left takes 16.
+      expect(rules.first.left, 68 - _around.left);
       expect(rules.first.right, 368);
       expect(rules.last.left, 368);
       expect(rules.last.height, 4);

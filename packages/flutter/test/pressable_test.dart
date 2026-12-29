@@ -202,7 +202,7 @@ void main() {
         ),
       );
       expect(
-        tester.getSemantics(find.text('Payment')).label,
+        tester.getSemantics(find.text('Payment')).getSemanticsData().label,
         merges ? 'Payment\nCard or bank' : 'Payment',
       );
     }

@@ -123,7 +123,7 @@ void main() {
     'a jump to the newest message': () => (
       child: jump(),
       target: find.text('Jump to latest'),
-      held: (colors) => Color.lerp(colors.primary, colors.background, 0.2)!,
+      held: (colors) => Color.lerp(colors.primary, colors.foreground, 0.2)!,
     ),
     'the toggle of a rail': () => railOf(RefractionRailTone.normal, fill),
     'the toggle of a tertiary rail': () => railOf(

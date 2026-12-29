@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+const _text = TextStyle(fontSize: 14, height: 1.5);
+
 Widget _words() => Column(
   mainAxisSize: MainAxisSize.min,
   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -8,9 +10,9 @@ Widget _words() => Column(
   children: [
     const Text(
       'Sign in to your workspace',
-      style: TextStyle(fontWeight: FontWeight.w600),
+      style: TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w600),
     ),
-    const Text('We send a link to your email address.'),
+    const Text('We send a link to your email address.', style: _text),
     RefractionButton(onPressed: () {}, child: const Text('Send the link')),
   ],
 );
@@ -48,7 +50,9 @@ final Map<String, WidgetBuilder> examples = {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
-      children: [for (var i = 0; i < 36; i++) Text('Step ${i + 1}')],
+      children: [
+        for (var i = 0; i < 36; i++) Text('Step ${i + 1}', style: _text),
+      ],
     ),
   ),
   'rtl': (context) => Directionality(

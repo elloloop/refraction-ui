@@ -46,13 +46,11 @@ void main() {
     final handle = tester.ensureSemantics();
     var opened = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: RefractionFileCard(
-            name: 'a.pdf',
-            href: 'https://example.com/a.pdf',
-            onOpen: () => opened++,
-          ),
+      app(
+        RefractionFileCard(
+          name: 'a.pdf',
+          href: 'https://example.com/a.pdf',
+          onOpen: () => opened++,
         ),
       ),
     );
@@ -367,7 +365,8 @@ void main() {
     await mouse.up();
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
-    expect(fill().color, isNull);
+    // At rest the card's own fill is back.
+    expect(fill().color, RefractionThemeData.minimalLight().colors.card);
   });
 
   testWidgets('shows how far an upload is, and stops it', (tester) async {
@@ -533,13 +532,11 @@ void main() {
           ),
         ),
       );
-      final box = tester.widget<Container>(
-        find
-            .descendant(
-              of: find.byType(RefractionFileCard),
-              matching: find.byType(Container),
-            )
-            .first,
+      final box = tester.widget<AnimatedContainer>(
+        find.descendant(
+          of: find.byType(RefractionFileCard),
+          matching: find.byType(AnimatedContainer),
+        ),
       );
       return (
         (box.decoration! as BoxDecoration).color,

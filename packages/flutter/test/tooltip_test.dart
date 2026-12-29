@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
-import 'opened.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
@@ -103,11 +102,8 @@ void main() {
           spacing: 6,
           children: [Icon(Icons.info_outline, size: 14), Text('Copy the link')],
         ),
-        child: Opened(
-          (context) => context
-              .findAncestorStateOfType<TooltipState>()!
-              .ensureTooltipVisible(),
-        ),
+        defaultOpen: true,
+        child: const Text('?'),
       ),
     ),
   );
@@ -133,6 +129,7 @@ void main() {
       await tester.pumpWidget(
         themed(
           RefractionTooltip(
+            defaultOpen: true,
             message: const Text('Hint'),
             style: style,
             child: const Text('?'),
@@ -140,7 +137,6 @@ void main() {
           theme: theme,
         ),
       );
-      tester.state<TooltipState>(find.byType(Tooltip)).ensureTooltipVisible();
       await tester.pumpAndSettle();
       final text = DefaultTextStyle.of(tester.element(find.text('Hint'))).style;
       final box = tester.widget<DecoratedBox>(
@@ -170,13 +166,13 @@ void main() {
       await tester.pumpWidget(
         themed(
           RefractionTooltip(
+            defaultOpen: true,
             placement: placement,
             message: const Text('Hint'),
             child: const SizedBox.square(dimension: 60, child: Text('?')),
           ),
         ),
       );
-      tester.state<TooltipState>(find.byType(Tooltip)).ensureTooltipVisible();
       await tester.pumpAndSettle();
       final child = tester.getRect(find.byType(RefractionTooltip));
       // The box is its text and the room around it.

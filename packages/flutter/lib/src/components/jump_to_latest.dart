@@ -11,6 +11,7 @@ import '../internal/focus_ring.dart';
 import '../internal/frame_safe_notifier.dart';
 import '../internal/press_look.dart';
 import '../internal/theme_measures.dart';
+import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -19,11 +20,8 @@ import '../internal/line_icons.dart';
 
 /// Scrolls a list to one of its items: the one with [key], or the one at
 /// [index] when the list has no keys.
-typedef RefractionScrollToItem = void Function(
-  Object? key,
-  int index, {
-  required bool animate,
-});
+typedef RefractionScrollToItem =
+    void Function(Object? key, int index, {required bool animate});
 
 /// Knows whether a list is at its newest item, and how many items came in
 /// while it was not.
@@ -522,10 +520,14 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest> {
         button?.hoverBackground ??
         Color.lerp(background, colors.background, 0.1)!;
     final foreground = style?.foreground ?? face.foreground;
-    // Away from the words of the button, which stay readable in both themes.
+    // Toward the text color of the page, as on the web, or toward the page
+    // where the words would be hard to read on that.
+    final darker = Color.lerp(background, colors.foreground, 0.2)!;
     final pressedBackground =
         style?.pressedBackground ??
-        Color.lerp(background, colors.foreground, 0.2)!;
+        (ColorMath.contrast(foreground, darker) >= ColorMath.textContrast
+            ? darker
+            : Color.lerp(background, colors.background, 0.2)!);
     final borderColor = style?.borderColor ?? face.border;
     final borderWidth =
         style?.borderWidth ?? button?.borderWidth ?? theme.lineWidth;

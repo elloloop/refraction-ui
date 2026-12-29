@@ -11,15 +11,18 @@ void main() {
     tester,
   ) async {
     Widget form(bool disabled) => MaterialApp(
-      home: Scaffold(
-        body: RefractionForm(
-          child: RefractionFormField<bool>(
-            label: 'Remember me',
-            layout: RefractionFieldLayout.inline,
-            builder: (field) => RefractionCheckbox(
-              value: false,
-              disabled: disabled,
-              onChanged: (_) {},
+      home: RefractionTheme(
+        data: RefractionThemeData.minimalLight(),
+        child: Scaffold(
+          body: RefractionForm(
+            child: RefractionFormField<bool>(
+              label: 'Remember me',
+              layout: RefractionFieldLayout.inline,
+              builder: (field) => RefractionCheckbox(
+                value: false,
+                disabled: disabled,
+                onChanged: (_) {},
+              ),
             ),
           ),
         ),

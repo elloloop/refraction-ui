@@ -213,7 +213,7 @@ test('password-input: revealed', async ({ page }) => {
       await toggle.click()
     },
     async () => {
-      await expect(toggle).toHaveAttribute('aria-pressed', 'true', { timeout: 2_000 })
+      await expect(toggle).toHaveAccessibleName('Hide password', { timeout: 2_000 })
       await expect(input).toHaveAttribute('type', 'text', { timeout: 2_000 })
       await expect(input).toHaveValue('s3cret-horse', { timeout: 2_000 })
     },

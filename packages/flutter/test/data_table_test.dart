@@ -1268,9 +1268,9 @@ void main() {
     );
     double at(String text) => tester.getCenter(find.text(text)).dy;
     final top = tester.getTopLeft(find.byType(NamedTable)).dy;
-    // A header of 40, then rows of 36 and a line of 1. The line under the head
-    // is at the top of the first row.
-    expect(at('One') - top, 40 + 1 + 18);
+    // A header of 40 with its line, as on the web, then rows of 36 and a line
+    // of 1. The line under the head is at the top of the first row.
+    expect(at('One') - top, 39 + 1 + 18);
     expect(at('Two') - at('One'), 36);
     expect(at('Six') - at('Two'), 37);
   });

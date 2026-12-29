@@ -427,8 +427,8 @@ void main() {
     );
     expect(
       verticalOwners.single.padding.vertical,
-      16,
-      reason: '2 × paddingVertical(8) — the comfortable table',
+      24,
+      reason: '2 × paddingVertical(12) — the comfortable table',
     );
   });
 

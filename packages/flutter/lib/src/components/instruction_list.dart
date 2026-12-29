@@ -185,21 +185,18 @@ class RefractionInstructionList extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: data.spacingSm,
                       children: [
-                        // The list itself says where in it a step is.
-                        ExcludeSemantics(
-                          child: SizedBox(
-                            width: math.max(0, indent - data.spacingSm),
-                            // A number wider than its room reaches into the
-                            // padding, and the step stays where it is.
-                            child: OverflowBox(
-                              alignment: AlignmentDirectional.topEnd,
-                              maxWidth: double.infinity,
-                              fit: OverflowBoxFit.deferToChild,
-                              child: Text(
-                                '${index + 1}.',
-                                softWrap: false,
-                                style: marker,
-                              ),
+                        SizedBox(
+                          width: math.max(0, indent - data.spacingSm),
+                          // A number wider than its room reaches into the
+                          // padding, and the step stays where it is.
+                          child: OverflowBox(
+                            alignment: AlignmentDirectional.topEnd,
+                            maxWidth: double.infinity,
+                            fit: OverflowBoxFit.deferToChild,
+                            child: Text(
+                              '${index + 1}.',
+                              softWrap: false,
+                              style: marker,
                             ),
                           ),
                         ),

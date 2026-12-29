@@ -256,7 +256,7 @@ export function searchEmojis(query: string, limit = 50): EmojiEntry[] {
   const q = query.toLowerCase().replace(/^:/, '').replace(/:$/, '').trim()
   if (q === '') return ALL_EMOJIS.slice(0, limit)
 
-  const scored: { entry: EmojiEntry; score: number }[] = []
+  const scores = new Map<EmojiEntry, number>()
   for (const entry of ALL_EMOJIS) {
     const sc = entry.shortcode
     const name = entry.name.toLowerCase()
@@ -268,17 +268,19 @@ export function searchEmojis(query: string, limit = 50): EmojiEntry[] {
     else if (name.includes(q)) score = 40
     else if (entry.keywords.some((k) => k.startsWith(q))) score = 30
     else if (entry.keywords.some((k) => k.includes(q))) score = 15
-    if (score >= 0) scored.push({ entry, score })
+    if (score >= 0) scores.set(entry, score)
   }
-  // Include alias-only matches (e.g. `joy`) that point at a known glyph.
+  // An alias (e.g. `joy`) can find its emoji better than the emoji's own words do.
   for (const [body, glyph] of Object.entries(SHORTCODE_ALIASES)) {
     if (!body.includes(q)) continue
     const entry = BY_GLYPH.get(glyph)
     if (!entry) continue
-    if (scored.some((s) => s.entry === entry)) continue
-    scored.push({ entry, score: body === q ? 95 : body.startsWith(q) ? 60 : 20 })
+    const score = body === q ? 95 : body.startsWith(q) ? 60 : 20
+    if (score > (scores.get(entry) ?? -1)) scores.set(entry, score)
   }
 
-  scored.sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
-  return scored.slice(0, limit).map((s) => s.entry)
+  return [...scores]
+    .sort(([a, x], [b, y]) => y - x || a.name.localeCompare(b.name))
+    .slice(0, limit)
+    .map(([entry]) => entry)
 }

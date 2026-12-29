@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
-const _bold = TextStyle(fontWeight: FontWeight.w600);
+const _text = TextStyle(fontSize: 14, height: 1.5);
+const _bold = TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w600);
 
 Widget _frame(Widget shell) => SizedBox(height: 752, child: shell);
 
@@ -10,7 +11,7 @@ const _bar = RefractionPageShellNav(
     children: [
       Text('Analytical Engine', style: _bold),
       Spacer(),
-      Text('Pricing'),
+      Text('Pricing', style: _text),
     ],
   ),
 );
@@ -23,6 +24,7 @@ Widget _words(String title) => Column(
     Text(title, style: _bold),
     const Text(
       'Write a lesson once and let every learner play it at their own pace, on a phone or at a desk.',
+      style: _text,
     ),
   ],
 );
@@ -37,8 +39,8 @@ Widget _foot(int columns) => RefractionPageShellFooter(
         spacing: 8,
         children: [
           Text('Column ${i + 1}', style: _bold),
-          const Text('About us'),
-          const Text('Contact'),
+          const Text('About us', style: _text),
+          const Text('Contact', style: _text),
         ],
       ),
   ],
@@ -84,14 +86,14 @@ final Map<String, WidgetBuilder> examples = {
         ])
           RefractionPageShellSection(
             background: background,
-            child: Text('Background $name'),
+            child: Text('Background $name', style: _text),
           ),
         const RefractionPageShellSection(
           child: Text('Words with no size of their own.'),
         ),
         const RefractionPageShellSection(
           padding: false,
-          child: Text('No padding'),
+          child: Text('No padding', style: _text),
         ),
       ],
     ),

@@ -82,6 +82,10 @@ describe('searchEmojis', () => {
     expect(searchEmojis(':fire:')[0].emoji).toBe('\u{1F525}')
   })
 
+  it('ranks an alias above the words of other emoji', () => {
+    expect(searchEmojis('joy')[0].emoji).toBe('\u{1F602}')
+  })
+
   it('ranks an exact shortcode match first', () => {
     const results = searchEmojis('fire', 5)
     expect(results.length).toBeGreaterThan(0)

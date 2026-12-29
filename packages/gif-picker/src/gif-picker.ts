@@ -354,7 +354,8 @@ const ROWS_FOR_GAP = 4
 export function getGifGridStyle(columns: number): Record<'gridTemplateColumns' | 'gridAutoRows', string> {
   return {
     gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-    gridAutoRows: `minmax(calc(100cqw / ${columns * ROWS_PER_COLUMN_WIDTH}), auto)`,
+    // A column's width: without the padding of the grid and the room between two.
+    gridAutoRows: `minmax(calc((100cqw - 0.25rem - ${columns - 1} * var(--rfr-gif-picker-item-gap, 0.25rem)) / ${columns * ROWS_PER_COLUMN_WIDTH}), auto)`,
   }
 }
 

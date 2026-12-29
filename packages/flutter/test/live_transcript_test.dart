@@ -717,7 +717,7 @@ void main() {
     await tester.pump();
     expect(
       FocusManager.instance.primaryFocus?.debugLabel,
-      'KeyboardScrollRegion',
+      'RefractionLiveTranscript',
     );
   });
 }

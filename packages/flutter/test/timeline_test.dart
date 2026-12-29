@@ -192,7 +192,7 @@ void main() {
     expect(drawnBoxes(tester).where((box) => ring(box) != null), hasLength(1));
     expect(find.bySemanticsLabel('Timeline'), findsNothing);
     expect(
-      tester.getSemantics(find.text('Packed')).parent,
+      tester.getSemantics(find.text('Packed')),
       isSemantics(isSelected: true),
     );
     semantics.dispose();

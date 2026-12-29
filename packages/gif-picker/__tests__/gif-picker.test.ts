@@ -333,7 +333,8 @@ describe('the grid', () => {
   it('stacks each column on its own, as high as its GIFs', () => {
     expect(getGifGridStyle(3)).toEqual({
       gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-      gridAutoRows: 'minmax(calc(100cqw / 360), auto)',
+      gridAutoRows:
+        'minmax(calc((100cqw - 0.25rem - 2 * var(--rfr-gif-picker-item-gap, 0.25rem)) / 360), auto)',
     })
     // Square, twice as high, twice as wide; one row more for the room below.
     expect(getGifCellStyle({ width: 200, height: 200 }, 0, 3)).toEqual({ gridColumn: '1', gridRow: 'span 124' })

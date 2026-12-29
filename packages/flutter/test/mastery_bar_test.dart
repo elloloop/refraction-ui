@@ -302,13 +302,16 @@ void main() {
       buildTestApp(
         const MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(3)),
-          child: Center(
-            child: SizedBox(
-              width: 200,
-              child: RefractionMasteryBar(
-                value: 40,
-                leadingLabel: 'Fractions and decimals',
-                label: '4 of 10 lessons',
+          // The labels wrap as on the web, where the page scrolls to them.
+          child: SingleChildScrollView(
+            child: Center(
+              child: SizedBox(
+                width: 200,
+                child: RefractionMasteryBar(
+                  value: 40,
+                  leadingLabel: 'Fractions and decimals',
+                  label: '4 of 10 lessons',
+                ),
               ),
             ),
           ),
@@ -316,5 +319,11 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
+    final bar = tester.getRect(find.byType(RefractionMasteryBar));
+    for (final words in ['Fractions and decimals', '4 of 10 lessons']) {
+      final rect = tester.getRect(find.text(words));
+      expect(rect.left, greaterThanOrEqualTo(bar.left), reason: words);
+      expect(rect.right, lessThanOrEqualTo(bar.right), reason: words);
+    }
   });
 }

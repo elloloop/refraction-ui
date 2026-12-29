@@ -14,6 +14,7 @@ import '../internal/nav_look.dart';
 import '../internal/pressable.dart';
 import '../internal/shown_on_hover.dart';
 import '../internal/time_text.dart';
+import '../internal/words_and_control.dart';
 import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
 import 'button.dart';
@@ -564,23 +565,36 @@ class _Header extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Container(
-    constraints: BoxConstraints(minHeight: look.headerHeight),
-    padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
-    decoration: BoxDecoration(border: Border(bottom: look.line)),
-    child: Row(
-      spacing: 8,
-      children: [
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: NameText(title, style: look.titleStyle),
-          ),
-        ),
-        ?action,
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final name = Semantics(
+      header: true,
+      child: NameText(title, style: look.titleStyle),
+    );
+    return Container(
+      constraints: BoxConstraints(minHeight: look.headerHeight),
+      padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+      decoration: BoxDecoration(border: Border(bottom: look.line)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (action case final action?)
+            // The action goes below where the title would have no room.
+            WordsAndControl(
+              wordsMinWidth: 64,
+              gap: 8,
+              belowGap: 4,
+              belowAtEnd: true,
+              words: name,
+              control: action,
+            )
+          else
+            name,
+        ],
+      ),
+    );
+  }
 }
 
 /// The open conversation.

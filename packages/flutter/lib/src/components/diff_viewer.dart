@@ -827,60 +827,59 @@ class _CodeState extends State<_Code> {
           look.data.spacingSm -
           column,
     );
-    return Scrollable(
-      controller: _across,
-      axisDirection: AxisDirection.right,
-      // The extent is told while laying out: told while building, the first
-      // time, the drag would never be listened for.
-      viewportBuilder: (context, across) => LayoutBuilder(
-        builder: (context, _) {
-          across
-            ..applyViewportDimension(column)
-            ..applyContentDimensions(0, beyond);
-          return _lines(sideBySide: sideBySide);
-        },
+    // The selection goes around what scrolls: inside it, it would take the
+    // drag.
+    return SelectableWords(
+      child: Scrollable(
+        controller: _across,
+        axisDirection: AxisDirection.right,
+        // The extent is told while laying out: told while building, the first
+        // time, the drag would never be listened for.
+        viewportBuilder: (context, across) => LayoutBuilder(
+          builder: (context, _) {
+            across
+              ..applyViewportDimension(column)
+              ..applyContentDimensions(0, beyond);
+            return _lines(sideBySide: sideBySide);
+          },
+        ),
       ),
     );
   }
 
   Widget _lines({required bool sideBySide}) {
     final _Code(:look, :diff) = widget;
-    return SelectableWords(
-      child: ListView.builder(
-        controller: _scroll,
-        padding:
-            widget.padding ??
-            EdgeInsets.symmetric(vertical: look.data.spacingSm),
-        itemCount: sideBySide ? diff.rows.length : diff.lines.length,
-        itemBuilder: (context, index) {
-          if (!sideBySide) {
-            return SelectableLine(
-              child: _line(diff.lines[index], inline: true),
-            );
-          }
-          final (before, after) = diff.rows[index];
-          return SelectableLine(
-            child: IntrinsicHeight(
-              child: Row(
-                // A tint is as high as the longer of the two sides.
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: DecoratedBox(
-                      position: DecorationPosition.foreground,
-                      decoration: BoxDecoration(
-                        border: Border(right: look.divider),
-                      ),
-                      child: _line(before),
+    return ListView.builder(
+      controller: _scroll,
+      padding:
+          widget.padding ?? EdgeInsets.symmetric(vertical: look.data.spacingSm),
+      itemCount: sideBySide ? diff.rows.length : diff.lines.length,
+      itemBuilder: (context, index) {
+        if (!sideBySide) {
+          return SelectableLine(child: _line(diff.lines[index], inline: true));
+        }
+        final (before, after) = diff.rows[index];
+        return SelectableLine(
+          child: IntrinsicHeight(
+            child: Row(
+              // A tint is as high as the longer of the two sides.
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      border: Border(right: look.divider),
                     ),
+                    child: _line(before),
                   ),
-                  Expanded(child: _line(after, modified: true)),
-                ],
-              ),
+                ),
+                Expanded(child: _line(after, modified: true)),
+              ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 

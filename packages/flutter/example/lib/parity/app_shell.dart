@@ -4,7 +4,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'icons.dart';
 
 const _places = ['Dashboard', 'Projects', 'Members', 'Billing'];
-const _bold = TextStyle(fontWeight: FontWeight.w600);
+const _text = TextStyle(fontSize: 14, height: 1.5);
+const _bold = TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w600);
 
 Widget _column(List<Widget> children) => Column(
   mainAxisSize: MainAxisSize.min,
@@ -17,12 +18,13 @@ Widget _sidebar() => Padding(
   padding: const EdgeInsets.all(16),
   child: _column([
     const Text('Analytical Engine', style: _bold),
-    for (final place in _places) Text(place),
+    for (final place in _places) Text(place, style: _text),
   ]),
 );
 
-Widget _lines(int count, String word) =>
-    _column([for (var i = 0; i < count; i++) Text('$word ${i + 1}')]);
+Widget _lines(int count, String word) => _column([
+  for (var i = 0; i < count; i++) Text('$word ${i + 1}', style: _text),
+]);
 
 Widget _frame(Widget shell) => SizedBox(height: 600, child: shell);
 
@@ -33,8 +35,8 @@ Widget _basic() => _frame(
     header: const RefractionAppShellHeader(child: Text('Orders', style: _bold)),
     content: RefractionAppShellContent(
       child: _column(const [
-        Text('Three orders wait for an answer.'),
-        Text('The next delivery is due on Friday.'),
+        Text('Three orders wait for an answer.', style: _text),
+        Text('The next delivery is due on Friday.', style: _text),
       ]),
     ),
   ),
@@ -47,7 +49,7 @@ Widget _narrow(BuildContext context) {
     spacing: 12,
     children: [
       IconTheme.merge(data: const IconThemeData(size: 20), child: icon),
-      if (!small) Text(words),
+      if (!small) Text(words, style: _text),
     ],
   );
   return Padding(
@@ -86,7 +88,7 @@ final Map<String, WidgetBuilder> examples = {
       ),
       content: RefractionAppShellContent(
         child: _column([
-          const Text('Quarterly report'),
+          const Text('Quarterly report', style: _text),
           _lines(30, 'Paragraph'),
         ]),
       ),
@@ -94,8 +96,8 @@ final Map<String, WidgetBuilder> examples = {
         padding: const EdgeInsets.all(16),
         child: _column(const [
           Text('Details', style: _bold),
-          Text('Owner: Ada Lovelace'),
-          Text('Changed on 3 March'),
+          Text('Owner: Ada Lovelace', style: _text),
+          Text('Changed on 3 March', style: _text),
         ]),
       ),
       footer: Builder(
@@ -107,7 +109,7 @@ final Map<String, WidgetBuilder> examples = {
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: const Text('All changes saved'),
+          child: const Text('All changes saved', style: _text),
         ),
       ),
     ),
@@ -131,7 +133,7 @@ final Map<String, WidgetBuilder> examples = {
         ),
       ),
       content: const RefractionAppShellContent(
-        child: Text('The sidebar narrows to its icons.'),
+        child: Text('The sidebar narrows to its icons.', style: _text),
       ),
     ),
   ),
@@ -166,6 +168,7 @@ final Map<String, WidgetBuilder> examples = {
         maxWidth: 448,
         child: Text(
           'This page keeps its lines short so that they are easy to read, also in a wide window, with the same room on both sides of the column.',
+          style: _text,
         ),
       ),
     ),

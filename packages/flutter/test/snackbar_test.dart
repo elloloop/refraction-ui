@@ -211,9 +211,9 @@ void main() {
     Color? ink() => IconTheme.of(tester.element(dismiss)).color;
     expect(ink(), colors.popoverForeground.withValues(alpha: 0.6));
     await mouse.moveTo(tester.getCenter(dismiss));
-    // One frame tells the button, and the next draws it.
+    // One frame tells the button, and it fades to its color.
     await tester.pump();
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(ink(), colors.foreground);
 
     // Moving away gives it the rest of its time, not all of it again.

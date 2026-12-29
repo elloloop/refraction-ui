@@ -534,7 +534,7 @@ void main() {
         ),
       );
 
-      expect(find.text('\$-10.00'), findsOneWidget);
+      expect(find.text('-\$10.00'), findsOneWidget);
       expect(find.text('Total'), findsOneWidget);
       expect(find.text('\$40.00'), findsWidgets); // Total + button
     });
@@ -568,7 +568,7 @@ void main() {
       );
 
       // -50 subtotal + -5 tax = -55
-      expect(find.text('\$-55.00'), findsWidgets);
+      expect(find.text('-\$55.00'), findsWidgets);
     });
 
     testWidgets(

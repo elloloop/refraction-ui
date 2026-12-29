@@ -54,25 +54,20 @@ class LabelTooltip extends StatelessWidget {
       enabled: enabled,
       gap: gap,
       text: label,
-      // Not a [Text]: the tooltip's own is the one that reads as the label.
-      content: Builder(
-        builder: (context) => RichText(
-          text: TextSpan(
-            style: DefaultTextStyle.of(context).style,
-            text: label,
-            children: [
-              if (trailing != null)
-                WidgetSpan(
-                  alignment: PlaceholderAlignment.middle,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: _trailingGap,
-                    ),
-                    child: trailing,
+      content: Text.rich(
+        TextSpan(
+          text: label,
+          children: [
+            if (trailing != null)
+              _Trailing(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: _trailingGap,
                   ),
+                  child: trailing,
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
       textStyle: textStyle,
@@ -84,4 +79,17 @@ class LabelTooltip extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// What stands after the label, without a part in what the text reads as.
+class _Trailing extends WidgetSpan {
+  const _Trailing({required super.child})
+    : super(alignment: PlaceholderAlignment.middle);
+
+  @override
+  void computeToPlainText(
+    StringBuffer buffer, {
+    bool includeSemanticsLabels = true,
+    bool includePlaceholders = true,
+  }) {}
 }

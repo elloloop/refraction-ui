@@ -228,7 +228,7 @@ void main() {
       expect(find.text('Add notes'), findsOneWidget);
       expect(
         tester.getSemantics(find.byType(RefractionInlineEditor)),
-        isSemantics(label: 'Click to edit\nAdd notes', isButton: true),
+        isSemantics(label: 'Click to edit', hint: 'Add notes', isButton: true),
       );
     },
   );
@@ -249,7 +249,10 @@ void main() {
         ),
       ),
     );
-    expect(find.bySemanticsLabel('Bearbeiten\nHallo'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byType(RefractionInlineEditor)),
+      isSemantics(label: 'Bearbeiten', hint: 'Hallo', isButton: true),
+    );
     await tester.tap(find.text('Hallo'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Fett'), findsOneWidget);
@@ -348,7 +351,7 @@ void main() {
     await tester.pumpWidget(_app(const RefractionInlineEditor(value: 'Text')));
     expect(
       tester.getSemantics(find.byType(RefractionInlineEditor)),
-      isSemantics(label: 'Click to edit\nText', isButton: true),
+      isSemantics(label: 'Click to edit', hint: 'Text', isButton: true),
     );
     await tester.tap(find.text('Text'));
     await tester.pumpAndSettle();
