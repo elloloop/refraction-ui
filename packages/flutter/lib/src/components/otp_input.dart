@@ -12,6 +12,7 @@ import '../internal/field_size.dart';
 import '../internal/field_status.dart';
 import '../internal/field_text.dart';
 import '../internal/selectable_words.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -744,11 +745,17 @@ class _RefractionOtpInputState extends State<RefractionOtpInput> {
                   Positioned.fill(
                     child: CustomSingleChildLayout(
                       delegate: _InBox(_active, widget.length, gap),
-                      child: Center(
-                        child: Semantics(
-                          label: nameOf(_active),
-                          validationResult: validation,
-                          child: input,
+                      child: Padding(
+                        // Within the outline of the box.
+                        padding: EdgeInsets.symmetric(
+                          horizontal: style?.borderWidth ?? data.lineWidth,
+                        ),
+                        child: Center(
+                          child: Semantics(
+                            label: nameOf(_active),
+                            validationResult: validation,
+                            child: input,
+                          ),
                         ),
                       ),
                     ),

@@ -23,7 +23,16 @@ class SelectableWords extends StatelessWidget {
   /// colour by default; give one on a surface of that colour.
   final Color? color;
 
-  const SelectableWords({super.key, this.color, required this.child});
+  /// Whether a press around the words may be lost to them, because it only
+  /// gives the focus.
+  final bool takesPresses;
+
+  const SelectableWords({
+    super.key,
+    this.color,
+    this.takesPresses = false,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +41,7 @@ class SelectableWords extends StatelessWidget {
     }
     final inArea = SelectionContainer.maybeOf(context) != null;
     if (!inArea &&
-        (_isPressed(context) ||
+        (!takesPresses && _isPressed(context) ||
             Overlay.maybeOf(context) == null ||
             Localizations.of<MaterialLocalizations>(
                   context,

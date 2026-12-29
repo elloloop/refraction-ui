@@ -516,6 +516,7 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
                                 )
                                 .merge(style?.textStyle),
                             child: SelectableWords(
+                              takesPresses: true,
                               child: PageView.builder(
                                 controller: _controller,
                                 onPageChanged: _onPageChanged,

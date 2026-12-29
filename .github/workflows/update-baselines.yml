@@ -10,6 +10,10 @@ on:
         description: 'Optional Playwright --grep filter (blank = all specs)'
         required: false
         default: ''
+      lost_pixel_only:
+        description: 'Refresh only the Lost Pixel pictures'
+        type: boolean
+        default: false
   # Also runnable on a PR by adding the "regen-baselines" label (lets us
   # regenerate on a feature branch before the workflow exists on the default
   # branch, which workflow_dispatch requires).
@@ -48,6 +52,7 @@ jobs:
         run: pnpm exec playwright install --with-deps
 
       - name: Update snapshots
+        if: ${{ !inputs.lost_pixel_only }}
         env:
           # workflow_dispatch: grep input verbatim — blank means ALL specs.
           # (The previous A && B || C expression made a blank dispatch grep fall
