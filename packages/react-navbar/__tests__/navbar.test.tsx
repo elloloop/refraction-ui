@@ -187,10 +187,10 @@ describe('Navbar – active route (React)', () => {
     expect(html).toContain('text-[color:var(--rfr-nav-fg,hsl(var(--muted-foreground)))]')
   })
 
-  it('defaults currentPath to / when omitted', () => {
+  it('marks nothing without a current path', () => {
     const links = [{ label: 'Home', href: '/' }]
     const html = renderToString(React.createElement(Navbar, { links }))
-    expect(html).toContain('aria-current="page"')
+    expect(html).not.toContain('aria-current')
   })
 })
 
@@ -219,13 +219,13 @@ describe('Navbar – variants (React)', () => {
 })
 
 describe('Navbar – slots (React)', () => {
-  it('wraps the logo in a flex-shrink-0 container', () => {
+  it('cuts a logo that has no room', () => {
     const html = renderToString(
       React.createElement(Navbar, {
         logo: React.createElement('span', null, 'Brand'),
       }),
     )
-    expect(html).toContain('flex-shrink-0')
+    expect(html).toContain('min-w-0 truncate')
     expect(html).toContain('Brand')
   })
 

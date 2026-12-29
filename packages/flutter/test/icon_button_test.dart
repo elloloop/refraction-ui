@@ -8,6 +8,17 @@ import 'package:refraction_ui/src/theme/hsl_color.dart';
 
 import 'theme_sweep.dart';
 
+/// The paint of the tooltip that shows.
+BoxDecoration tooltipBox(WidgetTester tester) => tester
+    .widgetList<DecoratedBox>(
+      find.ancestor(
+        of: find.byType(RichText),
+        matching: find.byType(DecoratedBox),
+      ),
+    )
+    .map((box) => box.decoration as BoxDecoration)
+    .lastWhere((box) => box.color != null);
+
 void main() {
   /// What a screen reader gets for the whole control.
   final button = find.descendant(
@@ -338,10 +349,13 @@ void main() {
       ),
     );
     final whole = find.byType(RefractionIconButton);
-    expect(tester.getSize(whole), const Size(44, 44));
+    // It takes the room it is drawn with.
+    expect(tester.getSize(whole), const Size(28, 28));
     expect(tester.getSize(find.byType(Container)), const Size(28, 28));
     expect(tester.getSize(find.byType(Icon)), const Size(14, 14));
-    await tester.tapAt(tester.getTopLeft(whole) + const Offset(2, 2));
+    await tester.tapAt(tester.getTopLeft(whole) - const Offset(6, 6));
+    expect(presses, 1);
+    await tester.tapAt(tester.getTopLeft(whole) - const Offset(10, 10));
     expect(presses, 1);
   });
 
@@ -429,8 +443,7 @@ void main() {
       ),
     );
     await hover(tester, find.byType(RefractionIconButton));
-    final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));
-    expect((tooltip.decoration! as BoxDecoration).color, brand);
+    expect(tooltipBox(tester).color, brand);
     final text = find.text('Search in this project');
     expect(tester.getSize(text).width, lessThanOrEqualTo(100));
     expect(tester.widget<Text>(text).style?.fontSize, 17);
@@ -481,7 +494,7 @@ void main() {
     expect(find.text('Redo'), findsOneWidget);
   });
 
-  testWidgets('Escape hides the tooltip, then reaches what is around it', (
+  testWidgets('Escape hides the tooltip and reaches what is around it', (
     tester,
   ) async {
     var escapes = 0;
@@ -503,8 +516,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(escapes, 0);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(find.text('Search'), findsNothing);
     expect(escapes, 1);
   });
 
@@ -567,7 +579,7 @@ void main() {
       await tester.pumpWidget(search());
       expect(
         tester.getSemantics(button),
-        isSemantics(label: 'Search', hint: 'Control K'),
+        isSemantics(label: 'Search', hint: 'Ctrl K'),
       );
       await tester.pumpWidget(search(shortcutHint: null));
       expect(tester.getSemantics(button), isSemantics(hint: ''));
@@ -635,11 +647,16 @@ void main() {
         hasTapAction: false,
       ),
     );
+    // The whole button fades as one: edge, fill and icon.
+    expect((square(tester).border! as Border).top.color, colors.input);
     expect(
-      (square(tester).border! as Border).top.color,
-      colors.input.withValues(alpha: colors.input.a * 0.5),
+      tester
+          .widget<Opacity>(
+            find.descendant(of: button, matching: find.byType(Opacity)).first,
+          )
+          .opacity,
+      0.5,
     );
-    expect(square(tester).color!.a, closeTo(0.5, 0.01));
   });
 
   for (final (variant, rest, lit) in [
@@ -689,5 +706,33 @@ void main() {
       ),
       throwsAssertionError,
     );
+  });
+
+  testWidgets('a disabled button can keep the keyboard\'s focus', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      app(
+        const RefractionIconButton(
+          icon: Icon(Icons.zoom_out),
+          label: 'Zoom out',
+          onPressed: null,
+          focusableWhenDisabled: true,
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(button),
+      isSemantics(
+        label: 'Zoom out',
+        hasEnabledState: true,
+        isEnabled: false,
+        isFocused: true,
+      ),
+    );
+    handle.dispose();
   });
 }

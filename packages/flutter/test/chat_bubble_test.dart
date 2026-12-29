@@ -4,9 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lottie/lottie.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/link_address.dart';
 
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 Widget buildApp(Widget child) {
   return MaterialApp(
@@ -52,7 +55,7 @@ void main() {
     );
     expect(find.text('hello world'), findsOneWidget);
     expect(find.text('09:05'), findsOneWidget);
-    expect(find.byIcon(Icons.done_all), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.messageReadLabelled), findsOneWidget);
   });
 
   testWidgets('image attachment renders via imageBuilder with the message '
@@ -80,6 +83,7 @@ void main() {
             for (var i = 0; i < 5; i++) attachment('image/png', id: 'img$i'),
           ],
           imageBuilder: placeholderTile,
+          onAttachmentTap: (_) {},
         ),
       ),
     );
@@ -98,7 +102,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.messagePlay), findsOneWidget);
     expect(find.text('clip.mp4'), findsNothing);
   });
 
@@ -116,7 +120,7 @@ void main() {
     );
     expect(find.text('spec.pdf'), findsOneWidget);
     expect(find.text('120 KB'), findsOneWidget);
-    expect(find.byIcon(Icons.download_outlined), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.download), findsOneWidget);
   });
 
   testWidgets('a file that nothing opens offers no download', (tester) async {
@@ -128,7 +132,7 @@ void main() {
       ),
     );
     expect(find.text('spec.pdf'), findsOneWidget);
-    expect(find.byIcon(Icons.download_outlined), findsNothing);
+    expect(findLineIcon(RefractionIcons.download), findsNothing);
   });
 
   testWidgets('a sound says its name beside its size', (tester) async {
@@ -154,9 +158,9 @@ void main() {
         ),
       ),
     );
-    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.graphic_eq), findsOneWidget);
-    expect(find.byIcon(Icons.download_outlined), findsNothing);
+    expect(findLineIcon(RefractionIcons.messagePlay), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.messageSound), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.download), findsNothing);
   });
 
   testWidgets('tapping an image tile reports the attachment', (tester) async {
@@ -212,32 +216,38 @@ void main() {
   testWidgets('emoji-only messages animate when a Noto asset exists, stay '
       'static otherwise; 4+ emoji stay regular text', (tester) async {
     // 🎉 has a bundled Lottie → animates, no static fallback.
-    await tester.pumpWidget(buildApp(const RefractionChatBubble(text: '🎉')));
+    await tester.pumpWidget(
+      buildApp(const RefractionChatBubble(text: '🎉', emojiArtwork: true)),
+    );
     expect(find.byType(Lottie), findsOneWidget);
     expect(find.text('🎉'), findsNothing);
 
     await tester.pumpWidget(
-      buildApp(const RefractionChatBubble(text: '🎉🎉🎉')),
+      buildApp(const RefractionChatBubble(text: '🎉🎉🎉', emojiArtwork: true)),
     );
     expect(find.byType(Lottie), findsNWidgets(3));
 
     // The ZWJ family emoji has no animated asset → static jumbo glyph.
     await tester.pumpWidget(
-      buildApp(const RefractionChatBubble(text: '👨‍👩‍👧')),
+      buildApp(
+        const RefractionChatBubble(text: '👨‍👩‍👧', emojiArtwork: true),
+      ),
     );
     expect(find.byType(Lottie), findsNothing);
     expect(tester.widget<Text>(find.text('👨‍👩‍👧')).style?.fontSize, 56);
 
     // Four emoji is regular text again (three is the most): no explicit size.
     await tester.pumpWidget(
-      buildApp(const RefractionChatBubble(text: '🎉🎉🎉🎉')),
+      buildApp(
+        const RefractionChatBubble(text: '🎉🎉🎉🎉', emojiArtwork: true),
+      ),
     );
     expect(find.byType(Lottie), findsNothing);
     expect(tester.widget<Text>(find.text('🎉🎉🎉🎉')).style?.fontSize, isNull);
 
     // Emoji plus words is regular text.
     await tester.pumpWidget(
-      buildApp(const RefractionChatBubble(text: 'nice 🎉')),
+      buildApp(const RefractionChatBubble(text: 'nice 🎉', emojiArtwork: true)),
     );
     expect(find.byType(Lottie), findsNothing);
     expect(tester.widget<Text>(find.text('nice 🎉')).style?.fontSize, isNull);
@@ -250,6 +260,19 @@ void main() {
     await tester.pumpWidget(buildApp(const RefractionChatBubble(text: '🐶')));
     expect(find.byType(Lottie), findsNothing);
     expect(tester.widget<Text>(find.text('🐶')).style?.fontSize, 56);
+  });
+
+  testWidgets('what is drawn as an emoji is large, a sign is not', (
+    tester,
+  ) async {
+    // A flag, a keycap and a skin tone are each one.
+    for (final emoji in ['🇮🇳', '1️⃣', '👍🏽']) {
+      await tester.pumpWidget(buildApp(RefractionChatBubble(text: emoji)));
+      expect(tester.widget<Text>(find.text(emoji)).style?.fontSize, 56);
+    }
+    // Drawn as text unless it asks to be a picture.
+    await tester.pumpWidget(buildApp(const RefractionChatBubble(text: '©')));
+    expect(tester.widget<Text>(find.text('©')).style?.fontSize, isNull);
   });
 
   testWidgets('sticker messages render through the sticker builder', (
@@ -393,7 +416,7 @@ void main() {
       );
       final button = tester.widget<AnimatedContainer>(
         find.ancestor(
-          of: find.byIcon(Icons.play_arrow_rounded),
+          of: findLineIcon(RefractionIcons.messagePlay),
           matching: find.byType(AnimatedContainer),
         ),
       );
@@ -446,4 +469,106 @@ void main() {
       isSemantics(isButton: false),
     );
   });
+  testWidgets('a picture that is in its own address is shown', (tester) async {
+    await tester.pumpWidget(
+      buildApp(
+        RefractionChatBubble(
+          attachments: const [
+            RefractionChatAttachment(
+              id: 'dot',
+              url:
+                  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+              type: 'image/png',
+              name: 'dot.png',
+            ),
+          ],
+        ),
+      ),
+    );
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isA<MemoryImage>());
+  });
+
+  testWidgets('an emoji alone is the platform\'s unless artwork is asked for', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildApp(const RefractionChatBubble(text: '🎉')));
+    expect(find.byType(Lottie), findsNothing);
+    expect(tester.widget<Text>(find.text('🎉')).style?.fontSize, 56);
+  });
+
+  testWidgets('with nothing to open them, every picture is shown', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        SingleChildScrollView(
+          child: RefractionChatBubble(
+            attachments: [
+              for (var i = 0; i < 6; i++) attachment('image/png', id: 'img$i'),
+            ],
+            imageBuilder: placeholderTile,
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('tile-img5')), findsOneWidget);
+    expect(find.text('+2'), findsNothing);
+  });
+
+  testWidgets('a bubble with a file is as wide as the file, also with a time', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        RefractionChatBubble(
+          attachments: [attachment('application/pdf', name: 'a.pdf')],
+          createdAt: DateTime(2026, 1, 1, 10, 42),
+        ),
+      ),
+    );
+    expect(
+      tester.getSize(find.byType(IntrinsicWidth).first).width,
+      lessThan(280),
+    );
+  });
+
+  testWidgets('in a web page a file opens in a new tab without a handler', (
+    tester,
+  ) async {
+    final browser = _Browser();
+    debugLinkBrowser = browser;
+    addTearDown(() => debugLinkBrowser = null);
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionChatBubble(
+          attachments: [
+            RefractionChatAttachment(
+              id: 'f',
+              name: 'spec.pdf',
+              url: 'https://example.com/spec.pdf',
+              type: 'application/pdf',
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(findLineIcon(RefractionIcons.download), findsOneWidget);
+    await tester.tap(find.text('spec.pdf'));
+    expect(browser.followed, ['https://example.com/spec.pdf true']);
+  });
+}
+
+class _Browser implements LinkBrowser {
+  final followed = <String>[];
+
+  @override
+  void follow(Uri address, {required bool newTab}) =>
+      followed.add('$address $newTab');
+
+  @override
+  void holdClicks() {}
+
+  @override
+  void pressedByKey() {}
 }

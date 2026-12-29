@@ -19,7 +19,7 @@ const commandDialogProps = [
     type: 'string | false',
     default: "'Mod+K'",
     description:
-      'The keys that open and close it. `Mod` is ⌘ on Apple keyboards and Ctrl elsewhere; `Ctrl+K` and `Meta+K` mean exactly that. `false` for none.',
+      'The keys that open and close it. `Mod` is ⌘ on Apple keyboards and Ctrl elsewhere; `Ctrl+K` and `Meta+K` mean exactly that. `false` for none. They do not open it over another modal dialog.',
   },
   {
     name: 'platform',
@@ -95,6 +95,7 @@ const commandDialogProps = [
     default: "'1 result' / 'n results'",
     description: 'What is read out about the number of results.',
   },
+  { name: 'listLabel', type: 'string', default: "'Command suggestions'", description: 'Accessible name of the list of results.' },
   { name: 'className', type: 'string', description: 'Classes for the panel.' },
 ]
 

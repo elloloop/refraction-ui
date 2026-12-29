@@ -109,3 +109,14 @@ describe('PreCallLobby (SSR)', () => {
     expect(render({ micLevel: 0.5 })).toMatch(/role="img"[^>]*aria-label="Mic level: 4 of 8"/)
   })
 })
+
+describe('a selected device that is not in the list', () => {
+  it('shows the prompt, not the first device', () => {
+    const html = render({
+      speakers: [{ id: 'spk1', label: 'Desk speaker' }],
+      selectedSpeaker: 'gone',
+      onDeviceChange: () => {},
+    })
+    expect(html).toMatch(/<option[^>]*selected[^>]*>Choose a speaker<\/option>/)
+  })
+})

@@ -15,5 +15,6 @@ export {
   editorStatusBarVariants,
   statusBarGroupClass,
   statusBarGroupEndClass,
+  statusBarGroupStartClass,
   statusBarSegmentVariants,
 } from './editor-status-bar.styles.js'

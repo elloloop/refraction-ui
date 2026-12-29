@@ -105,15 +105,16 @@ export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelecto
     }: LanguageSelectorProps,
     ref,
   ) {
-  const [selectedValues, setSelectedValues] = React.useState(() => toList(controlledValue ?? defaultValue))
-  // A new `value` from outside replaces the choice made here.
-  const givenValues = toList(controlledValue)
-  const givenValue = JSON.stringify(givenValues)
-  const [lastGivenValue, setLastGivenValue] = React.useState(givenValue)
-  if (givenValue !== lastGivenValue) {
-    setLastGivenValue(givenValue)
-    setSelectedValues(givenValues)
+  // A given `value` is the choice. Without one the field keeps its own, which
+  // starts empty when the value is taken away.
+  const isControlled = controlledValue !== undefined
+  const [ownValues, setSelectedValues] = React.useState(() => toList(defaultValue))
+  const [wasControlled, setWasControlled] = React.useState(isControlled)
+  if (isControlled !== wasControlled) {
+    setWasControlled(isControlled)
+    setSelectedValues([])
   }
+  const selectedValues = isControlled ? toList(controlledValue) : ownValues
   const [isOpen, setIsOpen] = React.useState(false)
   if (disabled && isOpen) setIsOpen(false)
   const fromEndRef = React.useRef(false)

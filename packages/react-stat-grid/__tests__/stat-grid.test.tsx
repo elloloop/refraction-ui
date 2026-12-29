@@ -33,28 +33,33 @@ describe('StatGrid (SSR)', () => {
     expect(html).toContain('Uptime SLA')
   })
 
-  it('applies responsive columns for 3 items', () => {
+  /** The share of the grid one column takes, by the most columns there are. */
+  const share = (columns: 2 | 3) =>
+    `calc((100%_-_${columns === 2 ? '' : '2*'}var(--stat-grid-gap))/${columns})`
+
+  it('has three columns for 3 items, as narrow as 12rem', () => {
     const html = render({ items: threeItems })
-    expect(html).toContain('lg:grid-cols-3')
+    expect(html).toContain(share(3))
+    expect(html).toContain('max(var(--rfr-stat-grid-item-width,12rem)')
   })
 
-  it('applies responsive columns for 2 items', () => {
-    const twoItems = [threeItems[0], threeItems[1]]
-    const html = render({ items: twoItems })
-    expect(html).toContain('sm:grid-cols-2')
-    expect(html).not.toContain('lg:grid-cols-3')
+  it('follows the width of the grid, not of the window', () => {
+    const html = render({ items: threeItems })
+    expect(html).not.toContain('sm:grid-cols')
+    expect(html).not.toContain('lg:grid-cols')
   })
 
-  it('applies responsive columns for 1 item', () => {
-    const html = render({ items: [threeItems[0]] })
-    expect(html).toContain('grid-cols-1')
-    expect(html).not.toContain('sm:grid-cols-2')
+  it('has two columns for 2 items and one for 1', () => {
+    expect(render({ items: [threeItems[0], threeItems[1]] })).toContain(share(2))
+    const one = render({ items: [threeItems[0]] })
+    expect(one).toContain('grid-cols-1')
+    expect(one).not.toContain('auto-fill')
   })
 
   it('respects an explicit columns override', () => {
     const html = render({ items: threeItems, columns: 2 })
-    expect(html).toContain('sm:grid-cols-2')
-    expect(html).not.toContain('lg:grid-cols-3')
+    expect(html).toContain(share(2))
+    expect(html).not.toContain(share(3))
   })
 
   it('caps at 3 columns for 5 items by default', () => {
@@ -64,7 +69,7 @@ describe('StatGrid (SSR)', () => {
       { value: '24/7', label: 'Support' },
     ]
     const html = render({ items: fiveItems })
-    expect(html).toContain('lg:grid-cols-3')
+    expect(html).toContain(share(3))
     expect((html.match(/role="listitem"/g) ?? []).length).toBe(5)
   })
 

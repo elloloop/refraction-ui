@@ -39,8 +39,9 @@ void main() {
         textDirection: direction,
         child: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
             child: Scaffold(body: Center(child: child)),
           ),
         ),
@@ -180,11 +181,11 @@ void main() {
     final across = scroll(tester, Axis.horizontal);
     final x = across.pixels;
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    expect(down.pixels, 48);
+    expect(down.pixels, 40);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     expect(down.pixels, 0);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    expect(across.pixels, x + 48);
+    expect(across.pixels, x + 40);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     expect(across.pixels, x);
   });
@@ -282,11 +283,11 @@ void main() {
     await tester.pumpWidget(app(canvas(width: 700, height: 600)));
     await tester.pump();
     expect(
-      find.semantics.byPredicate((n) => n.hint == 'Level 3'),
+      find.semantics.byPredicate((n) => n.label == 'Level 3'),
       findsExactly(2),
     );
     expect(
-      find.semantics.byPredicate((n) => n.hint == 'Level 1'),
+      find.semantics.byPredicate((n) => n.label == 'Level 1'),
       findsExactly(2),
     );
     expect(find.bySemanticsLabel('root'), findsOneWidget);
@@ -398,7 +399,7 @@ void main() {
       const own = Color(0xFF445566);
       expect(
         await strength(const RefractionHierarchyCanvasStyle(lineColor: own)),
-        1,
+        closeTo(0.5, 0.01),
       );
       expect(
         await strength(
@@ -430,5 +431,10 @@ void main() {
       const RefractionHierarchyItem(id: 'a').hashCode,
       RefractionHierarchyItem(id: ['a'].first).hashCode,
     );
+  });
+
+  testWidgets('the words of the cards can be selected', (tester) async {
+    await tester.pumpWidget(app(canvas()));
+    expect(find.byType(SelectionArea), findsOneWidget);
   });
 }

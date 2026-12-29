@@ -15,7 +15,7 @@ export const bottomNavTokens: TokenContract = {
   tokens: {
     ...tabTokens,
     bg: { variable: '--rfr-bottom-nav-bg', fallback: 'hsl(var(--background))', description: 'Fill of the bar' },
-    border: { variable: '--rfr-bottom-nav-border', fallback: 'hsl(var(--border))', description: 'Line above the bar' },
+    border: { variable: '--rfr-bottom-nav-border', fallback: 'hsl(var(--border))', description: 'Line between the bar and the page' },
     'border-width': { variable: '--rfr-bottom-nav-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Width of that line' },
     shadow: { variable: '--rfr-bottom-nav-shadow', fallback: 'none', description: 'Shadow' },
     padding: { variable: '--rfr-bottom-nav-padding', fallback: '0.375rem', description: 'Room around the tabs' },
@@ -29,18 +29,31 @@ export const bottomNavTokens: TokenContract = {
 /**
  * The bar. It keeps clear of a phone's home indicator. In the phone bar of an
  * AppShell it is that bar: the shell puts it in its place, and shows it where
- * the shell is a phone's.
+ * the shell is a phone's. One fixed over the end of the screen is a phone's
+ * only; one in its place on the page stands in every window.
  */
 export const bottomNavVariants = cva({
-  base: '[--rfr-nav-item-surface:var(--rfr-bottom-nav-bg,hsl(var(--background)))] border-solid border-t-[length:var(--rfr-bottom-nav-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-bottom-nav-border,hsl(var(--border)))] bg-[var(--rfr-bottom-nav-bg,hsl(var(--background)))] pb-[env(safe-area-inset-bottom)] [box-shadow:var(--rfr-bottom-nav-shadow,none)] md:hidden [[data-shell-mobile-nav]_&]:static [[data-shell-mobile-nav]_&]:block [[data-shell-mobile-nav]_&]:w-full [[data-rfr-shell-mobile-nav]_&]:static [[data-rfr-shell-mobile-nav]_&]:block [[data-rfr-shell-mobile-nav]_&]:w-full',
+  base: '[--rfr-nav-item-surface:var(--rfr-bottom-nav-bg,hsl(var(--background)))] border-solid border-[color:var(--rfr-bottom-nav-border,hsl(var(--border)))] bg-[var(--rfr-bottom-nav-bg,hsl(var(--background)))] [box-shadow:var(--rfr-bottom-nav-shadow,none)] [[data-shell-mobile-nav]_&]:static [[data-shell-mobile-nav]_&]:block [[data-shell-mobile-nav]_&]:w-full [[data-rfr-shell-mobile-nav]_&]:static [[data-rfr-shell-mobile-nav]_&]:block [[data-rfr-shell-mobile-nav]_&]:w-full',
   variants: {
     position: {
-      fixed: 'fixed bottom-0 left-0 right-0 z-40',
+      fixed: 'fixed left-0 right-0 z-40 md:hidden',
       static: 'w-full shrink-0',
     },
+    // The line and the room for the phone's own edge face the page: above a bar at the end of
+    // the screen, below one that is a header.
+    isHeader: {
+      true: 'border-b-[length:var(--rfr-bottom-nav-border-width,max(1px,var(--border-width,1px)))] pt-[env(safe-area-inset-top)]',
+      false: 'border-t-[length:var(--rfr-bottom-nav-border-width,max(1px,var(--border-width,1px)))] pb-[env(safe-area-inset-bottom)]',
+    },
   },
+  // A bar over the screen stands at its end, or at its start as a header.
+  compoundVariants: [
+    { position: 'fixed', isHeader: 'false', class: 'bottom-0' },
+    { position: 'fixed', isHeader: 'true', class: 'top-0' },
+  ],
   defaultVariants: {
     position: 'fixed',
+    isHeader: 'false',
   },
 })
 

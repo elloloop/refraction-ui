@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import '../internal/index_by_id.dart';
 import '../internal/over_media.dart';
 import '../internal/video_stage_logic.dart';
 import '../internal/video_tile_name.dart';
@@ -274,6 +275,12 @@ class RefractionVideoStage extends StatefulWidget {
   /// [RefractionVideoStageStyle] of the theme, and then from its tokens.
   final RefractionVideoStageStyle? style;
 
+  /// Called when the viewer pins or unpins, or a pin is dropped.
+  final ValueChanged<String?>? onPinnedIdChange;
+
+  /// Called when the viewer maximizes or minimizes, or a zoom is dropped.
+  final ValueChanged<String?>? onZoomedIdChange;
+
   /// Creates a stage.
   const RefractionVideoStage({
     super.key,
@@ -282,6 +289,8 @@ class RefractionVideoStage extends StatefulWidget {
     this.controller,
     this.autoSpotlightSpeaker = false,
     this.autoPinScreenShare = true,
+    this.onPinnedIdChange,
+    this.onZoomedIdChange,
     this.renderMedia,
     RefractionVideoStageTileActionsBuilder? renderTileActions,
     RefractionVideoStageTileBuilder? renderTile,
@@ -316,6 +325,13 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
   final _gridScroll = ScrollController();
   final _railScroll = ScrollController();
   final _zoomExit = FocusNode(canRequestFocus: false, skipTraversal: true);
+
+  /// One per participant, so that a tile keeps its state, and so its video,
+  /// wherever the layout puts it.
+  final _tileKeys = <String, GlobalKey>{};
+
+  /// The tiles each way the scroller lies, to keep the leading one in view.
+  ({Axis axis, double step, int across})? _scrolled;
 
   /// Holds each options button, to give it the focus back.
   final _triggers = <String, FocusNode>{};
@@ -360,6 +376,16 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
     _attach();
     _speaker = nextActiveSpeaker(null, _entries);
     _shares = _shareIds;
+    HardwareKeyboard.instance.addHandler(_onUnfocusedKey);
+  }
+
+  /// Escape also works while nothing has the focus.
+  bool _onUnfocusedKey(KeyEvent event) {
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary != null && primary is! FocusScopeNode) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    return _onKey(FocusManager.instance.rootScope, event) ==
+        KeyEventResult.handled;
   }
 
   void _attach() {
@@ -370,9 +396,26 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
 
   void _changed() => setState(() {});
 
+  /// Pins for the viewer or for the stage itself, and tells the app.
+  void _pin(String? id) {
+    if (id == _controller.pinnedId) return;
+    _controller.pinnedId = id;
+    widget.onPinnedIdChange?.call(id);
+  }
+
+  /// Maximizes or restores, and tells the app.
+  void _zoom(String? id) {
+    if (id == _controller.zoomedId) return;
+    _controller.zoomedId = id;
+    widget.onZoomedIdChange?.call(id);
+  }
+
   @override
   void didUpdateWidget(RefractionVideoStage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Somebody who has left needs no place kept.
+    final here = {for (final p in widget.participants) p.id};
+    _tileKeys.removeWhere((id, _) => !here.contains(id));
     if (widget.controller != oldWidget.controller) {
       _controller.removeListener(_changed);
       _attach();
@@ -385,16 +428,17 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
     // cannot do during this build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (!_present(_controller.pinnedId)) _controller.pinnedId = null;
-      if (!_present(_controller.zoomedId)) _controller.zoomedId = null;
+      if (!_present(_controller.pinnedId)) _pin(null);
+      if (!_present(_controller.zoomedId)) _zoom(null);
       if (widget.autoPinScreenShare && _canPin && fresh.isNotEmpty) {
-        _controller.pinnedId = fresh.first;
+        _pin(fresh.first);
       }
     });
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onUnfocusedKey);
     _controller.removeListener(_changed);
     _own?.dispose();
     _gridScroll.dispose();
@@ -434,7 +478,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
   void _exitZoom() {
     final id = _zoomed!;
     setState(() => _open = null);
-    _controller.zoomedId = null;
+    _zoom(null);
     _focusAfterBuild(() => _trigger(id, zoom: false));
   }
 
@@ -475,9 +519,20 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
       labels: widget.tileLabels,
       style: _look?.tile,
     );
+    final drawn = widget.renderTile?.call(context, p, region, tile) ?? tile;
+    // A maximized tile stands over its own, and a second entry with the same
+    // id cannot share its key.
+    final first =
+        !zoom &&
+        identical(widget.participants.firstWhere((o) => o.id == p.id), p);
     return KeyedSubtree(
       key: ValueKey(p.id),
-      child: widget.renderTile?.call(context, p, region, tile) ?? tile,
+      child: first
+          ? KeyedSubtree(
+              key: _tileKeys.putIfAbsent(p.id, GlobalKey.new),
+              child: drawn,
+            )
+          : drawn,
     );
   }
 
@@ -499,7 +554,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
 
     Widget button(
       int order,
-      IconData icon,
+      RefractionIconShape icon,
       String label,
       VoidCallback onPressed, {
       bool filled = false,
@@ -508,9 +563,11 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
       // The tile gives it a fill, to be seen on any video.
       child: Builder(
         builder: (context) => RefractionIconButton(
-          icon: Icon(icon),
+          icon: RefractionIcon(icon, size: 14),
           label: label,
           minTapTarget: 36,
+          // A drawn tooltip would cover the actions beside it.
+          showTooltip: false,
           style: filled ? _filled(context) : null,
           onPressed: onPressed,
         ),
@@ -518,14 +575,18 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
     );
 
     final direction = Directionality.of(context);
+    final reversed = direction == TextDirection.ltr
+        ? TextDirection.rtl
+        : TextDirection.ltr;
     // Laid out from the corner: the trigger stays there and the actions open
-    // towards the start, though Tab goes from the trigger into them.
+    // towards the start, though Tab goes from the trigger into them. Actions
+    // that wrap stay beside the trigger.
     final menu = FocusTraversalGroup(
       policy: OrderedTraversalPolicy(),
-      child: Wrap(
-        textDirection: direction == TextDirection.ltr
-            ? TextDirection.rtl
-            : TextDirection.ltr,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        textDirection: reversed,
         children: [
           Focus(
             focusNode: _trigger(p.id, zoom: zoom),
@@ -533,38 +594,56 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
               expanded: open,
               child: button(
                 0,
-                open ? Icons.close : Icons.more_horiz,
+                open ? RefractionIcons.close : RefractionIcons.moreTile,
                 labels.tileOptions(name),
                 () => _toggleOptions(p.id, region),
                 filled: open,
               ),
             ),
           ),
-          if (open) ...[
-            if (_canPin)
-              button(
-                1,
-                pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                pinned ? labels.unpin(name) : labels.spotlight(name),
-                () {
-                  setState(() => _open = null);
-                  _controller.pinnedId = pinned ? null : p.id;
-                  _focusAfterBuild(() => _trigger(p.id, zoom: zoom));
-                },
+          if (open)
+            Flexible(
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                label: labels.tileOptions(name),
+                child: Wrap(
+                  textDirection: reversed,
+                  children: [
+                    if (_canPin)
+                      button(
+                        1,
+                        pinned
+                            ? RefractionIcons.videoPinOff
+                            : RefractionIcons.videoPin,
+                        pinned ? labels.unpin(name) : labels.spotlight(name),
+                        () {
+                          setState(() => _open = null);
+                          _pin(pinned ? null : p.id);
+                          _focusAfterBuild(() => _trigger(p.id, zoom: zoom));
+                        },
+                      ),
+                    if (!zoom)
+                      button(
+                        2,
+                        RefractionIcons.maximize,
+                        labels.maximize(name),
+                        () {
+                          setState(() => _open = null);
+                          _zoom(p.id);
+                          _focusAfterBuild(() => _zoomExit);
+                        },
+                      ),
+                    ...?widget.renderTileActions?.call(
+                      context,
+                      p,
+                      region,
+                      _closeOptions,
+                    ),
+                  ],
+                ),
               ),
-            if (!zoom)
-              button(2, Icons.fullscreen, labels.maximize(name), () {
-                setState(() => _open = null);
-                _controller.zoomedId = p.id;
-                _focusAfterBuild(() => _zoomExit);
-              }),
-            ...?widget.renderTileActions?.call(
-              context,
-              p,
-              region,
-              _closeOptions,
             ),
-          ],
         ],
       ),
     );
@@ -631,6 +710,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
           context,
           axis: vertical ? Axis.vertical : Axis.horizontal,
           lines: lines,
+          across: across,
           controller: _gridScroll,
           extent: (viewport) => (viewport - _gap) / 2,
           list: (extent) => GridView.builder(
@@ -645,6 +725,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
               crossAxisSpacing: _gap,
             ),
             itemCount: people.length,
+            findChildIndexCallback: (key) => _indexOf(people, key),
             itemBuilder: (context, i) =>
                 _tile(context, people[i], RefractionVideoStageRegion.grid),
           ),
@@ -658,6 +739,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
     BuildContext context, {
     required Axis axis,
     required int lines,
+    int across = 1,
     required ScrollController controller,
     required double Function(double viewport) extent,
     required Widget Function(double extent) list,
@@ -673,6 +755,11 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
         final length = extent(viewport);
         final content = _length(lines, length);
         final scrolls = stageScrollThumb(0, viewport, content) != null;
+        _keepLeading(controller, (
+          axis: axis,
+          step: length + _gap,
+          across: across,
+        ));
         return Flex(
           direction: vertical ? Axis.horizontal : Axis.vertical,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -700,6 +787,31 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
       },
     );
   }
+
+  /// After the tiles change shape, the one that led the view still does.
+  void _keepLeading(
+    ScrollController controller,
+    ({Axis axis, double step, int across}) now,
+  ) {
+    final was = _scrolled;
+    _scrolled = now;
+    if (was == null || was == now || !controller.hasClients) return;
+    if (was.step <= 0 || controller.positions.length != 1) return;
+    final leading = (controller.offset / was.step).round() * was.across;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !controller.hasClients) return;
+      controller.jumpTo(
+        ((leading ~/ now.across) * now.step).clamp(
+          0.0,
+          controller.position.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
+  /// Where the tile with [key] is now.
+  static int? _indexOf(List<RefractionVideoStageParticipant> people, Key key) =>
+      indexById(people.map((p) => p.id), key);
 
   double _length(int lines, double extent) => lines * (extent + _gap) - _gap;
 
@@ -745,28 +857,40 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
               lines: others.length,
               controller: _railScroll,
               extent: (_) => tileLength,
-              list: (extent) => ListView.separated(
+              list: (extent) => ListView.builder(
                 controller: _railScroll,
                 scrollDirection: side ? Axis.vertical : Axis.horizontal,
                 physics: _SnapPhysics(extent + _gap),
                 padding: EdgeInsets.zero,
                 itemCount: others.length,
-                separatorBuilder: (_, _) => SizedBox(width: _gap, height: _gap),
-                itemBuilder: (context, i) => SizedBox(
-                  width: side ? null : extent,
-                  height: side ? extent : null,
-                  child: _tile(
-                    context,
-                    others[i],
-                    RefractionVideoStageRegion.rail,
-                  ),
-                ),
+                findChildIndexCallback: (key) => _indexOf(others, key),
+                itemBuilder: (context, i) {
+                  final gap = i == others.length - 1 ? 0.0 : _gap;
+                  return Padding(
+                    key: ValueKey(others[i].id),
+                    padding: EdgeInsetsDirectional.only(
+                      end: side ? 0 : gap,
+                      bottom: side ? gap : 0,
+                    ),
+                    child: SizedBox(
+                      width: side ? null : extent,
+                      height: side ? extent : null,
+                      child: _tile(
+                        context,
+                        others[i],
+                        RefractionVideoStageRegion.rail,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),
       ],
     );
   }
+
+  static const double _minimizeHeight = 36;
 
   /// Like the other controls on the picture, which it stands on.
   RefractionButtonStyle _minimizeStyle(RefractionThemeData theme) {
@@ -781,7 +905,8 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
         borderWidth: theme.overMediaEdgeWidth,
         borderRadius: BorderRadius.circular(theme.radiusPill),
         shadow: theme.elevationSm,
-        height: theme.controlHeightMd,
+        // Lower than a button of its own.
+        height: _minimizeHeight,
         padding: const EdgeInsetsDirectional.only(start: 12, end: 16),
       ),
     );
@@ -855,7 +980,10 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
                                 mainAxisSize: MainAxisSize.min,
                                 spacing: 8,
                                 children: [
-                                  const Icon(Icons.fullscreen_exit, size: 16),
+                                  const RefractionIcon(
+                                    RefractionIcons.minimize,
+                                    size: 14,
+                                  ),
                                   Text(widget.labels.minimize),
                                 ],
                               ),
@@ -949,12 +1077,12 @@ class _ScrollControl extends StatelessWidget {
               content,
             )!;
             Widget button(
-              IconData icon,
+              RefractionIconShape icon,
               String label,
               int direction, {
               required bool enabled,
             }) => RefractionIconButton(
-              icon: Icon(icon),
+              icon: RefractionIcon(icon, size: 14),
               label: label,
               size: RefractionIconButtonSize.xs,
               minTapTarget: thickness,
@@ -967,7 +1095,9 @@ class _ScrollControl extends StatelessWidget {
               spacing: 4,
               children: [
                 button(
-                  vertical ? Icons.keyboard_arrow_up : Icons.chevron_left,
+                  vertical
+                      ? RefractionIcons.chevronUp
+                      : RefractionIcons.chevronLeft,
                   labels.previous,
                   -1,
                   enabled: thumb.back,
@@ -988,9 +1118,15 @@ class _ScrollControl extends StatelessWidget {
                                   : AlignmentDirectional(_align(thumb), 0),
                               widthFactor: vertical ? 1 : thumb.size,
                               heightFactor: vertical ? thumb.size : 1,
-                              child: ColoredBox(
-                                color:
-                                    look?.thumbColor ?? colors.mutedForeground,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color:
+                                      look?.thumbColor ??
+                                      colors.mutedForeground,
+                                  borderRadius: BorderRadius.circular(
+                                    theme.radiusPill,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -1000,7 +1136,9 @@ class _ScrollControl extends StatelessWidget {
                   ),
                 ),
                 button(
-                  vertical ? Icons.keyboard_arrow_down : Icons.chevron_right,
+                  vertical
+                      ? RefractionIcons.chevronDown
+                      : RefractionIcons.chevronRight,
                   labels.next,
                   1,
                   enabled: thumb.forward,

@@ -133,7 +133,7 @@ describe('CollapsibleTrigger (React)', () => {
 })
 
 describe('CollapsibleContent (React)', () => {
-  it('does not render when closed', () => {
+  it('is hidden when closed', () => {
     const html = renderToString(
       React.createElement(
         Collapsible,
@@ -141,7 +141,7 @@ describe('CollapsibleContent (React)', () => {
         React.createElement(CollapsibleContent, null, 'Hidden content'),
       ),
     )
-    expect(html).not.toContain('Hidden content')
+    expect(html).toContain('hidden=""')
   })
 
   it('renders when open', () => {
@@ -254,7 +254,7 @@ describe('CollapsibleTrigger extended (React)', () => {
 })
 
 describe('CollapsibleContent extended (React)', () => {
-  it('content hidden when closed (not rendered)', () => {
+  it('closed content is hidden', () => {
     const html = renderToString(
       React.createElement(
         Collapsible,
@@ -262,8 +262,7 @@ describe('CollapsibleContent extended (React)', () => {
         React.createElement(CollapsibleContent, null, 'Secret'),
       ),
     )
-    expect(html).not.toContain('Secret')
-    expect(html).not.toContain('role="region"')
+    expect(html).toContain('hidden=""')
   })
 
   it('content visible when open', () => {
@@ -303,7 +302,7 @@ describe('CollapsibleContent extended (React)', () => {
       ),
     )
     // Content should not be visible since default is closed and disabled prevents opening
-    expect(html).not.toContain('Body')
+    expect(html).toContain('hidden=""')
     expect(html).toContain('disabled')
   })
 })

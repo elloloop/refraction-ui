@@ -127,10 +127,12 @@ void main() {
         ),
       ),
     );
-    expect(
-      mark,
-      paints..path(color: const Color(0xFF4285F4).withValues(alpha: 0.5)),
+    // With the whole button, not by a colour of its own.
+    final faded = tester.widget<Opacity>(
+      find.ancestor(of: mark, matching: find.byType(Opacity)).first,
     );
+    expect(faded.opacity, 0.5);
+    expect(mark, paints..path(color: const Color(0xFF4285F4)));
   });
 
   testWidgets('the badge sits on the top edge, inside the end corner', (
@@ -339,21 +341,82 @@ void main() {
     );
   });
 
-  testWidgets('a long label in a narrow place ends in an ellipsis', (
+  testWidgets('a long label in a narrow place takes a second line', (
     tester,
   ) async {
+    Future<double> height(double width) async {
+      await tester.pumpWidget(
+        app(
+          width: width,
+          RefractionSocialAuthButton(
+            provider: RefractionSocialProvider.microsoft,
+            onPressed: () {},
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      return tester.getSize(button).height;
+    }
+
+    final one = await height(460);
+    expect(await height(160), greaterThan(one));
+    expect(
+      tester.widget<Text>(find.text('Continue with Microsoft')).overflow,
+      isNull,
+    );
+  });
+
+  testWidgets('its keys press it', (tester) async {
+    var presses = 0;
     await tester.pumpWidget(
       app(
-        width: 120,
         RefractionSocialAuthButton(
-          provider: RefractionSocialProvider.microsoft,
-          onPressed: () {},
+          provider: RefractionSocialProvider.google,
+          shortcut: 'Alt+G',
+          onPressed: () => presses++,
         ),
       ),
     );
-    expect(tester.takeException(), isNull);
-    expect(tester.getSize(button).width, 120);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    expect(presses, 1);
   });
+
+  testWidgets(
+    'asked to, it takes a finger beside it',
+    (tester) async {
+      var presses = 0;
+      Future<void> tapAbove({required bool touchTarget}) async {
+        await tester.pumpWidget(
+          app(
+            SizedBox(
+              height: 80,
+              child: Center(
+                child: RefractionSocialAuthButton(
+                  provider: RefractionSocialProvider.google,
+                  size: RefractionButtonSize.sm,
+                  touchTarget: touchTarget,
+                  onPressed: () => presses++,
+                ),
+              ),
+            ),
+          ),
+        );
+        final box = tester.getRect(button);
+        await tester.tapAt(box.topCenter - const Offset(0, 4));
+      }
+
+      await tapAbove(touchTarget: false);
+      expect(presses, 0);
+      await tapAbove(touchTarget: true);
+      expect(presses, 1);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 
   testWidgets('a row has one column, then two, with the room of the theme', (
     tester,

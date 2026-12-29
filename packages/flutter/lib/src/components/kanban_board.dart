@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
+import '../internal/selectable_words.dart';
 import '../internal/card_surface.dart';
 import '../internal/focus_ring.dart';
 import '../internal/kanban_moves.dart';
@@ -17,21 +17,58 @@ import '../theme/refraction_theme_data.dart';
 import 'badge.dart';
 import 'button.dart';
 import 'icon_button.dart';
+import '../internal/line_icons.dart';
+import 'kanban_board/column_row.dart';
+import 'kanban_board/css_colors.dart';
 
 export '../internal/kanban_moves.dart' show KanbanMove;
 
-/// Helper to parse color strings (e.g. hex #FFFFFF).
-Color? _parseColor(String? colorStr) {
-  if (colorStr == null) return null;
-  if (colorStr.startsWith('#')) {
-    final hex = colorStr.replaceFirst('#', '');
-    if (hex.length == 6) {
-      return Color(int.parse('FF$hex', radix: 16));
-    } else if (hex.length == 8) {
-      return Color(int.parse(hex, radix: 16));
+/// Reads a color as CSS writes it: a name, `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`,
+/// `rgba()`, `hsl()` or `hsla()`. Null for anything else.
+Color? _parseColor(String? text) {
+  final color = text?.trim().toLowerCase();
+  if (color == null) return null;
+  final named = cssColors[color];
+  if (named != null) return Color(named);
+  if (color.startsWith('#')) {
+    var hex = color.substring(1);
+    if (hex.length == 3 || hex.length == 4) {
+      hex = [for (final digit in hex.split('')) '$digit$digit'].join();
     }
+    if (hex.length == 6) hex = '${hex}ff';
+    final value = hex.length == 8 ? int.tryParse(hex, radix: 16) : null;
+    // The alpha comes last in CSS and first in a [Color].
+    return value == null ? null : Color((value >> 8) | ((value & 0xFF) << 24));
   }
-  return null;
+  final call = RegExp(r'^(rgb|hsl)a?\((.*)\)$').firstMatch(color);
+  if (call == null) return null;
+  // Spaces inside the brackets leave an empty part at either end.
+  final parts = [
+    for (final part in call[2]!.split(RegExp(r'[\s,/]+')))
+      if (part.isNotEmpty) part,
+  ];
+  if (parts.length < 3) return null;
+  double? part(int index, double whole) {
+    final written = parts[index];
+    final percent = written.endsWith('%');
+    final number = double.tryParse(
+      percent ? written.substring(0, written.length - 1) : written,
+    );
+    if (number == null) return null;
+    return (percent ? number / 100 : number / whole).clamp(0, 1).toDouble();
+  }
+
+  final alpha = parts.length > 3 ? part(3, 1) : 1.0;
+  if (alpha == null) return null;
+  if (call[1] == 'rgb') {
+    final red = part(0, 255), green = part(1, 255), blue = part(2, 255);
+    if (red == null || green == null || blue == null) return null;
+    return Color.from(alpha: alpha, red: red, green: green, blue: blue);
+  }
+  final hue = double.tryParse(parts[0].replaceFirst('deg', ''));
+  final saturation = part(1, 100), lightness = part(2, 100);
+  if (hue == null || saturation == null || lightness == null) return null;
+  return HSLColor.fromAHSL(alpha, hue % 360, saturation, lightness).toColor();
 }
 
 /// The look of a [RefractionKanbanBoard], its columns and its cards, down to
@@ -40,7 +77,8 @@ Color? _parseColor(String? colorStr) {
 /// What a field leaves out comes from the theme's tokens.
 class RefractionKanbanBoardStyle
     extends RefractionComponentStyle<RefractionKanbanBoardStyle> {
-  /// The height of the board.
+  /// The height of the board. Without one it is as high as its highest column,
+  /// or as high as its parent makes it.
   final double? height;
 
   /// The room between the columns.
@@ -425,12 +463,12 @@ class RefractionKanbanCard extends StatelessWidget {
   /// [accent].
   final Color? accentColor;
 
-  /// Whether the card answers to the pointer. On a board with `onCardTap` every
-  /// card does.
+  /// Whether the card answers to the pointer. A card with [onTap] does anyway,
+  /// and on a board with `onCardTap` every card does.
   final bool clickable;
 
-  /// Called when a [clickable] card is tapped. A board tells of all its cards
-  /// with `onCardTap`.
+  /// Called when the card is tapped. A board tells of all its cards with
+  /// `onCardTap`.
   final VoidCallback? onTap;
 
   /// The look of this one card, before the board's own style.
@@ -490,7 +528,10 @@ class RefractionKanbanCard extends StatelessWidget {
                 : _besideButton(context, padding, buttonRoom),
             child: DefaultTextStyle(
               style: theme.resolvedTypography.body
-                  .copyWith(color: theme.colors.cardForeground)
+                  .copyWith(
+                    height: 20 / theme.resolvedTypography.body.fontSize!,
+                    color: theme.colors.cardForeground,
+                  )
                   .merge(style?.cardTextStyle),
               child: child,
             ),
@@ -520,7 +561,7 @@ class RefractionKanbanCard extends StatelessWidget {
     if (opens != null && onTap == null) {
       return _surface(context, opens.hovered, false);
     }
-    if (!clickable) return _surface(context, false, false);
+    if (!clickable && onTap == null) return _surface(context, false, false);
     if (onTap == null) {
       return _Hover(
         builder: (context, hovered) => _surface(context, hovered, false),
@@ -741,8 +782,8 @@ class RefractionKanbanColumn extends StatelessWidget {
                     spacing: 2,
                     children: [
                       // Colour is not the only sign.
-                      Icon(
-                        Icons.warning_amber_rounded,
+                      RefractionIcon(
+                        RefractionIcons.overLimit,
                         size: 12,
                         color: foreground,
                       ),
@@ -773,7 +814,7 @@ class RefractionKanbanColumn extends StatelessWidget {
             ? null
             : _QuietButton(
                 style: this.style,
-                icon: Icons.add,
+                icon: RefractionIcons.plus,
                 text: labels.addCard,
                 semanticLabel: labels.addCardTo(def.title),
                 onPressed: onAddCard,
@@ -794,6 +835,7 @@ class RefractionKanbanColumn extends StatelessWidget {
             style?.columnBorderRadius ?? BorderRadius.circular(theme.radiusLg),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
@@ -820,25 +862,37 @@ class RefractionKanbanColumn extends StatelessWidget {
             ),
           ),
           if (note != null && note.isNotEmpty)
-            Container(
-              margin: EdgeInsets.fromLTRB(padding, theme.spacingSm, padding, 0),
-              padding: EdgeInsets.symmetric(
-                horizontal: theme.spacingXs * 2.5,
-                vertical: theme.spacingXs * 1.5,
-              ),
-              decoration: BoxDecoration(
-                color:
-                    style?.noteBackground ??
-                    colors.foreground.withValues(alpha: 0.05),
-                borderRadius:
-                    style?.noteBorderRadius ??
-                    BorderRadius.circular(theme.radiusSm),
-              ),
-              child: Text(
-                note,
-                style: text.caption
-                    .copyWith(color: colors.foreground.withValues(alpha: 0.8))
-                    .merge(style?.noteTextStyle),
+            // A paragraph of its own, not the name of the column.
+            Semantics(
+              container: true,
+              child: Container(
+                margin: EdgeInsets.fromLTRB(
+                  padding,
+                  theme.spacingSm,
+                  padding,
+                  0,
+                ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: theme.spacingXs * 2.5,
+                  vertical: theme.spacingXs * 1.5,
+                ),
+                decoration: BoxDecoration(
+                  color:
+                      style?.noteBackground ??
+                      colors.foreground.withValues(alpha: 0.05),
+                  borderRadius:
+                      style?.noteBorderRadius ??
+                      BorderRadius.circular(theme.radiusSm),
+                ),
+                child: Text(
+                  note,
+                  style: text.caption
+                      .copyWith(
+                        height: 16 / text.caption.fontSize!,
+                        color: colors.foreground.withValues(alpha: 0.8),
+                      )
+                      .merge(style?.noteTextStyle),
+                ),
               ),
             ),
           Flexible(
@@ -855,7 +909,10 @@ class RefractionKanbanColumn extends StatelessWidget {
                     // A card that changes its place keeps its state.
                     key: child.key == null ? null : ValueKey(child.key),
                     padding: EdgeInsets.only(top: i == 0 ? 0 : cardGap),
-                    child: child,
+                    // Each card is read by itself.
+                    child: SelectableLine(
+                      child: Semantics(container: true, child: child),
+                    ),
                   ),
               ],
             ),
@@ -1116,20 +1173,34 @@ class _RefractionKanbanBoardState<T> extends State<RefractionKanbanBoard<T>> {
         widget.cards.where((c) => widget.getCardColumnId(c) == def.id).toList(),
     ];
 
-    final board = ListView.separated(
+    // All columns are built, also those out of sight: a card can be moved to
+    // one, and its name and place must be known by then.
+    final board = SingleChildScrollView(
       controller: isMovable ? _scroll : null,
-      // A card can go to a column that is out of sight, and its name and place
-      // must be known by then.
-      scrollCacheExtent: isMovable
-          ? ScrollCacheExtent.pixels(
-              columns.length * ((style?.columnWidth ?? 280) + gap),
-            )
-          : null,
       scrollDirection: Axis.horizontal,
-      itemCount: columns.length,
-      separatorBuilder: (context, index) => SizedBox(width: gap),
-      itemBuilder: (context, index) => _column(columns[index], cards[index]),
+      // Room for a scrollbar under the columns.
+      padding: EdgeInsets.only(bottom: theme.spacingSm),
+      child: ColumnRow(
+        gap: gap,
+        children: [
+          for (final (index, def) in columns.indexed)
+            KeyedSubtree(
+              // By id, so that what a column keeps stays with it when columns
+              // change places. Two columns may share an id.
+              key: ValueKey((
+                def.id,
+                columns.take(index).where((other) => other.id == def.id).length,
+              )),
+              child: _column(def, cards[index]),
+            ),
+        ],
+      ),
     );
+    // Where cards are dragged, a drag chooses no words.
+    final area = isMovable
+        ? _movable(theme, style, cards, board)
+        : SelectableWords(child: board);
+    final height = style?.height;
 
     return _BoardScope(
       style: widget.style,
@@ -1138,10 +1209,7 @@ class _RefractionKanbanBoardState<T> extends State<RefractionKanbanBoard<T>> {
         container: true,
         explicitChildNodes: true,
         label: widget.semanticLabel,
-        child: SizedBox(
-          height: style?.height ?? 500,
-          child: isMovable ? _movable(theme, style, cards, board) : board,
-        ),
+        child: height == null ? area : SizedBox(height: height, child: area),
       ),
     );
   }
@@ -1206,6 +1274,7 @@ class _RefractionKanbanBoardState<T> extends State<RefractionKanbanBoard<T>> {
     };
 
     return KanbanMover(
+      describesCards: widget.getCardLabel == null,
       rules: KanbanMoveRules(
         columns: [
           for (final (i, def) in widget.columns.indexed)
@@ -1261,7 +1330,7 @@ class _RefractionKanbanBoardState<T> extends State<RefractionKanbanBoard<T>> {
 
 /// "+N more" and "Add card": a quiet button as wide as the cards.
 class _QuietButton extends StatelessWidget {
-  final IconData? icon;
+  final RefractionIconShape? icon;
   final String text;
   final String? semanticLabel;
   final VoidCallback onPressed;
@@ -1306,9 +1375,9 @@ class _QuietButton extends StatelessWidget {
             ? Text(text)
             : Row(
                 mainAxisSize: MainAxisSize.min,
-                spacing: theme.spacingXs,
+                spacing: theme.spacingSm,
                 children: [
-                  Icon(icon),
+                  RefractionIcon(icon!),
                   Flexible(child: Text(text)),
                 ],
               ),

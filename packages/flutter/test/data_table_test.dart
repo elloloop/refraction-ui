@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/at_least_wide.dart';
 
 import 'theme_sweep.dart';
+
+import 'line_icon_find.dart';
 
 void main() {
   group('RefractionDataTable', () {
@@ -243,7 +247,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Find the Table and check the TableRow's decoration color
-      final table = tester.widget<Table>(find.byType(Table));
+      final table = tester.widget<Table>(find.byType(NamedTable));
       // Index 0: Header, Index 1: Filters (if any), Index 2: First data row (Alice)
       final aliceRow = table.children[2];
       final boxDeco = aliceRow.decoration as BoxDecoration;
@@ -253,7 +257,7 @@ void main() {
       await gesture.moveTo(const Offset(0, 0));
       await tester.pumpAndSettle();
 
-      final tableAfter = tester.widget<Table>(find.byType(Table));
+      final tableAfter = tester.widget<Table>(find.byType(NamedTable));
       final aliceRowAfter = tableAfter.children[2];
       final boxDecoAfter = aliceRowAfter.decoration as BoxDecoration;
       expect(boxDecoAfter.color, Colors.transparent);
@@ -325,8 +329,8 @@ void main() {
 
     testWidgets('fills the width, and ends without a line', (tester) async {
       await tester.pumpWidget(buildTable());
-      expect(tester.getSize(find.byType(Table)).width, 800);
-      final rows = tester.widget<Table>(find.byType(Table)).children;
+      expect(tester.getSize(find.byType(NamedTable)).width, 800);
+      final rows = tester.widget<Table>(find.byType(NamedTable)).children;
       expect((rows[2].decoration! as BoxDecoration).border, isNotNull);
       expect((rows.last.decoration! as BoxDecoration).border, isNull);
     });
@@ -573,7 +577,7 @@ void main() {
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
-      Size size() => tester.getSize(find.byType(Table));
+      Size size() => tester.getSize(find.byType(NamedTable));
       await tester.pumpWidget(buildTable());
       final loaded = size();
       final header = tester.getRect(find.text('ID'));
@@ -614,7 +618,7 @@ void main() {
         buildTable(onRowTap: (row) => pressed.add(row['name'])),
       );
       await tester.tap(find.text('Bob'));
-      final table = tester.getRect(find.byType(Table));
+      final table = tester.getRect(find.byType(NamedTable));
       final charlie = tester.getCenter(find.text('Charlie'));
       await tester.tapAt(Offset(table.right - 2, charlie.dy + 18));
       expect(pressed, ['Bob', 'Charlie']);
@@ -640,14 +644,17 @@ void main() {
           onRowTap: (row) => pressed.add(row['name']),
         ),
       );
-      // Only the ring has a line above the row.
-      bool ring(int row) =>
-          (tester.widget<Table>(find.byType(Table)).children[row].decoration!
-                  as BoxDecoration)
-              .border!
-              .top
-              .width >
-          0;
+      // Only the ring has a line at the side of a row.
+      bool ring(int row) {
+        final decoration =
+            tester
+                    .widget<Table>(find.byType(NamedTable))
+                    .children[row]
+                    .decoration!
+                as BoxDecoration;
+        final border = decoration.border as Border?;
+        return border != null && border.left.width > 0;
+      }
 
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
@@ -671,6 +678,73 @@ void main() {
         tester.getSemantics(find.text('User')),
         isSemantics(label: 'User', isButton: false, hasTapAction: false),
       );
+      semantics.dispose();
+    });
+
+    testWidgets('is named, and a header that sorts holds a button', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RefractionTheme(
+              data: RefractionThemeData.light(),
+              child: RefractionDataTable<String>(
+                columns: [
+                  DataTableColumn(
+                    id: 'name',
+                    header: 'Name',
+                    accessor: (row) => row,
+                    sortable: true,
+                  ),
+                  DataTableColumn(
+                    id: 'long',
+                    header: 'Long',
+                    accessor: (row) => '$row $row $row $row',
+                  ),
+                ],
+                data: const ['Ada'],
+                caption: 'People',
+                sortBy: 'name',
+              ),
+            ),
+          ),
+        ),
+      );
+      final table = find.semantics.byPredicate(
+        (node) => node.role == SemanticsRole.table,
+      );
+      expect(table.evaluate().single.label, 'People');
+      expect(
+        tester.getSemantics(find.text('Name')),
+        isSemantics(
+          label: 'Name',
+          value: 'sorted ascending',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+
+      // The columns share the width by what they hold.
+      final render = tester.renderObject<RenderTable>(find.byType(NamedTable));
+      final [name, long] = [
+        for (var x = 0; x < 2; x++) render.column(x).first.size.width,
+      ];
+      expect(long, greaterThan(name * 2));
+
+      // The ring goes round the name and the arrow, 2 away, not the cell.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final ringed = find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.position == DecorationPosition.foreground &&
+            (widget.decoration as BoxDecoration).border != null,
+      );
+      expect(tester.getSize(ringed).height, 16);
+      expect(tester.getSize(ringed).width, lessThan(name - 24));
       semantics.dispose();
     });
 
@@ -898,7 +972,7 @@ void main() {
         ),
       );
       final alice = tester.getCenter(find.text('Alice'));
-      final left = tester.getTopLeft(find.byType(Table)).dx;
+      final left = tester.getTopLeft(find.byType(NamedTable)).dx;
       await tester.tapAt(Offset(left + 2, alice.dy));
       await tester.pump();
       expect(told, [
@@ -915,7 +989,10 @@ void main() {
     ) async {
       final semantics = tester.ensureSemantics();
       Color? fill(int row) =>
-          (tester.widget<Table>(find.byType(Table)).children[row].decoration!
+          (tester
+                      .widget<Table>(find.byType(NamedTable))
+                      .children[row]
+                      .decoration!
                   as BoxDecoration)
               .color;
       await tester.pumpWidget(
@@ -1076,7 +1153,7 @@ void main() {
 
     testWidgets('has a caption that names it', (tester) async {
       await tester.pumpWidget(_people(caption: 'Members'));
-      final table = tester.getRect(find.byType(Table));
+      final table = tester.getRect(find.byType(NamedTable));
       final caption = tester.getRect(find.text('Members'));
       expect(caption.top, table.bottom + 12);
       final widget = tester.widget<RefractionDataTable<String>>(
@@ -1127,7 +1204,7 @@ void main() {
       double arrow() => tester
           .widget<AnimatedOpacity>(
             find.ancestor(
-              of: find.byIcon(Icons.arrow_upward),
+              of: findLineIcon(RefractionIcons.sortAscending),
               matching: find.byType(AnimatedOpacity),
             ),
           )
@@ -1171,6 +1248,31 @@ void main() {
         );
       },
     );
+  });
+
+  testWidgets('gives the line under a row room of its own', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: Scaffold(
+            body: RefractionDataTable<String>(
+              data: const ['One', 'Two', 'Six'],
+              columns: [
+                DataTableColumn(id: 'n', header: 'Name', accessor: (v) => v),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    double at(String text) => tester.getCenter(find.text(text)).dy;
+    final top = tester.getTopLeft(find.byType(NamedTable)).dy;
+    // A header of 40, then rows of 36 and a line of 1. The line under the head
+    // is at the top of the first row.
+    expect(at('One') - top, 40 + 1 + 18);
+    expect(at('Two') - at('One'), 36);
+    expect(at('Six') - at('Two'), 37);
   });
 }
 

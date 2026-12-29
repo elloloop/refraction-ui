@@ -1,0 +1,13 @@
+{
+  "talk": {
+    "focus": [["key", "Tab"]]
+  },
+  "compact": {},
+  "scroll": {
+    "up": [["hover", "text", "Line number 30 of the meeting."], ["wheel", 0, -300], ["wait", 300]],
+    "jumped": [["hover", "text", "Line number 30 of the meeting."], ["wheel", 0, -300], ["wait", 300], ["click", "button", "Jump to live"], ["wait", 600]]
+  },
+  "still": {},
+  "empty": {},
+  "rtl": {}
+}

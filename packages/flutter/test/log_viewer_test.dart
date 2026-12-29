@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'line_icon_find.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
@@ -228,7 +229,7 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.copy), findsNothing);
+      expect(findLineIcon(RefractionIcons.copy), findsNothing);
     });
 
     testWidgets(
@@ -245,7 +246,7 @@ void main() {
         );
 
         expect(find.text('Debug'), findsNothing);
-        expect(find.byIcon(Icons.copy), findsNothing);
+        expect(findLineIcon(RefractionIcons.copy), findsNothing);
       },
     );
 
@@ -326,7 +327,7 @@ void main() {
         buildTestWidget(RefractionLogViewer(logs: defaultLogs)),
       );
 
-      await tester.tap(find.byIcon(Icons.copy));
+      await tester.tap(findLineIcon(RefractionIcons.copy));
       await tester.pump();
 
       expect(clipboardContent.isNotEmpty, isTrue);
@@ -336,10 +337,10 @@ void main() {
       expect(clipboardContent.first, contains('Failed to fetch data'));
 
       // The button says so in its place, and is ready again.
-      expect(find.byIcon(Icons.check), findsOneWidget);
-      expect(find.byIcon(Icons.copy), findsNothing);
+      expect(findLineIcon(RefractionIcons.check), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.copy), findsNothing);
       await tester.pump(const Duration(seconds: 2));
-      expect(find.byIcon(Icons.copy), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.copy), findsOneWidget);
 
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null);
@@ -368,7 +369,7 @@ void main() {
       await tester.tap(find.text('Debug'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.copy));
+      await tester.tap(findLineIcon(RefractionIcons.copy));
       await tester.pumpAndSettle();
 
       expect(clipboardContent.isNotEmpty, isTrue);
@@ -396,7 +397,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byIcon(Icons.copy));
+    await tester.tap(findLineIcon(RefractionIcons.copy));
     await tester.pump();
     await tester.pump();
     expect(tester.takeAnnouncements().map((said) => said.message), [
@@ -419,7 +420,7 @@ void main() {
     );
     // The page around it is mirrored: the copy button is at the left.
     expect(
-      tester.getTopLeft(find.byIcon(Icons.copy)).dx,
+      tester.getTopLeft(findLineIcon(RefractionIcons.copy)).dx,
       lessThan(tester.getTopLeft(find.text('Debug')).dx),
     );
   });
@@ -652,9 +653,9 @@ void main() {
           }
 
           if (isShowCopy) {
-            expect(find.byIcon(Icons.copy), findsOneWidget);
+            expect(findLineIcon(RefractionIcons.copy), findsOneWidget);
           } else {
-            expect(find.byIcon(Icons.copy), findsNothing);
+            expect(findLineIcon(RefractionIcons.copy), findsNothing);
           }
         },
       );
@@ -725,4 +726,106 @@ void main() {
       expect(find.text('No logs to display'), findsOneWidget);
     });
   }
+
+  testWidgets('a time is the local one, and data reads as it is written', (
+    tester,
+  ) async {
+    final moment = DateTime.utc(2026, 1, 15, 9);
+    await tester.pumpWidget(
+      buildTestWidget(
+        RefractionLogViewer(
+          logs: [
+            RefractionLogEntry(
+              level: RefractionLogLevel.info,
+              message: 'sent',
+              timestamp: moment,
+              data: {
+                'at': moment,
+                'took': 2.0,
+                'tags': ['a', 'b'],
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+    final local = moment.toLocal();
+    expect(
+      find.textContaining(
+        '[${local.hour.toString().padLeft(2, '0')}:00:00]',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('{at: 2026-01-15T09:00:00.000Z, took: 2, tags: [a, b]}'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('is 320 high on its own, and copying has no bubble', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestWidget(
+        Column(
+          children: [RefractionLogViewer(logs: defaultLogs.sublist(0, 1))],
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(RefractionLogViewer)).height, 320);
+    expect(
+      tester
+          .widget<RefractionIconButton>(find.byType(RefractionIconButton))
+          .showTooltip,
+      isFalse,
+    );
+  });
+
+  testWidgets('two entries with one id are both listed', (tester) async {
+    RefractionLogEntry entry(String message) => RefractionLogEntry(
+      id: 'same',
+      level: RefractionLogLevel.info,
+      message: message,
+      timestamp: DateTime(2026),
+    );
+    for (final logs in [
+      [entry('first'), entry('second')],
+      [entry('new'), entry('first'), entry('second')],
+    ]) {
+      await tester.pumpWidget(
+        buildTestWidget(RefractionLogViewer(logs: logs)),
+      );
+      expect(tester.takeException(), isNull);
+      for (final log in logs) {
+        expect(find.text(log.message), findsOneWidget);
+      }
+    }
+  });
+
+  testWidgets('a refused clipboard says nothing was copied', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          throw PlatformException(code: 'denied');
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.pumpWidget(
+      buildTestWidget(RefractionLogViewer(logs: defaultLogs)),
+    );
+    await tester.tap(find.byType(RefractionIconButton));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isA<PlatformException>());
+    expect(findLineIcon(RefractionIcons.check), findsNothing);
+    expect(find.byType(SelectionArea), findsOneWidget);
+  });
 }

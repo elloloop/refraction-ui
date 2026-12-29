@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   GIF_PICKER_REDUCED_MOTION_QUERY,
+  GIF_PICKER_BROKEN_ICON_PATH,
   GIF_PICKER_SKELETON_ROWS,
   clampGifIndex,
   createGifSearchDebouncer,
@@ -20,6 +21,7 @@ import {
   resolveGifPickerView,
   gifPickerAttributionClass,
   gifPickerBadgeClass,
+  gifPickerBrokenClass,
   gifPickerCellClass,
   gifPickerFooterClass,
   gifPickerGridClass,
@@ -29,6 +31,8 @@ import {
   gifPickerMessageVariants,
   gifPickerPanelClass,
   gifPickerSearchClass,
+  gifPickerSearchClearRoomClass,
+  gifPickerSearchClearClass,
   gifPickerSearchRowClass,
   gifPickerSkeletonClass,
   gifPickerSkeletonGridClass,
@@ -209,14 +213,21 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
   const focusIndex = clampGifIndex(activeIndex, items.length)
   const itemRefs = React.useRef<(HTMLButtonElement | null)[]>([])
 
-  const handleQueryChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const next = event.target.value
+  const searchRef = React.useRef<HTMLInputElement>(null)
+  const searchFor = (next: string) => {
     setQuery(next)
     setActiveIndex(0)
     debouncerRef.current?.schedule(next, tab)
   }
 
   const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape' && query !== '') {
+      // Escape empties the field, and only that.
+      event.preventDefault()
+      event.stopPropagation()
+      searchFor('')
+      return
+    }
     if (event.key !== 'Enter') return
     // Enter searches now and must not submit a surrounding composer form.
     event.preventDefault()
@@ -243,6 +254,8 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
     setActiveIndex(target)
     itemRefs.current[target]?.focus()
   }
+
+  const [brokenSources, setBrokenSources] = React.useState<ReadonlySet<string>>(() => new Set())
 
   const view = resolveGifPickerView(status, items.length)
   const statusText = getGifPickerStatusText({ status, count: items.length, tab, query, labels })
@@ -277,6 +290,20 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
                 onFocus={() => setActiveIndex(index)}
                 onKeyDown={(event) => handleItemKeyDown(event, index)}
               >
+                {brokenSources.has(sources.src) ? (
+                  <span className={gifPickerBrokenClass} aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d={GIF_PICKER_BROKEN_ICON_PATH} />
+                    </svg>
+                  </span>
+                ) : (
                 <picture>
                   {!reducedMotion && (
                     <source media={GIF_PICKER_REDUCED_MOTION_QUERY} srcSet={sources.stillSrc} />
@@ -290,8 +317,10 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
                     decoding="async"
                     draggable={false}
                     className={gifPickerImageClass}
+                    onError={() => setBrokenSources((broken) => new Set(broken).add(sources.src))}
                   />
                 </picture>
+                )}
                 {item.badge?.trim() ? (
                   <span className={gifPickerBadgeClass} aria-hidden="true">
                     {item.badge}
@@ -382,16 +411,45 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
           </svg>
         </span>
         <input
+          ref={searchRef}
           type="search"
           value={query}
-          onChange={handleQueryChange}
+          onChange={(event) => searchFor(event.target.value)}
           onKeyDown={handleSearchKeyDown}
           aria-label={labels.search}
           placeholder={labels.searchPlaceholder}
           autoComplete="off"
           spellCheck={false}
-          className={cn(inputVariants(), inputLeadingIconPadding, gifPickerSearchClass)}
+          className={cn(
+            inputVariants(),
+            inputLeadingIconPadding,
+            gifPickerSearchClass,
+            query !== '' && gifPickerSearchClearRoomClass,
+          )}
         />
+        {query !== '' && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            className={gifPickerSearchClearClass}
+            onClick={() => {
+              searchFor('')
+              searchRef.current?.focus()
+            }}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        )}
       </div>
       {tabs.length > 1 ? (
         <Tabs value={tab} onValueChange={handleTabChange} className={gifPickerTabsClass}>
@@ -407,6 +465,8 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
               key={value}
               value={value}
               className={gifPickerPanelClass}
+              // With GIFs in it, Tab goes to the first of them: the panel is no stop of its own.
+              tabIndex={view === 'results' ? -1 : 0}
               aria-busy={status === 'loading' || undefined}
             >
               {renderBody()}

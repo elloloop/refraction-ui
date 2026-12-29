@@ -1,0 +1,11 @@
+{
+  "watermark": {},
+  "strong": {},
+  "locked": {
+    "hover": [["hover", "button", "Subscribe"]],
+    "focus": [["key", "Tab"]]
+  },
+  "locked-plain": {},
+  "unlocked": { "focus": [["key", "Tab"]] },
+  "rtl": {}
+}

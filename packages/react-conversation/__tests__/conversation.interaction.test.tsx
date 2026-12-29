@@ -160,6 +160,15 @@ function typeInto(field: HTMLTextAreaElement, text: string) {
   })
 }
 
+describe('the emojis under React', () => {
+  it('open towards the end under the message of somebody else', async () => {
+    await render(<Harness />)
+    await click(button('React', message('m2')))
+    const group = document.querySelector<HTMLElement>('[aria-label="Add a reaction"]')!
+    expect(group.className.split(' ')).toContain('start-0')
+  })
+})
+
 describe('threads', () => {
   it('open beside the messages, and close with a button that has a name', async () => {
     await render(<Harness />)
@@ -170,6 +179,14 @@ describe('threads', () => {
     expect(thread.textContent).toContain('Replying to Assistant')
     await click(button('Close thread'))
     expect(document.querySelector('[aria-label="Thread"]')).toBeNull()
+  })
+
+  it('counts no replies in the heading of a thread without any', async () => {
+    await render(<Harness />)
+    await click(button('Threads'))
+    await click(button('Reply', message('m3')))
+    const thread = document.querySelector<HTMLElement>('[aria-label="Thread"]')!
+    expect(thread.firstElementChild!.textContent).toBe('Thread')
   })
 
   it('says which way of threading is chosen', async () => {
@@ -245,5 +262,16 @@ describe('the composer', () => {
     expect(document.body.textContent).toContain('picture.png')
     await click(button('Remove picture.png'))
     expect(document.body.textContent).not.toContain('picture.png')
+  })
+})
+
+describe('names in a chat', () => {
+  it('read the way their own letters do', async () => {
+    await render(<Harness />)
+    for (const name of ['First chat', 'Assistant', 'Ada']) {
+      const found = [...document.querySelectorAll('span')].filter((span) => span.textContent === name)
+      expect(found.length).toBeGreaterThan(0)
+      for (const span of found) expect(span.getAttribute('dir')).toBe('auto')
+    }
   })
 })

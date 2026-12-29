@@ -40,6 +40,7 @@ const {
   loadingLabel = 'Loading',
   clearLabel = 'Clear search',
   debounceMs = 300,
+  placeholder = 'Search...',
   recentSearches = [],
   recentLabel = 'Recent searches',
   role = 'searchbox',
@@ -78,6 +79,7 @@ const waits = results.html.trim() !== '' || recentSearches.length > 0
     aria-autocomplete={hasList ? api.inputProps['aria-autocomplete'] : undefined}
     data-readonly={readOnly ? '' : undefined}
     value={value}
+    placeholder={placeholder}
     class={cn('rfr-search-input', searchBarInputVariants())}
     data-rfr-search-input
   />

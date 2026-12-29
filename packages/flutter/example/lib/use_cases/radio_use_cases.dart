@@ -4,27 +4,32 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 @widgetbook.UseCase(name: 'Default', type: RefractionRadio)
 Widget defaultRadio(BuildContext context) {
-  return const Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        mainAxisSize: MainAxisSize.min,
+  // Radios with words of your own: the set gives them one Tab stop and arrows.
+  var chosen = 1;
+  return StatefulBuilder(
+    builder: (context, setState) => RefractionRadioSet(
+      semanticLabel: 'Seat',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
         children: [
-          RefractionRadio<int>(value: 1, groupValue: 2, onChanged: null),
-          SizedBox(width: 8),
-          Text('Unselected'),
+          for (final (value, label) in const [(1, 'Window'), (2, 'Aisle')])
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                RefractionRadio<int>(
+                  value: value,
+                  groupValue: chosen,
+                  onChanged: (next) => setState(() => chosen = next ?? chosen),
+                  semanticLabel: label,
+                ),
+                ExcludeSemantics(child: Text(label)),
+              ],
+            ),
         ],
       ),
-      SizedBox(height: 16),
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          RefractionRadio<int>(value: 1, groupValue: 1, onChanged: null),
-          SizedBox(width: 8),
-          Text('Selected'),
-        ],
-      ),
-    ],
+    ),
   );
 }
 

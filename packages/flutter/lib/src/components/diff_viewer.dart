@@ -1,12 +1,16 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../internal/code_highlighter.dart';
+import '../internal/code_scroll.dart';
 import '../internal/code_text.dart';
 import '../internal/focus_ring.dart';
 import '../internal/keyboard_scroll_region.dart';
 import '../internal/pressable.dart';
+import '../internal/selectable_words.dart';
 import '../internal/shortcut_keys.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
@@ -255,16 +259,16 @@ class _DiffLine {
   /// Where it differs from the line that it stands level with.
   List<TextRange> changes = const [];
 
+  /// Whether no line of the other text stands level with it: it was added or
+  /// deleted as a whole.
+  bool whole = false;
+
   _DiffLine(this.type, this.text, {this.oldNumber, this.newNumber});
 }
 
-/// The lines of [text]. A line break at its end does not start another one.
-List<String> _linesOf(String text) {
-  if (text.isEmpty) return const [];
-  final lines = text.split('\n');
-  if (lines.last.isEmpty) lines.removeLast();
-  return lines;
-}
+/// The lines of [text], as an editor counts them: a line break at its end
+/// starts an empty last line, and no text is one empty line.
+List<String> _linesOf(String text) => text.split('\n');
 
 /// The lines of both texts in reading order, what was deleted before what
 /// replaced it.
@@ -322,7 +326,11 @@ List<(_DiffLine?, _DiffLine?)> _pairLines(List<_DiffLine> lines) {
     for (var i = 0; i < math.max(deleted.length, added.length); i++) {
       final before = deleted.elementAtOrNull(i);
       final after = added.elementAtOrNull(i);
-      if (before != null && after != null) _markChanges(before, after);
+      if (before != null && after != null) {
+        _markChanges(before, after);
+      } else {
+        (before ?? after)!.whole = true;
+      }
       rows.add((before, after));
     }
     deleted.clear();
@@ -428,6 +436,12 @@ class _Diff {
     _diffLines(source.original, source.modified),
     _tokensOf(source.original, source.language),
     _tokensOf(source.modified, source.language),
+  );
+
+  /// The columns of the longest line.
+  int longest(int tabSize) => lines.fold(
+    0,
+    (longest, line) => math.max(longest, expandTabs(line.text, tabSize).length),
   );
 
   List<CodeToken> tokens(_DiffLine line) => switch (line.newNumber) {
@@ -659,6 +673,7 @@ class _RefractionDiffViewerState extends State<RefractionDiffViewer> {
     return Semantics(
       container: true,
       explicitChildNodes: true,
+      role: SemanticsRole.region,
       label: widget.semanticLabel,
       child: Container(
         decoration: BoxDecoration(
@@ -751,11 +766,20 @@ class _Code extends StatefulWidget {
 }
 
 class _CodeState extends State<_Code> {
+  /// The columns of a tab, as the web's editor sets them.
+  static const int _tabSize = 4;
+
+  /// The strip at the end that marks where the changes are: a lane for what
+  /// was deleted and one for what was added.
+  static const double _overviewLane = 15;
+
   final ScrollController _scroll = ScrollController();
+  final ScrollController _across = ScrollController();
 
   @override
   void dispose() {
     _scroll.dispose();
+    _across.dispose();
     super.dispose();
   }
 
@@ -764,63 +788,235 @@ class _CodeState extends State<_Code> {
     textDirection: TextDirection.ltr,
     child: KeyboardScrollRegion(
       vertical: _scroll,
+      horizontal: _across,
       semanticLabel: 'Code',
       ringColor: widget.look.style.focusRingColor,
       child: LayoutBuilder(
-        builder: (context, constraints) => _lines(
-          sideBySide:
+        builder: (context, constraints) {
+          final width = math.max(0.0, constraints.maxWidth - 2 * _overviewLane);
+          final sideBySide =
               widget.viewMode == RefractionDiffViewMode.sideBySide &&
-              constraints.maxWidth >= 560,
-        ),
+              // Of the whole editor, the strip at its end included.
+              constraints.maxWidth >= 560;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _sideways(width, sideBySide: sideBySide)),
+              _Overview(
+                look: widget.look,
+                diff: widget.diff,
+                sideBySide: sideBySide,
+                lane: _overviewLane,
+              ),
+            ],
+          );
+        },
       ),
     ),
   );
 
-  Widget _lines({required bool sideBySide}) {
+  /// The lines, which keep their length and scroll sideways together.
+  Widget _sideways(double width, {required bool sideBySide}) {
     final _Code(:look, :diff) = widget;
-    return ListView.builder(
-      controller: _scroll,
-      padding:
-          widget.padding ?? EdgeInsets.symmetric(vertical: look.data.spacingSm),
-      itemCount: sideBySide ? diff.rows.length : diff.lines.length,
-      itemBuilder: (context, index) {
-        if (!sideBySide) {
-          return _Line(
-            look: look,
-            diff: diff,
-            line: diff.lines[index],
-            inline: true,
-          );
-        }
-        final (before, after) = diff.rows[index];
-        return IntrinsicHeight(
-          child: Row(
-            // A tint is as high as the longer of the two sides.
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    border: Border(right: look.divider),
-                  ),
-                  child: _Line(look: look, diff: diff, line: before),
-                ),
-              ),
-              Expanded(
-                child: _Line(
-                  look: look,
-                  diff: diff,
-                  line: after,
-                  modified: true,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+    final gutter = look.gutterWidth(inline: !sideBySide);
+    final column = sideBySide ? width / 2 : width;
+    final beyond = math.max(
+      0.0,
+      diff.longest(_tabSize) * look.characterWidth +
+          gutter +
+          look.data.spacingSm -
+          column,
+    );
+    return Scrollable(
+      controller: _across,
+      axisDirection: AxisDirection.right,
+      // The extent is told while laying out: told while building, the first
+      // time, the drag would never be listened for.
+      viewportBuilder: (context, across) => LayoutBuilder(
+        builder: (context, _) {
+          across
+            ..applyViewportDimension(column)
+            ..applyContentDimensions(0, beyond);
+          return _lines(sideBySide: sideBySide);
+        },
+      ),
     );
   }
+
+  Widget _lines({required bool sideBySide}) {
+    final _Code(:look, :diff) = widget;
+    return SelectableWords(
+      child: ListView.builder(
+        controller: _scroll,
+        padding:
+            widget.padding ??
+            EdgeInsets.symmetric(vertical: look.data.spacingSm),
+        itemCount: sideBySide ? diff.rows.length : diff.lines.length,
+        itemBuilder: (context, index) {
+          if (!sideBySide) {
+            return SelectableLine(
+              child: _line(diff.lines[index], inline: true),
+            );
+          }
+          final (before, after) = diff.rows[index];
+          return SelectableLine(
+            child: IntrinsicHeight(
+              child: Row(
+                // A tint is as high as the longer of the two sides.
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: DecoratedBox(
+                      position: DecorationPosition.foreground,
+                      decoration: BoxDecoration(
+                        border: Border(right: look.divider),
+                      ),
+                      child: _line(before),
+                    ),
+                  ),
+                  Expanded(child: _line(after, modified: true)),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _line(_DiffLine? line, {bool inline = false, bool modified = false}) =>
+      _Line(
+        look: widget.look,
+        diff: widget.diff,
+        line: line,
+        inline: inline,
+        modified: modified,
+        across: _across,
+        tabSize: _tabSize,
+      );
+}
+
+/// Where in the file the changes are, beside the code.
+class _Overview extends StatelessWidget {
+  final _Look look;
+  final _Diff diff;
+  final bool sideBySide;
+  final double lane;
+
+  const _Overview({
+    required this.look,
+    required this.diff,
+    required this.sideBySide,
+    required this.lane,
+  });
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox(
+      width: 2 * lane,
+      child: CustomPaint(
+        painter: _OverviewPainter(
+          marks: [
+            if (sideBySide)
+              for (final (index, (before, after)) in diff.rows.indexed) ...[
+                if (before?.type == _DiffType.deleted)
+                  (index, _DiffType.deleted),
+                if (after?.type == _DiffType.added) (index, _DiffType.added),
+              ]
+            else
+              for (final (index, line) in diff.lines.indexed)
+                if (line.type != _DiffType.same) (index, line.type),
+          ],
+          count: sideBySide ? diff.rows.length : diff.lines.length,
+          lineHeight: look.lineHeight(MediaQuery.textScalerOf(context)),
+          padding: look.data.spacingSm,
+          lane: lane,
+          added: look.added.withValues(alpha: 0.6),
+          deleted: look.deleted.withValues(alpha: 0.6),
+          divider: look.divider,
+        ),
+      ),
+    ),
+  );
+}
+
+class _OverviewPainter extends CustomPainter {
+  final List<(int, _DiffType)> marks;
+  final int count;
+  final double lineHeight;
+  final double padding;
+  final double lane;
+  final Color added;
+  final Color deleted;
+  final BorderSide divider;
+
+  const _OverviewPainter({
+    required this.marks,
+    required this.count,
+    required this.lineHeight,
+    required this.padding,
+    required this.lane,
+    required this.added,
+    required this.deleted,
+    required this.divider,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Level with its line while the file fits, to scale where it does not.
+    final scale = math.min(
+      1.0,
+      size.height / (count * lineHeight + 2 * padding),
+    );
+    for (final (index, type) in marks) {
+      final isAdded = type == _DiffType.added;
+      canvas.drawRect(
+        Rect.fromLTWH(
+          isAdded ? lane : 0,
+          (padding + index * lineHeight) * scale,
+          lane,
+          lineHeight * scale,
+        ),
+        Paint()..color = isAdded ? added : deleted,
+      );
+    }
+    if (divider.width > 0) {
+      canvas.drawLine(Offset.zero, Offset(0, size.height), divider.toPaint());
+    }
+  }
+
+  @override
+  bool shouldRepaint(_OverviewPainter old) =>
+      !listEquals(old.marks, marks) ||
+      old.count != count ||
+      old.lineHeight != lineHeight ||
+      old.added != added ||
+      old.deleted != deleted ||
+      old.divider != divider;
+}
+
+/// The diagonal lines where one side has no line to show.
+class _HatchPainter extends CustomPainter {
+  /// From one line to the next.
+  static const double _step = 8;
+
+  final Color color;
+
+  const _HatchPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.clipRect(Offset.zero & size);
+    final line = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    for (var x = -size.height; x < size.width; x += _step) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HatchPainter old) => old.color != color;
 }
 
 /// The style with every gap filled from the theme.
@@ -831,11 +1027,13 @@ class _Look {
   /// Wide enough for the longest line number.
   final double numberWidth;
 
+  final TextScaler textScaler;
+
   _Look(
     this.data,
     RefractionDiffViewerStyle? style, {
     required int longestNumber,
-    required TextScaler textScaler,
+    required this.textScaler,
   }) : style = style ?? const RefractionDiffViewerStyle(),
        numberWidth = _widthOf(
          '0' * math.max(2, '$longestNumber'.length),
@@ -871,6 +1069,15 @@ class _Look {
     return width;
   }
 
+  late final double characterWidth = _widthOf('0', code, textScaler);
+
+  double lineHeight(TextScaler scaler) =>
+      scaler.scale(code.fontSize!) * code.height!;
+
+  /// The room of the line numbers and the sign in front of a line.
+  double gutterWidth({required bool inline}) =>
+      (inline ? 2 : 1) * (numberWidth + data.spacingSm) + data.spacingSm * 3;
+
   Color get background => style.background ?? data.colors.background;
   Color get foreground => style.foreground ?? data.colors.foreground;
   Color get muted => style.mutedForeground ?? data.colors.mutedForeground;
@@ -889,7 +1096,7 @@ class _Look {
   }
 
   Color get sidebarBackground =>
-      style.sidebarBackground ?? data.colors.surfaceSubtle;
+      style.sidebarBackground ?? data.colors.sidebarBackground;
   Color get hoverBackground => style.hoverBackground ?? data.colors.muted;
   Color get activeBackground => style.activeBackground ?? data.colors.muted;
 
@@ -950,10 +1157,16 @@ class _Line extends StatelessWidget {
   final bool inline;
   final bool modified;
 
+  /// How far the code of all lines is scrolled sideways.
+  final ScrollController across;
+  final int tabSize;
+
   const _Line({
     required this.look,
     required this.diff,
     required this.line,
+    required this.across,
+    required this.tabSize,
     this.inline = false,
     this.modified = false,
   });
@@ -969,9 +1182,12 @@ class _Line extends StatelessWidget {
       final end = at + text.length;
       void add(int from, int to, Color? fill) {
         if (from >= to) return;
+        // Tabs are drawn out from the column the piece starts in.
+        final before = expandTabs(line.text.substring(0, from), tabSize);
+        final upTo = expandTabs(line.text.substring(0, to), tabSize);
         spans.add(
           TextSpan(
-            text: line.text.substring(from, to),
+            text: upTo.substring(before.length),
             style: color == null && fill == null
                 ? null
                 : TextStyle(color: color, backgroundColor: fill),
@@ -994,7 +1210,17 @@ class _Line extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final line = this.line;
-    if (line == null) return ColoredBox(color: look.fill(null)!);
+    if (line == null) {
+      return ColoredBox(
+        color: look.background,
+        child: CustomPaint(
+          painter: _HatchPainter(look.fill(null)!),
+          child: SizedBox(
+            height: look.lineHeight(MediaQuery.textScalerOf(context)),
+          ),
+        ),
+      );
+    }
     final data = look.data;
     final quiet = look.code.copyWith(
       color: look.ink(line.type),
@@ -1025,13 +1251,17 @@ class _Line extends StatelessWidget {
             ),
     );
 
+    var fill = look.fill(line.type) ?? Colors.transparent;
+    // A line that is added or deleted as a whole is tinted like changed words.
+    if (line.whole) fill = Color.alphaBlend(look.wordFill(line.type)!, fill);
+
     return ColoredBox(
-      color: look.fill(line.type) ?? Colors.transparent,
+      color: fill,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Who copies code wants the code alone.
-          SelectionContainer.disabled(
+          UnselectableWords(
             child: Row(
               children: [
                 if (inline || !modified) number(line.oldNumber),
@@ -1040,7 +1270,26 @@ class _Line extends StatelessWidget {
               ],
             ),
           ),
-          Expanded(child: Text.rich(_code(line), style: look.code)),
+          Expanded(
+            child: ClipRect(
+              child: ListenableBuilder(
+                listenable: across,
+                builder: (context, code) => Transform.translate(
+                  offset: Offset(
+                    across.hasClients ? -across.position.pixels : 0,
+                    0,
+                  ),
+                  child: code,
+                ),
+                child: Text.rich(
+                  _code(line),
+                  style: look.code,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
+                ),
+              ),
+            ),
+          ),
           SizedBox(width: data.spacingSm),
         ],
       ),
@@ -1323,22 +1572,47 @@ class _StatusBar extends StatelessWidget {
     Widget text(String text) =>
         Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
 
+    final before = [?title];
+    final after = [
+      '+$added -$deleted',
+      ?status,
+      '${files.length} ${files.length == 1 ? 'file' : 'files'}',
+    ];
+    final scaler = MediaQuery.textScalerOf(context);
+    // What all but the path needs, and the room between them all.
+    final held = [...before, ...after].fold(
+      data.spacingMd * (before.length + after.length),
+      (width, words) => width + _Look._widthOf(words, style, scaler).ceil(),
+    );
+
     return Container(
       constraints: BoxConstraints(minHeight: look.style.statusBarHeight ?? 28),
+      alignment: AlignmentDirectional.centerStart,
       padding: EdgeInsets.symmetric(horizontal: data.spacingMd),
       decoration: BoxDecoration(
-        color: look.style.statusBarBackground ?? data.colors.surfaceSubtle,
+        color: look.style.statusBarBackground ?? data.colors.sidebarBackground,
         border: Border(top: look.divider),
       ),
-      child: Row(
-        spacing: data.spacingMd,
-        children: [
-          if (title case final title?) Flexible(child: text(title)),
-          Expanded(flex: 2, child: text(path ?? '')),
-          text('+$added -$deleted'),
-          if (status case final status?) Flexible(child: text(status)),
-          text('${files.length} ${files.length == 1 ? 'file' : 'files'}'),
-        ],
+      child: LayoutBuilder(
+        // The path alone is cut short. Where even the rest does not fit, the
+        // bar is cut off at its end.
+        builder: (context, constraints) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          child: SizedBox(
+            width: math.max(constraints.maxWidth, held),
+            child: SelectableWords(
+              child: Row(
+                spacing: data.spacingMd,
+                children: [
+                  for (final words in before) text(words),
+                  Expanded(child: text(path ?? '')),
+                  for (final words in after) text(words),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

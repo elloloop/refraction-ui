@@ -124,3 +124,9 @@ describe('IncomingCallCard (SSR)', () => {
     expect(html).toContain('id="call-1"')
   })
 })
+
+describe('the size of the avatar', () => {
+  it('is a property a brand can set', () => {
+    expect(render()).toContain('--rfr-incoming-call-card-avatar-size')
+  })
+})

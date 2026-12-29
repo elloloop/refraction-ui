@@ -1,0 +1,10 @@
+{
+  "many": { "hover": [["hover", "img", "Orders each day"]], "keys": [["key", "Tab"], ["key", "End"]] },
+  "money": { "keys": [["key", "Tab"], ["key", "ArrowRight"]] },
+  "negative": { "keys": [["key", "Tab"], ["key", "ArrowRight"]] },
+  "gaps": { "keys": [["key", "Tab"], ["key", "ArrowRight"]] },
+  "colours": { "keys": [["key", "Tab"], ["key", "ArrowRight"]] },
+  "bare": {},
+  "single": { "keys": [["key", "Tab"], ["key", "ArrowRight"]] },
+  "empty": {}
+}

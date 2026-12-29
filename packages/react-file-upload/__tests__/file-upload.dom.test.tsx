@@ -78,6 +78,14 @@ describe('FileUpload list', () => {
   })
 })
 
+describe('the reason of a file', () => {
+  it('shows only while the upload failed', () => {
+    const files: FileEntry[] = [{ id: 'a', name: 'a.txt', size: 5, type: '', progress: 0, status: 'pending', error: 'Old reason' }]
+    draw({ files })
+    expect(container.textContent).not.toContain('Old reason')
+  })
+})
+
 describe('a FileUpload that is disabled', () => {
   it('takes no files, and lets one on the list be removed', () => {
     const onFilesSelected = vi.fn()

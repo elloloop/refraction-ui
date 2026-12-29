@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -416,5 +417,52 @@ void main() {
       ),
     );
     expect(color(), Colors.teal);
+  });
+
+  testWidgets('is a status with a node of its own', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionPresenceIndicator(
+          status: RefractionPresenceStatus.online,
+          label: 'Ada is here',
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Ada is here')).role,
+      SemanticsRole.status,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('a long label wraps in a narrow place at large text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const Scaffold(
+            body: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(2)),
+              child: SizedBox(
+                width: 160,
+                child: RefractionPresenceIndicator(
+                  status: RefractionPresenceStatus.online,
+                  showLabel: true,
+                  label: 'Available until the end of the afternoon',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      find.text('Available until the end of the afternoon'),
+      findsOneWidget,
+    );
   });
 }

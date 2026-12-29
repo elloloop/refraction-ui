@@ -67,7 +67,7 @@ export const StatusBadge = React.forwardRef<HTMLSpanElement, StatusBadgeProps>(
     return (
       <span
         ref={ref}
-        className={statusBadgeVariants({ variant: api.variant, className })}
+        className={statusBadgeVariants({ variant: api.variant, dotColor, className })}
         {...api.dataAttributes}
         {...props}
       >

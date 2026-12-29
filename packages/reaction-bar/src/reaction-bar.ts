@@ -279,6 +279,20 @@ export interface ReactorsTooltipAlignInput {
 }
 
 /**
+ * Where a who-reacted tooltip begins, from the left edge of its pill: centred
+ * over the pill, and moved in as far as it takes to stay on screen.
+ */
+export function getReactorsTooltipOffset({
+  anchor,
+  tooltipWidth,
+  viewportWidth,
+  margin = REACTORS_TOOLTIP_VIEWPORT_MARGIN,
+}: Omit<ReactorsTooltipAlignInput, 'direction'>): number {
+  const centred = (anchor.left + anchor.right - tooltipWidth) / 2
+  return Math.max(margin, Math.min(centred, viewportWidth - margin - tooltipWidth)) - anchor.left
+}
+
+/**
  * Line a who-reacted tooltip up with its pill's start edge, unless that runs
  * it further off screen than lining it up with the end edge would: a pill
  * near the far edge of a narrow pane flips its tooltip back over itself.

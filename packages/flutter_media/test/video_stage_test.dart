@@ -6,6 +6,8 @@ import 'package:refraction_ui_media/refraction_ui_media.dart';
 
 import 'on_picture.dart';
 
+import 'line_icon_find.dart';
+
 const names = [
   'Ada Lovelace',
   'Alan Turing',
@@ -155,7 +157,7 @@ void main() {
         find
             .descendant(
               of: find.byType(FractionallySizedBox),
-              matching: find.byType(ColoredBox),
+              matching: find.byType(DecoratedBox),
             )
             .first,
       );
@@ -486,7 +488,7 @@ void main() {
     await tester.pumpWidget(app(stage(people(2))));
     final dots = find.descendant(
       of: find.byTooltip('Options for Ada Lovelace'),
-      matching: find.byIcon(Icons.more_horiz),
+      matching: findLineIcon(RefractionIcons.moreTile),
     );
     expect(fillAround(tester, dots), isNot(colors.accent));
 
@@ -494,7 +496,7 @@ void main() {
     // The dots are a cross now.
     final cross = find.descendant(
       of: find.byTooltip('Options for Ada Lovelace'),
-      matching: find.byIcon(Icons.close),
+      matching: findLineIcon(RefractionIcons.close),
     );
     expect(fillAround(tester, cross), colors.accent);
   });
@@ -560,8 +562,8 @@ void main() {
     ),
     () => [
       find.text('Minimize'),
-      find.byIcon(Icons.fullscreen_exit),
-      find.byIcon(Icons.more_horiz).last,
+      findLineIcon(RefractionIcons.minimize),
+      findLineIcon(RefractionIcons.moreTile).last,
     ],
   );
 
@@ -631,7 +633,7 @@ void main() {
     expect(gap(), 8);
     expect(tile(tester, names[1]).width, 192);
     await pump(light, zoomed: '0');
-    expect(minimize(), light.controlHeightMd);
+    expect(minimize(), 36);
 
     await pump(themed);
     expect(gap(), 20);
@@ -649,5 +651,69 @@ void main() {
     expect(tile(tester, names[1]).width, 160);
     await pump(themed, style: own, zoomed: '0');
     expect(minimize(), 60);
+  });
+
+  testWidgets('keeps a tile as it is when the layout changes', (tester) async {
+    final controller = RefractionVideoStageController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(app(stage(people(3), controller: controller)));
+    final before = tester.element(
+      find
+          .ancestor(
+            of: find.text(names[1]),
+            matching: find.byType(RefractionVideoTile),
+          )
+          .first,
+    );
+    await tester.pumpWidget(
+      app(
+        stage(
+          people(3),
+          controller: controller,
+          layout: RefractionVideoStageLayout.spotlight,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final after = tester.element(
+      find
+          .ancestor(
+            of: find.text(names[1]),
+            matching: find.byType(RefractionVideoTile),
+          )
+          .first,
+    );
+    expect(after, same(before));
+  });
+
+  testWidgets('tells the app when the viewer pins and unpins', (tester) async {
+    final pins = <String?>[];
+    await tester.pumpWidget(
+      app(
+        RefractionVideoStage(
+          participants: people(3),
+          onPinnedIdChange: pins.add,
+          renderMedia: media,
+        ),
+      ),
+    );
+    await tester.tap(findLineIcon(RefractionIcons.moreTile).at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(findLineIcon(RefractionIcons.videoPin));
+    await tester.pumpAndSettle();
+    expect(pins, ['1']);
+  });
+
+  testWidgets('leaves the maximized view on Escape with nothing focused', (
+    tester,
+  ) async {
+    final controller = RefractionVideoStageController(zoomedId: '0');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(app(stage(people(2), controller: controller)));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(controller.zoomedId, isNull);
   });
 }

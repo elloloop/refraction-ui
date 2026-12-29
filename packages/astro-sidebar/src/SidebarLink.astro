@@ -4,8 +4,10 @@ import {
   sidebarIconClass,
   sidebarItemVariants,
   sidebarLabelClass,
+  sidebarTooltipTriggerVariants,
   type SidebarItem,
 } from '@refraction-ui/sidebar'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@refraction-ui/astro-tooltip'
 import { cn } from '@refraction-ui/shared'
 
 /** The link of one entry, for Sidebar.astro alone. */
@@ -18,15 +20,35 @@ interface Props {
 
 const { item, active, collapsed, class: className } = Astro.props
 const Icon = (item.icon ?? (collapsed ? getSidebarInitial(item.label) : undefined)) as any
+// The wrapper has no box while the sidebar is open; icons alone need one.
+const wrapper = sidebarTooltipTriggerVariants({ collapsed: collapsed ? 'true' : 'false' })
+const linkProps = {
+  href: item.href,
+  class: cn(sidebarItemVariants({ active, collapsed: collapsed ? 'true' : 'false' }), className),
+  // The label is not on screen: the link is named by it, and a tooltip shows it.
+  'aria-label': collapsed ? item.label : undefined,
+  'aria-current': active === 'true' ? ('page' as const) : undefined,
+}
 ---
 
-<a
-  href={item.href}
-  class={cn(sidebarItemVariants({ active, collapsed: collapsed ? 'true' : 'false' }), className)}
-  aria-label={collapsed ? item.label : undefined}
-  title={collapsed ? item.label : undefined}
-  aria-current={active === 'true' ? 'page' : undefined}
->
-  {Icon && <span aria-hidden="true" class={sidebarIconClass}>{typeof Icon === 'function' ? <Icon /> : Icon}</span>}
-  {!collapsed && <span class={sidebarLabelClass}>{item.label}</span>}
-</a>
+{
+  collapsed ? (
+    <Tooltip class={wrapper}>
+      {/* The tooltip only repeats the link's name, which is not to be said twice. */}
+      <TooltipTrigger class={wrapper} aria-describedby={undefined}>
+        <a {...linkProps}>
+          {Icon && <span aria-hidden="true" class={sidebarIconClass}>{typeof Icon === 'function' ? <Icon /> : Icon}</span>}
+        </a>
+      </TooltipTrigger>
+      {/* Fixed, as the sidebar scrolls and would cut off a tip beside it. */}
+      <TooltipContent side="right" data-slot="tooltip" style="position: fixed">{item.label}</TooltipContent>
+    </Tooltip>
+  ) : (
+    <span class={wrapper}>
+      <a {...linkProps}>
+        {Icon && <span aria-hidden="true" class={sidebarIconClass}>{typeof Icon === 'function' ? <Icon /> : Icon}</span>}
+        <span class={sidebarLabelClass}>{item.label}</span>
+      </a>
+    </span>
+  )
+}

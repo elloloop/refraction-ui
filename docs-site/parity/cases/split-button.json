@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "hover-action": [["hover", "button", "Publish"]],
+    "hover-caret": [["hover", "button", "Publish options"], ["wait", 700]],
+    "hover-outline-caret": [["hover", "button", "Save options"], ["wait", 700]],
+    "focus-action": [["key", "Tab"]],
+    "focus-caret": [["key", "Tab"], ["key", "Tab"], ["wait", 700]],
+    "pressed": [["down", "button", "Publish"]]
+  },
+  "sizes": {},
+  "disabled": { "hover": [["hover", "button", "All off options"], ["wait", 700]] },
+  "loading": {},
+  "long": {},
+  "menu": {
+    "open": [["click", "button", "Save options"], ["wait", 400]],
+    "open-hover": [["click", "button", "Save options"], ["wait", 400], ["hover", "menuitem", "Save a copy"]],
+    "keys": [["key", "Tab"], ["key", "Tab"], ["key", "ArrowDown"], ["wait", 400]],
+    "keys-next": [["key", "Tab"], ["key", "Tab"], ["key", "Enter"], ["wait", 400], ["key", "ArrowDown"], ["wait", 200]],
+    "escape": [["key", "Tab"], ["key", "Tab"], ["key", "ArrowDown"], ["wait", 400], ["key", "Escape"], ["wait", 700]],
+    "chosen": [["click", "button", "Save options"], ["wait", 400], ["click", "menuitem", "Save a copy"], ["wait", 400]]
+  },
+  "rtl": {
+    "open": [["click", "button", "Save options"], ["wait", 400]]
+  }
+}

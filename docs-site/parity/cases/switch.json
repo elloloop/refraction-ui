@@ -1,0 +1,20 @@
+{
+  "states": {
+    "hover": [["hover", "switch", "Off"]],
+    "hover-on": [["hover", "switch", "On"]],
+    "down": [["down", "switch", "Off"]],
+    "focus": [["key", "Tab"]],
+    "focus-on": [["key", "Tab"], ["key", "Tab"]],
+    "clicked": [["click", "switch", "Off"]],
+    "space": [["key", "Tab"], ["key", "Space"]],
+    "enter": [["key", "Tab"], ["key", "Enter"]]
+  },
+  "sizes": {},
+  "labelled": {
+    "label-clicked": [["click", "text", "Flight mode"]],
+    "focus": [["key", "Tab"]]
+  },
+  "rtl": {
+    "focus": [["key", "Tab"]]
+  }
+}

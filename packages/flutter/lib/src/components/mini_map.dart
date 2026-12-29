@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../internal/canvas_frame.dart';
 import '../internal/focus_ring.dart';
 import '../internal/modifier_keys.dart';
 import '../internal/theme_measures.dart';
@@ -202,6 +204,20 @@ class _RefractionMiniMapState extends State<RefractionMiniMap> {
   bool _dragging = false;
   bool _focused = false;
 
+  /// Whether a press gave the focus: no ring shows then.
+  bool _pressed = false;
+
+  late final FocusNode _focusNode = FocusNode(debugLabel: 'RefractionMiniMap')
+    ..addListener(() {
+      if (!_focusNode.hasFocus && _pressed) setState(() => _pressed = false);
+    });
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
   Rect get _content {
     if (widget.items.isEmpty) return Rect.zero;
     var left = double.infinity;
@@ -276,6 +292,7 @@ class _RefractionMiniMapState extends State<RefractionMiniMap> {
       _ => null,
     };
     if (share == null) return KeyEventResult.ignored;
+    if (_pressed) setState(() => _pressed = false);
     _moveBy(share);
     return KeyEventResult.handled;
   }
@@ -353,7 +370,7 @@ class _RefractionMiniMapState extends State<RefractionMiniMap> {
                       corner(math.max(3, theme.borderRadius - 3)),
                   border: Border.all(
                     color: look?.viewportBorderColor ?? colors.primary,
-                    width: look?.viewportBorderWidth ?? 1.5,
+                    width: look?.viewportBorderWidth ?? 1,
                   ),
                 ),
               ),
@@ -364,54 +381,69 @@ class _RefractionMiniMapState extends State<RefractionMiniMap> {
 
     final onChange = widget.onViewportChange;
     if (onChange == null) {
-      return Semantics(label: widget.semanticLabel, image: true, child: map);
+      return _sized(
+        Semantics(label: widget.semanticLabel, image: true, child: map),
+      );
     }
 
     void moveTo(Offset at) => onChange((at - origin) / scale);
     void end() => setState(() => _dragging = false);
-    map = GestureDetector(
-      // A screen reader has no place to point at; it scrolls instead.
-      excludeFromSemantics: true,
-      onPanStart: (details) {
-        setState(() => _dragging = true);
-        moveTo(details.localPosition);
+    map = Listener(
+      onPointerDown: (event) {
+        if (event.buttons != kPrimaryButton) return;
+        if (!_focusNode.hasFocus) setState(() => _pressed = true);
+        _focusNode.requestFocus();
+        moveTo(event.localPosition);
       },
-      onPanUpdate: (details) => moveTo(details.localPosition),
-      onPanEnd: (_) => end(),
-      onPanCancel: end,
-      onTapDown: (details) => moveTo(details.localPosition),
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration:
-            focusRing(
-              shown: _focused,
-              color: look?.focusRingColor ?? colors.ring,
-              width: look?.focusRingWidth ?? theme.focusRingWidth,
-              borderRadius: radius,
-            ) ??
-            const BoxDecoration(),
-        child: map,
-      ),
-    );
-    return Semantics(
-      container: true,
-      label: widget.semanticLabel,
-      onScrollLeft: () => _moveBy(const Offset(0.5, 0)),
-      onScrollRight: () => _moveBy(const Offset(-0.5, 0)),
-      onScrollUp: () => _moveBy(const Offset(0, 0.5)),
-      onScrollDown: () => _moveBy(const Offset(0, -0.5)),
-      child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        onKeyEvent: _handleKey,
-        child: FocusableActionDetector(
-          mouseCursor: _dragging
-              ? SystemMouseCursors.grabbing
-              : SystemMouseCursors.grab,
-          onShowFocusHighlight: (shown) => setState(() => _focused = shown),
+      child: CanvasDrag(
+        onStart: (_) => setState(() => _dragging = true),
+        onUpdate: (details) => moveTo(details.localFocalPoint),
+        onEnd: (_) => end(),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration:
+              focusRing(
+                shown: _focused && !_pressed,
+                color: look?.focusRingColor ?? colors.ring,
+                width: look?.focusRingWidth ?? theme.focusRingWidth,
+                borderRadius: radius,
+              ) ??
+              const BoxDecoration(),
           child: map,
         ),
       ),
     );
+    return _sized(
+      Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: widget.semanticLabel,
+        onScrollLeft: () => _moveBy(const Offset(0.5, 0)),
+        onScrollRight: () => _moveBy(const Offset(-0.5, 0)),
+        onScrollUp: () => _moveBy(const Offset(0, 0.5)),
+        onScrollDown: () => _moveBy(const Offset(0, -0.5)),
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _handleKey,
+          child: FocusableActionDetector(
+            focusNode: _focusNode,
+            mouseCursor: _dragging
+                ? SystemMouseCursors.grabbing
+                : SystemMouseCursors.grab,
+            onShowFocusHighlight: (shown) => setState(() => _focused = shown),
+            child: map,
+          ),
+        ),
+      ),
+    );
   }
+
+  /// The map keeps its own size where what holds it would stretch it.
+  Widget _sized(Widget map) => Align(
+    alignment: AlignmentDirectional.topStart,
+    widthFactor: 1,
+    heightFactor: 1,
+    child: map,
+  );
 }

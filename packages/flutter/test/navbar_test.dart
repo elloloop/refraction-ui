@@ -1,9 +1,25 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/nav_look.dart';
 
 import 'theme_sweep.dart';
+
+import 'line_icon_find.dart';
+
+/// The button that opens the menu of a narrow bar.
+final _menuButton = find.ancestor(
+  of: find.byWidgetPredicate(
+    (widget) =>
+        widget is RefractionIcon &&
+        (widget.shape == RefractionIcons.menu ||
+            widget.shape == RefractionIcons.close),
+  ),
+  matching: find.byType(NavEntry),
+);
 
 void main() {
   Widget buildApp(Widget child) {
@@ -80,10 +96,11 @@ void main() {
       expect(find.text('Pricing'), findsNothing);
     });
 
-    testWidgets('reserves the fixed h-14 height', (WidgetTester tester) async {
+    testWidgets('is h-14 and the line below it', (WidgetTester tester) async {
       await tester.pumpWidget(buildApp(const RefractionNavbar()));
 
-      expect(tester.getSize(find.byType(RefractionNavbar)).height, 56.0);
+      // The line below the 56 of the bar is not part of them.
+      expect(tester.getSize(find.byType(RefractionNavbar)).height, 57.0);
     });
   });
 
@@ -94,7 +111,7 @@ void main() {
       buildApp(
         RefractionNavbar(
           links: const [
-            NavLink(label: 'Home', href: '/', icon: Icons.home),
+            NavLink(label: 'Home', href: '/', icon: Icon(Icons.home)),
             NavLink(label: 'Docs', href: '/docs'),
           ],
           currentPath: '/',
@@ -107,6 +124,98 @@ void main() {
       tester.getSemantics(find.text('Home')),
       isSemantics(label: 'Home', isLink: true, isSelected: true),
     );
+  });
+
+  testWidgets('it is a navigation, and the links a list, also in the menu', (
+    tester,
+  ) async {
+    for (final narrow in [false, true]) {
+      await tester.pumpWidget(
+        buildApp(
+          RefractionNavbar(
+            key: ValueKey(narrow),
+            links: links,
+            forceMobileLayout: narrow,
+            onNavigate: (_) {},
+          ),
+        ),
+      );
+      if (narrow) {
+        await tester.tap(findLineIcon(RefractionIcons.menu));
+        await tester.pumpAndSettle();
+      }
+      final docs = tester.getSemantics(find.text('Docs'));
+      expect(docs.getSemanticsData().linkUrl, Uri.parse('/docs'));
+      final roles = <SemanticsRole>[];
+      for (var node = docs.parent; node != null; node = node.parent) {
+        roles.add(node.role);
+      }
+      expect(
+        roles,
+        containsAllInOrder([SemanticsRole.listItem, SemanticsRole.list]),
+      );
+      if (!narrow) expect(roles, contains(SemanticsRole.navigation));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets(
+    'the menu button is named once, without a tooltip over its menu',
+    (tester) async {
+      await tester.pumpWidget(
+        buildApp(const RefractionNavbar(links: links, forceMobileLayout: true)),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(_menuButton));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Menu'), findsNothing);
+    },
+  );
+
+  testWidgets('a long logo keeps to one line', (tester) async {
+    tester.view.physicalSize = const Size(320, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionNavbar(
+          logo: Text('A company with a very long name indeed, and more'),
+          links: links,
+        ),
+      ),
+    );
+    final text = find.textContaining('A company');
+    expect(tester.getSize(text).height, lessThan(32));
+    expect(
+      DefaultTextStyle.of(tester.element(text)).overflow,
+      TextOverflow.ellipsis,
+    );
+  });
+
+  testWidgets('it lets the page show through unless told not to', (
+    tester,
+  ) async {
+    expect(const RefractionNavbar().variant, RefractionNavbarVariant.blur);
+  });
+
+  testWidgets('who asked for less motion sees its colours change at once', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        const MediaQuery(
+          data: MediaQueryData(size: Size(1024, 600), disableAnimations: true),
+          child: RefractionNavbar(links: links),
+        ),
+      ),
+    );
+    for (final fill in tester.widgetList<AnimatedContainer>(
+      find.byType(AnimatedContainer),
+    )) {
+      expect(fill.duration, Duration.zero);
+    }
   });
 
   testWidgets('a page below a link marks the link', (tester) async {
@@ -126,7 +235,7 @@ void main() {
   });
 
   group('the menu of a narrow bar', () {
-    final button = find.byType(RefractionIconButton);
+    final button = _menuButton;
 
     Future<List<String>> pumpNarrow(WidgetTester tester) async {
       final chosen = <String>[];
@@ -199,6 +308,28 @@ void main() {
       expect(find.text('Docs'), findsNothing);
     });
 
+    testWidgets('its upper line lies on the line of the bar', (tester) async {
+      await pumpNarrow(tester);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      final panel = find.ancestor(
+        of: find.text('Home'),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration! as BoxDecoration).border != null,
+        ),
+      );
+      final decoration =
+          tester.widget<Container>(panel).decoration! as BoxDecoration;
+      expect((decoration.border! as Border).top.width, 1);
+      expect(
+        tester.getTopLeft(panel).dy,
+        tester.getBottomLeft(find.byType(RefractionNavbar)).dy - 1,
+      );
+    });
+
     testWidgets('closes on a press beside it', (tester) async {
       await pumpNarrow(tester);
       await tester.tap(button);
@@ -219,7 +350,7 @@ void main() {
 
       bool onButton() => Focus.of(
         tester.element(
-          find.descendant(of: button, matching: find.byType(Icon)),
+          find.descendant(of: button, matching: find.byType(RefractionIcon)),
         ),
       ).hasPrimaryFocus;
 
@@ -413,7 +544,9 @@ void main() {
     Widget app({required bool narrow}) => buildApp(
       RefractionNavbar(
         logo: const Text('Acme'),
-        links: const [NavLink(label: 'Home', href: '/', icon: Icons.home)],
+        links: const [
+          NavLink(label: 'Home', href: '/', icon: Icon(Icons.home)),
+        ],
         actions: const Text('Sign in'),
         onNavigate: (_) {},
         forceMobileLayout: narrow,
@@ -431,13 +564,16 @@ void main() {
     expect(tester.getRect(find.text('Home')).left - icon.right, 11);
 
     await tester.pumpWidget(app(narrow: true));
-    final button = tester.getRect(find.byType(RefractionIconButton));
+    final button = tester.getRect(_menuButton);
     expect(button.left - tester.getRect(find.text('Sign in')).right, 40);
     // The icon, and not the room around it, ends where the page does.
-    expect(tester.getRect(find.byIcon(Icons.menu)).size, const Size(24, 24));
-    expect(tester.getRect(find.byIcon(Icons.menu)).right, 784);
+    expect(
+      tester.getRect(findLineIcon(RefractionIcons.menu)).size,
+      const Size(24, 24),
+    );
+    expect(tester.getRect(findLineIcon(RefractionIcons.menu)).right, 784);
 
-    await tester.tap(find.byIcon(Icons.menu));
+    await tester.tap(findLineIcon(RefractionIcons.menu));
     await tester.pumpAndSettle();
     expect(
       find.byWidgetPredicate(
@@ -486,10 +622,7 @@ void main() {
     expect(tester.takeException(), isNull);
     final bar = tester.getRect(find.byType(RefractionNavbar));
     expect(bar.height, greaterThan(56));
-    expect(
-      tester.getRect(find.byType(RefractionIconButton)).right,
-      lessThanOrEqualTo(bar.right),
-    );
+    expect(tester.getRect(_menuButton).right, lessThanOrEqualTo(bar.right));
   });
 
   testWidgets('no link moves when another becomes current', (tester) async {
@@ -519,7 +652,7 @@ void main() {
         ),
       ),
     );
-    expect(tester.getSize(find.byType(RefractionNavbar)).height, 96);
+    expect(tester.getSize(find.byType(RefractionNavbar)).height, 97);
     expect(tester.getCenter(find.text('Acme')).dy, closeTo(68, 1));
   });
 
@@ -554,13 +687,16 @@ void main() {
     }
 
     final colors = RefractionThemeData.light().colors;
-    expect(await look(const []), (colors.background, colors.mutedForeground));
+    expect(await look(const []), (
+      colors.background.withValues(alpha: 0.8),
+      colors.mutedForeground,
+    ));
     const themed = <RefractionComponentStyle<dynamic>>[
       RefractionNavStyle(foreground: Color(0xFF112233)),
       RefractionNavbarStyle(background: Color(0xFFAABBCC)),
     ];
     expect(await look(themed), (
-      const Color(0xFFAABBCC),
+      const Color(0xFFAABBCC).withValues(alpha: 0.8),
       const Color(0xFF112233),
     ));
     expect(
@@ -571,7 +707,7 @@ void main() {
           entry: RefractionNavStyle(foreground: Color(0xFF445566)),
         ),
       ),
-      (const Color(0xFFDDEEFF), const Color(0xFF445566)),
+      (const Color(0xFFDDEEFF).withValues(alpha: 0.8), const Color(0xFF445566)),
     );
   });
 

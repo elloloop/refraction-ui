@@ -4,7 +4,43 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
+  testWidgets('the label after a disabled control of a form fades', (
+    tester,
+  ) async {
+    Widget form(bool disabled) => MaterialApp(
+      home: Scaffold(
+        body: RefractionForm(
+          child: RefractionFormField<bool>(
+            label: 'Remember me',
+            layout: RefractionFieldLayout.inline,
+            builder: (field) => RefractionCheckbox(
+              value: false,
+              disabled: disabled,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    Finder faded() => find.ancestor(
+      of: find.text('Remember me'),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Opacity && widget.opacity == 0.7,
+      ),
+    );
+
+    await tester.pumpWidget(form(true));
+    await tester.pump();
+    expect(faded(), findsOneWidget);
+
+    await tester.pumpWidget(form(false));
+    await tester.pump();
+    expect(faded(), findsNothing);
+  });
+
   group('RefractionForm - Comprehensive Tests', () {
     Widget buildTestWidget({
       required Widget child,
@@ -206,12 +242,12 @@ void main() {
       await tester.tap(find.text('Set Error'));
       await tester.pump();
       expect(find.text('Status: Manual Error'), findsOneWidget);
-      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.alertCircle), findsOneWidget);
 
       await tester.tap(find.text('Clear Error'));
       await tester.pump();
       expect(find.text('Status: Clear'), findsOneWidget);
-      expect(find.byIcon(Icons.error_outline), findsNothing);
+      expect(findLineIcon(RefractionIcons.alertCircle), findsNothing);
     });
   });
 
@@ -370,9 +406,9 @@ void main() {
 
       expect(form.currentState!.validate(), isFalse);
       await tester.pump();
-      // An error takes the place of the hint.
+      // In a form the hint stays, with the error below it.
       expect(find.text('Choose a plan.'), findsOneWidget);
-      expect(find.text('You can change it later.'), findsNothing);
+      expect(find.text('You can change it later.'), findsOneWidget);
       expect(find.text('Agree to the terms to go on.'), findsOneWidget);
 
       await tester.tap(find.text('Choose'));
@@ -443,6 +479,93 @@ void main() {
       expect(email.text, 'ada');
       expect(find.text('Hello.'), findsOneWidget);
       expect(find.text('Enter a whole address.'), findsNothing);
+    });
+
+    testWidgets('after a submit, a field that is put right stops being wrong', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        page([
+          RefractionTextFormField(
+            label: 'Name',
+            hint: 'As on your card.',
+            validator: (text) => text!.isEmpty ? 'Enter your name.' : null,
+            builder: (context, controller) =>
+                RefractionInput(controller: controller),
+          ),
+        ]),
+      );
+      await tester.enterText(find.byType(TextField), 'A');
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      expect(find.text('Enter your name.'), findsNothing);
+
+      final state = tester.state<RefractionFormState>(
+        find.byType(RefractionForm),
+      );
+      await state.submit();
+      await tester.pumpAndSettle();
+      // The hint stays, with the error below it.
+      expect(
+        tester.getTopLeft(find.text('Enter your name.')).dy,
+        greaterThan(tester.getTopLeft(find.text('As on your card.')).dy),
+      );
+
+      await tester.enterText(find.byType(TextField), 'Ada');
+      await tester.pump();
+      expect(find.text('Enter your name.'), findsNothing);
+    });
+
+    testWidgets('a try that fails its checks drops the last refusal', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        page([
+          RefractionTextFormField(
+            label: 'Name',
+            validator: (text) => text!.isEmpty ? 'Enter your name.' : null,
+            builder: (context, controller) =>
+                RefractionInput(controller: controller),
+          ),
+        ]),
+      );
+      final state = tester.state<RefractionFormState>(
+        find.byType(RefractionForm),
+      );
+      state.setErrorMessage('The server said no.');
+      await tester.pump();
+      await state.submit();
+      await tester.pumpAndSettle();
+      expect(find.text('The server said no.'), findsNothing);
+    });
+
+    testWidgets('take the look the form gives its fields', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light(),
+            child: Scaffold(
+              body: RefractionForm(
+                style: const RefractionFormStyle(
+                  fieldStyle: RefractionFieldStyle(
+                    hintStyle: TextStyle(fontSize: 20),
+                  ),
+                ),
+                child: RefractionTextFormField(
+                  label: 'Name',
+                  hint: 'As on your card.',
+                  builder: (context, controller) =>
+                      RefractionInput(controller: controller),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.widget<Text>(find.text('As on your card.')).style!.fontSize,
+        20,
+      );
     });
 
     testWidgets('a failed submit moves the focus to the first wrong field', (

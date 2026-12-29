@@ -200,7 +200,8 @@ void main() {
     );
     // The main one is first, and both are as wide as the dialog.
     expect(button(long).bottom, lessThan(button('Cancel').top));
-    expect(button(long).width, 360 - 32 - 48);
+    // The window less the room around, the room inside and the two edges.
+    expect(button(long).width, 360 - 32 - 48 - 2);
     expect(button('Cancel').width, button(long).width);
   });
 
@@ -243,8 +244,25 @@ void main() {
     expect(tester.getCenter(find.text('Edit profile')).dx, 180);
     expect(tester.getCenter(find.text('Everyone sees this.')).dx, 180);
 
-    // As it was before there was a description.
-    await _pump(tester, (context) => open(context, described: false));
+    // A text without a description is one.
+    await _pump(
+      tester,
+      (context) => open(context, described: false),
+      size: const Size(360, 640),
+    );
+    expect(
+      tester
+          .widget<DefaultTextStyle>(
+            find
+                .ancestor(
+                  of: find.text('Name'),
+                  matching: find.byType(DefaultTextStyle),
+                )
+                .first,
+          )
+          .textAlign,
+      TextAlign.center,
+    );
     expect(space('Edit profile', 'Name'), 6);
     expect(style('Name').color, muted);
   });
@@ -294,7 +312,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text('Title'),
-        shown(escape ?? outside),
+        shown(escape ?? true),
         reason: '$outside $escape',
       );
     }
@@ -350,5 +368,55 @@ void main() {
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(find.text('Title'), findsNothing);
+  });
+
+  testWidgets('a screen reader has its description beside its content', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      (context) => RefractionDialog.show<void>(
+        context: context,
+        title: const Text('Edit profile'),
+        description: const Text('Everyone sees this.'),
+        content: const RefractionInput(placeholder: 'Name'),
+      ),
+    );
+    expect(find.semantics.byLabel('Everyone sees this.'), findsOne);
+    handle.dispose();
+  });
+
+  testWidgets('a form under a title stands apart from it, as any content', (
+    tester,
+  ) async {
+    void open(BuildContext context) => RefractionDialog.show<void>(
+      context: context,
+      title: const Text('Edit profile'),
+      content: const SizedBox(key: Key('form'), height: 40),
+    );
+    await _pump(tester, open);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('form'))).dy -
+          tester.getBottomLeft(find.text('Edit profile')).dy,
+      20,
+    );
+    await _pump(tester, open, size: const Size(360, 640));
+    expect(tester.getCenter(find.text('Edit profile')).dx, 180);
+  });
+
+  testWidgets('content taller than the window scrolls by itself', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      (context) => RefractionDialog.show<void>(
+        context: context,
+        title: const Text('Terms'),
+        content: const SizedBox(height: 2000, child: Text('First line')),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Close').hitTestable(), findsOneWidget);
   });
 }

@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../theme/refraction_theme.dart';
 import 'theme_measures.dart';
@@ -6,8 +8,8 @@ import 'theme_measures.dart';
 /// The frame of a diagram on a canvas: a fill, a line around it and round
 /// corners, where what is moved past the edge ends.
 ///
-/// It is as large as there is room, and [height] high in a page that scrolls,
-/// where there is no end to the room.
+/// It is as wide as there is room and [height] high, unless what holds it gives
+/// it a height.
 class CanvasFrame extends StatelessWidget {
   /// What a screen reader calls the diagram.
   final String semanticLabel;
@@ -58,8 +60,8 @@ class CanvasFrame extends StatelessWidget {
       container: true,
       label: semanticLabel,
       explicitChildNodes: true,
-      child: LimitedBox(
-        maxHeight: height,
+      child: SizedBox(
+        height: height,
         child: Container(
           clipBehavior: Clip.antiAlias,
           padding: EdgeInsets.all(borderWidth),
@@ -78,5 +80,104 @@ class CanvasFrame extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Moves and zooms what is on a canvas with a finger, a mouse or two fingers.
+///
+/// A drag that starts on it is its own, also in a page that scrolls, as on a
+/// web element that takes no touch gestures of the page. A press that stays
+/// within [CanvasDragRecognizer.slop] is left to what is pressed.
+class CanvasDrag extends StatelessWidget {
+  final GestureScaleStartCallback? onStart;
+  final GestureScaleUpdateCallback? onUpdate;
+  final GestureScaleEndCallback? onEnd;
+
+  /// Takes the focus when a pointer goes down, as a press on a web element
+  /// gives it.
+  final FocusNode? focusNode;
+
+  final Widget child;
+
+  const CanvasDrag({
+    super.key,
+    this.onStart,
+    this.onUpdate,
+    this.onEnd,
+    this.focusNode,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = MediaQuery.maybeGestureSettingsOf(context);
+    return Listener(
+      onPointerDown: (_) => focusNode?.requestFocus(),
+      child: RawGestureDetector(
+        gestures: {
+          CanvasDragRecognizer:
+              GestureRecognizerFactoryWithHandlers<CanvasDragRecognizer>(
+                () => CanvasDragRecognizer(debugOwner: this),
+                (recognizer) => recognizer
+                  ..onStart = onStart
+                  ..onUpdate = onUpdate
+                  ..onEnd = onEnd
+                  ..gestureSettings = settings,
+              ),
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
+/// A scale gesture that wins over the scroll views around it. Flutter waits for
+/// a finger to move further for it than for a scroll, so it would never win.
+class CanvasDragRecognizer extends ScaleGestureRecognizer {
+  /// How far a pointer goes before a press on a canvas is a drag.
+  static const double slop = 4;
+
+  CanvasDragRecognizer({super.debugOwner})
+    : super(allowedButtonsFilter: _drags);
+
+  /// The right button opens a menu; it does not move a canvas.
+  static bool _drags(int buttons) =>
+      buttons == kPrimaryButton || buttons == kMiddleMouseButton;
+
+  final Map<int, Offset> _down = {};
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      super.isPointerAllowed(event) && !_onTextField(event);
+
+  /// A drag over a text field selects its text.
+  static bool _onTextField(PointerEvent event) {
+    final hit = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(hit, event.position, event.viewId);
+    return hit.path.any((entry) => entry.target is RenderEditable);
+  }
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _down[event.pointer] = event.position;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    super.handleEvent(event);
+    final from = _down[event.pointer];
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _down.remove(event.pointer);
+    } else if (from != null &&
+        (_down.length > 1 || (event.position - from).distance > slop)) {
+      resolve(GestureDisposition.accepted);
+    }
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    _down.remove(pointer);
+    super.rejectGesture(pointer);
   }
 }

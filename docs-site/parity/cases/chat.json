@@ -1,0 +1,26 @@
+{
+  "full": {
+    "hover-own": [["hover", "text", "Are the figures ready?"]],
+    "hover-answer": [["hover", "text", "Here is what I have."]],
+    "hover-entry": [["hover", "text", "Release notes"]],
+    "focus": [["key", "Tab"]],
+    "typed": [["click", "textbox", "Message"], ["type", "Send it today"], ["wait", 300]],
+    "slash": [["click", "textbox", "Message"], ["type", "/"], ["wait", 500]],
+    "mention": [["click", "textbox", "Message"], ["type", "@"], ["wait", 500]],
+    "emoji": [["click", "textbox", "Message"], ["type", ":sm"], ["wait", 500]],
+    "thread": [["click", "text", "2 replies"], ["wait", 800]],
+    "threads-mode": [["click", "text", "Threads"], ["wait", 500]]
+  },
+  "plain": {
+    "react": [["hover", "text", "Are the figures ready?"], ["click", "button", "React"], ["wait", 500]],
+    "edit": [["hover", "text", "Are the figures ready?"], ["click", "button", "Edit"], ["wait", 500]]
+  },
+  "empty": {},
+  "error": {
+    "failed": [["click", "textbox", "Message"], ["type", "Hello"], ["click", "button", "Send"], ["wait", 800]]
+  },
+  "streaming": {
+    "answering": [["click", "textbox", "Message"], ["type", "Hello"], ["click", "button", "Send"], ["wait", 800]]
+  },
+  "rtl": {}
+}

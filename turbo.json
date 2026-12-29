@@ -21,7 +21,8 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/docs-site/src/app/components/**",
         "$TURBO_ROOT$/docs-site/src/app/layouts/**",
-        "$TURBO_ROOT$/packages/react-meta/src/styles.css"
+        "$TURBO_ROOT$/packages/react-meta/src/styles.css",
+        "$TURBO_ROOT$/packages/react-meta/src/fonts/**"
       ],
       "outputs": ["dist/**", "cli/**"]
     },

@@ -5,9 +5,9 @@ import { InstallCommand } from '@/components/install-command'
 
 const tabsProps = [
   { name: 'value', type: 'string', description: 'The chosen tab, when you hold it yourself.' },
-  { name: 'defaultValue', type: 'string', default: "''", description: 'The tab that is chosen at first. Left out, no panel shows until one is.' },
+  { name: 'defaultValue', type: 'string', default: 'the first tab', description: 'The tab that is chosen at first. Left out, the first that is not disabled; `""` chooses none.' },
   { name: 'onValueChange', type: '(value: string) => void', description: 'Called with the `value` of the tab that was chosen. In Astro the element sends a `change` event with it in `detail.value`.' },
-  { name: 'orientation', type: "'horizontal' | 'vertical'", default: "'horizontal'", description: 'Whether the tabs stand side by side or under each other. A vertical list goes beside its panels with your own layout on the root, such as `className="flex gap-6"`. In Astro give `TabsList` the same orientation.' },
+  { name: 'orientation', type: "'horizontal' | 'vertical'", default: "'horizontal'", description: 'Whether the tabs stand side by side or under each other. A vertical list stands beside its panels. In Astro give `TabsList` the same orientation.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes on the element around the list and its panels.' },
 ]
 
@@ -122,7 +122,7 @@ export default function TabsPage() {
         <p className="text-sm text-muted-foreground">
           Every colour, corner and size of the tabs is a custom property: here they are underlined. Each one left out follows the theme;{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">tabsTokens</code> lists them all. The chosen tab is lighter than
-          its track in light and in dark mode, until you give it a colour. The gap between tabs and panel is none unless you set it here, or
+          its track in light and in dark mode, until you give it a colour. The gap between tabs and panel is 1rem; set it here, or
           give the panel a margin class, which goes before it.
         </p>
         <CodeBlock code={brandCode} language="css" />

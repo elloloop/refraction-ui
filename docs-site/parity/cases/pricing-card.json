@@ -1,0 +1,12 @@
+{
+  "plans": {
+    "hover": [["hover", "button", "Start free trial"]],
+    "hover-outline": [["hover", "button", "Choose Starter"]],
+    "pressed": [["down", "button", "Start free trial"]],
+    "focus": [["key", "Tab"]]
+  },
+  "bare": {},
+  "single": {},
+  "long": {},
+  "rtl": {}
+}

@@ -598,14 +598,10 @@ describe('Toaster – region and live regions (SSR)', () => {
     )
   }
 
-  it('renders a labelled landmark region', () => {
-    const html = renderToasterHtml()
-    expect(html).toContain('role="region"')
-    expect(html).toContain('aria-label="Notifications"')
-  })
-
-  it('lets the region label be replaced', () => {
-    expect(renderToasterHtml({ 'aria-label': 'Avisos' })).toContain('aria-label="Avisos"')
+  it('is no landmark while it holds no toast', () => {
+    const html = renderToasterHtml({ 'aria-label': 'Avisos' })
+    expect(html).not.toContain('role="region"')
+    expect(html).not.toContain('aria-label=')
   })
 
   it('renders a polite and an assertive live region, empty and visually hidden', () => {

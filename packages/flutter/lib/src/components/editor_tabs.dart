@@ -12,6 +12,7 @@ import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import '../internal/line_icons.dart';
 
 /// The look of [RefractionEditorTabs], down to the pixel. What a field leaves
 /// out comes from the theme's tokens.
@@ -217,9 +218,9 @@ class RefractionEditorTabs extends StatefulWidget {
 class _RefractionEditorTabsState extends State<RefractionEditorTabs> {
   final _keys = ChoiceKeys();
 
-  /// Whether the keyboard closed the last tab. The focus then goes on to the
-  /// file that is open.
-  bool _closedByKey = false;
+  /// The tab the keyboard asked to close. Once it is gone the focus goes on to
+  /// the file that is open.
+  String? _closing;
 
   int get _open => widget.tabs.indexWhere((tab) => tab.id == widget.activeId);
 
@@ -228,12 +229,31 @@ class _RefractionEditorTabsState extends State<RefractionEditorTabs> {
   @override
   void didUpdateWidget(RefractionEditorTabs oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_closedByKey && widget.tabs.length < oldWidget.tabs.length) {
-      _closedByKey = false;
-      final open = _open;
-      if (open >= 0) _keys[open].requestFocus();
-    }
+    final closing = _closing;
+    if (closing == null || widget.tabs.any((tab) => tab.id == closing)) return;
+    _closing = null;
+    // A close that took its time leaves the focus where it has gone meanwhile.
+    final focus = FocusManager.instance.primaryFocus;
+    final here = [
+      for (var i = 0; i < oldWidget.tabs.length; i++) _keys[i],
+    ].contains(focus);
+    if (here || focus == null || focus is FocusScopeNode) _focusOpen();
   }
+
+  void _focusOpen() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final open = _open;
+    if (!mounted || open < 0) return;
+    final node = _keys[open];
+    if (!node.hasPrimaryFocus) return node.requestFocus();
+    // Another tab's widget has taken this node over and not heard of its
+    // focus, so it would show no ring: the focus is given anew.
+    node.unfocus();
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) node.requestFocus();
+      })
+      ..ensureVisualUpdate();
+  });
 
   @override
   void dispose() {
@@ -246,7 +266,7 @@ class _RefractionEditorTabsState extends State<RefractionEditorTabs> {
         event.logicalKey == LogicalKeyboardKey.delete) {
       for (final (index, tab) in widget.tabs.indexed) {
         if (!_keys[index].hasFocus || !_canClose(tab)) continue;
-        _closedByKey = true;
+        _closing = tab.id;
         widget.onClose!(tab.id);
         return KeyEventResult.handled;
       }
@@ -254,6 +274,8 @@ class _RefractionEditorTabsState extends State<RefractionEditorTabs> {
     return _keys.onKey(
       event,
       direction: Directionality.of(context),
+      // A row of tabs: up and down stay the page's.
+      vertical: false,
       onMove: (index) => widget.onSelect(widget.tabs[index].id),
     );
   }
@@ -267,6 +289,12 @@ class _RefractionEditorTabsState extends State<RefractionEditorTabs> {
     );
     final tabs = widget.tabs;
     _keys.update(count: tabs.length, chosen: _open);
+    // Two tabs of one id are both drawn, so their keys count them apart.
+    final seen = <String, int>{};
+    final keys = [
+      for (final tab in tabs)
+        ValueKey((tab.id, seen[tab.id] = (seen[tab.id] ?? 0) + 1)),
+    ];
 
     return ChoiceKeyListener(
       onKeyEvent: (_, event) => _onKey(event),
@@ -293,13 +321,18 @@ class _RefractionEditorTabsState extends State<RefractionEditorTabs> {
               child: Semantics(
                 container: true,
                 explicitChildNodes: true,
+                // A screen reader goes through the tabs in the order they read.
+                textDirection: Directionality.of(context),
                 role: tabs.isEmpty ? null : SemanticsRole.tabBar,
                 label: widget.semanticLabel,
                 child: Row(
                   children: [
+                    // An empty bar is as high as one with tabs.
+                    if (tabs.isEmpty)
+                      SizedBox(height: look.style?.height ?? theme.rowHeight),
                     for (final (index, tab) in tabs.indexed)
                       _EditorTab(
-                        key: ValueKey(tab.id),
+                        key: keys[index],
                         tab: tab,
                         look: look,
                         first: index == 0,
@@ -534,7 +567,12 @@ class _EditorTabState extends State<_EditorTab> {
                     ),
                   ),
                 Padding(
-                  padding: EdgeInsetsDirectional.only(start: look.padding),
+                  // The sides of the open tab have their room in every tab, so
+                  // that no tab moves when another is opened.
+                  padding: EdgeInsetsDirectional.only(
+                    start: look.padding + look.borderWidth,
+                    end: look.borderWidth,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [content, end],
@@ -602,8 +640,8 @@ class _EditorTabState extends State<_EditorTab> {
                     look.style?.closeBorderRadius ??
                     BorderRadius.circular(math.min(4, look.theme.radiusMd)),
               ),
-              child: Icon(
-                Icons.close,
+              child: RefractionIcon(
+                RefractionIcons.close,
                 size: look.closeSize * 0.7,
                 color: look.foreground(open: false, hovered: _closeHovered),
               ),

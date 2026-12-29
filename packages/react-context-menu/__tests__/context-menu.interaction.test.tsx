@@ -690,3 +690,45 @@ describe('asChild trigger', () => {
     expect(document.activeElement).toBe(button)
   })
 })
+
+describe('opened from text that runs from right to left', () => {
+  it('runs that way too, and so does its submenu', () => {
+    vi.useFakeTimers()
+    render(
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          <div tabIndex={0} data-testid="row" style={{ direction: 'rtl' }}>
+            Message
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>Move to</ContextMenuSubTrigger>
+            <ContextMenuSubContent>
+              <ContextMenuItem>Archive</ContextMenuItem>
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        </ContextMenuContent>
+      </ContextMenu>,
+    )
+    rightClick($('[data-testid="row"]'))
+    expect(menus()[0].getAttribute('dir')).toBe('rtl')
+    item('Move to').style.direction = 'rtl'
+    pointer(item('Move to'), 'pointerover')
+    advance(CONTEXT_SUBMENU_OPEN_DELAY_MS)
+    expect(menus()[1].getAttribute('dir')).toBe('rtl')
+  })
+})
+
+describe('the focus the pointer brings', () => {
+  it('marks the row, so that it shows no ring, until the focus leaves it', () => {
+    render(<Harness />)
+    rightClick($('[data-testid="row"]'))
+    pointer(item('Copy text'), 'pointerover')
+    expect(document.activeElement).toBe(item('Copy text'))
+    expect(item('Copy text').hasAttribute('data-pointer')).toBe(true)
+    press('ArrowDown')
+    expect(item('Copy text').hasAttribute('data-pointer')).toBe(false)
+    expect(item('Copy link').hasAttribute('data-pointer')).toBe(false)
+  })
+})

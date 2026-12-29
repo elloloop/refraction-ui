@@ -6,6 +6,7 @@ import '../internal/clock_text.dart';
 import '../internal/file_info.dart';
 import '../internal/focus_ring.dart';
 import '../internal/label_tooltip.dart';
+import '../internal/link_address.dart';
 import '../internal/press_actions.dart';
 import '../internal/pressable.dart';
 import '../internal/theme_measures.dart';
@@ -13,6 +14,8 @@ import '../internal/upload_bar.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'icon_button.dart';
+import '../internal/line_icons.dart';
+import '../internal/line_icon_file_kind.dart';
 
 export '../internal/file_info.dart' show RefractionFileKind;
 
@@ -265,6 +268,12 @@ class RefractionFileCard extends StatefulWidget {
   /// Opens the file.
   final VoidCallback? onOpen;
 
+  /// The file's address, which makes the card a link to it. A press does
+  /// [onOpen], or without one follows the address; in a web page Ctrl,
+  /// Command, Shift and the middle button open it in a new tab. An address
+  /// that runs a script or holds data is not followed.
+  final String? href;
+
   /// Stops the upload. Shown while uploading.
   final VoidCallback? onCancel;
 
@@ -304,6 +313,7 @@ class RefractionFileCard extends StatefulWidget {
     this.icon,
     @Deprecated('Use icon') this.thumbnail,
     this.onOpen,
+    this.href,
     this.onCancel,
     this.onRetry,
     this.onDownload,
@@ -328,23 +338,6 @@ class _RefractionFileCardState extends State<RefractionFileCard>
   ValueChanged<bool> get onPressedChanged =>
       (held) => setState(() => _held = held);
 
-  /// How far the area to press of a small button reaches beyond its drawing.
-  static const double _reach = 6;
-
-  static IconData _icon(RefractionFileKind kind) => switch (kind) {
-    RefractionFileKind.image => Icons.image_outlined,
-    RefractionFileKind.video => Icons.movie_outlined,
-    RefractionFileKind.audio => Icons.audiotrack_outlined,
-    RefractionFileKind.pdf => Icons.picture_as_pdf_outlined,
-    RefractionFileKind.archive => Icons.folder_zip_outlined,
-    RefractionFileKind.code => Icons.code,
-    RefractionFileKind.spreadsheet => Icons.table_chart_outlined,
-    RefractionFileKind.document => Icons.article_outlined,
-    RefractionFileKind.presentation => Icons.slideshow_outlined,
-    RefractionFileKind.text => Icons.notes,
-    RefractionFileKind.other => Icons.insert_drive_file_outlined,
-  };
-
   RefractionFileKind get _kind =>
       widget.kind ?? fileKind(widget.name, widget.mimeType);
 
@@ -362,32 +355,57 @@ class _RefractionFileCardState extends State<RefractionFileCard>
     ].where((fact) => fact.isNotEmpty).join(' · ');
   }
 
-  /// The part that opens the file: one button, whose state the card shows.
-  Widget _opens(VoidCallback onOpen, Widget child) => MergeSemantics(
+  /// The part that opens the file: one button, named by the file and described
+  /// by what the card says of it.
+  Widget _opens(
+    VoidCallback onOpen,
+    Widget child, {
+    required String description,
+    required bool announces,
+    required bool link,
+    required Uri? url,
+  }) => MergeSemantics(
     child: Semantics(
-      button: true,
+      button: !link,
+      link: link,
+      linkUrl: url,
+      identifier: url == null ? null : linkIdentifier,
       enabled: true,
-      // The detector reports hover only after a key press on a touch device,
-      // so a mouse on a tablet needs its own region.
+      label: widget.name,
+      hint: description,
+      liveRegion: announces,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
         child: FocusableActionDetector(
           mouseCursor: MouseCursor.defer,
           onShowFocusHighlight: (shown) => setState(() => _focused = shown),
-          actions: pressActions(onOpen),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onOpen,
-            onTapDown: (_) => reportPress(true),
-            onTapUp: (_) => reportPress(false),
-            onTapCancel: () => reportPress(false),
-            child: child,
-          ),
+          // Space opens a file too, as on the web, so a link keeps the keys
+          // of a button.
+          actions: {...pressActions(onOpen), if (link) ...linkActions(onOpen)},
+          child: _pressOpens(onOpen, ExcludeSemantics(child: child), url: url),
         ),
       ),
     ),
+  );
+
+  /// A press on [child] opens the file, and the card shows that it is held.
+  Widget _pressOpens(
+    VoidCallback onOpen,
+    Widget child, {
+    bool excludeFromSemantics = false,
+    Uri? url,
+  }) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: excludeFromSemantics,
+    onTap: onOpen,
+    // The middle button opens a link in a new tab.
+    onTertiaryTapUp: url == null
+        ? null
+        : (_) => linkBrowser?.follow(url, newTab: true),
+    onTapDown: (_) => reportPress(true),
+    onTapUp: (_) => reportPress(false),
+    onTapCancel: () => reportPress(false),
+    child: child,
   );
 
   @override
@@ -419,28 +437,32 @@ class _RefractionFileCardState extends State<RefractionFileCard>
         )
         .merge(look?.detailsStyle);
     final tile = look?.iconSize ?? 40;
+    final borderWidth = look?.borderWidth ?? theme.lineWidth;
 
-    Widget button(IconData icon, String label, VoidCallback onPressed) =>
-        MergeSemantics(
-          child: Semantics(
-            // A list has a button of this name for every file.
-            hint: name,
-            child: RefractionIconButton(
-              icon: Icon(icon),
-              label: label,
-              size: RefractionIconButtonSize.sm,
-              onPressed: onPressed,
-            ),
-          ),
-        );
+    Widget button(
+      RefractionIconShape icon,
+      String label,
+      VoidCallback onPressed,
+    ) => MergeSemantics(
+      child: Semantics(
+        // A list has a button of this name for every file.
+        hint: name,
+        child: RefractionIconButton(
+          icon: RefractionIcon(icon),
+          label: label,
+          size: RefractionIconButtonSize.sm,
+          onPressed: onPressed,
+        ),
+      ),
+    );
     final buttons = [
       if (uploading && widget.onCancel != null)
-        button(Icons.close, labels.cancel, widget.onCancel!),
+        button(RefractionIcons.closeThin, labels.cancel, widget.onCancel!),
       if (failed && widget.onRetry != null)
-        button(Icons.refresh, labels.retry, widget.onRetry!),
+        button(RefractionIcons.retry, labels.retry, widget.onRetry!),
       if (widget.status == RefractionFileCardStatus.done &&
           widget.onDownload != null)
-        button(Icons.download, labels.download, widget.onDownload!),
+        button(RefractionIcons.download, labels.download, widget.onDownload!),
       ...widget.actions,
     ];
 
@@ -448,8 +470,9 @@ class _RefractionFileCardState extends State<RefractionFileCard>
       padding: EdgeInsetsDirectional.fromSTEB(
         padding,
         padding,
-        buttons.isEmpty ? padding : math.max(0.0, gap - _reach),
-        padding,
+        buttons.isEmpty ? padding : gap,
+        // The bar below stands a gap away.
+        uploading ? gap : padding,
       ),
       child: Row(
         spacing: gap,
@@ -472,8 +495,8 @@ class _RefractionFileCardState extends State<RefractionFileCard>
                   widget.icon ??
                   // ignore: deprecated_member_use_from_same_package
                   widget.thumbnail ??
-                  Icon(
-                    _icon(_kind),
+                  RefractionIcon(
+                    fileKindShape(_kind),
                     size: tile / 2,
                     color: failed
                         ? errorColor
@@ -527,19 +550,40 @@ class _RefractionFileCardState extends State<RefractionFileCard>
       ),
     );
 
-    final open = widget.onOpen;
+    final browser = linkBrowser;
+    final address = linkAddress(widget.href);
+    final follows = browser != null && address != null;
+    final own = widget.onOpen;
+    final VoidCallback? open = own == null && !follows
+        ? null
+        : () {
+            if (follows && (own == null || opensElsewhere)) {
+              browser.follow(address, newTab: opensElsewhere);
+            } else {
+              own!();
+            }
+          };
+    final url = follows ? address : null;
+    if (url != null) browser?.holdClicks();
     Widget main = open == null
         ? MergeSemantics(child: information)
-        : _opens(open, information);
+        : _opens(
+            open,
+            information,
+            description: [
+              facts,
+              if (uploading) [labels.uploading, ?percent].join(' · '),
+              if (failed) reason.isEmpty ? labels.failed : reason,
+            ].join(' '),
+            announces: failed,
+            link: address != null,
+            url: url,
+          );
     if (shown != name) main = LabelTooltip(label: name, child: main);
 
     final card = Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: look?.background ?? colors.card,
-        borderRadius: radius,
-        boxShadow: look?.shadow,
-      ),
+      decoration: BoxDecoration(borderRadius: radius, boxShadow: look?.shadow),
       foregroundDecoration: BoxDecoration(
         borderRadius: radius,
         border: Border.all(
@@ -547,56 +591,53 @@ class _RefractionFileCardState extends State<RefractionFileCard>
               ? look?.failedBorderColor ??
                     colors.destructiveText.withValues(alpha: 0.4)
               : look?.borderColor ?? colors.border,
-          width: look?.borderWidth ?? theme.lineWidth,
+          width: borderWidth,
         ),
       ),
       child: AnimatedContainer(
         duration: motionOf(context, look?.duration),
         curve: theme.motionCurve,
         decoration: BoxDecoration(
+          // The hover fill takes the place of the resting one, as on the web,
+          // and does not lie over it.
           color: open == null
-              ? null
+              ? look?.background ?? colors.card
               : _held
               ? look?.pressedBackground ??
                     look?.hoverBackground ??
                     colors.muted.withValues(alpha: 0.8)
               : _hovered
               ? look?.hoverBackground ?? colors.muted.withValues(alpha: 0.5)
-              : null,
+              : look?.background ?? colors.card,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(child: main),
-                if (buttons.isNotEmpty)
-                  Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      end: math.max(0.0, padding - theme.spacingXs - _reach),
-                    ),
-                    child: Row(children: buttons),
-                  ),
-              ],
-            ),
-            if (uploading)
-              Padding(
-                padding: EdgeInsets.fromLTRB(padding, 0, padding, padding),
-                child: UploadBar(
-                  share: share,
-                  label: labels.progress(name),
-                  color: look?.progressColor,
-                  background: look?.progressBackground,
-                  height: look?.progressHeight,
-                ),
+        // The line takes room, as a border does.
+        child: Padding(
+          padding: EdgeInsets.all(borderWidth),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // The buttons are direct children, so that the area to press of
+              // each reaches over the whole height of the line.
+              Row(
+                children: [
+                  Expanded(child: main),
+                  for (final (index, button) in buttons.indexed) ...[
+                    if (index > 0) SizedBox(width: theme.spacingXs),
+                    button,
+                  ],
+                  if (buttons.isNotEmpty)
+                    SizedBox(width: math.max(0.0, padding - theme.spacingXs)),
+                ],
               ),
-          ],
+              if (uploading) _bar(open, share, look, labels, padding),
+            ],
+          ),
         ),
       ),
     );
 
-    return ConstrainedBox(
+    final bounded = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: look?.maxWidth ?? 384),
       child: DecoratedBox(
         position: DecorationPosition.foreground,
@@ -610,6 +651,53 @@ class _RefractionFileCardState extends State<RefractionFileCard>
             const BoxDecoration(),
         child: card,
       ),
+    );
+
+    // A parent that stretches its children must not widen the card beyond its
+    // greatest width.
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      heightFactor: 1,
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        // The whole card shows the pointer, also under its buttons. The
+        // detector of a control reports hover only after a key press on a
+        // touch device, so a mouse on a tablet needs its own region.
+        child: open == null
+            ? bounded
+            : MouseRegion(
+                onEnter: (_) => setState(() => _hovered = true),
+                onExit: (_) => setState(() => _hovered = false),
+                child: bounded,
+              ),
+      ),
+    );
+  }
+
+  /// The bar of an upload, below the name. A press beside it opens the file, as
+  /// anywhere on the card.
+  Widget _bar(
+    VoidCallback? open,
+    double? share,
+    RefractionFileCardStyle? look,
+    RefractionFileCardLabels labels,
+    double padding,
+  ) {
+    final bar = Padding(
+      padding: EdgeInsets.fromLTRB(padding, 0, padding, padding),
+      child: UploadBar(
+        share: share,
+        label: labels.progress(widget.name),
+        color: look?.progressColor,
+        background: look?.progressBackground,
+        height: look?.progressHeight,
+      ),
+    );
+    if (open == null) return bar;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: _pressOpens(open, bar, excludeFromSemantics: true),
     );
   }
 }
@@ -633,7 +721,11 @@ class _Reason extends StatelessWidget {
           child: Text.rich(
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
-              child: Icon(Icons.error_outline, size: 14, color: style.color),
+              child: RefractionIcon(
+                RefractionIcons.fileAlert,
+                size: 14,
+                color: style.color,
+              ),
             ),
             style: style,
           ),

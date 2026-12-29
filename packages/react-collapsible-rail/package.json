@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@refraction-ui/collapsible-rail": "workspace:*",
+    "@refraction-ui/react-tooltip": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },
   "peerDependencies": {

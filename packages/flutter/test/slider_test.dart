@@ -19,7 +19,7 @@ void main() {
     'a slider beside its label',
     () => Column(
       children: [
-        for (final value in [0.0, 0.4, 1.0])
+        for (final value in [0.0, 40.0, 100.0])
           Row(
             children: [
               const Text('Volume'),
@@ -38,8 +38,8 @@ void main() {
     final colors = RefractionThemeData.minimalLight().colors;
     for (final (direction, value, middle) in [
       (TextDirection.ltr, 0.0, 9.0),
-      (TextDirection.ltr, 0.5, 100.0),
-      (TextDirection.ltr, 1.0, 191.0),
+      (TextDirection.ltr, 50.0, 100.0),
+      (TextDirection.ltr, 100.0, 191.0),
       (TextDirection.rtl, 0.0, 191.0),
     ]) {
       await tester.pumpWidget(
@@ -100,11 +100,11 @@ void main() {
     // The thumb can go from 9 to 209.
     await tester.tapAt(at + const Offset(109, 20));
     await tester.pumpAndSettle();
-    expect(value, closeTo(0.5, 0.001));
+    expect(value, 50);
 
     await press(tester, LogicalKeyboardKey.tab);
     await press(tester, LogicalKeyboardKey.arrowRight);
-    expect(value, greaterThan(0.5));
+    expect(value, 51);
   });
 
   testWidgets('shows a ring only for the focus of the keyboard', (
@@ -112,7 +112,7 @@ void main() {
   ) async {
     final colors = RefractionThemeData.minimalLight().colors;
     await tester.pumpWidget(
-      themed(RefractionSlider(value: 0.5, onChanged: (_) {}), width: 200),
+      themed(RefractionSlider(value: 50, onChanged: (_) {}), width: 200),
     );
     final ringPaint = paints
       ..something(
@@ -138,7 +138,7 @@ void main() {
     expect(find.byType(Slider), isNot(ringPaint));
   });
 
-  testWidgets('every key moves it, by one step or by ten', (tester) async {
+  testWidgets('every key moves it, by one step or by a page', (tester) async {
     final heard = <double>[];
     await tester.pumpWidget(
       themed(
@@ -156,7 +156,7 @@ void main() {
       (LogicalKeyboardKey.arrowUp, 50),
       (LogicalKeyboardKey.arrowLeft, 45),
       (LogicalKeyboardKey.arrowDown, 40),
-      (LogicalKeyboardKey.pageUp, 90),
+      (LogicalKeyboardKey.pageUp, 50),
       (LogicalKeyboardKey.pageDown, 40),
       (LogicalKeyboardKey.end, 100),
       (LogicalKeyboardKey.home, 0),
@@ -180,18 +180,18 @@ void main() {
     final heard = <double>[];
     await tester.pumpWidget(
       themed(
-        RefractionSlider(initialValue: 0.5, onChanged: heard.add),
+        RefractionSlider(initialValue: 50, onChanged: heard.add),
         direction: TextDirection.rtl,
       ),
     );
     await press(tester, LogicalKeyboardKey.tab);
     await press(tester, LogicalKeyboardKey.arrowRight);
-    expect(heard.single, closeTo(0.49, 0.0001));
+    expect(heard.single, 49);
   });
 
   testWidgets('takes only the values that are a step apart', (tester) async {
     final heard = <double>[];
-    Widget slider({double min = 0, double max = 1, double step = 0.1}) =>
+    Widget slider({double min = 0, double max = 1, double? step = 0.1}) =>
         themed(
           RefractionSlider(
             key: UniqueKey(),
@@ -240,7 +240,7 @@ void main() {
       themed(
         RefractionSlider(
           semanticLabel: 'Volume',
-          initialValue: 0.5,
+          initialValue: 50,
           onChanged: heard.add,
         ),
       ),
@@ -250,9 +250,9 @@ void main() {
       isSemantics(
         label: 'Volume',
         isSlider: true,
-        value: '50%',
-        increasedValue: '55%',
-        decreasedValue: '45%',
+        value: '50',
+        increasedValue: '51',
+        decreasedValue: '49',
         hasEnabledState: true,
         isEnabled: true,
         isFocusable: true,
@@ -261,7 +261,7 @@ void main() {
       ),
     );
     tester.semantics.increase(find.semantics.byLabel('Volume'));
-    expect(heard.single, closeTo(0.55, 0.0001));
+    expect(heard.single, 51);
 
     await tester.pumpWidget(
       themed(
@@ -294,13 +294,13 @@ void main() {
       themed(
         RefractionField(
           label: 'Volume',
-          child: RefractionSlider(value: 0.5, onChanged: (_) {}),
+          child: RefractionSlider(value: 50, onChanged: (_) {}),
         ),
       ),
     );
     expect(
       tester.getSemantics(find.bySemanticsLabel('Volume')),
-      isSemantics(isSlider: true, value: '50%'),
+      isSemantics(isSlider: true, value: '50'),
     );
     handle.dispose();
   });
@@ -310,7 +310,7 @@ void main() {
   ) async {
     final primary = RefractionThemeData.minimalLight().colors.primary;
     await tester.pumpWidget(
-      themed(const RefractionSlider(initialValue: 0.5), width: 218),
+      themed(const RefractionSlider(initialValue: 50), width: 218),
     );
     PaintPattern halo(double reach, double alpha) => paints
       ..something(
@@ -330,10 +330,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Slider), halo(5, 0.12));
     await press(tester, LogicalKeyboardKey.arrowRight);
-    expect(
-      tester.widget<Slider>(find.byType(Slider)).value,
-      closeTo(0.51, 0.0001),
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 51);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('the pointer on the label of its field gives the halo', (
+    tester,
+  ) async {
+    final primary = RefractionThemeData.minimalLight().colors.primary;
+    await tester.pumpWidget(
+      themed(
+        const RefractionField(
+          label: 'Volume',
+          child: RefractionSlider(initialValue: 50),
+        ),
+        width: 218,
+      ),
     );
+    final halo = paints
+      ..something(
+        (method, arguments) =>
+            method == #drawRRect &&
+            (arguments[0] as RRect).width == 18 + 2 * 5 &&
+            (arguments[1] as Paint).color.toARGB32() ==
+                primary.withValues(alpha: 0.12).toARGB32(),
+      );
+    expect(find.byType(Slider), isNot(halo));
+    await hover(tester, find.text('Volume'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Slider), halo);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets(
@@ -362,7 +386,7 @@ void main() {
           find.descendant(of: finder, matching: find.byType(Opacity)),
         )
         .opacity;
-    await tester.pumpWidget(themed(const RefractionSlider(value: 0.5)));
+    await tester.pumpWidget(themed(const RefractionSlider(value: 50)));
     expect(opacity(), data.disabledOpacity);
     expect(theme(tester).disabledActiveTrackColor, data.colors.primary);
     // One that keeps its value by itself needs nobody to tell.
@@ -397,7 +421,7 @@ void main() {
       await tester.pumpWidget(
         themed(
           RefractionSlider(
-            value: 0.5,
+            value: 50,
             onChanged: (_) {},
             style: style,
             activeColor: activeColor,
@@ -421,11 +445,55 @@ void main() {
     );
 
     await tester.pumpWidget(
-      themed(RefractionSlider(value: 0.5, onChanged: (_) {})),
+      themed(RefractionSlider(value: 50, onChanged: (_) {})),
     );
     expect(
       theme(tester).activeTrackColor,
       RefractionThemeData.minimalLight().colors.primary,
+    );
+  });
+
+  testWidgets('goes from 0 to 100 in steps of 1 unless told', (tester) async {
+    final heard = <double>[];
+    await tester.pumpWidget(
+      themed(RefractionSlider(onChanged: heard.add), width: 218),
+    );
+    // The thumb can go from 9 to 209.
+    await tester.tapAt(tester.getTopLeft(finder) + const Offset(71.4, 20));
+    await tester.pumpAndSettle();
+    expect(heard.single, 31);
+    await press(tester, LogicalKeyboardKey.end);
+    expect(heard.last, 100);
+  });
+
+  testWidgets('a page is a tenth of the range, or a step that is more', (
+    tester,
+  ) async {
+    final heard = <double>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionSlider(initialValue: 25, step: 25, onChanged: heard.add),
+      ),
+    );
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.pageUp);
+    expect(heard.single, 50);
+  });
+
+  testWidgets('the fill of the thumb ends under its outline', (tester) async {
+    final data = RefractionThemeData.minimalLight();
+    await tester.pumpWidget(
+      themed(const RefractionSlider(value: 50), width: 218),
+    );
+    expect(
+      find.byType(Slider),
+      paints..something(
+        (method, arguments) =>
+            method == #drawRRect &&
+            (arguments[0] as RRect).width == 16 &&
+            (arguments[1] as Paint).color.toARGB32() ==
+                data.colors.background.toARGB32(),
+      ),
     );
   });
 }

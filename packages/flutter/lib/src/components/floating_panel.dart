@@ -8,6 +8,7 @@ import '../internal/focus_ring.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'icon_button.dart';
+import '../internal/line_icons.dart';
 
 /// Where a [RefractionFloatingPanel] rests. A corner of the screen, not of the
 /// text: left is left in every language.
@@ -267,6 +268,11 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
   /// from the edge of the header.
   static const double _inset = 6;
 
+  /// The curves of the web panel's glide and of its handle's change of colour.
+  static const _glide = Cubic(0, 0, 0.2, 1);
+  static const _fade = Cubic(0.4, 0, 0.2, 1);
+  static const _fadeDuration = Duration(milliseconds: 150);
+
   final _panel = GlobalKey();
   late RefractionFloatingPanelCorner _ownCorner = widget.defaultCorner;
   late bool _ownCollapsed = widget.defaultCollapsed;
@@ -392,7 +398,7 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
                     context,
                     style?.duration ?? const Duration(milliseconds: 200),
                   ),
-            curve: context.refractionTheme.motionCurve,
+            curve: _glide,
             child: _window(context, style),
           );
         },
@@ -418,6 +424,7 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
           );
 
     return Semantics(
+      role: SemanticsRole.region,
       container: true,
       explicitChildNodes: true,
       label: widget.label,
@@ -431,8 +438,10 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
           elevation: shadow == null ? 8 : 0,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(borderRadius: radius, side: line),
-          child: SizedBox(
+          // The outline takes room of its own, inside the width.
+          child: Container(
             width: widget.width,
+            padding: EdgeInsets.all(outline),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -452,19 +461,21 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
                           child: widget.header ?? const SizedBox.shrink(),
                         ),
                       ),
-                      Semantics(
-                        expanded: !collapsed,
-                        child: RefractionIconButton(
-                          icon: Icon(
-                            collapsed
-                                ? Icons.keyboard_arrow_up
-                                : Icons.keyboard_arrow_down,
+                      MergeSemantics(
+                        child: Semantics(
+                          expanded: !collapsed,
+                          child: RefractionIconButton(
+                            icon: RefractionIcon(
+                              collapsed
+                                  ? RefractionIcons.panelChevronUp
+                                  : RefractionIcons.panelChevronDown,
+                            ),
+                            label: collapsed
+                                ? messages.expand
+                                : messages.collapse,
+                            size: RefractionIconButtonSize.sm,
+                            onPressed: _toggle,
                           ),
-                          label: collapsed
-                              ? messages.expand
-                              : messages.collapse,
-                          size: RefractionIconButtonSize.sm,
-                          onPressed: _toggle,
                         ),
                       ),
                       const SizedBox(width: _inset),
@@ -475,7 +486,8 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
                   child: Visibility(
                     visible: !collapsed,
                     maintainState: true,
-                    child: DecoratedBox(
+                    // A container, so the line takes room of its own.
+                    child: Container(
                       decoration: BoxDecoration(border: Border(top: line)),
                       child: SingleChildScrollView(
                         primary: false,
@@ -504,6 +516,7 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
     final active = _handleHovered || _dragged != null;
     final corners =
         style?.handleBorderRadius ?? BorderRadius.circular(theme.buttonRadius);
+    final fade = motionOf(context, _fadeDuration);
     return Semantics(
       button: true,
       label: messages.handle,
@@ -542,14 +555,18 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
                 onPanEnd: (_) => _dragEnd(),
                 // A gesture that is taken away leaves the panel where it was.
                 onPanCancel: () => setState(() => _dragged = null),
-                child: Container(
+                child: AnimatedContainer(
+                  duration: fade,
+                  curve: _fade,
                   width: _handleSize - 2 * _inset,
                   height: _handleSize - 2 * _inset,
                   margin: const EdgeInsets.all(_inset),
                   decoration: BoxDecoration(
+                    // Clear of the same colour, so the fill only fades.
                     color: active
                         ? style?.handleHoverBackground ?? colors.accent
-                        : null,
+                        : (style?.handleHoverBackground ?? colors.accent)
+                              .withValues(alpha: 0),
                     borderRadius: corners,
                   ),
                   foregroundDecoration: focusRing(
@@ -560,12 +577,19 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
                     gap: 0,
                   ),
                   child: ExcludeSemantics(
-                    child: Icon(
-                      Icons.drag_indicator,
-                      size: 16,
-                      color: active
-                          ? style?.handleHoverColor ?? colors.accentForeground
-                          : style?.handleColor ?? colors.mutedForeground,
+                    child: TweenAnimationBuilder<Color?>(
+                      tween: ColorTween(
+                        end: active
+                            ? style?.handleHoverColor ?? colors.accentForeground
+                            : style?.handleColor ?? colors.mutedForeground,
+                      ),
+                      duration: fade,
+                      curve: _fade,
+                      builder: (context, color, _) => RefractionIcon(
+                        RefractionIcons.panelGrip,
+                        size: 16,
+                        color: color,
+                      ),
                     ),
                   ),
                 ),

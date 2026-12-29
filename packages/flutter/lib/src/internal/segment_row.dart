@@ -65,8 +65,8 @@ class _RenderSegmentRow extends RenderBox
   List<double> _widths(double min) {
     final widths = [
       for (final child in getChildrenAsList())
-        // Whole pixels, so that the edges of the segments stay sharp.
-        child.getMaxIntrinsicWidth(double.infinity).ceilToDouble(),
+        // Not rounded to whole pixels, as a browser lays text out.
+        child.getMaxIntrinsicWidth(double.infinity),
     ];
     if (widths.isEmpty) return widths;
     final left = min - _spaces - widths.reduce((a, b) => a + b);

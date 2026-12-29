@@ -1,5 +1,6 @@
 export {
   clampValue,
+  GAUGE_DEFAULT_NAME,
   valueToFraction,
   polarToCartesian,
   describeArc,

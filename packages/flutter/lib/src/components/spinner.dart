@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/semantics.dart' show SemanticsRole;
 
 import '../internal/corrected_style.dart';
 import '../internal/spinner_ring.dart';
@@ -39,7 +41,8 @@ class RefractionSpinnerStyle
   /// as a [size] of 56 and a [strokeWidth] of 6 for the largest.
   final Map<RefractionSpinnerSize, RefractionSpinnerStyle> sizes;
 
-  /// How thick the ring is. Defaults to a sixth of the spinner's width.
+  /// The thickness of the ring, in a drawing 24 wide: it grows with the ring,
+  /// as 4 (the default) is 4 pixels at 24 and 6.7 at 40.
   final double? strokeWidth;
 
   /// One turn, a second by default.
@@ -124,6 +127,10 @@ class RefractionSpinner extends StatelessWidget {
     this.style,
   }) : assert(size == null || size > 0, 'size must be more than 0');
 
+  /// The width of the drawing a [RefractionSpinnerStyle.strokeWidth] is
+  /// measured in, so that the line grows with the ring.
+  static const double _drawing = 24;
+
   /// The size by its name. A number of pixels has none, and so takes no
   /// corrections for one.
   RefractionSpinnerSize? get _name =>
@@ -148,15 +155,23 @@ class RefractionSpinner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = correctedStyle(context, style, (each) => each.of(_name));
+    // Without a colour of its own it has the colour of the words around it.
     final color =
-        this.color ?? look?.color ?? context.refractionColors.foreground;
+        this.color ??
+        look?.color ??
+        DefaultTextStyle.of(context).style.color ??
+        context.refractionColors.foreground;
+    final dimension = _dimension(context);
     final ring = SpinnerRing(
-      size: _dimension(context),
+      size: dimension,
       color: color,
       trackColor:
           look?.trackColor ??
           color.withValues(alpha: color.a * (look?.trackOpacity ?? 0.25)),
-      strokeWidth: look?.strokeWidth,
+      strokeWidth: switch (look?.strokeWidth) {
+        final width? => width * dimension / _drawing,
+        null => null,
+      },
       duration: look?.duration ?? const Duration(seconds: 1),
     );
 
@@ -165,7 +180,10 @@ class RefractionSpinner extends StatelessWidget {
         ? ring
         : Semantics(
             container: true,
-            liveRegion: true,
+            // A status is live by itself on the web, and refuses to be told so
+            // as well; elsewhere the live region is what gets it announced.
+            role: kIsWeb ? SemanticsRole.status : null,
+            liveRegion: !kIsWeb,
             label: words,
             child: ring,
           );

@@ -102,7 +102,7 @@ describe('SplitButton (SSR)', () => {
 
   it('squares the caret and drops the size’s horizontal padding', () => {
     const caret = classList(buttons(render({ size: 'lg' }))[1])
-    expect(caret).toEqual(expect.arrayContaining(['aspect-square', 'ps-0', 'pe-0']))
+    expect(caret).toEqual(expect.arrayContaining(['h-auto', 'shrink-0', 'ps-0', 'pe-0']))
   })
 
   it('squares the corners where the parts meet', () => {

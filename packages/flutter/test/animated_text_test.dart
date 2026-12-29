@@ -178,7 +178,8 @@ void main() {
 
       await tester.pumpAndSettle();
       final textWidget = tester.widget<Text>(find.text('Style Test'));
-      expect(textWidget.style, customStyle);
+      expect(textWidget.style!.fontSize, 42);
+      expect(textWidget.style!.color, customStyle.color);
     });
 
     testWidgets('Uses theme default text style if none provided', (
@@ -196,7 +197,10 @@ void main() {
       );
       final theme = RefractionTheme.of(context).data;
 
-      expect(textWidget.style, theme.textStyle);
+      expect(
+        textWidget.style,
+        theme.textStyle.merge(DefaultTextStyle.of(context).style),
+      );
     });
 
     testWidgets('Updates animation duration if changed in didUpdateWidget', (
@@ -658,7 +662,11 @@ void main() {
       TextStyle drawn() => tester.widget<Text>(find.text('Look')).style!;
 
       await tester.pumpWidget(app(themed: false));
-      expect(drawn(), RefractionThemeData.light().textStyle);
+      final around = DefaultTextStyle.of(tester.element(find.text('Look')));
+      expect(
+        drawn(),
+        RefractionThemeData.light().textStyle.merge(around.style),
+      );
       await tester.pumpWidget(app());
       expect(drawn().fontSize, 30);
       await tester.pumpWidget(
@@ -765,8 +773,8 @@ void main() {
     String seen(WidgetTester tester) => typed(tester, RefractionTypewriterText);
 
     /// What stands around the letters and draws the cursor.
-    void expectCursor(WidgetTester tester, Object matcher) => expect(
-      find
+    void expectCursor(WidgetTester tester, Object matcher) {
+      var around = find
           .descendant(
             of: find.byType(RefractionTypewriterText),
             matching: find.byType(RichText),
@@ -774,9 +782,11 @@ void main() {
           .evaluate()
           .single
           .renderObject!
-          .parent,
-      matcher,
-    );
+          .parent;
+      // The pointer over selectable words.
+      if (around is RenderMouseRegion) around = around.parent;
+      expect(around, matcher);
+    }
 
     testWidgets('waits, types a letter at a time and tells its end', (
       tester,
@@ -976,4 +986,27 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('takes the words\' style from around it and can be selected', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        const DefaultTextStyle(
+          style: TextStyle(fontSize: 31),
+          child: RefractionAnimatedText(text: 'All done'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final words = find.descendant(
+      of: find.byType(RefractionAnimatedText),
+      matching: find.byType(RichText),
+    );
+    expect(tester.widget<RichText>(words).text.style?.fontSize, 31);
+    expect(
+      find.ancestor(of: words, matching: find.byType(SelectionArea)),
+      findsOneWidget,
+    );
+  });
 }

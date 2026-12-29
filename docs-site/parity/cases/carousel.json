@@ -1,0 +1,8 @@
+{
+  "basic": {"hover": [["hover", "button", "Next"]], "next": [["click", "button", "Next"]], "focus": [["key", "Tab"]], "arrow-right": [["key", "Tab"], ["key", "ArrowRight"]], "focus-arrow": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"]], "focus-dot": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"]], "last": [["click", "button", "Page 3"], ["wait", 600]], "dot-hover": [["hover", "button", "Page 2"]], "down": [["down", "button", "Next"]]},
+  "bare": {"drag": [["drag", "text", "First page", -220, 0], ["wait", 600]], "wheel": [["hover", "text", "First page"], ["wheel", 300, 0], ["wait", 800]]},
+  "second": {},
+  "single": {},
+  "auto": {"later": [["wait", 4600]]},
+  "rtl": {"next": [["click", "button", "Next"], ["wait", 500]]}
+}

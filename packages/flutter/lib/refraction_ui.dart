@@ -41,6 +41,9 @@ export 'src/theme/refraction_theme.dart';
 export 'src/theme/refraction_theme_data.dart';
 export 'src/theme/refraction_theme_provider.dart';
 export 'src/theme/refraction_typography.dart';
+// The package's own line icons, which its components draw by default.
+export 'src/internal/line_icons.dart'
+    show RefractionIcon, RefractionIconShape, RefractionIcons;
 export 'src/components/accordion.dart';
 export 'src/components/theme_toggle.dart';
 export 'src/components/command_dialog.dart';
@@ -112,6 +115,7 @@ export 'src/telemetry/telemetry.dart';
 // — is available with no parity loss via the namespaced entrypoint
 // `package:refraction_ui/analytics.dart`.
 export 'src/analytics/analytics.dart' hide createConsoleSink;
+export 'src/ai/ai.dart';
 export 'src/components/emoji_picker.dart';
 export 'src/components/code_editor.dart';
 export 'src/components/command_input.dart';
@@ -256,3 +260,4 @@ export 'src/components/task_list.dart';
 export 'src/data/unicode_emoji.dart';
 export 'src/components/emoji_glyph.dart';
 export 'src/components/emoji_text.dart';
+export 'src/auth/auth.dart';

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/focus_ring.dart';
@@ -169,8 +171,9 @@ class RefractionPopover extends StatefulWidget {
   /// pixels, as wide as the window and above the on-screen keyboard.
   final bool sheetOnPhone;
 
-  /// Whether a press outside closes it. Without that the page around it stays
-  /// in use while it is open.
+  /// Whether a press outside closes it. Either way the page around it stays in
+  /// use, so the press also does what it was made for. A finger closes it when
+  /// it lifts, as it may be starting to scroll.
   final bool closeOnPressOutside;
 
   /// Whether opening moves the focus to the first control in it, or to the
@@ -228,6 +231,12 @@ class _RefractionPopoverState extends State<RefractionPopover> {
 
   /// In place of one from the page.
   late final _own = RefractionPopoverController();
+
+  /// Where the panel went, told by its layout.
+  final _side = _Side();
+
+  /// Where a finger went down outside, until it lifts.
+  Offset? _touchDown;
 
   RefractionPopoverController get _controller => widget.controller ?? _own;
 
@@ -293,6 +302,30 @@ class _RefractionPopoverState extends State<RefractionPopover> {
     (_content.traversalDescendants.firstOrNull ?? _content).requestFocus();
   });
 
+  /// The presses that reach the page around the panel, not the panel or what
+  /// was opened from it. One on the trigger is the trigger's own.
+  Widget _outside(Rect trigger) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (event) {
+      if (trigger.contains(event.localPosition)) return;
+      if (event.kind == PointerDeviceKind.touch) {
+        _touchDown = event.localPosition;
+      } else {
+        _controller.close();
+      }
+    },
+    onPointerUp: (event) {
+      final down = _touchDown;
+      _touchDown = null;
+      if (down == null) return;
+      if ((event.localPosition - down).distance <= kTouchSlop) {
+        _controller.close();
+      }
+    },
+    onPointerCancel: (_) => _touchDown = null,
+    child: const SizedBox.expand(),
+  );
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (!_panel.isShowing ||
         event is! KeyDownEvent ||
@@ -323,7 +356,12 @@ class _RefractionPopoverState extends State<RefractionPopover> {
   Widget _overlay(BuildContext context, OverlayChildLayoutInfo info) {
     final media = windowMediaOf(context);
     final isSheet = widget.sheetOnPhone && media.size.width < 640;
+    final trigger = MatrixUtils.transformRect(
+      info.childPaintTransform,
+      Offset.zero & info.childSize,
+    );
     final surface = Semantics(
+      role: SemanticsRole.dialog,
       container: true,
       explicitChildNodes: true,
       label: widget.semanticLabel,
@@ -341,13 +379,7 @@ class _RefractionPopoverState extends State<RefractionPopover> {
     return Stack(
       children: [
         if (widget.closeOnPressOutside)
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              onTap: _controller.close,
-            ),
-          ),
+          Positioned.fill(child: _outside(trigger)),
         if (isSheet)
           Positioned.fill(
             // The top of the page stays in sight.
@@ -359,10 +391,8 @@ class _RefractionPopoverState extends State<RefractionPopover> {
           Positioned.fill(
             child: CustomSingleChildLayout(
               delegate: _Beside(
-                trigger: MatrixUtils.transformRect(
-                  info.childPaintTransform,
-                  Offset.zero & info.childSize,
-                ),
+                trigger: trigger,
+                into: _side,
                 placement: widget.placement,
                 align: widget.align,
                 // ignore: deprecated_member_use_from_same_package
@@ -414,7 +444,7 @@ class _RefractionPopoverState extends State<RefractionPopover> {
     final duration = motionOf(context, style?.duration);
     return TweenAnimationBuilder<double>(
       duration: isSheet ? duration * 2 : duration,
-      curve: theme.motionCurve,
+      curve: isSheet ? _slideCurve : Curves.easeOut,
       tween: Tween(begin: 0, end: 1),
       builder: (context, shown, child) => isSheet
           ? FractionalTranslation(
@@ -423,7 +453,18 @@ class _RefractionPopoverState extends State<RefractionPopover> {
             )
           : Opacity(
               opacity: shown.clamp(0, 1),
-              child: Transform.scale(scale: 0.95 + 0.05 * shown, child: child),
+              child: Transform.scale(
+                scale: 0.95 + 0.05 * shown,
+                // It grows from the trigger. The side is known from the second
+                // frame on; the first is not seen.
+                alignment: switch (_side.placement) {
+                  RefractionPlacement.top => Alignment.bottomCenter,
+                  RefractionPlacement.right => Alignment.centerLeft,
+                  RefractionPlacement.bottom => Alignment.topCenter,
+                  RefractionPlacement.left => Alignment.centerRight,
+                },
+                child: child,
+              ),
             ),
       child: Container(
         width: isSheet ? double.infinity : style?.width ?? 288,
@@ -437,11 +478,16 @@ class _RefractionPopoverState extends State<RefractionPopover> {
           shape: isSheet
               ? _SheetEdge(borderRadius: corners, side: side)
               : RoundedRectangleBorder(borderRadius: corners, side: side),
-          child: Padding(
-            // Clear of the home bar.
+          // Where the window is lower than the content, it scrolls.
+          child: SingleChildScrollView(
+            // The edge takes room of its own; a sheet has only the upper one.
             padding: isSheet
-                ? room.copyWith(bottom: math.max(room.bottom, homeBar))
-                : room,
+                ? room.copyWith(
+                    top: room.top + edge,
+                    // Clear of the home bar.
+                    bottom: math.max(room.bottom, homeBar),
+                  )
+                : room + EdgeInsets.all(edge),
             child: IconTheme.merge(
               data: IconThemeData(color: ink),
               child: DefaultTextStyle.merge(
@@ -456,6 +502,14 @@ class _RefractionPopoverState extends State<RefractionPopover> {
       ),
     );
   }
+}
+
+/// The curve a sheet slides in with.
+const _slideCurve = Cubic(0.16, 1, 0.3, 1);
+
+/// Which side of its trigger the panel is on.
+class _Side {
+  RefractionPlacement placement = RefractionPlacement.bottom;
 }
 
 /// The outline of a sheet that fills the width of the window: only its upper
@@ -492,7 +546,11 @@ class _Beside extends SingleChildLayoutDelegate {
     required this.shift,
     required this.covered,
     required this.direction,
+    required this.into,
   });
+
+  /// Told which side the panel went to.
+  final _Side into;
 
   final Rect trigger;
   final RefractionPlacement placement;
@@ -507,21 +565,41 @@ class _Beside extends SingleChildLayoutDelegate {
   Rect _window(Size size) => (covered + const EdgeInsets.all(windowMargin))
       .deflateRect(Offset.zero & size);
 
+  /// No higher than the room above or below the trigger, so that it does not
+  /// cover it: what is higher scrolls. Beside the trigger it has the window.
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.loose(_window(constraints.biggest).size);
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final window = _window(constraints.biggest);
+    final isBeside =
+        placement == RefractionPlacement.left ||
+        placement == RefractionPlacement.right;
+    final most = math.max(
+      trigger.top - window.top - gap,
+      window.bottom - trigger.bottom - gap,
+    );
+    return BoxConstraints.loose(
+      Size(
+        window.width,
+        math.max(0, isBeside ? window.height : math.min(window.height, most)),
+      ),
+    );
+  }
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) => placeBeside(
-    trigger: trigger,
-    size: childSize,
-    window: _window(size),
-    side: placement,
-    align: align,
-    direction: direction,
-    gap: gap,
-    shift: shift,
-  ).at;
+  Offset getPositionForChild(Size size, Size childSize) {
+    final place = placeBeside(
+      trigger: trigger,
+      size: childSize,
+      window: _window(size),
+      side: placement,
+      align: align,
+      direction: direction,
+      gap: gap,
+      shift: shift,
+    );
+    into.placement = place.side;
+    return place.at;
+  }
 
   @override
   bool shouldRelayout(_Beside old) =>

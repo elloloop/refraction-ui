@@ -4,6 +4,7 @@ export {
   SheetOverlay,
   SheetContent,
   SheetHeader,
+  SheetBody,
   SheetFooter,
   SheetTitle,
   SheetDescription,
@@ -13,6 +14,7 @@ export {
   type SheetOverlayProps,
   type SheetContentProps,
   type SheetHeaderProps,
+  type SheetBodyProps,
   type SheetFooterProps,
   type SheetTitleProps,
   type SheetDescriptionProps,
@@ -28,6 +30,7 @@ export {
   sheetHeaderStyles,
   sheetFooterStyles,
   sheetTitleStyles,
+  sheetBodyStyles,
   sheetDescriptionStyles,
   type SheetSide,
 } from '@refraction-ui/sheet'

@@ -307,3 +307,9 @@ describe('dialog panel', () => {
     expect(dialogContentVariants()).toContain('motion-reduce:transition-none')
   })
 })
+
+describe('dialog text', () => {
+  it('breaks its lines as any other text does', () => {
+    expect(`${dialogTitleStyles} ${dialogDescriptionStyles}`).not.toMatch(/text-(balance|pretty)/)
+  })
+})

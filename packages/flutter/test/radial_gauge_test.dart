@@ -1,3 +1,4 @@
+import 'widget_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -472,4 +473,59 @@ void main() {
       ],
     ),
   );
+
+  group('what a RefractionRadialGauge says', () {
+    Future<String> said(WidgetTester tester, Widget gauge) async {
+      await tester.pumpWidget(themed(gauge));
+      return tester.getSemantics(find.byType(RefractionRadialGauge)).value;
+    }
+
+    testWidgets('the number, then the words, the number once', (tester) async {
+      final semantics = tester.ensureSemantics();
+      expect(
+        await said(
+          tester,
+          const RefractionRadialGauge(
+            value: 64,
+            label: Text('Good'),
+            sublabel: Text('of 100'),
+          ),
+        ),
+        '64, Good, of 100',
+      );
+      expect(
+        await said(
+          tester,
+          const RefractionRadialGauge(value: 25, label: Text('25% done')),
+        ),
+        '25% done',
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('nothing where there is no reading', (tester) async {
+      final semantics = tester.ensureSemantics();
+      expect(
+        await said(tester, const RefractionRadialGauge(value: double.nan)),
+        '0',
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('a long label stays inside the ring', (tester) async {
+      await tester.pumpWidget(
+        themed(
+          const RefractionRadialGauge(
+            value: 64,
+            label: Text('Excellent work indeed'),
+          ),
+        ),
+      );
+      final gauge = tester.getRect(find.byType(RefractionRadialGauge));
+      final label = tester.getRect(find.text('Excellent work indeed'));
+      // The inner edge of a ring 8 thick is 52 from the middle, and 4 are kept.
+      expect(label.left, greaterThanOrEqualTo(gauge.center.dx - 48));
+      expect(label.right, lessThanOrEqualTo(gauge.center.dx + 48));
+    });
+  });
 }

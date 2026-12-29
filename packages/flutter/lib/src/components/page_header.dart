@@ -2,6 +2,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../internal/action_row.dart';
+import '../internal/overlay_surface.dart';
+import '../internal/shell_look.dart';
 import '../internal/words_and_control.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -84,7 +86,7 @@ class RefractionPageHeader extends StatelessWidget {
   /// The page's title.
   final Widget title;
 
-  /// A short line above the title, written in capitals.
+  /// A short line above the title. A [Text] is shown in capitals.
   final Widget? kicker;
 
   /// Supporting copy under the title.
@@ -133,7 +135,19 @@ class RefractionPageHeader extends StatelessWidget {
   static const double _kickerSpacing = 0.6875;
 
   /// The widest that a description is easy to read: about 65 letters.
-  static const double _readableWidth = 560;
+  static const int _readableCharacters = 65;
+
+  /// The width of [_readableCharacters] zeros in [style], as CSS counts `65ch`.
+  static double _readableWidth(BuildContext context, TextStyle style) {
+    final zero = TextPainter(
+      text: TextSpan(text: '0', style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = zero.width * _readableCharacters;
+    zero.dispose();
+    return width;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +162,9 @@ class RefractionPageHeader extends StatelessWidget {
     final phone = MediaQuery.sizeOf(context).width < _phone;
     Widget wrapped(Widget words) =>
         actions.isEmpty || !phone ? words : _NoIntrinsicWidth(child: words);
+    final descriptionStyle = type.body
+        .copyWith(color: colors.mutedForeground)
+        .merge(style?.descriptionStyle);
     final text = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,7 +180,7 @@ class RefractionPageHeader extends StatelessWidget {
                       (type.kicker.letterSpacing ?? 0) * _kickerSpacing,
                 )
                 .merge(style?.kickerStyle),
-            child: kicker!,
+            child: inCapitals(kicker!),
           ),
         Semantics(
           container: true,
@@ -173,26 +190,39 @@ class RefractionPageHeader extends StatelessWidget {
             style: type.title
                 .copyWith(color: colors.foreground)
                 .merge(style?.titleStyle),
-            child: title,
+            // A widget other than a Text may not say how high it would be.
+            child: title is Text ? BalancedLines(child: title) : title,
           ),
         ),
         if (description != null)
           wrapped(
             ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: style?.descriptionWidth ?? _readableWidth,
+                maxWidth:
+                    style?.descriptionWidth ??
+                    _readableWidth(
+                      context,
+                      DefaultTextStyle.of(
+                        context,
+                      ).style.merge(descriptionStyle),
+                    ),
               ),
               child: DefaultTextStyle(
-                style: type.body
-                    .copyWith(color: colors.mutedForeground)
-                    .merge(style?.descriptionStyle),
+                style: descriptionStyle,
                 child: description!,
               ),
             ),
           ),
       ],
     );
-    if (actions.isEmpty) return text;
+    // As wide as there is room for, with and without actions.
+    if (actions.isEmpty) {
+      return Align(
+        alignment: AlignmentDirectional.topStart,
+        heightFactor: 1,
+        child: text,
+      );
+    }
 
     final fill = fullWidthActions && phone;
     final buttons = ActionRow(

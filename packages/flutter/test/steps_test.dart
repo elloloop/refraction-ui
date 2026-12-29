@@ -857,4 +857,85 @@ void main() {
     expect(old.indicatorGap, 20);
     expect(const RefractionStepsStyle().merge(old).indicatorGap, 20);
   });
+
+  testWidgets('lines of 20 and round ends of the line, as drawn', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const Material(
+            child: RefractionSteps(
+              steps: [
+                RefractionStepItem(
+                  title: Text('Account'),
+                  description: Text('Sign in'),
+                ),
+                RefractionStepItem(title: Text('Team')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('Account')).height, 20);
+    expect(tester.getSize(find.text('Sign in')).height, 20);
+    final line = tester
+        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+        .map((container) => container.decoration! as BoxDecoration)
+        .where((decoration) => decoration.shape == BoxShape.rectangle);
+    expect(line.single.borderRadius, BorderRadius.circular(1));
+  });
+
+  testWidgets('a heading is named by the title alone', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const Material(
+            child: RefractionSteps(
+              steps: [
+                RefractionStepItem(
+                  title: Text('Account'),
+                  description: Text('Sign in'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final title = tester.getSemantics(find.text('Account'));
+    expect(title.label, 'Account');
+    expect(title.headingLevel, 4);
+    expect(tester.getSemantics(find.text('Sign in')).label, 'Sign in');
+    semantics.dispose();
+  });
+
+  testWidgets('a step that is pressed is a button named by its title alone', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildApp(
+        RefractionSteps(
+          // Outside of a browser a heading and its button are one thing.
+          headingLevel: null,
+          onStepTap: (_) {},
+          steps: const [
+            RefractionStepItem(
+              title: Text('Account'),
+              description: Text('Sign in'),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.getSemantics(find.text('Account')).label, 'Account');
+    expect(tester.getSemantics(find.text('Sign in')).label, 'Sign in');
+    expect(tester.getSemantics(find.text('1')).label, '1');
+    semantics.dispose();
+  });
 }

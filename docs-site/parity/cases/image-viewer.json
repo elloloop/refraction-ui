@@ -1,0 +1,20 @@
+{
+  "single": {
+    "open": [["click", "button", "Open viewer"], ["wait", 800]],
+    "zoomed": [["click", "button", "Open viewer"], ["wait", 800], ["click", "button", "Zoom in"], ["wait", 400]],
+    "zoom-keys": [["click", "button", "Open viewer"], ["wait", 800], ["key", "+"], ["key", "+"], ["wait", 400]],
+    "focus": [["click", "button", "Open viewer"], ["wait", 800], ["key", "Tab"]],
+    "focus-twice": [["click", "button", "Open viewer"], ["wait", 800], ["key", "Tab"], ["key", "Tab"]],
+    "hover-close": [["click", "button", "Open viewer"], ["wait", 800], ["hover", "button", "Close"]],
+    "closed": [["click", "button", "Open viewer"], ["wait", 800], ["key", "Escape"], ["wait", 500]]
+  },
+  "gallery": {
+    "open": [["click", "button", "Open viewer"], ["wait", 800]],
+    "next": [["click", "button", "Open viewer"], ["wait", 800], ["click", "button", "Next image"], ["wait", 800]],
+    "last": [["click", "button", "Open viewer"], ["wait", 800], ["key", "ArrowRight"], ["key", "ArrowRight"], ["wait", 800]]
+  },
+  "loop-and-actions": { "open": [["click", "button", "Open viewer"], ["wait", 800]] },
+  "broken": { "open": [["click", "button", "Open viewer"], ["wait", 1200]] },
+  "long-caption": { "open": [["click", "button", "Open viewer"], ["wait", 800]] },
+  "right-to-left": {}
+}

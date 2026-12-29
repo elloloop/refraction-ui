@@ -42,7 +42,7 @@ export const footerColumnListClass = 'grid gap-2.5 [@media(pointer:coarse)]:gap-
 
 /** The area to press reaches past the words, halfway to the next link. */
 export const footerLinkClass =
-  'relative rounded-sm no-underline transition-colors duration-[var(--rfr-footer-duration,var(--transition-duration,150ms))] after:absolute after:-inset-x-1 after:-inset-y-[0.3125rem] [@media(pointer:coarse)]:after:-inset-x-2 [@media(pointer:coarse)]:after:-inset-y-3.5 hover:text-[color:var(--rfr-footer-fg-hover,hsl(var(--foreground)))] focus-visible:text-[color:var(--rfr-footer-fg-hover,hsl(var(--foreground)))] focus-visible:[outline:2px_solid_var(--rfr-footer-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] motion-reduce:transition-none'
+  'relative inline-block rounded-sm no-underline transition-colors duration-[var(--rfr-footer-duration,var(--transition-duration,150ms))] after:absolute after:-inset-x-1 after:-inset-y-[0.3125rem] [@media(pointer:coarse)]:after:-inset-x-2 [@media(pointer:coarse)]:after:-inset-y-3.5 hover:text-[color:var(--rfr-footer-fg-hover,hsl(var(--foreground)))] focus-visible:text-[color:var(--rfr-footer-fg-hover,hsl(var(--foreground)))] focus-visible:[outline:2px_solid_var(--rfr-footer-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] motion-reduce:transition-none'
 
 /** The last row: copyright and social links. Below columns a line sets it apart. */
 export const footerBottomVariants = cva({
@@ -56,4 +56,7 @@ export const footerBottomVariants = cva({
   defaultVariants: { divided: 'false' },
 })
 
-export const footerSocialClass = 'flex flex-wrap items-center gap-x-5 gap-y-3 [&_svg]:size-[var(--rfr-footer-icon-size,1.25rem)]'
+export const footerSocialClass = 'flex flex-wrap items-center gap-x-5 gap-y-3 [&_a]:inline-flex [&_svg]:size-[var(--rfr-footer-icon-size,1.25rem)]'
+
+/** Around a social link with a tooltip: as high as the link, so that it adds no line of text to the row. */
+export const footerTooltipTriggerClass = 'inline-flex'

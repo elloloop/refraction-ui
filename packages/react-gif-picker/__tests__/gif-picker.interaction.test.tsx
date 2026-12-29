@@ -306,3 +306,42 @@ describe('GifPicker selection and states', () => {
     expect(items().filter((b) => b.tabIndex === 0)).toEqual([items()[2]])
   })
 })
+
+describe('a GifPicker with GIFs', () => {
+  it('has no tab stop on the panel, so Tab goes to the first GIF', () => {
+    render()
+    expect(container.querySelector('[role="tabpanel"]')?.getAttribute('tabindex')).toBe('-1')
+    render({ results: [] })
+    expect(container.querySelector('[role="tabpanel"]')?.getAttribute('tabindex')).toBe('0')
+  })
+
+  it('shows an icon for a picture that cannot be loaded', () => {
+    render({ results: [gif('broken')] })
+    const image = container.querySelector('img')!
+    act(() => {
+      image.dispatchEvent(new Event('error'))
+    })
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('[data-gif-id="broken"] svg')).not.toBeNull()
+  })
+})
+
+describe('the clear button of the search field', () => {
+  it('is there while there are words, and Escape does what it does', () => {
+    const onSearch = vi.fn()
+    render({ onSearch })
+    const clear = () => container.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')
+    expect(clear()).toBeNull()
+    type(searchBox(), 'cat')
+    act(() => clear()!.click())
+    expect(searchBox().value).toBe('')
+    expect(document.activeElement).toBe(searchBox())
+    type(searchBox(), 'dog')
+    press(searchBox(), 'Escape')
+    expect(searchBox().value).toBe('')
+    act(() => {
+      vi.advanceTimersByTime(DEBOUNCE_MS)
+    })
+    expect(onSearch).not.toHaveBeenCalledWith('dog', expect.anything())
+  })
+})

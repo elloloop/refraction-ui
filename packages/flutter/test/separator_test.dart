@@ -52,7 +52,7 @@ void main() {
     );
     expect(lines, findsNWidgets(2));
     expect(tester.getSize(lines.first), tester.getSize(lines.last));
-    final label = tester.getRect(find.text('or'));
+    final label = tester.getRect(find.text('OR'));
     expect(tester.getRect(lines.first).right, lessThan(label.left));
     expect(tester.getRect(lines.last).left, greaterThan(label.right));
   });
@@ -68,6 +68,18 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tester.getSize(lines.first).width, greaterThanOrEqualTo(16));
     expect(tester.getSize(find.byType(Text)).height, greaterThan(24));
+  });
+
+  testWidgets('a label is in capitals, on lines of 16, and read as written', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(const RefractionSeparator(label: Text('Today')), width: 300),
+    );
+    expect(tester.getSize(find.text('TODAY')).height, 16);
+    expect(find.bySemanticsLabel('Today'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('a label has a height a row can ask for', (tester) async {

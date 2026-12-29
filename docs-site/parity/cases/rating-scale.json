@@ -1,0 +1,27 @@
+{
+  "basic": {
+    "hover": [["hover", "radio", "4"]],
+    "hover-chosen": [["hover", "radio", "3"]],
+    "down": [["down", "radio", "4"]],
+    "clicked": [["click", "radio", "5"]],
+    "focus": [["key", "Tab"]],
+    "arrow-right": [["key", "Tab"], ["key", "ArrowRight"]],
+    "arrow-up": [["key", "Tab"], ["key", "ArrowUp"]],
+    "end": [["key", "Tab"], ["key", "End"]],
+    "no-wrap": [["key", "Tab"], ["key", "End"], ["key", "ArrowRight"]]
+  },
+  "none": {
+    "focus": [["key", "Tab"]]
+  },
+  "small": {},
+  "words": {
+    "hover": [["hover", "radio", "Agree"]]
+  },
+  "ten": {},
+  "disabled": {
+    "hover": [["hover", "radio", "4"]]
+  },
+  "rtl": {
+    "arrow": [["key", "Tab"], ["key", "ArrowLeft"]]
+  }
+}

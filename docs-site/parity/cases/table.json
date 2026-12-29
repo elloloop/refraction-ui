@@ -1,0 +1,15 @@
+{
+  "basic": {
+    "row-hover": [["hover", "text", "Grace Hopper"]],
+    "selected-hover": [["hover", "text", "Alan Turing"]],
+    "focus": [["key", "Tab"]]
+  },
+  "compact": {},
+  "wide": {
+    "focus": [["key", "Tab"]],
+    "scrolled": [["hover", "text", "Ada Lovelace"], ["wheel", 600, 0], ["wait", 600]]
+  },
+  "fixed": {},
+  "empty": {},
+  "rtl": {}
+}

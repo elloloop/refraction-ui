@@ -172,8 +172,8 @@ class RefractionSelectStyle
 /// );
 /// ```
 ///
-/// With an [initialValue] in place of [value] it keeps the choice itself, and
-/// [onChanged] only tells you of it.
+/// Without a [value] it keeps the choice itself, from [initialValue] if given,
+/// and [onChanged] only tells you of it.
 ///
 /// Set [disabled] to `true` to render the control as inactive. Give [size] for
 /// a filter bar or a large form. It is also the Flutter form of the web's
@@ -192,7 +192,7 @@ class RefractionSelect<T> extends StatefulWidget {
 
   /// Called with the new value when the user picks a different option.
   ///
-  /// Without it, and without an [initialValue], the field can only be read.
+  /// Without it a field that was given a [value] can only be read.
   final ValueChanged<T?>? onChanged;
 
   /// Text shown while nothing is chosen.
@@ -248,12 +248,18 @@ class RefractionSelect<T> extends StatefulWidget {
 }
 
 class _RefractionSelectState<T> extends State<RefractionSelect<T>> {
+  /// What was chosen last, for a select that was given no value.
   late T? _own = widget.initialValue;
 
-  bool get _keepsChoice => widget.initialValue != null;
+  @override
+  void didUpdateWidget(RefractionSelect<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A value that is taken away again leaves nothing chosen.
+    if (oldWidget.value != null && widget.value == null) _own = null;
+  }
 
   void _choose(DropdownMenuItem<T> item) {
-    if (_keepsChoice) setState(() => _own = item.value);
+    if (widget.value == null) setState(() => _own = item.value);
     item.onTap?.call();
     widget.onChanged?.call(item.value);
   }
@@ -262,8 +268,9 @@ class _RefractionSelectState<T> extends State<RefractionSelect<T>> {
   Widget build(BuildContext context) {
     final items = widget.items;
     final disabled = widget.disabled;
-    final readOnly = !disabled && widget.onChanged == null && !_keepsChoice;
-    final value = _keepsChoice ? _own : widget.value;
+    final readOnly =
+        !disabled && widget.onChanged == null && widget.value != null;
+    final value = widget.value ?? _own;
     final (height, text) = selectMeasures(context.refractionTheme, widget.size);
     final chosen = items.where((item) => item.value == value).firstOrNull;
     final look = correctedStyle(
@@ -292,17 +299,35 @@ class _RefractionSelectState<T> extends State<RefractionSelect<T>> {
             chosen: identical(item, chosen),
             enabled: item.enabled,
             onChosen: () => _choose(item),
+            label: switch (item.child) {
+              Text(:final data?) => data,
+              _ => null,
+            },
+            // A long label is cut to one line, as a browser's list does.
             build: (_) => DefaultTextStyle.merge(
               style: identical(item, chosen)
                   ? const TextStyle(fontWeight: FontWeight.w500)
                   : null,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
               child: _inPlace(item),
             ),
           ),
       ],
-      child: chosen == null ? Text(widget.placeholder) : _inPlace(chosen),
+      child: chosen == null
+          ? _spoken(widget.placeholder, Text(widget.placeholder))
+          : switch (chosen.child) {
+              Text(:final data?) => _spoken(data, _inPlace(chosen)),
+              _ => _inPlace(chosen),
+            },
     );
   }
+
+  /// [shown], which a screen reader has as the value of the field and apart
+  /// from its name.
+  static Widget _spoken(String value, Widget shown) =>
+      Semantics(value: value, excludeSemantics: true, child: shown);
 
   static Widget _inPlace(DropdownMenuItem<Object?> item) =>
       Align(alignment: item.alignment, heightFactor: 1, child: item.child);

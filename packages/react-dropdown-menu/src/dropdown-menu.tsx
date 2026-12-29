@@ -20,6 +20,8 @@ import {
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
+  focusByPointer,
+  takeDirection,
   useMenuHost,
 } from '@refraction-ui/react-context-menu'
 import { cn, devWarn, directionOf, placeBeside, returnMenuFocus, type Direction } from '@refraction-ui/shared'
@@ -299,6 +301,7 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
         const trigger = triggerRef.current
         const content = contentRef.current
         if (!trigger) return
+        if (content) takeDirection(content, trigger)
         const place = computeMenuPosition(trigger.getBoundingClientRect(), content?.offsetWidth ?? 0, align, sideOffset, {
           contentHeight: content ? wantedHeight(content) : 0,
           viewportWidth: window.innerWidth,
@@ -418,7 +421,7 @@ export const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuIte
     const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
       onPointerMove?.(e)
       if (e.defaultPrevented || disabled || document.activeElement === e.currentTarget) return
-      e.currentTarget.focus({ preventScroll: true })
+      focusByPointer(e.currentTarget)
     }
 
     return React.createElement(

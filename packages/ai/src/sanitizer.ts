@@ -15,7 +15,8 @@ export function sanitizeForSpeech(text: string): string {
   result = result.replace(/<!--[\s\S]*?-->/g, '')
 
   // 2. Strip HTML tags (including self-closing)
-  result = result.replace(/<[^>]+>/g, '')
+  // A tag starts with a name right after "<": "a < b" is not one.
+  result = result.replace(/<\/?[a-zA-Z][^>]*>/g, '')
 
   // === Code blocks (before other markdown to avoid interference) ===
 
@@ -31,7 +32,9 @@ export function sanitizeForSpeech(text: string): string {
   result = result.replace(/\$\$([\s\S]*?)\$\$/g, '$1')
 
   // 6. Strip inline math $...$
-  result = result.replace(/\$([^$]+)\$/g, '$1')
+  // No space inside the signs and no digit after the closing one, so that two
+  // prices ("$5 and $10") are not taken for a formula.
+  result = result.replace(/\$(?!\s)([^$]*[^$\s])\$(?!\d)/g, '$1')
 
   // 7. Common fractions
   result = result.replace(/\\frac\{1\}\{2\}/g, 'one half')

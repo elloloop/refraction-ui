@@ -1,3 +1,122 @@
+## 0.57.0
+
+Every component was compared with its web version, in light and dark, on a phone and a computer,
+and brought to the same look and behaviour. An app made before will look and behave a little
+differently.
+
+### Change your code if you use these
+
+- `RefractionSlider` goes from 0 to 100 in steps of 1. For the old one, pass `max: 1, step: null`.
+  With only `max: 1` it takes 0 or 1.
+- `RefractionProgressDisplay.max` is 100 by default. For a `value` of 0 to 1, pass `max: 1`.
+- `RefractionDialog` scrolls its content. Pass `scrollable: false` for content that scrolls itself
+  or has `Expanded` or `Flexible`.
+- `RefractionSlideViewer.renderSlide` is in a scroll view: its content cannot use `Expanded` or an
+  unshrunk list.
+- Line, bar, histogram and scatter charts have a `padding` of 75/40/30/40. A small chart needs less.
+- `RefractionThemeProvider.of()` throws a `FlutterError` without a provider, also in release.
+- `RefractionStickyNote` shows `text` over `child`. Leave `text` out to show the child.
+- Escape closes a dialog or a sheet also with `barrierDismissible: false`. Pass
+  `closeOnEscape: false` to keep it open.
+- `RefractionContentProtection` is locked only with `isLocked: true`. Pass it to stay locked.
+- `RefractionAvatarGroup` shows everybody by default. Pass `max: 3` for the old count.
+- A `RefractionSkeleton` without a `shape` is a line of text. Pass `SkeletonShape.rounded` for a block.
+- `RefractionNavbar` is `blur` by default. Pass `RefractionNavbarVariant.solid` for the old one.
+- `RefractionSidebar` is not drawn in a window under 768 wide unless a shell, a sheet, a dialog or
+  a drawer holds it.
+- An 8-digit accent of the kanban board is read as `#RRGGBBAA`. Reorder one written as `AARRGGBB`.
+- `KanbanBoard` has no height of 500 by default, and `LogViewer` is 320 high. Set `height` as needed.
+- `NavLink.icon` is a `Widget?`: wrap an `IconData` in an `Icon`.
+- `RefractionTabs.initialIndex`, `TestResultData.durationMs`, `RefractionAlert.title` and
+  `RefractionPayment.currencySymbol` have new types: `int?`, `num?`, `String?` and `String?`.
+- The open and collapsed flags of `RefractionAppShell` are `bool?`.
+- `RefractionTimeline`, `RefractionChecklist`, `RefractionRatingScale`, `RefractionDataTable` and
+  `RefractionTable` have no default screen reader name. Pass `semanticLabel`.
+- `TelemetryConfig`: `batch`, `batchSize` and `beaconFlush` are gone. A configured endpoint now
+  sends data.
+- `createMockSink` of analytics is now `createMockAnalyticsSink`. Telemetry keeps `createMockSink`.
+- Analytics and telemetry files are in the app's data folder. What was queued before is not sent.
+- The ids of the starter stickers are the web's, such as `thumbs-up` for `sticker_thumbs_up`.
+- Tests: default icons are no longer Material icons, and `OtpInput` is one text field, not one per box.
+
+### Fonts and icons
+
+- The package brings Inter for text and JetBrains Mono for code, about 1.35 MB, and every theme
+  uses them. Your own `fontFamily` and typography still win.
+- Components no longer take the font of `ThemeData`. For your own `Text`, set
+  `ThemeData(fontFamily: RefractionFonts.sans)`.
+- New `RefractionIcon`, `RefractionIcons` and `RefractionIconShape`, the web's line icons, which
+  components now draw by default. Icons you pass are unchanged.
+
+### New
+
+- Auth: `RefractionAuthProvider`, `RefractionAuthGuard`, `createAuth`, role checks and a mock adapter.
+- AI and speech: `createAI`, `createTTS`, `RefractionAIProvider`, `RefractionTTSProvider` and mock providers.
+- Composer: `onAttachmentAdd`, `takesFiles`, `suggestionsHeading` and `emojiArtwork`; on the web
+  pasted and dropped files are staged.
+- `emojiArtwork` and `emojiRenderer` on the chat, chat bubble and Markdown renderer.
+- Inputs: `semanticLabel`. Date picker: `previousMonthLabel` and `nextMonthLabel`.
+- Tooltip: `open`, `defaultOpen`, `onOpenChanged` and a `duration` style. Sheet: `withOverlay`.
+- `RefractionFileCard.href`, and the `codeBackground` and `labelDisabledOpacity` styles.
+- Button: `RefractionButtonStyle.focusRingInside`.
+- Badge: `icon`, `href`, `link` and `announced`. Social sign-in button: `shortcut`, `action`, `touchTarget`.
+- Radio: `RefractionRadioSet`, `semanticLabel`, and `child` and `descriptionChild` of an item.
+- Segmented control: `tabs`. Swatch picker: `checkEdgeColor`.
+- Combobox: `align` and `sideOffset`. Dropdown and context menus: `semanticLabel`.
+- Command: `query`, `onQueryChanged`, `enabled` and `autofocus`.
+- Date and time pickers: `autofocus`. OTP input: `focusNode`. Textarea: a drag grip and `autofocus`.
+- Tabs: `RefractionTabItem.trailing` and `RefractionTabsStyle.contentRadius`.
+- App shell: `footerBesideSidebar`. Bottom nav: `isHeader`.
+- Cards: `href`, and `newTabLabel` of a link preview. Action list item: `href`; `onPressed` is optional.
+- `RefractionProgressDisplay.labelChild`, `RefractionWizardScope`, `RefractionCodeBlock.highlighted`,
+  `RefractionInstallPrompt.canInstall` and `RefractionPieChart.meantSize`.
+
+### Fixes
+
+- All controls: a turned-off one shows the not-allowed cursor, and a press area of 44 by 44 takes no
+  room in the layout.
+- Choices: selects, comboboxes, radio groups, checklists and pickers keep their own choice when you
+  do not hold it.
+- Buttons: holding Space presses once, and long labels wrap.
+- Links: they open with Enter only, not Space, and open on the web without a handler of yours.
+- Tooltips: they show on keyboard focus at once, hide on a press, and Escape also reaches what is around.
+- Menus: arrow keys wrap, and a submenu opens with a press or a key, not on focus.
+- Popovers: a press outside also reaches what is under it.
+- Dialogs and sheets: a dialog focuses its first control, both stay in the safe areas, and they close
+  without an exit animation.
+- Keyboard: text keys are left to fields, and page shortcuts are silent behind a newer modal.
+- Screen readers: the web's names and roles wherever Flutter has them; Ctrl is said as "Ctrl".
+- Forms: Enter in an input submits its `RefractionForm`; a hint stays with its error; a press on a
+  field's label reaches its checkbox, switch or select.
+- Fields: the focus ring is half outside, and on phones and tablets the web build uses text of at
+  least 16 px.
+- Slider: a screen reader says the number, and Page Up and Page Down move further.
+- Dates and times: UTC values are shown in local time, and full-width digits are read.
+- Text: code, thread messages and more can be selected and copied.
+- Tabs: `initialIndex` may be left out, and the panel is a Tab stop as wide as the room.
+- Breadcrumbs, table of contents and pagination: real links and named buttons.
+- Cards, table rows, data tables, popovers, contents lists and empty states fill the width there is.
+- Data table: columns are sized by what they hold.
+- Charts: gridlines only when `yTicks` are given, and a pie keeps its proportions at any size.
+- Graph and flow canvases: their own height unless the parent sets one, and no zoom button tooltips.
+- Emoji: the web's set, search order and shortcodes, drawn by the platform unless you turn
+  `emojiArtwork` on.
+- Composer: the web's two rows, sizes and focus ring; Enter breaks the line in a phone's browser.
+- Chat: attachments open in a browser without a handler, and Markdown keys work without the toolbar.
+- Themes: shadows are as soft as the web's, and `primaryGradient` ends in `primaryActive`.
+- Markdown: inline code has room beside it, and table columns are shared by their words.
+- Terminal and diff viewer: tabs stand on columns of four; two diff columns start at 560 px.
+- Language and version selectors: typing goes to the entry that starts so.
+- Rich editor: tooltips name their keys, such as `Bold (Ctrl+B)`.
+- Marquee: a round takes 30 seconds by default, whatever its length.
+- Payment: the sign of the `currency`, and thousands separators.
+- Auth guard: `redirectTo` navigates.
+- Level bars, media frame and mascot: a wrong interval or ratio no longer asserts, and a mascot
+  without a size is medium.
+- Code editor and diff viewer: the editor has a fixed height and scrolls; diff lines do not wrap.
+- Telemetry and analytics: the web's defaults and wire form; a failing sink warns instead of throwing.
+- Read aloud: two prices or `a < b and c > d` are no longer cut out.
+
 ## 0.56.0
 
 - `RefractionQuestionFlow` can fill the screen with `fullScreen: true`: the progress stays at the

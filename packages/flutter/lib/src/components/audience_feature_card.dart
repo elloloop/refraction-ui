@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../internal/card_surface.dart';
+import 'card/fill_width.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -85,7 +86,8 @@ class RefractionAudienceFeatureCardStyle
 ///
 /// Mirrors the react-audience-feature-card / astro-audience-feature-card equivalents.
 class RefractionAudienceFeatureCard extends StatelessWidget {
-  /// A few words above the title, such as "FOR TEAMS". Write them in capitals.
+  /// A few words above the title, such as "For teams". A [Text] of them is
+  /// shown in capitals and read as written.
   final Widget? kicker;
 
   /// Main title.
@@ -125,9 +127,14 @@ class RefractionAudienceFeatureCard extends StatelessWidget {
           style,
         );
 
-    return Semantics(
+    // A title that is plain text names the card.
+    final heading = title;
+    // Its line height and the room between its letters follow its size.
+    final kickerSize = type.kicker.fontSize ?? 11;
+    final card = Semantics(
       container: true,
       explicitChildNodes: true,
+      label: heading is Text ? heading.data : null,
       child: Container(
         padding: look?.padding ?? EdgeInsets.all(theme.cardPadding),
         decoration: cardSurface(
@@ -150,9 +157,13 @@ class RefractionAudienceFeatureCard extends StatelessWidget {
                 if (kicker != null) ...[
                   DefaultTextStyle(
                     style: type.kicker
-                        .copyWith(color: colors.primaryText)
+                        .copyWith(
+                          color: colors.primaryText,
+                          height: 16 / kickerSize,
+                          letterSpacing: 0.08 * kickerSize,
+                        )
                         .merge(look?.kickerStyle),
-                    child: kicker!,
+                    child: _capitals(kicker!),
                   ),
                   SizedBox(height: theme.spacingSm),
                 ],
@@ -162,36 +173,63 @@ class RefractionAudienceFeatureCard extends StatelessWidget {
                   headingLevel: headingLevel,
                   child: DefaultTextStyle(
                     style: type.title
-                        .apply(fontSizeFactor: 0.9)
+                        .apply(
+                          fontSizeFactor: 0.9,
+                          letterSpacingFactor: type.title.letterSpacing == null
+                              ? 1
+                              : 0.9,
+                        )
                         .copyWith(
                           color: look?.foreground ?? colors.cardForeground,
+                          height: 1.25,
                         )
                         .merge(look?.titleStyle),
                     child: title,
                   ),
                 ),
                 SizedBox(height: theme.spacingXs * 1.5),
-                DefaultTextStyle(
-                  style: type.body
-                      .copyWith(color: colors.mutedForeground)
-                      .merge(look?.bodyStyle),
-                  child: body,
+                Semantics(
+                  container: true,
+                  child: DefaultTextStyle(
+                    style: type.body
+                        .copyWith(color: colors.mutedForeground)
+                        .merge(look?.bodyStyle),
+                    child: body,
+                  ),
                 ),
               ],
             ),
             if (footer != null)
               Padding(
                 padding: EdgeInsets.only(top: theme.spacingLg),
-                child: DefaultTextStyle(
-                  style: type.caption
-                      .copyWith(color: colors.mutedForeground)
-                      .merge(look?.footerStyle),
-                  child: footer!,
+                child: Semantics(
+                  container: true,
+                  child: DefaultTextStyle(
+                    style: type.caption
+                        .copyWith(color: colors.mutedForeground, height: 1.5)
+                        .merge(look?.footerStyle),
+                    child: footer!,
+                  ),
                 ),
               ),
           ],
         ),
       ),
+    );
+    return FillWidth(child: card);
+  }
+
+  static Widget _capitals(Widget kicker) {
+    final words = kicker is Text ? kicker.data : null;
+    if (words == null) return kicker;
+    final text = kicker as Text;
+    return Text(
+      words.toUpperCase(),
+      semanticsLabel: text.semanticsLabel ?? words,
+      style: text.style,
+      textAlign: text.textAlign,
+      maxLines: text.maxLines,
+      overflow: text.overflow,
     );
   }
 }

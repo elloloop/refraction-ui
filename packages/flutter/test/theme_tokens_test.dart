@@ -92,6 +92,15 @@ List<int> _bytes(Color color) => [
   for (final part in [color.r, color.g, color.b, color.a]) (part * 255).round(),
 ];
 
+/// The `blurRadius` that blurs as much as a CSS blur of [css] pixels: its sigma
+/// is half of [css], and Flutter's is what [Shadow.convertRadiusToSigma] says.
+Matcher _blursAs(num css) => predicate<double>(
+  (radius) =>
+      (Shadow.convertRadiusToSigma(radius) - css / 2).abs() < 1e-3 ||
+      (radius == 0 && css <= 1),
+  'blurs as a CSS blur of $css',
+);
+
 /// The same color, but for the rounding of a hue, a saturation and a lightness
 /// to one digit: at most one step of a channel.
 Matcher _looksLike(Color color) => pairwiseCompare<int, int>(
@@ -107,10 +116,11 @@ void _expectShadow(List<BoxShadow>? shadow, Object? list, String reason) {
   for (final (i, layer) in layers.indexed) {
     final web = expected[i];
     expect(
-      [layer.offset.dx, layer.offset.dy, layer.blurRadius, layer.spreadRadius],
-      [web['x'], web['y'], web['blur'], web['spread']],
+      [layer.offset.dx, layer.offset.dy, layer.spreadRadius],
+      [web['x'], web['y'], web['spread']],
       reason: reason,
     );
+    expect(layer.blurRadius, _blursAs(web['blur'] as num), reason: reason);
     final [r, g, b, a] = (web['color'] as List).cast<num>();
     expect(
       _bytes(layer.color),
@@ -247,6 +257,22 @@ void main() {
       });
     }
   }
+
+  testWidgets('asking for a theme choice where there is none throws', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SizedBox());
+    expect(
+      () => RefractionThemeProvider.of(tester.element(find.byType(SizedBox))),
+      throwsA(
+        isA<FlutterError>().having(
+          (error) => error.message,
+          'message',
+          contains('No RefractionThemeProvider'),
+        ),
+      ),
+    );
+  });
 
   testWidgets('the category colors are those of the web', (tester) async {
     for (final MapEntry(key: mode, value: categories)

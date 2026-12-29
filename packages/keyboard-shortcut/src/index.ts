@@ -18,6 +18,8 @@ export {
   KEY_DISPLAY as SHORTCUT_KEY_DISPLAY,
   MAC_KEY_DISPLAY as SHORTCUT_MAC_KEY_DISPLAY,
   isMac as isMacPlatform,
+  openModalDialogs,
+  isBehindDialog,
 } from './keyboard-shortcut.js'
 
 export {

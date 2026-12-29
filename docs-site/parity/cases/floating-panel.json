@@ -1,0 +1,142 @@
+{
+  "default": {
+    "hover-handle": [
+      [
+        "hover",
+        "button",
+        "Move panel"
+      ]
+    ],
+    "focus-handle": [
+      [
+        "key",
+        "Tab"
+      ]
+    ],
+    "focus-chevron": [
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "Tab"
+      ]
+    ],
+    "moved-left": [
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "ArrowLeft"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "moved-up": [
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "ArrowUp"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "dragged": [
+      [
+        "drag",
+        "button",
+        "Move panel",
+        -250,
+        -600
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "dragged-short": [
+      [
+        "drag",
+        "button",
+        "Move panel",
+        -20,
+        -30
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "collapsed-by-click": [
+      [
+        "click",
+        "button",
+        "Collapse panel"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "expanded-again": [
+      [
+        "click",
+        "button",
+        "Collapse panel"
+      ],
+      [
+        "wait",
+        300
+      ],
+      [
+        "click",
+        "button",
+        "Expand panel"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "hover-chevron": [
+      [
+        "hover",
+        "button",
+        "Collapse panel"
+      ]
+    ]
+  },
+  "collapsed": {},
+  "top-left": {},
+  "no-header": {},
+  "long-header": {},
+  "scrolling": {
+    "scrolled": [
+      [
+        "hover",
+        "text",
+        "Step 2 finished."
+      ],
+      [
+        "wheel",
+        0,
+        2000
+      ],
+      [
+        "wait",
+        300
+      ]
+    ]
+  },
+  "rtl": {}
+}

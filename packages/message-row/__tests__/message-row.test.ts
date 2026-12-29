@@ -296,6 +296,12 @@ describe('styles', () => {
     expect(messageRowToolbarVariants()).toContain('group-data-[outgoing]:end-auto')
   })
 
+  it('keeps the toolbar inside the row', () => {
+    const classes = messageRowToolbarVariants().split(' ')
+    expect(classes).toContain('top-0')
+    expect(classes.filter((name) => name.startsWith('-top-'))).toEqual([])
+  })
+
   it('row carries the focus-visible ring and an active background', () => {
     expect(messageRowVariants()).toContain('focus-visible:[outline:2px_solid_var(--rfr-message-row-ring,hsl(var(--ring)))]')
     expect(messageRowVariants({ active: 'true' })).toContain('bg-[var(--rfr-message-row-bg-active,hsl(var(--muted)/0.5))]')

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../internal/announce.dart';
 import '../internal/keyboard_scroll_region.dart';
+import '../internal/selectable_words.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'button.dart';
 import 'jump_to_latest.dart';
+import '../internal/line_icons.dart';
 
 /// Which side of a two-party conversation a line belongs to.
 enum RefractionTranscriptSide {
@@ -321,11 +323,15 @@ class _RefractionLiveTranscriptState extends State<RefractionLiveTranscript> {
   /// Keeps the list at its end, while [RefractionLiveTranscript.autoFollow].
   RefractionJumpToLatestController? _follow;
 
+  /// Whether a pointer is what presses the control that goes back.
+  bool _pressed = false;
+
   /// Whether the panel is on its way to the newest line.
   bool _jumping = false;
 
-  /// The final lines that a screen reader has had its chance to say.
-  Set<String> _heard = const {};
+  /// The words of the final lines, by id, that a screen reader has had its
+  /// chance to say.
+  Map<String, String> _heard = const {};
 
   /// The last words said, where only a live region can say them.
   String _said = '';
@@ -358,9 +364,9 @@ class _RefractionLiveTranscriptState extends State<RefractionLiveTranscript> {
 
   List<Object> get _keys => [for (final entry in widget.entries) entry.id];
 
-  Set<String> get _finals => {
+  Map<String, String> get _finals => {
     for (final entry in widget.entries)
-      if (!entry.interim) entry.id,
+      if (!entry.interim) entry.id: entry.text,
   };
 
   void _startFollowing() {
@@ -388,8 +394,14 @@ class _RefractionLiveTranscriptState extends State<RefractionLiveTranscript> {
   void _onFollow() => setState(() {});
 
   Future<void> _jump(RefractionJumpToLatestController follow) async {
-    // The control goes away, and the keyboard stays in the transcript.
-    if (_jumpArea.hasFocus) _panel.requestFocus();
+    // The control goes away, and the keyboard stays in the transcript. A
+    // pointer leaves no focus behind, so no ring shows round the whole panel.
+    if (_jumpArea.hasFocus) {
+      _pressed
+          ? FocusManager.instance.primaryFocus?.unfocus()
+          : _panel.requestFocus();
+    }
+    _pressed = false;
     setState(() => _jumping = true);
     await follow.jump(animate: !MediaQuery.disableAnimationsOf(context));
     if (mounted && identical(follow, _follow)) {
@@ -397,7 +409,7 @@ class _RefractionLiveTranscriptState extends State<RefractionLiveTranscript> {
     }
   }
 
-  /// Says the lines that are new or have become final. A block that goes on is
+  /// Says the lines that are new, have become final or were corrected. A block that goes on is
   /// not named again.
   void _sayNewLines() {
     final before = _heard;
@@ -405,7 +417,7 @@ class _RefractionLiveTranscriptState extends State<RefractionLiveTranscript> {
     final entries = widget.entries;
     final words = [
       for (final (i, entry) in entries.indexed)
-        if (!entry.interim && !before.contains(entry.id))
+        if (!entry.interim && before[entry.id] != entry.text)
           i > 0 && _TranscriptBlock.same(entries[i - 1], entry)
               ? entry.text
               : '${entry.speaker}: ${entry.text}',
@@ -428,6 +440,8 @@ class _RefractionLiveTranscriptState extends State<RefractionLiveTranscript> {
       focusNode: _panel,
       semanticLabel: widget.semanticLabel,
       ringColor: style?.focusRingColor,
+      // A reader goes to the panel to read it, also before it scrolls.
+      keepsTabStop: true,
       child: Stack(
         fit: StackFit.passthrough,
         children: [
@@ -436,7 +450,7 @@ class _RefractionLiveTranscriptState extends State<RefractionLiveTranscript> {
               final room =
                   constraints.maxWidth -
                   look.padding.resolve(Directionality.of(context)).horizontal;
-              return ListView.separated(
+              final list = ListView.separated(
                 controller: _scroll,
                 shrinkWrap: !constraints.hasBoundedHeight,
                 padding: look.padding,
@@ -451,34 +465,45 @@ class _RefractionLiveTranscriptState extends State<RefractionLiveTranscript> {
                   interimLabel: widget.interimLabel,
                 ),
               );
+              return SelectableWords(child: list);
             },
           ),
           if (follow != null && !follow.atEnd && !_jumping)
             Positioned(
               left: 0,
               right: 0,
-              bottom: theme.spacingSm,
+              // Above the room at the end of the lines, as in a web page.
+              bottom:
+                  look.padding.resolve(Directionality.of(context)).bottom +
+                  theme.spacingSm,
               child: Center(
                 heightFactor: 1,
                 child: Focus(
                   focusNode: _jumpArea,
                   includeSemantics: false,
-                  child: RefractionButton(
-                    variant: RefractionButtonVariant.outline,
-                    size: RefractionButtonSize.sm,
-                    touchTarget: true,
-                    style: RefractionButtonStyle(
-                      shadow: theme.dropdownShadow,
-                      iconSize: 14,
-                    ),
-                    onPressed: () => _jump(follow),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 6,
-                      children: [
-                        const Icon(Icons.arrow_downward),
-                        Flexible(child: Text(widget.jumpToLiveLabel)),
-                      ],
+                  onKeyEvent: (_, _) {
+                    _pressed = false;
+                    return KeyEventResult.ignored;
+                  },
+                  child: Listener(
+                    onPointerDown: (_) => _pressed = true,
+                    child: RefractionButton(
+                      variant: RefractionButtonVariant.outline,
+                      size: RefractionButtonSize.sm,
+                      touchTarget: true,
+                      style: RefractionButtonStyle(
+                        shadow: theme.dropdownShadow,
+                        iconSize: 14,
+                      ),
+                      onPressed: () => _jump(follow),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                          const RefractionIcon(RefractionIcons.arrowDown),
+                          Flexible(child: Text(widget.jumpToLiveLabel)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -545,7 +570,11 @@ class _Look {
           .copyWith(fontWeight: FontWeight.w600, height: 1.375)
           .merge(style?.speakerStyle),
       timestamp: typography.caption
-          .copyWith(fontFeatures: const [FontFeature.tabularFigures()])
+          .copyWith(
+            // The body's line, which the time takes on the web.
+            height: 1.5,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          )
           .merge(style?.timestampStyle)
           .copyWith(color: style?.timestampColor ?? colors.mutedForeground),
       text: text,
@@ -617,32 +646,42 @@ class _Block extends StatelessWidget {
           : CrossAxisAlignment.start,
       spacing: look.lineGap,
       children: [
-        Row(
-          mainAxisSize: side == null ? MainAxisSize.max : MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          spacing: look.nameGap,
-          children: [
-            Flexible(
-              child: Text(
-                first.speaker,
-                style: look.speaker.copyWith(
-                  color: first.speakerColor ?? look.speakerColor,
+        SelectableLine(
+          child: Semantics(
+            container: true,
+            child: Row(
+              mainAxisSize: side == null ? MainAxisSize.max : MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              spacing: look.nameGap,
+              children: [
+                Flexible(
+                  child: Text(
+                    first.speaker,
+                    style: look.speaker.copyWith(
+                      color: first.speakerColor ?? look.speakerColor,
+                    ),
+                  ),
                 ),
-              ),
+                if (first.timestamp case final time?)
+                  Text(time, style: look.timestamp),
+              ],
             ),
-            if (first.timestamp case final time?)
-              Text(time, style: look.timestamp),
-          ],
+          ),
         ),
         for (final entry in entries)
-          entry.interim
-              ? Text(
-                  entry.text,
-                  semanticsLabel: '${entry.text} ($interimLabel)',
-                  style: look.interim,
-                )
-              : Text(entry.text, style: look.text),
+          SelectableLine(
+            child: Semantics(
+              container: true,
+              child: entry.interim
+                  ? Text(
+                      entry.text,
+                      semanticsLabel: '${entry.text} ($interimLabel)',
+                      style: look.interim,
+                    )
+                  : Text(entry.text, style: look.text),
+            ),
+          ),
       ],
     );
     if (side == null) return words;

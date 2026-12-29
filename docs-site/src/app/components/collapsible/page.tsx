@@ -24,7 +24,7 @@ const partProps = [
   {
     name: 'CollapsibleContent',
     type: 'HTMLAttributes<HTMLDivElement>',
-    description: 'What opens and closes. Put your padding on an element inside it, so that it can close to nothing. In React it leaves the page once it has closed.',
+    description: 'What opens and closes. Put your padding on an element inside it, so that it can close to nothing. Closed, it stays on the page, hidden, and keeps what was done in it.',
   },
 ]
 

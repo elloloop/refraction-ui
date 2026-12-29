@@ -33,7 +33,7 @@ export const SIMPLE_THEME_TEMPLATE = `:root {
      ═══════════════════════════════════════════ */
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-heading: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-mono: 'JetBrains Mono', 'Inter', ui-monospace, monospace;
 
   /* ═══════════════════════════════════════════
      SHAPE & FEEL
@@ -103,7 +103,7 @@ export const ADVANCED_THEME_TEMPLATE = `:root {
      ═══════════════════════════════════════════ */
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-heading: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-mono: 'JetBrains Mono', 'Inter', ui-monospace, monospace;
 
   /* ═══════════════════════════════════════════
      TYPOGRAPHY DETAILS

@@ -1,0 +1,18 @@
+{
+  "start": {
+    "focus": [["key", "Tab"]],
+    "scrolled": [["hover", "text", "Message 2"], ["wheel", 0, 600], ["wait", 300]],
+    "end-key": [["key", "Tab"], ["key", "End"], ["wait", 500]],
+    "arrow-key": [["key", "Tab"], ["key", "ArrowDown"], ["key", "ArrowDown"], ["wait", 300]],
+    "page-key": [["key", "Tab"], ["key", "PageDown"], ["wait", 500]]
+  },
+  "end": {
+    "up": [["hover", "text", "Message 199"], ["wheel", 0, -600], ["wait", 300]]
+  },
+  "uneven": {
+    "scrolled": [["hover", "text", "Message 2"], ["wheel", 0, 400], ["wait", 300]]
+  },
+  "short": {},
+  "empty": {},
+  "rtl": {}
+}

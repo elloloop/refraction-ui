@@ -1,0 +1,4 @@
+{
+  "full": { "hover": [["hover", "button", "Invite"]], "focus": [["key", "Tab"]], "down": [["down", "button", "Invite"]] },
+  "title-only": {}, "title-and-actions": {}, "long": {}, "full-width-actions": {}, "normal-case-kicker": {}, "three-actions": {}, "rtl": {}
+}

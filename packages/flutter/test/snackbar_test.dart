@@ -8,6 +8,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'shown_once.dart';
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   /// A page with one button that shows the snackbar, and keeps why it closed.
   Widget page({
@@ -68,6 +70,23 @@ void main() {
     await tester.pump(move);
     await tester.pump();
   }
+
+  testWidgets('a long message has the room of the web around it', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      page(closed: [], message: 'word ' * 40, duration: Duration.zero),
+    );
+    await open(tester);
+    // 14 above and below, and the outline.
+    expect(
+      tester.getSize(_bar()).height,
+      tester.getSize(find.textContaining('word')).height + 30,
+    );
+  });
 
   testWidgets('shows the message and closes by itself', (tester) async {
     final closed = <RefractionSnackbarCloseReason>[];
@@ -188,7 +207,7 @@ void main() {
 
     // The button under the pointer shows that it is.
     final colors = RefractionThemeData.minimalLight().colors;
-    final dismiss = find.byIcon(Icons.close);
+    final dismiss = findLineIcon(RefractionIcons.snackbarClose);
     Color? ink() => IconTheme.of(tester.element(dismiss)).color;
     expect(ink(), colors.popoverForeground.withValues(alpha: 0.6));
     await mouse.moveTo(tester.getCenter(dismiss));
@@ -323,7 +342,10 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 1));
     expect(tester.widget<FadeTransition>(fade.first).opacity.value, 1);
-    expect(tester.getSize(find.byIcon(Icons.close)), const Size(20, 20));
+    expect(
+      tester.getSize(findLineIcon(RefractionIcons.snackbarClose)),
+      const Size(20, 20),
+    );
   });
 
   testWidgets('gives its place to the next one', (tester) async {
@@ -511,6 +533,60 @@ void main() {
       ),
     ),
   );
+
+  testWidgets('Tab comes to it, and dismissing it gives the focus back', (
+    tester,
+  ) async {
+    final closed = <RefractionSnackbarCloseReason>[];
+    await tester.pumpWidget(
+      page(closed: closed, actionLabel: 'Undo', onAction: () {}),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final opener = FocusManager.instance.primaryFocus;
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump(move);
+    bool onUndo() => Focus.of(tester.element(find.text('Undo'))).hasFocus;
+    for (var i = 0; i < 4 && !onUndo(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(onUndo(), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await leave(tester);
+    expect(closed, [RefractionSnackbarCloseReason.dismiss]);
+    expect(FocusManager.instance.primaryFocus, opener);
+  });
+
+  testWidgets('its action runs once, however often it is pressed', (
+    tester,
+  ) async {
+    var runs = 0;
+    await tester.pumpWidget(
+      page(closed: [], actionLabel: 'Undo', onAction: () => runs++),
+    );
+    await open(tester);
+    await tester.tap(find.text('Undo'));
+    await tester.tap(find.text('Undo'), warnIfMissed: false);
+    await leave(tester);
+    expect(runs, 1);
+    expect(find.text('Undo'), findsNothing);
+  });
+
+  testWidgets('a line of it is 20 high, and it is a status', (tester) async {
+    await tester.pumpWidget(page(closed: []));
+    await open(tester);
+    expect(tester.getSize(find.text('Item archived')).height, 20);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.role == SemanticsRole.status,
+      ),
+      findsOneWidget,
+    );
+  });
 }
 
 /// The bar itself: the box with the border, around the message.

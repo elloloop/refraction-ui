@@ -54,6 +54,9 @@ export const nativeSelectVariants = cva({
   },
 })
 
-/** The chevron: decorative, dims with the select, and never eats the click meant for it. */
+/**
+ * The chevron: decorative, dims with the select, and never eats the click meant for it.
+ * It keeps the text's room from inside the outline, as in the other fields.
+ */
 export const nativeSelectIconClass =
-  'pointer-events-none absolute end-[var(--rfr-native-select-padding-x,0.75rem)] top-1/2 size-4 -translate-y-1/2 text-[color:var(--rfr-native-select-icon-fg,hsl(var(--muted-foreground)))] peer-disabled:opacity-[var(--rfr-native-select-disabled-opacity,var(--disabled-opacity,0.5))]'
+  'pointer-events-none absolute end-[calc(var(--rfr-native-select-padding-x,0.75rem)+var(--rfr-native-select-border-width,max(1px,var(--border-width,1px))))] top-1/2 size-4 -translate-y-1/2 text-[color:var(--rfr-native-select-icon-fg,hsl(var(--muted-foreground)))] peer-disabled:opacity-[var(--rfr-native-select-disabled-opacity,var(--disabled-opacity,0.5))]'

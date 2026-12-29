@@ -1,0 +1,273 @@
+{
+ "welcome": {
+  "started": [
+   [
+    "click",
+    "button",
+    "Start"
+   ]
+  ]
+ },
+ "text": {
+  "error": [
+   [
+    "click",
+    "button",
+    "Continue"
+   ],
+   [
+    "wait",
+    500
+   ]
+  ],
+  "typed": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "type",
+    "Grace Hopper"
+   ]
+  ],
+  "next": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "type",
+    "Grace Hopper"
+   ],
+   [
+    "key",
+    "Enter"
+   ],
+   [
+    "wait",
+    700
+   ]
+  ],
+  "click-next": [
+   [
+    "click",
+    "at",
+    [
+     100,
+     140
+    ]
+   ],
+   [
+    "type",
+    "Grace Hopper"
+   ],
+   [
+    "key",
+    "Enter"
+   ],
+   [
+    "wait",
+    700
+   ]
+  ],
+  "tab": [
+   [
+    "key",
+    "Tab"
+   ]
+  ],
+  "two-tabs": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "type",
+    "Grace Hopper"
+   ]
+  ]
+ },
+ "choice": {
+  "hover": [
+   [
+    "hover",
+    "text",
+    "Part sun"
+   ]
+  ],
+  "chosen": [
+   [
+    "click",
+    "text",
+    "Part sun"
+   ]
+  ],
+  "focus": [
+   [
+    "key",
+    "Tab"
+   ]
+  ],
+  "arrow": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "ArrowDown"
+   ]
+  ],
+  "letter": [
+   [
+    "key",
+    "c"
+   ]
+  ],
+  "error": [
+   [
+    "click",
+    "button",
+    "Continue"
+   ],
+   [
+    "wait",
+    500
+   ]
+  ],
+  "two-tabs": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "ArrowDown"
+   ]
+  ],
+  "tab-letter": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "c"
+   ]
+  ]
+ },
+ "many": {
+  "chosen": [
+   [
+    "click",
+    "text",
+    "Herbs"
+   ],
+   [
+    "click",
+    "text",
+    "Other"
+   ]
+  ],
+  "focus": [
+   [
+    "key",
+    "Tab"
+   ]
+  ]
+ },
+ "yes-no": {
+  "hover": [
+   [
+    "hover",
+    "text",
+    "Yes"
+   ]
+  ],
+  "focus": [
+   [
+    "key",
+    "Tab"
+   ]
+  ]
+ },
+ "rating": {
+  "chosen": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "ArrowRight"
+   ],
+   [
+    "key",
+    "ArrowRight"
+   ]
+  ],
+  "two-tabs": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "ArrowRight"
+   ],
+   [
+    "key",
+    "ArrowRight"
+   ]
+  ]
+ },
+ "page": {
+  "error": [
+   [
+    "click",
+    "button",
+    "Submit"
+   ],
+   [
+    "wait",
+    500
+   ]
+  ],
+  "open": [
+   [
+    "click",
+    "text",
+    "Choose one"
+   ],
+   [
+    "wait",
+    500
+   ]
+  ]
+ },
+ "file": {},
+ "loading": {},
+ "failed": {},
+ "full": {},
+ "rtl": {
+  "chosen": [
+   [
+    "click",
+    "text",
+    "Part sun"
+   ]
+  ]
+ }
+}

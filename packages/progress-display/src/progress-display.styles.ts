@@ -189,7 +189,7 @@ export const progressRootVariants = cva({
   variants: {
     type: {
       linear: 'flex w-full',
-      circular: 'inline-flex items-center',
+      circular: 'inline-flex items-center text-center',
     },
   },
   defaultVariants: {

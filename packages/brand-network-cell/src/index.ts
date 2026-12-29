@@ -8,6 +8,7 @@ export {
   brandNetworkCellTokens,
   brandNetworkCellVariants,
   brandNetworkCellGlyphClass,
+  brandNetworkCellGlyphTextClass,
   brandNetworkCellDomainRowClass,
   brandNetworkCellDomainClass,
   brandNetworkCellCurrentBadgeClass,

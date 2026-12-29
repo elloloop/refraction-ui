@@ -36,6 +36,9 @@ is longer: use it in scripts, not to read.
 - Colours come from the theme: `context.refractionColors.primary`. `refraction tokens` lists
   them and `refraction tokens primary` shows values. `Color(0xFF…)` and `Colors.grey` ignore the
   theme and break dark mode.
+- Icons: `RefractionIcon(RefractionIcons.search)`, the line icons the components draw themselves.
+- Inter and JetBrains Mono come with the package and every theme uses them. For your own `Text`
+  widgets set `ThemeData(fontFamily: RefractionFonts.sans)`; do not add a font package for them.
 - Every Refraction widget looks for a `RefractionTheme` above it. The app wraps itself in one
   where it calls `runApp`.
 

@@ -1,0 +1,31 @@
+{
+  "states": {
+    "hover": [["hover", "combobox", "City"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "combobox", "City"]],
+    "open-with-choice": [["click", "combobox", "Home"]],
+    "option-hover": [["click", "combobox", "City"], ["hover", "text", "Barcelona"], ["hover", "text", "Copenhagen"]],
+    "arrows": [["click", "combobox", "City"], ["key", "ArrowDown"], ["key", "ArrowDown"]],
+    "end": [["click", "combobox", "City"], ["key", "End"]],
+    "typed": [["click", "combobox", "City"], ["type", "in"]],
+    "no-match": [["click", "combobox", "City"], ["type", "zzz"]],
+    "chosen": [["click", "combobox", "City"], ["click", "text", "Copenhagen"]],
+    "chosen-by-key": [["key", "Tab"], ["key", "Enter"], ["key", "ArrowDown"], ["key", "Enter"]],
+    "escape": [["click", "combobox", "City"], ["key", "Escape"]]
+  },
+  "sizes": {
+    "open-small": [["click", "combobox", "Small"]]
+  },
+  "field": {
+    "focus": [["key", "Tab"]],
+    "open": [["click", "combobox", "Destination"]],
+    "open-with-choice": [["click", "combobox", "Origin"]],
+    "typed": [["click", "combobox", "Destination"], ["type", "en"]],
+    "no-match": [["click", "combobox", "Destination"], ["type", "zzz"]],
+    "chosen": [["click", "combobox", "Destination"], ["type", "lis"], ["key", "Enter"]],
+    "escape": [["click", "combobox", "Origin"], ["type", "dub"], ["key", "Escape"]]
+  },
+  "rtl": {
+    "open": [["click", "combobox", "Home"]]
+  }
+}

@@ -5,7 +5,8 @@ import '../theme/refraction_theme.dart';
 
 /// The visual primitive a [RefractionSkeleton] should mimic.
 enum SkeletonShape {
-  /// A short rounded rectangle suitable for placeholder text.
+  /// A short rounded rectangle suitable for placeholder text. The default
+  /// value.
   ///
   /// Defaults the height to `16` if not supplied and uses a small corner
   /// radius.
@@ -18,7 +19,7 @@ enum SkeletonShape {
   /// A block with square corners, such as a picture that fills its frame.
   rectangular,
 
-  /// A block with the theme's corners. The default value.
+  /// A block with the theme's corners.
   rounded,
 }
 
@@ -105,7 +106,7 @@ class RefractionSkeletonStyle
 ///  * [RefractionSkeletonText], a convenience that builds a paragraph of
 ///    text-shaped skeletons.
 class RefractionSkeleton extends StatefulWidget {
-  /// The visual primitive to render. Defaults to [SkeletonShape.rounded].
+  /// The visual primitive to render. Defaults to [SkeletonShape.text].
   final SkeletonShape shape;
 
   /// Optional fixed width. When omitted the skeleton expands to fill its
@@ -132,7 +133,7 @@ class RefractionSkeleton extends StatefulWidget {
   /// Creates a skeleton placeholder.
   const RefractionSkeleton({
     super.key,
-    this.shape = SkeletonShape.rounded,
+    this.shape = SkeletonShape.text,
     this.width,
     this.height,
     this.animate = true,
@@ -223,10 +224,21 @@ class _RefractionSkeletonState extends State<RefractionSkeleton>
         );
     }
 
-    return FadeTransition(
-      opacity: _opacity,
-      child: Container(width: width, height: height, decoration: decoration),
+    Widget block = Container(
+      width: width,
+      height: height,
+      decoration: decoration,
     );
+    // A circle of no size is as wide as its room and as high as it is wide, and
+    // nothing where the width has no end.
+    if (widget.shape == SkeletonShape.circular && width == null) {
+      block = LimitedBox(
+        maxWidth: 0,
+        child: AspectRatio(aspectRatio: 1, child: block),
+      );
+    }
+
+    return FadeTransition(opacity: _opacity, child: block);
   }
 }
 

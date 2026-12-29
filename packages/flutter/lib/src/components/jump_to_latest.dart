@@ -11,11 +11,11 @@ import '../internal/focus_ring.dart';
 import '../internal/frame_safe_notifier.dart';
 import '../internal/press_look.dart';
 import '../internal/theme_measures.dart';
-import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'button.dart';
+import '../internal/line_icons.dart';
 
 /// Scrolls a list to one of its items: the one with [key], or the one at
 /// [index] when the list has no keys.
@@ -72,12 +72,12 @@ class RefractionJumpToLatestController extends FrameSafeNotifier {
     required this.scrollController,
     List<Object>? keys,
     int count = 0,
-    this.threshold = 32,
+    double threshold = 32,
     this.stickToEnd = false,
     this.scrollToItem,
-  }) : assert(threshold >= 0, 'threshold must not be negative'),
+  }) : threshold = math.max(0, threshold),
        _keys = keys == null ? null : List.of(keys),
-       _count = keys?.length ?? count {
+       _count = keys?.length ?? math.max(0, count) {
     scrollController.addListener(measure);
     _watch();
   }
@@ -127,7 +127,7 @@ class RefractionJumpToLatestController extends FrameSafeNotifier {
 
   /// Tells how many items there are now.
   void updateCount(int count) {
-    assert(count >= 0, 'count must not be negative');
+    count = math.max(0, count);
     if (_keys == null && count == _count) return;
     final added = _atEnd || count < _count ? 0 : count - _count;
     _newCount = (_newCount + added).clamp(0, count);
@@ -522,13 +522,10 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest> {
         button?.hoverBackground ??
         Color.lerp(background, colors.background, 0.1)!;
     final foreground = style?.foreground ?? face.foreground;
-    // Nearer to the page, or away from it where that is hard to read.
-    final faded = Color.lerp(background, colors.background, 0.2)!;
+    // Away from the words of the button, which stay readable in both themes.
     final pressedBackground =
         style?.pressedBackground ??
-        (ColorMath.contrast(foreground, faded) >= ColorMath.textContrast
-            ? faded
-            : Color.lerp(background, colors.foreground, 0.2)!);
+        Color.lerp(background, colors.foreground, 0.2)!;
     final borderColor = style?.borderColor ?? face.border;
     final borderWidth =
         style?.borderWidth ?? button?.borderWidth ?? theme.lineWidth;
@@ -604,8 +601,8 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       spacing: style?.gap ?? 6,
                       children: [
-                        Icon(
-                          Icons.arrow_downward,
+                        RefractionIcon(
+                          RefractionIcons.arrowDown,
                           size: style?.iconSize ?? button?.iconSize ?? 16,
                           color: foreground,
                         ),

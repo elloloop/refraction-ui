@@ -51,9 +51,10 @@ describe('getSliderValueFromKey', () => {
     expect(['ArrowRight', 'ArrowLeft', 'ArrowUp'].map((key) => getSliderValueFromKey(40, key, rtl))).toEqual([35, 45, 45])
   })
 
-  it('moves by 10×step on PageUp/PageDown', () => {
-    expect(getSliderValueFromKey(20, 'PageUp', opts)).toBe(70)
-    expect(getSliderValueFromKey(80, 'PageDown', opts)).toBe(30)
+  it('moves by a tenth of the range on PageUp/PageDown, or by a step that is more, as a browser does', () => {
+    expect(getSliderValueFromKey(20, 'PageUp', opts)).toBe(30)
+    expect(getSliderValueFromKey(80, 'PageDown', opts)).toBe(70)
+    expect(getSliderValueFromKey(25, 'PageUp', { step: 25 })).toBe(50)
   })
 
   it('jumps to the extremes on Home/End', () => {

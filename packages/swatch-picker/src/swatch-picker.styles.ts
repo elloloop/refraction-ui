@@ -58,3 +58,17 @@ export const swatchTickEdgeClass = '[stroke:var(--rfr-swatch-picker-fg-edge,hsl(
 
 /** The tick itself. */
 export const swatchTickMarkClass = '[stroke:var(--rfr-swatch-picker-fg,hsl(var(--background)))]'
+
+/** How long the pointer rests on a swatch before its name shows, in milliseconds. */
+export const swatchNameDelayMs = 500
+
+/** The room a name keeps to the edge of the window, in pixels. */
+export const swatchNameMargin = 8
+
+/** Where the name of a swatch stands: above its middle, clear of it, or below where there is no room. */
+export const swatchNameClass = 'pointer-events-none absolute left-1/2 z-50 flex w-0 justify-center'
+export const swatchNameSideClass = { above: 'bottom-full pb-1.5', below: 'top-full pt-1.5' } as const
+
+/** The name itself, with the look of the library's tooltip, which a brand sets once for both. */
+export const swatchNameBubbleClass =
+  'w-max max-w-[min(var(--rfr-tooltip-width,20rem),calc(100vw_-_1rem))] shrink-0 break-words rounded-[var(--rfr-tooltip-radius,min(0.5rem,calc(var(--radius)_-_2px)))] border-[length:var(--rfr-tooltip-border-width,0px)] border-solid border-[color:var(--rfr-tooltip-border,transparent)] bg-[var(--rfr-tooltip-bg,hsl(var(--primary)))] px-[var(--rfr-tooltip-padding-x,0.625rem)] py-[var(--rfr-tooltip-padding-y,0.375rem)] text-[length:var(--rfr-tooltip-font-size,var(--font-size-xs,0.75rem))] leading-4 [font-weight:var(--rfr-tooltip-font-weight,500)] text-[color:var(--rfr-tooltip-fg,hsl(var(--primary-foreground)))] [box-shadow:var(--rfr-tooltip-shadow,var(--shadow-md))] motion-safe:animate-fade-in-scale motion-safe:[animation-duration:var(--rfr-tooltip-duration,var(--transition-duration,150ms))]!'

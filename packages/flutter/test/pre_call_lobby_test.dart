@@ -279,4 +279,102 @@ void main() {
     expect(panel().borderRadius, BorderRadius.zero);
     expect(join(), 70);
   });
+
+  testWidgets('a level past all measure fills the meter', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const SingleChildScrollView(
+          child: RefractionPreCallLobby(
+            cameraOn: false,
+            micOn: true,
+            micLevel: double.infinity,
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.bySemanticsLabel('Mic level: 8 of 8'), findsOneWidget);
+  });
+
+  testWidgets('its buttons work without callbacks and keep their look', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const SingleChildScrollView(
+          child: RefractionPreCallLobby(cameraOn: true, micOn: true),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Join')),
+      isSemantics(isButton: true, isEnabled: true),
+    );
+  });
+
+  testWidgets('stands in the middle of a wider place', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const SingleChildScrollView(
+          child: RefractionPreCallLobby(cameraOn: true, micOn: true),
+        ),
+      ),
+    );
+    expect(
+      tester.getCenter(find.text('Join')).dx,
+      tester.getCenter(find.byType(Scaffold)).dx,
+    );
+  });
+
+  testWidgets('the name of a device list gives it the focus', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        SingleChildScrollView(
+          child: RefractionPreCallLobby(
+            cameraOn: true,
+            micOn: true,
+            cameras: const [
+              RefractionMediaDeviceOption(id: 'c1', label: 'Desk'),
+            ],
+            onDeviceChange: (_, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.ensureVisible(find.text('Camera'));
+    await tester.pump();
+    await tester.tap(find.text('Camera'));
+    await tester.pump();
+    final list = tester.widget<RefractionSelect<String>>(
+      find.byType(RefractionSelect<String>),
+    );
+    expect(list.focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('a device the user picks stays without a value from the app', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const SingleChildScrollView(
+          child: RefractionPreCallLobby(
+            cameraOn: true,
+            micOn: true,
+            cameras: [
+              RefractionMediaDeviceOption(id: 'c1', label: 'Desk'),
+              RefractionMediaDeviceOption(id: 'c2', label: 'Laptop'),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.ensureVisible(find.byType(RefractionSelect<String>));
+    await tester.pump();
+    await tester.tap(find.byType(RefractionSelect<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Laptop').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Laptop'), findsOneWidget);
+    expect(find.text('Choose a camera'), findsNothing);
+  });
 }

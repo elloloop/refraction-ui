@@ -108,3 +108,9 @@ describe('codeEditorVariants', () => {
     expect(classes).toContain('my-editor')
   })
 })
+
+describe('the light theme', () => {
+  it('leaves the palette to the page', () => {
+    expect(createCodeEditor({ theme: 'light' }).dataAttributes).not.toHaveProperty('data-theme')
+  })
+})

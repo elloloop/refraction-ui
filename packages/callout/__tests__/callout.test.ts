@@ -79,3 +79,14 @@ describe('callout classes', () => {
     expect(calloutContentVariants()).toContain('[&:has(~[data-slot=callout-action])]:basis-[min(12rem,60%)]')
   })
 })
+
+describe('callout with words that do not fit', () => {
+  it('breaks a word longer than its line', () => {
+    expect(calloutVariants({ variant: 'destructive' })).toContain('[overflow-wrap:anywhere]')
+    expect(calloutActionVariants()).toContain('[overflow-wrap:normal]')
+  })
+
+  it('leaves the icon beside the middle of a description without a title', () => {
+    expect(calloutStatusIconVariants()).toContain('callout-title')
+  })
+})

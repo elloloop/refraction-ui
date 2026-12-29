@@ -4,9 +4,6 @@ import 'package:refraction_ui/refraction_ui.dart'
 // Analytics' own console sink — the package barrel hides it (telemetry owns
 // the flat-barrel createConsoleSink), so import it directly here.
 import 'package:refraction_ui/src/analytics/console_sink.dart';
-// Test-only mock sink — intentionally not re-exported anywhere; would collide
-// with telemetry's flat-barrel createMockSink / MockSinkExtended.
-import 'package:refraction_ui/src/analytics/mock_sink.dart';
 
 AnalyticsEvent _ev(String event) => AnalyticsEvent(
   type: AnalyticsEventType.track,
@@ -49,7 +46,10 @@ void main() {
 
   group('MockSink', () {
     test('captures init/deliver/flush/shutdown for assertions', () {
-      final sink = createMockSink(name: 's1', consentCategories: ['x']);
+      final sink = createMockAnalyticsSink(
+        name: 's1',
+        consentCategories: ['x'],
+      );
       expect(sink.name, 's1');
       expect(sink.consentCategories, ['x']);
 
@@ -94,7 +94,7 @@ void main() {
         a.session.set(const {});
         a.consent.grant(['a']);
         a.consent.revoke(['a']);
-        a.addSink(createMockSink());
+        a.addSink(createMockAnalyticsSink());
         a.removeSink('mock');
         a.reset();
       }, returnsNormally);

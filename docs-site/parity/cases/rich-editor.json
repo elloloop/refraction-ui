@@ -1,0 +1,17 @@
+{
+  "empty": {
+    "hover": [["hover", "textbox", "Rich text"]],
+    "focus": [["click", "textbox", "Rich text"]],
+    "typed": [["click", "textbox", "Rich text"], ["type", "Grace Hopper"]],
+    "hover-bold": [["hover", "button", "Bold"]],
+    "focus-tool": [["key", "Tab"]]
+  },
+  "filled": {
+    "bold-on": [["click", "at", [90, 166]], ["click", "button", "Bold"]],
+    "link-row": [["click", "at", [90, 166]], ["click", "button", "Link"]]
+  },
+  "counted": {},
+  "readonly": { "focus": [["key", "Tab"]] },
+  "bare": {},
+  "rtl": {}
+}

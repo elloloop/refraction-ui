@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/link_address.dart';
 
 import 'theme_sweep.dart';
 
@@ -342,4 +344,58 @@ void main() {
     // The separator is on the line of the step after it.
     expect(tester.getCenter(find.text('/').last).dy, tester.getCenter(last).dy);
   });
+
+  testWidgets('a trail is a list of links to their addresses', (tester) async {
+    debugLinkBrowser = _Browser();
+    addTearDown(() => debugLinkBrowser = null);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionBreadcrumbs(
+          items: [
+            BreadcrumbItem(label: 'Home', href: '#home'),
+            BreadcrumbItem(label: 'Docs'),
+          ],
+        ),
+      ),
+    );
+    SemanticsNode nodeOf(SemanticsRole role) => find.semantics
+        .byPredicate((node) => node.role == role)
+        .evaluate()
+        .first;
+    expect(nodeOf(SemanticsRole.list).childrenCount, 2);
+    expect(nodeOf(SemanticsRole.listItem).childrenCount, 1);
+    final home = tester.getSemantics(find.text('Home')).getSemanticsData();
+    expect(home.flagsCollection.isLink, isTrue);
+    expect(home.linkUrl, Uri.parse('#home'));
+    await tester.tap(find.text('Home'));
+    expect((debugLinkBrowser! as _Browser).followed, ['#home']);
+    semantics.dispose();
+  });
+
+  testWidgets('the ring stands off the name and its room', (tester) async {
+    await tester.pumpWidget(
+      buildApp(RefractionBreadcrumbs(items: items, onNavigate: (_) {})),
+    );
+    final ringed = find
+        .ancestor(of: find.text('Home'), matching: find.byType(DecoratedBox))
+        .first;
+    expect(
+      tester.getSize(ringed).height,
+      tester.getSize(find.text('Home')).height + 4,
+    );
+  });
+}
+
+class _Browser implements LinkBrowser {
+  final followed = <String>[];
+
+  @override
+  void follow(Uri address, {required bool newTab}) => followed.add('$address');
+
+  @override
+  void holdClicks() {}
+
+  @override
+  void pressedByKey() {}
 }

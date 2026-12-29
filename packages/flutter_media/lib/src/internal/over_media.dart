@@ -13,6 +13,28 @@ extension OverMedia on RefractionThemeData {
 
   double get overMediaEdgeWidth => math.max(1, borderWidth);
 
+  /// The look of a ghost [RefractionButton] on a picture, over the theme's
+  /// own, so that it has a fill and an edge to be seen by.
+  RefractionButtonStyle overMediaGhostButton() {
+    const variant = RefractionButtonVariant.ghost;
+    final given = componentStyle<RefractionButtonStyle>();
+    final base = RefractionButtonStyle(
+      background: overMediaFill,
+      hoverBackground: colors.accent,
+      foreground: colors.foreground,
+      hoverForeground: colors.accentForeground,
+      borderColor: overMediaEdge,
+      borderWidth: overMediaEdgeWidth,
+      shadow: elevationSm,
+    );
+    return RefractionButtonStyle(
+      variants: {
+        ...?given?.variants,
+        variant: given?.variants[variant]?.merge(base) ?? base,
+      },
+    ).merge(given);
+  }
+
   /// An icon button on a picture: [own] first, then a round one with a fill.
   /// Only the ghost variant changes; the others have a fill already. [hover]
   /// is its fill and its icon under the pointer.

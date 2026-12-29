@@ -1,8 +1,8 @@
 /// Identity engine.
 ///
 /// - `anonymousId`: persistent, non-PII, resettable UUIDv4 stored via the
-///   storage SPI (secure platform store on mobile/desktop, localStorage on
-///   web — internal, behind the uniform surface).
+///   storage SPI (a file in the app's data folder on mobile/desktop,
+///   localStorage on web — internal, behind the uniform surface).
 /// - `userId`: opaque, app-supplied; never persisted by the library (the app
 ///   owns the user record) — kept only in memory.
 /// - `alias`: records a previous→current stitch for the wire envelope.

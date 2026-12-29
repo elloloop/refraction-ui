@@ -6,6 +6,7 @@ import {
   normalizeMarkupTextMentions,
   createMarkupText,
   markupTextVariants,
+  markupTextMessageClass,
   markupTextStrongClass,
   markupTextCodeClass,
   markupTextLinkClass,
@@ -224,7 +225,11 @@ export const MarkupText = React.forwardRef<HTMLElement, MarkupTextProps>(functio
     as,
     {
       ref,
-      className: cn(markupTextVariants({ textAlign: textAlign ?? 'inherit' }), className),
+      className: cn(
+        markupTextVariants({ textAlign: textAlign ?? 'inherit' }),
+        mode === 'message' && markupTextMessageClass,
+        className,
+      ),
       ...api.dataAttributes,
       ...props,
     },

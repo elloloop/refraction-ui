@@ -1,0 +1,21 @@
+{
+  "empty": {
+    "hover": [["hover", "button", "Drop files here or click to upload"]],
+    "pressed": [["down", "button", "Drop files here or click to upload"]],
+    "focus": [["key", "Tab"]]
+  },
+  "hints": {},
+  "files": {
+    "remove-hover": [["hover", "button", "Remove notes.pdf"]],
+    "retry-hover": [["hover", "button", "Retry tables.zip"]],
+    "remove-focus": [["key", "Tab"], ["key", "Tab"]],
+    "removed-by-key": [["key", "Tab"], ["key", "Tab"], ["key", "Enter"]],
+    "removed": [["click", "button", "Remove engine.png"]]
+  },
+  "long": {},
+  "disabled": {
+    "hover": [["hover", "button", "Drop files here or click to upload"]],
+    "focus": [["key", "Tab"]]
+  },
+  "rtl": {}
+}

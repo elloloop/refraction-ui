@@ -54,7 +54,7 @@ export const timePickerInputVariants = cva({
   base: [
     'peer flex h-[var(--rfr-time-picker-height,var(--input-height,2.5rem))] w-full min-w-0 text-ellipsis rounded-[var(--rfr-time-picker-radius,calc(var(--radius)-2px))] border-solid border-[length:var(--rfr-time-picker-border-width,max(1px,var(--border-width,1px)))] bg-[var(--rfr-time-picker-bg,hsl(var(--background)))]',
     'ps-[var(--rfr-time-picker-padding-x,0.75rem)] pe-[calc(var(--rfr-time-picker-padding-x,0.75rem)+1.5rem)] py-1 text-[length:var(--rfr-time-picker-font-size,var(--font-size-sm,0.875rem))] [--typed-text-size:var(--rfr-time-picker-font-size,var(--font-size-sm,0.875rem))] tabular-nums text-[color:var(--rfr-time-picker-fg,hsl(var(--foreground)))] [box-shadow:var(--rfr-time-picker-shadow,var(--shadow-sm))]',
-    'transition-[color,background-color,border-color] motion-reduce:transition-none placeholder:text-[color:var(--rfr-time-picker-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] focus-visible:[outline-offset:-1px]',
+    'transition-[color,background-color,border-color] motion-reduce:transition-none selection:bg-[hsl(var(--primary)/0.2)] placeholder:text-[color:var(--rfr-time-picker-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] focus-visible:[outline-offset:-1px]',
     'disabled:cursor-not-allowed disabled:opacity-[var(--rfr-time-picker-disabled-opacity,var(--disabled-opacity,0.5))]',
     'read-only:enabled:bg-[var(--rfr-time-picker-bg-readonly,hsl(var(--muted)))] read-only:enabled:[box-shadow:none] read-only:enabled:placeholder:text-[color:var(--rfr-time-picker-placeholder-readonly,hsl(var(--muted-foreground)))]',
     touchTextClass,

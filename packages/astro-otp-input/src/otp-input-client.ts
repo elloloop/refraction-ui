@@ -2,6 +2,9 @@ import { createOtpInput, getTypedCharacter, otpInputSlotVariants } from '@refrac
 
 type OtpInputSize = 'sm' | 'default' | 'lg'
 
+/** A device whose main pointer is a finger, and which types on a keyboard on the screen. */
+const TOUCH_POINTER = '(pointer: coarse)'
+
 /** Sets up every row of boxes below `scope` that is not set up yet. */
 export function initOtpInputs(scope: ParentNode = document) {
   scope.querySelectorAll<HTMLElement>('[data-rfr-otp]:not([data-rfr-otp-init])').forEach(setUpOtpInput)
@@ -50,6 +53,11 @@ function setUpOtpInput(root: HTMLElement) {
     report()
   }
 
+  /** The last box is filled. The keyboard of a phone has no more to do there. */
+  function finish(slot: HTMLInputElement) {
+    if (window.matchMedia?.(TOUCH_POINTER).matches) slot.blur()
+  }
+
   /** Puts a whole code into the boxes, and the focus on the next empty one or the last. */
   function spread(code: string) {
     const values = parsePaste(code)
@@ -65,7 +73,9 @@ function setUpOtpInput(root: HTMLElement) {
       updateSlotClasses(slot)
     })
     report()
-    slots[Math.min(values.join('').length, length - 1)].focus()
+    const next = slots[Math.min(values.join('').length, length - 1)]
+    next.focus()
+    if (!values.includes('')) finish(next)
   }
 
   slots.forEach((slot, index) => {
@@ -80,9 +90,16 @@ function setUpOtpInput(root: HTMLElement) {
         spread(slot.value)
         return
       }
+      // A space is no part of a code, in either type.
+      if (/\s/.test(typed)) {
+        slot.value = held[index]
+        return
+      }
       const char = type === 'number' ? typed.replace(/[^0-9]/g, '') : typed
       setCharacter(index, char)
-      if (char) slots[index + 1]?.focus()
+      if (!char) return
+      if (index < length - 1) slots[index + 1].focus()
+      else finish(slot)
     })
 
     slot.addEventListener('keydown', (e) => {

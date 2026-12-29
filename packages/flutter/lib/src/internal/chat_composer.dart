@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../components/avatar.dart';
@@ -12,6 +13,7 @@ import '../components/icon_button.dart';
 import 'chat_look.dart';
 import 'menu_look.dart';
 import 'touch_area.dart';
+import 'line_icons.dart';
 
 /// The field at the foot of a [RefractionChat] or of its open thread: markdown
 /// with a toolbar, `/` commands, `@` mentions and `:` emoji.
@@ -45,6 +47,15 @@ class _ChatComposerState extends State<ChatComposer> {
   static const _mention = 'mention';
   static const _emoji = 'emoji';
   static const _menuRows = 8;
+  static const _headings = {
+    _command: 'Commands',
+    _mention: 'Mentions',
+    _emoji: 'Emoji',
+  };
+
+  /// The room before a group of the toolbar, and where its line stands in it.
+  static const double _groupRoom = 9;
+  static const double _groupLine = 4;
 
   late RefractionComposerController _text = _controllerWith('');
   final _focus = FocusNode();
@@ -133,7 +144,7 @@ class _ChatComposerState extends State<ChatComposer> {
           id: _emoji,
           symbol: ':',
           // Not at the colon alone, and not at a smiley typed by hand.
-          queryPattern: RegExp(r'^[a-z0-9_+-]+$'),
+          queryPattern: RegExp(r'^[a-zA-Z0-9_+-]+$'),
           maxVisibleResults: _menuRows,
           resolve: _findEmoji,
           buildDisplay: (candidate) => candidate.metadata![_emoji]! as String,
@@ -179,12 +190,55 @@ class _ChatComposerState extends State<ChatComposer> {
       ),
   ];
 
-  static final Map<String, String> _shortcodes = refractionDefaultShortcodes();
+  /// The names the `:` list offers, in the order it shows them.
+  static const Map<String, String> _shortcodes = {
+    '100': '💯',
+    'smile': '😄',
+    'grin': '😁',
+    'joy': '😂',
+    'rofl': '🤣',
+    'wink': '😉',
+    'heart_eyes': '😍',
+    'thinking': '🤔',
+    'neutral': '😐',
+    'sob': '😭',
+    'scream': '😱',
+    'tada': '🎉',
+    'fire': '🔥',
+    'heart': '❤️',
+    'thumbsup': '👍',
+    'thumbsdown': '👎',
+    'clap': '👏',
+    'pray': '🙏',
+    'eyes': '👀',
+    'rocket': '🚀',
+    'sparkles': '✨',
+    'star': '⭐',
+    'check': '✅',
+    'x': '❌',
+    'warning': '⚠️',
+    'bulb': '💡',
+    'bug': '🐛',
+    'wave': '👋',
+    'ok_hand': '👌',
+    'muscle': '💪',
+    'poop': '💩',
+    'ghost': '👻',
+    'robot': '🤖',
+    'cat': '🐱',
+    'dog': '🐶',
+    'coffee': '☕',
+    'pizza': '🍕',
+    'beer': '🍺',
+    'sun': '☀️',
+    'moon': '🌙',
+    'zap': '⚡',
+  };
 
   static List<ComposerCandidate> _findEmoji(String query) => [
     for (final MapEntry(key: name, value: emoji)
         in _shortcodes.entries
-            .where((entry) => entry.key.contains(query))
+            .where((entry) => entry.key.contains(query.toLowerCase()))
             .take(_menuRows))
       ComposerCandidate(
         id: name,
@@ -249,10 +303,9 @@ class _ChatComposerState extends State<ChatComposer> {
     String or(String word) => chosen.isEmpty ? word : chosen;
     String lines(String mark) {
       final atStart = start == 0 || value[start - 1] == '\n';
-      final marked = or('item')
-          .split('\n')
-          .map((line) => '$mark$line')
-          .join('\n');
+      final marked = or(
+        'item',
+      ).split('\n').map((line) => '$mark$line').join('\n');
       return atStart ? marked : '\n$marked';
     }
 
@@ -324,13 +377,12 @@ class _ChatComposerState extends State<ChatComposer> {
   @override
   Widget build(BuildContext context) {
     final look = ChatLook.of(context, _chat.style);
-    final chat = _chat;
     return CallbackShortcuts(
       bindings: {
-        if (chat.composerToolbar)
-          for (final MapEntry(key: format, value: key) in _keys.entries)
-            SingleActivator(key, meta: _apple, control: !_apple): () =>
-                _apply(format),
+        // Also without the buttons: the keys are known from elsewhere.
+        for (final MapEntry(key: format, value: key) in _keys.entries)
+          SingleActivator(key, meta: _apple, control: !_apple): () =>
+              _apply(format),
       },
       child: Padding(
         padding: EdgeInsets.all(look.theme.spacingMd),
@@ -346,6 +398,9 @@ class _ChatComposerState extends State<ChatComposer> {
             onStop: _conversation.stop,
             onRetry: () => unawaited(_conversation.retryLast()),
             overlayItemBuilder: _row,
+            suggestionsHeading: (trigger) => _headings[trigger.id],
+            // The files of a message come from the chat's own picker.
+            takesFiles: false,
             style: look.composerStyle(focused: _focus.hasFocus),
             layoutBuilder:
                 (
@@ -389,6 +444,9 @@ class _ChatComposerState extends State<ChatComposer> {
   }) {
     final menu = MenuLook.of(context);
     final before = switch (candidate.metadata) {
+      {_mention: final RefractionChatMention mention}
+          when mention.avatarUrl == null =>
+        const Text('@'),
       {_mention: final RefractionChatMention mention} => RefractionAvatar(
         imageUrl: mention.avatarUrl,
         fallbackText: mention.label.characters.take(1).toString(),
@@ -425,15 +483,18 @@ class _ChatComposerState extends State<ChatComposer> {
   }
 
   Widget _toolbar(ChatLook look) {
-    Widget button(String label, IconData icon, VoidCallback onPressed) =>
-        RefractionIconButton(
-          icon: Icon(icon),
-          label: label,
-          onPressed: onPressed,
-          size: RefractionIconButtonSize.sm,
-          minTapTarget: _touch ? look.theme.controlHeightLg : 0,
-        );
-    Widget format(_Format format, String name, IconData icon) {
+    Widget button(
+      String label,
+      RefractionIconShape icon,
+      VoidCallback onPressed,
+    ) => RefractionIconButton(
+      icon: RefractionIcon(icon),
+      label: label,
+      onPressed: onPressed,
+      size: RefractionIconButtonSize.sm,
+      minTapTarget: _touch ? look.theme.controlHeightLg : 0,
+    );
+    Widget format(_Format format, String name, RefractionIconShape icon) {
       final key = _keys[format]?.keyLabel;
       return button(
         key == null
@@ -448,39 +509,118 @@ class _ChatComposerState extends State<ChatComposer> {
 
     final groups = [
       if (_chat.onAttachRequested != null)
-        [button('Attach image or GIF', Icons.attach_file, _attach)],
+        [button('Attach image or GIF', RefractionIcons.paperclip, _attach)],
       if (_chat.composerToolbar) ...[
         [
-          format(_Format.bold, 'Bold', Icons.format_bold),
-          format(_Format.italic, 'Italic', Icons.format_italic),
-          format(_Format.code, 'Code', Icons.code),
-          format(_Format.link, 'Link', Icons.link),
+          format(_Format.bold, 'Bold', RefractionIcons.chatBold),
+          format(_Format.italic, 'Italic', RefractionIcons.italic),
+          format(_Format.code, 'Code', RefractionIcons.code),
+          format(_Format.link, 'Link', RefractionIcons.link),
         ],
         [
-          format(_Format.quote, 'Quote', Icons.format_quote),
-          format(_Format.bullets, 'Bulleted list', Icons.format_list_bulleted),
-          format(_Format.numbers, 'Numbered list', Icons.format_list_numbered),
+          format(_Format.quote, 'Quote', RefractionIcons.chatQuote),
+          format(
+            _Format.bullets,
+            'Bulleted list',
+            RefractionIcons.chatBulletList,
+          ),
+          format(_Format.numbers, 'Numbered list', RefractionIcons.orderedList),
         ],
       ],
     ];
-    return Wrap(
-      spacing: 4,
-      runSpacing: 2,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final (index, group) in groups.indexed)
-          Container(
-            decoration: index == 0
-                ? null
-                : BoxDecoration(border: BorderDirectional(start: look.line)),
-            padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 2,
-              children: group,
-            ),
-          ),
-      ],
+    // Each group has a line before it. The one at the start of a row, also of
+    // a wrapped one, lies outside and is cut off.
+    return ClipRect(
+      child: _PulledBack(
+        by: _groupRoom,
+        direction: Directionality.of(context),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final group in groups)
+              Stack(
+                children: [
+                  PositionedDirectional(
+                    start: _groupLine,
+                    top: 6,
+                    bottom: 6,
+                    width: look.line.width,
+                    child: ColoredBox(color: look.line.color),
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: _groupRoom,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
+                      children: group,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lays its child out [by] wider than itself, over its starting edge.
+class _PulledBack extends SingleChildRenderObjectWidget {
+  const _PulledBack({
+    required this.by,
+    required this.direction,
+    required super.child,
+  });
+
+  final double by;
+  final TextDirection direction;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPulledBack(by, direction);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderPulledBack render) {
+    render
+      ..by = by
+      ..direction = direction;
+  }
+}
+
+class _RenderPulledBack extends RenderShiftedBox {
+  _RenderPulledBack(this._by, this._direction) : super(null);
+
+  double _by;
+  set by(double value) {
+    if (_by == value) return;
+    _by = value;
+    markNeedsLayout();
+  }
+
+  TextDirection _direction;
+  set direction(TextDirection value) {
+    if (_direction == value) return;
+    _direction = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final child = this.child!;
+    child.layout(
+      BoxConstraints(maxWidth: constraints.maxWidth + _by),
+      parentUsesSize: true,
+    );
+    size = constraints.constrain(
+      Size(child.size.width - _by, child.size.height),
+    );
+    (child.parentData! as BoxParentData).offset = Offset(
+      _direction == TextDirection.ltr
+          ? -_by
+          : size.width + _by - child.size.width,
+      0,
     );
   }
 }

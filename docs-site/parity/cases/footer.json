@@ -1,0 +1,15 @@
+{
+  "full": {
+    "hover": [["hover", "link", "Pricing"]],
+    "down": [["down", "link", "Pricing"]],
+    "focus": [["key", "Tab"]],
+    "focus-social": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"]]
+  },
+  "icons": {
+    "hover": [["hover", "link", "Mail"], ["wait", 900]],
+    "focus": [["key", "Tab"], ["wait", 900]]
+  },
+  "bare": {},
+  "long": {},
+  "rtl": {}
+}

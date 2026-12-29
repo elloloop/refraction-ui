@@ -265,7 +265,8 @@ class RefractionRadialGauge extends StatelessWidget {
     final stroke = thickness ?? look?.thickness ?? 8;
     final (labelStyle, sublabelStyle) = _type(theme);
 
-    final clamped = value.clamp(min, max).toDouble();
+    // A missing reading is nothing, not a full gauge.
+    final clamped = value.isFinite ? value.clamp(min, max).toDouble() : min;
     final fraction = max == min
         ? 0.0
         : ((clamped - min) / (max - min)).clamp(0.0, 1.0);
@@ -280,9 +281,71 @@ class RefractionRadialGauge extends StatelessWidget {
     final rounded = (clamped * 10).round() / 10;
     final valueText = rounded % 1 == 0 ? '${rounded.toInt()}' : '$rounded';
 
-    // The value is said by the gauge itself, so its text is not said again.
-    final center =
-        label ?? (showValue ? ExcludeSemantics(child: Text(valueText)) : null);
+    String? words(Widget? widget) => widget is Text ? widget.data : null;
+    final labelWords = words(label) ?? '';
+    final texts = [labelWords, words(sublabel) ?? ''];
+    final saysNumber = RegExp(
+      r'-?\d+(\.\d+)?',
+    ).allMatches(labelWords).any((match) => match[0] == valueText);
+    // The number first, unless the label says it, then the words in the ring.
+    final said = texts.every((text) => text.isEmpty)
+        ? valueText
+        : [
+            if (!saysNumber) valueText,
+            for (final text in texts)
+              if (text.isNotEmpty) text,
+          ].join(', ');
+
+    final center = label ?? (showValue ? Text(valueText) : null);
+    final labelType = labelStyle.merge(look?.labelStyle);
+    final sublabelType = sublabelStyle.merge(look?.sublabelStyle);
+    final scaler = MediaQuery.textScalerOf(context);
+    final inner = _diameter / 2 - stroke * 1.5;
+    // Larger text grows a line only as far as the ring has room for it.
+    double sized(TextStyle type) {
+      final own = type.fontSize ?? _fallbackFontSize;
+      return math.min(scaler.scale(own), math.max(own, inner * _largestLine));
+    }
+
+    final labelSize = sized(labelType);
+    final sublabelSize = sized(sublabelType);
+    // The two lines sit around the middle, as far apart as their sizes ask.
+    final labelDy = sublabel == null ? 0.0 : -sublabelSize * _sublabelLift;
+    final sublabelDy = labelDy + labelSize * _lineStep;
+
+    Widget line(
+      Widget child,
+      TextStyle style,
+      double fontSize,
+      double dy, {
+      required bool said,
+    }) {
+      // The ring leaves less room the farther the line is from the middle.
+      final farthest = math.min(inner, dy.abs() + fontSize / 2);
+      final room = 2 * math.sqrt(math.max(0, inner * inner - farthest * farthest));
+      final capped =
+          scaler.scale(style.fontSize ?? _fallbackFontSize) > fontSize;
+      final text = Transform.translate(
+        offset: Offset(0, dy),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: room,
+            maxHeight: capped
+                ? fontSize * (style.height ?? _naturalHeight)
+                : double.infinity,
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: DefaultTextStyle(
+              style: style,
+              textAlign: TextAlign.center,
+              child: child,
+            ),
+          ),
+        ),
+      );
+      return said ? ExcludeSemantics(child: text) : text;
+    }
 
     final gauge = SizedBox.square(
       dimension: _diameter,
@@ -299,17 +362,26 @@ class RefractionRadialGauge extends StatelessWidget {
           ),
           child: child,
         ),
-        child: Padding(
-          padding: EdgeInsets.all(stroke + theme.spacingXs),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (center != null)
-                _fitted(center, labelStyle.merge(look?.labelStyle)),
-              if (sublabel case final sublabel?)
-                _fitted(sublabel, sublabelStyle.merge(look?.sublabelStyle)),
-            ],
-          ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (center != null)
+              line(
+                center,
+                labelType,
+                labelSize,
+                labelDy,
+                said: label == null || label is Text,
+              ),
+            if (sublabel case final sublabel?)
+              line(
+                sublabel,
+                sublabelType,
+                sublabelSize,
+                sublabelDy,
+                said: sublabel is Text,
+              ),
+          ],
         ),
       ),
     );
@@ -317,7 +389,7 @@ class RefractionRadialGauge extends StatelessWidget {
     return Semantics(
       container: true,
       label: semanticLabel,
-      value: valueText,
+      value: said,
       child: switch (_ownSize(context)) {
         final own? => SizedBox.square(
           dimension: own,
@@ -328,17 +400,20 @@ class RefractionRadialGauge extends StatelessWidget {
     );
   }
 
-  /// [child] on one line in [style], smaller where the ring leaves no room.
-  Widget _fitted(Widget child, TextStyle style) => Flexible(
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: DefaultTextStyle(
-        style: style,
-        textAlign: TextAlign.center,
-        child: child,
-      ),
-    ),
-  );
+  /// The size of a text whose style names none.
+  static const double _fallbackFontSize = 14;
+
+  /// The largest a scaled line grows to, as a part of the inner radius.
+  static const double _largestLine = 0.5;
+
+  /// The height of a line whose style names none, over its font size.
+  static const double _naturalHeight = 1.4;
+
+  /// How far above the middle the label sits, in sublabel sizes.
+  static const double _sublabelLift = 0.8;
+
+  /// From the middle of the label to that of the sublabel, in label sizes.
+  static const double _lineStep = 1.1;
 }
 
 class _RadialGaugePainter extends CustomPainter {

@@ -7,6 +7,8 @@ import 'package:refraction_ui/src/internal/label_tooltip.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -306,10 +308,10 @@ void main() {
     );
 
     /// The box that is drawn around the icon: a button, or a row.
-    Finder boxAround(IconData icon) => find
-        .ancestor(of: find.byIcon(icon), matching: find.byType(Container))
+    Finder boxAround(Object icon) => find
+        .ancestor(of: findIcon(icon), matching: find.byType(Container))
         .first;
-    Color? fillOf(WidgetTester tester, IconData icon) =>
+    Color? fillOf(WidgetTester tester, Object icon) =>
         (tester.widget<Container>(boxAround(icon)).decoration! as BoxDecoration)
             .color;
     final barBox = find
@@ -341,7 +343,7 @@ void main() {
     }
 
     Future<void> openMore(WidgetTester tester) async {
-      await tester.tap(find.byIcon(Icons.more_horiz));
+      await tester.tap(findLineIcon(RefractionIcons.moreSmall));
       await tester.pumpAndSettle();
     }
 
@@ -395,14 +397,20 @@ void main() {
       );
 
       // On is neutral for a microphone, lit for an action, red for a recording.
-      expect(fillOf(tester, Icons.mic), colors.muted);
-      expect(fillOf(tester, Icons.videocam_off), colors.destructive);
-      expect(fillOf(tester, Icons.screen_share_outlined), colors.primary);
-      expect(fillOf(tester, Icons.back_hand_outlined), colors.muted);
-      expect(fillOf(tester, Icons.radio_button_checked), colors.destructive);
-      expect(fillOf(tester, Icons.call_end), colors.destructive);
-      expect(tester.getSize(boxAround(Icons.mic)), const Size(44, 44));
-      expect(tester.getSize(boxAround(Icons.call_end)), const Size(64, 44));
+      expect(fillOf(tester, RefractionIcons.mic), colors.muted);
+      expect(fillOf(tester, RefractionIcons.cameraOff), colors.destructive);
+      expect(fillOf(tester, RefractionIcons.screenShare), colors.primary);
+      expect(fillOf(tester, RefractionIcons.hand), colors.muted);
+      expect(fillOf(tester, RefractionIcons.record), colors.destructive);
+      expect(fillOf(tester, RefractionIcons.leave), colors.destructive);
+      expect(
+        tester.getSize(boxAround(RefractionIcons.mic)),
+        const Size(44, 44),
+      );
+      expect(
+        tester.getSize(boxAround(RefractionIcons.leave)),
+        const Size(64, 44),
+      );
 
       expect(find.text('3'), findsOneWidget);
       expect(find.text('99+'), findsOneWidget);
@@ -413,8 +421,8 @@ void main() {
       await tester.pumpWidget(
         dockOf(RefractionCallControls(chat: toggle(count: 0))),
       );
-      expect(find.byType(Icon), findsOneWidget);
-      expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+      expect(find.byType(RefractionIcon), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.chat), findsOneWidget);
       expect(find.byType(Text), findsNothing);
       expect(find.bySemanticsLabel('Chat'), findsOneWidget);
       expect(find.bySemanticsLabel('Audio and video'), findsNothing);
@@ -425,14 +433,20 @@ void main() {
       await tester.pumpWidget(
         dockOf(full(size: RefractionCallControlsSize.sm)),
       );
-      expect(tester.getSize(boxAround(Icons.mic)), const Size(36, 36));
-      expect(tester.getSize(boxAround(Icons.call_end)), const Size(56, 36));
+      expect(
+        tester.getSize(boxAround(RefractionIcons.mic)),
+        const Size(36, 36),
+      );
+      expect(
+        tester.getSize(boxAround(RefractionIcons.leave)),
+        const Size(56, 36),
+      );
     });
 
     testWidgets('puts a count over the end of its button', (tester) async {
       for (final direction in TextDirection.values) {
         await tester.pumpWidget(dockOf(full(), direction: direction));
-        final button = tester.getRect(boxAround(Icons.chat_bubble_outline));
+        final button = tester.getRect(boxAround(RefractionIcons.chat));
         final short = tester.getRect(
           find
               .ancestor(of: find.text('3'), matching: find.byType(Container))
@@ -443,7 +457,7 @@ void main() {
               .ancestor(of: find.text('99+'), matching: find.byType(Container))
               .first,
         );
-        final people = tester.getRect(boxAround(Icons.group_outlined));
+        final people = tester.getRect(boxAround(RefractionIcons.people));
         expect(short.height, 18);
         expect(short.top, button.top - 6);
         final ltr = direction == TextDirection.ltr;
@@ -479,13 +493,13 @@ void main() {
         ),
       );
       for (final icon in [
-        Icons.mic,
-        Icons.chat_bubble_outline,
-        Icons.group_outlined,
+        RefractionIcons.mic,
+        RefractionIcons.chat,
+        RefractionIcons.people,
         Icons.grid_view,
-        Icons.call_end,
+        RefractionIcons.leave,
       ]) {
-        await tester.tap(find.byIcon(icon));
+        await tester.tap(findIcon(icon));
       }
       // What waits for its change takes no press.
       expect(calls, ['mic', 'chat', 'layout', 'leave']);
@@ -512,28 +526,55 @@ void main() {
       }
 
       await tester.pumpWidget(dock(700));
-      await tester.tap(find.byIcon(Icons.mood));
-      expect(rectOf(anchor!), tester.getRect(boxAround(Icons.mood)));
+      await tester.tap(findLineIcon(RefractionIcons.reactions));
+      expect(
+        rectOf(anchor!),
+        tester.getRect(boxAround(RefractionIcons.reactions)),
+      );
 
       await tester.pumpWidget(dock(300));
       await openMore(tester);
       await tester.tap(find.text('Reactions'));
       await tester.pumpAndSettle();
       expect(find.text('Reactions'), findsNothing);
-      expect(rectOf(anchor!), tester.getRect(boxAround(Icons.more_horiz)));
+      expect(
+        rectOf(anchor!),
+        tester.getRect(boxAround(RefractionIcons.moreSmall)),
+      );
+    });
+
+    testWidgets('More controls opens at once for less motion', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(dockOf(full(), width: 599));
+      await tester.tap(findLineIcon(RefractionIcons.moreSmall));
+      await tester.pump();
+      await tester.pump();
+      final fade = tester.widget<Opacity>(
+        find
+            .ancestor(
+              of: find.byType(SingleChildScrollView),
+              matching: find.byType(Opacity),
+            )
+            .first,
+      );
+      expect(fade.opacity, 1);
     });
 
     testWidgets(
       'moves actions and panels into More controls where it is short',
       (tester) async {
         await tester.pumpWidget(dockOf(full(), width: 600));
-        expect(find.byIcon(Icons.more_horiz), findsNothing);
+        expect(findLineIcon(RefractionIcons.moreSmall), findsNothing);
 
         await tester.pumpWidget(dockOf(full(), width: 599));
-        expect(find.byIcon(Icons.mic), findsOneWidget);
-        expect(find.byIcon(Icons.call_end), findsOneWidget);
-        expect(find.byIcon(Icons.screen_share_outlined), findsNothing);
-        expect(find.byIcon(Icons.chat_bubble_outline), findsNothing);
+        expect(findLineIcon(RefractionIcons.mic), findsOneWidget);
+        expect(findLineIcon(RefractionIcons.leave), findsOneWidget);
+        expect(findLineIcon(RefractionIcons.screenShare), findsNothing);
+        expect(findLineIcon(RefractionIcons.chat), findsNothing);
         // A dot says that one of them has a count.
         expect(
           find.byWidgetPredicate(
@@ -551,7 +592,7 @@ void main() {
         );
         expect(find.text('99+'), findsOneWidget);
         // Sharing, captions, recording and people are on.
-        expect(find.byIcon(Icons.check), findsNWidgets(4));
+        expect(findLineIcon(RefractionIcons.check), findsNWidgets(4));
 
         final bar = tester.getRect(barBox);
         final panel = tester.getRect(
@@ -570,7 +611,7 @@ void main() {
         await tester.pumpWidget(dockOf(full(), width: 700));
         await tester.pumpAndSettle();
         expect(find.text('Chat'), findsNothing);
-        expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+        expect(findLineIcon(RefractionIcons.chat), findsOneWidget);
       },
     );
 
@@ -660,7 +701,7 @@ void main() {
       Color? ring() => tester
           .widget<ButtonBox>(
             find.ancestor(
-              of: find.byIcon(Icons.more_horiz),
+              of: findLineIcon(RefractionIcons.moreSmall),
               matching: find.byType(ButtonBox),
             ),
           )
@@ -802,35 +843,44 @@ void main() {
         ),
       );
       final colors = RefractionThemeData.minimalLight().colors;
-      final button = tester.getRect(boxAround(Icons.mic_off));
-      final menu = tester.getRect(boxAround(Icons.expand_less));
+      final button = tester.getRect(boxAround(RefractionIcons.micOff));
+      expect(
+        tester.getSize(
+          find.descendant(
+            of: findLineIcon(RefractionIcons.chevronUp),
+            matching: find.byType(CustomPaint),
+          ),
+        ),
+        const Size.square(14),
+      );
+      final menu = tester.getRect(boxAround(RefractionIcons.chevronUp));
       expect(menu.left, closeTo(button.right, 0.01));
       expect(menu.height, 44);
       // One pill has the colour of both.
       final pill = tester.widget<AnimatedContainer>(
         find
             .ancestor(
-              of: find.byIcon(Icons.expand_less),
+              of: findLineIcon(RefractionIcons.chevronUp),
               matching: find.byType(AnimatedContainer),
             )
             .first,
       );
       expect((pill.decoration! as BoxDecoration).color, colors.destructive);
-      expect(fillOf(tester, Icons.mic_off)!.a, 0);
+      expect(fillOf(tester, RefractionIcons.micOff)!.a, 0);
       expect(
         tester.getSemantics(find.bySemanticsLabel('Microphone options')),
         isSemantics(isButton: true, hasExpandedState: true, isExpanded: false),
       );
 
-      await tester.tap(find.byIcon(Icons.expand_less));
+      await tester.tap(findLineIcon(RefractionIcons.chevronUp));
       await tester.pumpAndSettle();
       expect(toggles, 0);
-      expect(fillOf(tester, Icons.expand_less)!.a, closeTo(0.15, 0.01));
+      expect(fillOf(tester, RefractionIcons.chevronUp)!.a, closeTo(0.15, 0.01));
       await tester.tap(find.text('USB headset'));
       await tester.pumpAndSettle();
       expect(chosen, ['usb']);
 
-      await tester.tap(find.byIcon(Icons.mic_off));
+      await tester.tap(findLineIcon(RefractionIcons.micOff));
       expect(toggles, 1);
     });
 
@@ -920,14 +970,17 @@ void main() {
                   )
                   .decoration!
               as BoxDecoration;
-      Color? iconColor() =>
-          IconTheme.of(tester.element(find.byIcon(Icons.chat_bubble_outline)))
-              .color;
+      Color? iconColor() => IconTheme.of(
+        tester.element(findLineIcon(RefractionIcons.chat)),
+      ).color;
 
       await pump();
       expect(badge().color, colors.success);
       expect(iconColor(), colors.info);
-      expect(tester.getSize(boxAround(Icons.call_end)), const Size(90, 50));
+      expect(
+        tester.getSize(boxAround(RefractionIcons.leave)),
+        const Size(90, 50),
+      );
 
       await pump(
         style: RefractionCallControlsStyle(
@@ -943,7 +996,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(badge().color, colors.warning);
       expect(iconColor(), colors.info);
-      expect(tester.getSize(boxAround(Icons.call_end)), const Size(70, 40));
+      expect(
+        tester.getSize(boxAround(RefractionIcons.leave)),
+        const Size(70, 40),
+      );
     });
+  });
+
+  testWidgets('a button that waits shows that it takes no press', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionCallControls(
+          children: [
+            RefractionCallControlButton(
+              label: 'Record this call',
+              onPressed: null,
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.text('Record this call')).softWrap,
+      isFalse,
+    );
   });
 }

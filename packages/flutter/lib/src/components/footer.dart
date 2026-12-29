@@ -1,14 +1,18 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../internal/even_grid.dart';
 import '../internal/focus_ring.dart';
-import '../internal/label_tooltip.dart';
+import '../internal/link_address.dart';
 import '../internal/pressable.dart';
 import '../internal/theme_measures.dart';
+import '../internal/tooltip_host.dart';
+import '../internal/tooltip_look.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'page_shell.dart';
 
 /// The look of a [RefractionFooter], down to the pixel. What a field leaves out
 /// comes from the theme's tokens.
@@ -181,6 +185,9 @@ class RefractionFooter extends StatelessWidget {
   /// disabled.
   final ValueChanged<String>? onNavigate;
 
+  /// The name of the footer for a screen reader.
+  final String semanticLabel;
+
   /// The look of this one footer, before the theme's own footer style.
   final RefractionFooterStyle? style;
 
@@ -192,6 +199,7 @@ class RefractionFooter extends StatelessWidget {
     this.socialLinks = const [],
     this.columns = const [],
     this.onNavigate,
+    this.semanticLabel = 'Footer',
     this.style,
   });
 
@@ -209,9 +217,15 @@ class RefractionFooter extends StatelessWidget {
           horizontal: theme.spacingLg,
           vertical: theme.spacingLg * 2,
         );
-    // Each link brings the room above and below it that a finger may press, so
-    // the room around the links is that much less.
-    double less(double room) => math.max(0, room - _FooterLink.reach);
+    // A link brings the room above and below it that may be pressed, so the
+    // room around the links is that much less. A finger gets more of it in the
+    // columns, whose links then stand further apart.
+    final columnReach = switch (Theme.of(context).platform) {
+      TargetPlatform.android || TargetPlatform.iOS => _FooterLink.fingerReach,
+      _ => _FooterLink.reach,
+    };
+    double less(double room, [double reach = _FooterLink.reach]) =>
+        math.max(0, room - reach);
     final text = type.body.merge(style?.textStyle);
     final foreground = style?.foreground ?? colors.mutedForeground;
     final line = borderWidth > 0
@@ -223,7 +237,7 @@ class RefractionFooter extends StatelessWidget {
           )
         : null;
 
-    return Container(
+    final footer = Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: style?.background ?? colors.background,
@@ -234,7 +248,10 @@ class RefractionFooter extends StatelessWidget {
         heightFactor: 1,
         child: Container(
           constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 1280),
-          padding: padding.copyWith(bottom: less(padding.bottom)),
+          padding: padding.copyWith(
+            top: columns.isEmpty ? less(padding.top) : null,
+            bottom: less(padding.bottom),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -245,64 +262,98 @@ class RefractionFooter extends StatelessWidget {
                   leastColumns: 2,
                   minWidth: style?.columnWidth ?? 160,
                   columnGap: gap,
-                  rowGap: less(gap),
+                  rowGap: less(gap, columnReach),
                   sameHeight: false,
                   children: [
                     for (final column in columns)
-                      _column(context, column, style),
+                      _column(context, column, style, columnReach),
                   ],
                 ),
-                SizedBox(height: less(gap)),
-                DecoratedBox(
-                  decoration: BoxDecoration(border: line),
-                  child: SizedBox(height: borderWidth),
-                ),
-                SizedBox(height: less(theme.spacingXl)),
+                SizedBox(height: less(gap, columnReach)),
               ],
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 32,
-                runSpacing: 16 - 2 * _FooterLink.reach,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: _FooterLink.reach,
+              _divided(
+                line: columns.isEmpty ? null : line,
+                top: columns.isEmpty ? 0 : borderWidth + less(theme.spacingXl),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 32,
+                  runSpacing: 16 - 2 * _FooterLink.reach,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: _FooterLink.reach,
+                      ),
+                      child: Text(
+                        copyright ??
+                            '© ${year ?? DateTime.now().year} '
+                                'All rights reserved.',
+                        style: text.copyWith(color: foreground),
+                      ),
                     ),
-                    child: Text(
-                      copyright ??
-                          '© ${year ?? DateTime.now().year} '
-                              'All rights reserved.',
-                      style: text.copyWith(color: foreground),
-                    ),
-                  ),
-                  if (socialLinks.isNotEmpty)
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 20,
-                      runSpacing: 12 - 2 * _FooterLink.reach,
-                      children: [
-                        for (final social in socialLinks)
-                          LabelTooltip(
-                            label: social.label,
-                            enabled: social.icon != null,
-                            child: _FooterLink(
+                    if (socialLinks.isNotEmpty)
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 20,
+                        runSpacing: 12 - 2 * _FooterLink.reach,
+                        children: [
+                          for (final social in socialLinks)
+                            _IconName(
                               label: social.label,
-                              icon: social.icon,
-                              onPressed: _go(social.href),
-                              style: style,
+                              enabled: social.icon != null,
+                              child: _FooterLink(
+                                label: social.label,
+                                href: social.href,
+                                icon: social.icon,
+                                onPressed: _go(social.href),
+                                style: style,
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
-                ],
+                        ],
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ),
     );
+    // A page shell's footer is that landmark already, and one does not stand
+    // inside another.
+    final landmark =
+        context.findAncestorWidgetOfExactType<RefractionPageShellFooter>() ==
+        null;
+    return Semantics(
+      role: landmark ? SemanticsRole.contentInfo : SemanticsRole.none,
+      container: true,
+      explicitChildNodes: true,
+      label: landmark ? semanticLabel : null,
+      child: footer,
+    );
   }
+
+  /// The last row, below a [line] where columns stand above it. The line's box
+  /// ends with the words of the row, not with the room to press below them.
+  Widget _divided({
+    required Border? line,
+    required double top,
+    required Widget child,
+  }) => Stack(
+    children: [
+      if (line != null)
+        Positioned.fill(
+          bottom: _FooterLink.reach,
+          child: DecoratedBox(decoration: BoxDecoration(border: line)),
+        ),
+      Padding(
+        padding: EdgeInsets.only(top: top),
+        child: SizedBox(width: double.infinity, child: child),
+      ),
+    ],
+  );
+
+  static const double _titleGap = 12;
 
   VoidCallback? _go(String href) {
     final onNavigate = this.onNavigate;
@@ -313,6 +364,7 @@ class RefractionFooter extends StatelessWidget {
     BuildContext context,
     FooterColumn column,
     RefractionFooterStyle? style,
+    double reach,
   ) {
     final theme = context.refractionTheme;
     final type = theme.resolvedTypography;
@@ -321,7 +373,9 @@ class RefractionFooter extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(
+          container: true,
           header: true,
+          headingLevel: 3,
           child: Text(
             column.title,
             style: type.body
@@ -332,14 +386,68 @@ class RefractionFooter extends StatelessWidget {
                 .merge(style?.titleStyle),
           ),
         ),
-        const SizedBox(height: 12 - _FooterLink.reach),
-        for (final link in column.links)
-          _FooterLink(
-            label: link.label,
-            onPressed: _go(link.href),
-            style: style,
+        SizedBox(height: math.max(0, _titleGap - reach)),
+        Semantics(
+          role: SemanticsRole.list,
+          container: true,
+          explicitChildNodes: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final link in column.links)
+                Semantics(
+                  role: SemanticsRole.listItem,
+                  container: true,
+                  explicitChildNodes: true,
+                  child: _FooterLink(
+                    label: link.label,
+                    href: link.href,
+                    onPressed: _go(link.href),
+                    style: style,
+                    reachY: reach,
+                  ),
+                ),
+            ],
           ),
+        ),
       ],
+    );
+  }
+}
+
+/// The name of a social link that is an icon, in a tooltip that stands by the
+/// icon and not by the room to press around it.
+class _IconName extends StatelessWidget {
+  const _IconName({
+    required this.label,
+    required this.enabled,
+    required this.child,
+  });
+
+  final String label;
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = TooltipLook.of(context);
+    return TooltipHost(
+      look: look,
+      enabled: enabled,
+      text: label,
+      // Not a [Text]: the tooltip's own is the one that reads as the label.
+      content: Builder(
+        builder: (context) => RichText(
+          text: TextSpan(
+            style: DefaultTextStyle.of(context).style,
+            text: label,
+          ),
+        ),
+      ),
+      textStyle: context.refractionTheme.textStyle.merge(look.textStyle),
+      gap: TooltipLook.gap - _FooterLink.reach,
+      child: child,
     );
   }
 }
@@ -349,6 +457,12 @@ class _FooterLink extends StatelessWidget {
   /// How far above and below the words a press counts: halfway to the next one.
   static const double reach = 5;
 
+  /// [reach] in a column under a finger.
+  static const double fingerReach = 12;
+
+  final String href;
+  final double reachY;
+
   final String label;
   final Widget? icon;
   final VoidCallback? onPressed;
@@ -356,9 +470,11 @@ class _FooterLink extends StatelessWidget {
 
   const _FooterLink({
     required this.label,
+    required this.href,
     required this.onPressed,
     required this.style,
     this.icon,
+    this.reachY = reach,
   });
 
   @override
@@ -368,6 +484,7 @@ class _FooterLink extends StatelessWidget {
     return Pressable(
       onPressed: onPressed,
       link: true,
+      linkUrl: linkAddress(href),
       builder: (context, hovered, focused) {
         final color = hovered || focused
             ? style?.hoverForeground ?? colors.foreground
@@ -375,7 +492,7 @@ class _FooterLink extends StatelessWidget {
         final icon = this.icon;
         return Padding(
           // Room for a finger. The ring stays close to the text.
-          padding: const EdgeInsets.symmetric(vertical: reach),
+          padding: EdgeInsets.symmetric(vertical: reachY),
           child: DecoratedBox(
             position: DecorationPosition.foreground,
             decoration:

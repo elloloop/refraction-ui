@@ -235,4 +235,29 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     expect(() => given.text = 'still there', returnsNormally);
   });
+  testWidgets('a field with text keeps its name, and a caret is no change', (
+    tester,
+  ) async {
+    final changes = <String>[];
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: Scaffold(
+            body: RefractionRichChatInput(
+              controller: controller,
+              onChanged: changes.add,
+            ),
+          ),
+        ),
+      ),
+    );
+    controller.text = 'hello';
+    controller.selection = const TextSelection.collapsed(offset: 1);
+    await tester.pumpAndSettle();
+    expect(changes, ['hello']);
+    expect(find.bySemanticsLabel(RegExp('Message')), findsWidgets);
+  });
 }

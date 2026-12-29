@@ -1,0 +1,19 @@
+{
+  "empty": {},
+  "error": {},
+  "video": {
+    "hover": [["wait", 800], ["hover", "button", "Play"]],
+    "playing": [["wait", 800], ["click", "button", "Play"], ["wait", 600]],
+    "playing-rested": [["wait", 800], ["click", "button", "Play"], ["wait", 4000]],
+    "focus": [["wait", 800], ["key", "Tab"]],
+    "focus-twice": [["wait", 800], ["key", "Tab"], ["key", "Tab"]],
+    "focus-slider": [["wait", 800], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"]],
+    "muted": [["wait", 800], ["click", "button", "Mute"]]
+  },
+  "small": {},
+  "narrow": {},
+  "no-controls": {},
+  "starts-muted": {},
+  "words": {},
+  "right-to-left": {}
+}

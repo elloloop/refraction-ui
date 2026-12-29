@@ -113,6 +113,11 @@ class RefractionStatusBadge extends StatelessWidget {
     final style = RefractionComponentStyle.resolve(context, this.style);
     final gap = style?.gap ?? theme.spacingXs * 1.5;
     final icon = this.icon;
+    // The destructive fill is a dark red on dark themes, where a dot of it is
+    // lost: the dot has the colour of destructive words.
+    final dotColor = this.dotColor == theme.colors.destructive
+        ? theme.colors.destructiveText
+        : this.dotColor;
     Widget? leading;
     if (pulsing) {
       leading = Builder(
@@ -151,6 +156,8 @@ class RefractionStatusBadge extends StatelessWidget {
 
     return RefractionBadge(
       variant: variant,
+      // Read in place: a list of them would otherwise be read out as it loads.
+      announced: false,
       style: RefractionBadgeStyle(
         padding: leading == null ? null : _tucked(context, style),
       ).merge(style?.badge),

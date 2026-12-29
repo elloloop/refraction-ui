@@ -4,6 +4,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildApp(Widget child) {
     return RefractionTheme(
@@ -121,7 +123,7 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.volume_off), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.voiceMuted), findsOneWidget);
     });
 
     testWidgets('8. shows volume_up icon when unmuted', (
@@ -137,7 +139,7 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.volume_up), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.voiceOn), findsOneWidget);
     });
 
     testWidgets('9. inline position does not wrap in Align', (
@@ -566,11 +568,54 @@ void main() {
         ),
       ),
     );
+    // The initials take their style from around them.
     Color? colorOf(String text) =>
-        tester.widget<Text>(find.text(text)).style!.color;
+        (tester.widget<Text>(find.text(text)).style ??
+                DefaultTextStyle.of(tester.element(find.text(text))).style)
+            .color;
     expect(colorOf('Listening'), own);
     expect(colorOf('AI'), themed);
     expect(colorOf('Live'), data.colors.mutedForeground);
+  });
+
+  testWidgets('takes an empty second line and a level that is no number', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionVoicePill(
+          label: 'Listening',
+          sub: '',
+          intensity: double.nan,
+        ),
+      ),
+    );
+    expect(find.text(''), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fits long words at large text on a narrow screen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Center(
+            child: SizedBox(
+              width: 280,
+              child: RefractionVoicePill(
+                label: 'Waiting for the other person to start speaking',
+                sub: 'Donaudampfschifffahrtsgesellschaft',
+                position: RefractionVoicePillPosition.inline,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
   });
 }
 

@@ -51,3 +51,42 @@ describe('Composer trigger menu text size (jsdom)', () => {
     )
   })
 })
+
+describe('Composer keys and menus (jsdom)', () => {
+  async function mount(onSubmit: () => void = () => {}) {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(
+        <Composer onSubmit={onSubmit} slashCommands={[{ id: 'shrug', label: 'Shrug', description: 'A shrug' }]} />,
+      )
+    })
+    return document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!
+  }
+
+  it('opens no emoji menu at the colon alone or at a smiley', async () => {
+    const textarea = await mount()
+    for (const text of [':', ':D']) {
+      await act(async () => { typeInto(textarea, text) })
+      expect(document.querySelector('[role="listbox"]')).toBeNull()
+    }
+  })
+
+  it('keeps the name of a command whole', async () => {
+    const textarea = await mount()
+    await act(async () => { typeInto(textarea, '/') })
+    const name = document.querySelector('[role="option"] .truncate')!
+    expect(name.className).toContain('shrink-0')
+  })
+
+  it('does not send on Enter with Control', async () => {
+    let sent = 0
+    const textarea = await mount(() => { sent += 1 })
+    await act(async () => { typeInto(textarea, 'hi') })
+    await act(async () => {
+      textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }))
+    })
+    expect(sent).toBe(0)
+  })
+})

@@ -22,6 +22,7 @@ import 'input.dart';
 import 'pagination.dart';
 import 'skeleton.dart';
 import 'table.dart';
+import '../internal/line_icons.dart';
 
 /// A column of a [RefractionDataTable].
 class DataTableColumn<T> {
@@ -439,9 +440,9 @@ class RefractionDataTable<T> extends StatefulWidget {
   /// What a screen reader says while rows load.
   final String loadingLabel;
 
-  /// What a screen reader calls the table, said when it takes the focus to be
-  /// scrolled with the arrow keys. The [caption] by default, or "Table".
-  final String semanticLabel;
+  /// What a screen reader calls the table. The [caption] by default; without
+  /// either, the table has no name, as a table on a web page has none.
+  final String? semanticLabel;
 
   /// The look of this one table, before the theme's own data table style.
   final RefractionDataTableStyle? style;
@@ -486,7 +487,7 @@ class RefractionDataTable<T> extends StatefulWidget {
            (pageSize == null
                ? 'Select all rows'
                : 'Select all rows on this page'),
-       semanticLabel = semanticLabel ?? caption ?? 'Table';
+       semanticLabel = semanticLabel ?? caption;
 
   @override
   State<RefractionDataTable<T>> createState() => _RefractionDataTableState<T>();
@@ -743,6 +744,18 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
         width: lineWidth,
       ),
     );
+    // With rows, the first one draws the line under the head at its top.
+    final bare = rows.isEmpty && standIns == 0;
+    Widget headRoom(Widget cell) => Padding(
+      padding: EdgeInsets.only(bottom: bare ? lineWidth : 0),
+      child: cell,
+    );
+    Border? body(int index, int length) {
+      final below = index == length - 1 ? null : rowLine.bottom;
+      if (index != 0) return below == null ? null : rowLine;
+      return Border(top: headLine.bottom, bottom: below ?? BorderSide.none);
+    }
+
     final hovered =
         style?.hoverBackground ?? theme.colors.muted.withValues(alpha: 0.5);
     final pressed = style?.pressedBackground ?? theme.colors.muted;
@@ -752,38 +765,52 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
       width: theme.focusRingWidth,
     );
 
-    final table = Table(
-      // As wide as their content, and an equal share of what is left.
-      defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
-      columnWidths: widget.selectable
-          ? const {0: IntrinsicColumnWidth()}
-          : null,
+    // The column of the boxes asks for no width, so it stays as narrow as them.
+    final asked = widget.selectable ? const {0: 0.0} : const <int, double>{};
+    final count = widget.columns.length + (widget.selectable ? 1 : 0);
+
+    final table = NamedTable(
+      label: widget.semanticLabel,
+      columnWidths: {
+        for (var i = 0; i < count; i++) i: BrowserColumnWidth(i, asked: asked),
+      },
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       children: [
         TableRow(
           decoration: BoxDecoration(
             color: style?.headBackground,
-            border: hasFilterable ? null : headLine,
+            border: hasFilterable || !bare ? null : headLine,
           ),
           children: [
-            if (widget.selectable) _buildSelectAllCell(theme, style, ids),
+            if (widget.selectable)
+              hasFilterable
+                  ? _buildSelectAllCell(theme, style, ids)
+                  : headRoom(_buildSelectAllCell(theme, style, ids)),
             for (final col in widget.columns)
-              Semantics(
-                role: SemanticsRole.columnHeader,
-                child: _buildHeaderCell(theme, style, col),
-              ),
+              if (hasFilterable)
+                Semantics(
+                  role: SemanticsRole.columnHeader,
+                  child: _buildHeaderCell(theme, style, col),
+                )
+              else
+                headRoom(
+                  Semantics(
+                    role: SemanticsRole.columnHeader,
+                    child: _buildHeaderCell(theme, style, col),
+                  ),
+                ),
           ],
         ),
         if (hasFilterable)
           TableRow(
             decoration: BoxDecoration(
               color: style?.headBackground,
-              border: headLine,
+              border: bare ? headLine : null,
             ),
             children: [
               if (widget.selectable) const SizedBox.shrink(),
               for (final col in widget.columns)
-                _buildFilterCell(theme, style, col),
+                headRoom(_buildFilterCell(theme, style, col)),
             ],
           ),
         for (final (index, place) in rows.indexed)
@@ -799,22 +826,25 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
                   : Colors.transparent,
               border: _focusedRow == marks[index] && theme.focusRingWidth > 0
                   ? ring
-                  : index == rows.length - 1
-                  ? null
-                  : rowLine,
+                  : body(index, rows.length),
             ),
             children: [
               if (widget.selectable)
                 _hoverCell(
                   marks[index],
-                  _faded(
-                    style,
-                    _buildSelectCell(
-                      theme,
+                  betweenLines(
+                    lineWidth,
+                    first: index == 0,
+                    last: index == rows.length - 1,
+                    _faded(
                       style,
-                      label: _selectLabel(widget.data[place]),
-                      selected: selectedIds.contains(ids[index]),
-                      onChanged: (value) => _select([ids[index]], value),
+                      _buildSelectCell(
+                        theme,
+                        style,
+                        label: _selectLabel(widget.data[place]),
+                        selected: selectedIds.contains(ids[index]),
+                        onChanged: (value) => _select([ids[index]], value),
+                      ),
                     ),
                   ),
                 ),
@@ -828,11 +858,11 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
                     selected: widget.selectable
                         ? selectedIds.contains(ids[index])
                         : null,
-                    child: _buildDataCell(
-                      theme,
-                      style,
-                      col,
-                      widget.data[place],
+                    child: betweenLines(
+                      lineWidth,
+                      first: index == 0,
+                      last: index == rows.length - 1,
+                      _buildDataCell(theme, style, col, widget.data[place]),
                     ),
                   ),
                 ),
@@ -840,14 +870,22 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
           ),
         for (var index = 0; index < standIns; index++)
           TableRow(
-            decoration: BoxDecoration(
-              border: index == standIns - 1 ? null : rowLine,
-            ),
+            decoration: BoxDecoration(border: body(index, standIns)),
             children: [
               if (widget.selectable)
-                _boxSpace(theme, style, const SizedBox.shrink()),
+                betweenLines(
+                  lineWidth,
+                  first: index == 0,
+                  last: index == standIns - 1,
+                  _boxSpace(theme, style, const SizedBox.shrink()),
+                ),
               for (final col in widget.columns)
-                _buildStandInCell(theme, style, col),
+                betweenLines(
+                  lineWidth,
+                  first: index == 0,
+                  last: index == standIns - 1,
+                  _buildStandInCell(theme, style, col),
+                ),
             ],
           ),
       ],
@@ -861,7 +899,6 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
         KeyboardScrollRegion(
           horizontal: _scroll,
           ringColor: style?.focusRingColor,
-          semanticLabel: widget.semanticLabel,
           child: LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
               controller: _scroll,
@@ -898,7 +935,10 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
               textAlign: (style?.captionAlign ?? RefractionTableAlign.center)
                   .textAlign,
               style: theme.resolvedTypography.caption
-                  .copyWith(color: theme.colors.mutedForeground)
+                  .copyWith(
+                    color: theme.colors.mutedForeground,
+                    height: tableSmallLeading,
+                  )
                   .merge(style?.captionTextStyle),
             ),
           ),
@@ -1032,7 +1072,7 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
     return Semantics(
       role: SemanticsRole.columnHeader,
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: _headHeight(theme, style)),
+        constraints: BoxConstraints(minHeight: _headRoom(theme, style)),
         child: _buildSelectCell(
           theme,
           style,
@@ -1057,6 +1097,17 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
         RefractionDataTableSize.sm => theme.controlHeightSm,
         _ => theme.controlHeightMd,
       };
+
+  /// The height of the header cells without the line under them. With a row
+  /// of filters the line is under that row.
+  double _headRoom(
+    RefractionThemeData theme,
+    RefractionDataTableStyle? style,
+  ) =>
+      _headHeight(theme, style) -
+      (widget.columns.any((c) => c.filterable)
+          ? 0
+          : style?.borderWidth ?? theme.lineWidth);
 
   EdgeInsets _cellPadding(
     RefractionThemeData theme,
@@ -1088,9 +1139,10 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
         .copyWith(
           fontWeight: type.label.fontWeight,
           color: theme.colors.mutedForeground,
+          height: tableSmallLeading,
         )
         .merge(style?.headTextStyle);
-    final box = BoxConstraints(minHeight: _headHeight(theme, style));
+    final box = BoxConstraints(minHeight: _headRoom(theme, style));
     final padding = _cellPadding(
       theme,
       style,
@@ -1136,7 +1188,7 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
       alwaysShowsArrow: TouchArea.byFinger(context),
       onTap: () => _handleSort(col.id),
       ringColor: style?.focusRingColor ?? theme.colors.ring,
-      builder: (active, arrow) {
+      builder: (active, arrow, ring) {
         final color = active
             ? style?.sortedForeground ?? theme.colors.foreground
             : text.color;
@@ -1146,13 +1198,18 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
           arrow(color, (text.fontSize ?? type.caption.fontSize!) * 7 / 6),
         ];
         return cell(
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            // The words of a column at the end stand over its figures, and the
-            // arrow before them.
-            children: col._align == RefractionTableAlign.end
-                ? parts.reversed.toList()
-                : parts,
+          // Round the words and the arrow, not the whole cell.
+          DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: ring ?? const BoxDecoration(),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              // The words of a column at the end stand over its figures, and
+              // the arrow before them.
+              children: col._align == RefractionTableAlign.end
+                  ? parts.reversed.toList()
+                  : parts,
+            ),
           ),
         );
       },
@@ -1197,8 +1254,13 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
   TextStyle _bodyText(RefractionThemeData theme) {
     final type = theme.resolvedTypography;
     return switch (widget.size) {
-      RefractionDataTableSize.sm => type.caption,
-      RefractionDataTableSize.md => type.body,
+      RefractionDataTableSize.sm => type.caption.copyWith(
+        height: tableSmallLeading,
+      ),
+      // The line of a label: 20 high at the size of the text.
+      RefractionDataTableSize.md => type.body.copyWith(
+        height: type.label.height,
+      ),
       RefractionDataTableSize.lg => type.body.apply(fontSizeFactor: 8 / 7),
     };
   }
@@ -1298,7 +1360,7 @@ class _RefractionDataTableState<T> extends State<RefractionDataTable<T>> {
             // Makes the row as high as one with text.
             Text('\u00a0', style: text),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 240),
+              constraints: const BoxConstraints(minWidth: 24, maxWidth: 160),
               child: FractionallySizedBox(
                 widthFactor: 2 / 3,
                 child: RefractionSkeleton(
@@ -1394,8 +1456,8 @@ class _SortHeader extends StatefulWidget {
   final Color ringColor;
 
   /// Draws the header. `active` is true while the column is sorted, and under
-  /// the pointer.
-  final Widget Function(bool active, _Arrow arrow) builder;
+  /// the pointer; `ring` is that of the keyboard's focus.
+  final Widget Function(bool active, _Arrow arrow, BoxDecoration? ring) builder;
 
   const _SortHeader({
     required this.direction,
@@ -1423,6 +1485,8 @@ class _SortHeaderState extends State<_SortHeader> {
         _focused &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     return Semantics(
+      // A node of its own, a button inside the column header.
+      container: true,
       button: true,
       value: widget.semanticValue,
       child: InkWell(
@@ -1431,32 +1495,32 @@ class _SortHeaderState extends State<_SortHeader> {
         onFocusChange: (value) => setState(() => _focused = value),
         splashFactory: NoSplash.splashFactory,
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(theme.radiusSm),
-            border: ring
-                ? Border.all(
-                    color: widget.ringColor,
-                    width: theme.focusRingWidth,
-                  )
-                : null,
-          ),
-          child: widget.builder(
-            sorted || _hovered,
-            (color, size) => AnimatedOpacity(
-              opacity: sorted
-                  ? 1
-                  : _hovered || ring || widget.alwaysShowsArrow
-                  ? 0.6
-                  : 0,
+        child: widget.builder(
+          sorted || _hovered,
+          (color, size) => AnimatedOpacity(
+            opacity: sorted
+                ? 1
+                : _hovered || ring || widget.alwaysShowsArrow
+                ? 0.6
+                : 0,
+            duration: duration,
+            child: AnimatedRotation(
+              turns: widget.direction == SortDirection.desc ? 0.5 : 0,
               duration: duration,
-              child: AnimatedRotation(
-                turns: widget.direction == SortDirection.desc ? 0.5 : 0,
-                duration: duration,
-                curve: theme.motionCurve,
-                child: Icon(Icons.arrow_upward, size: size, color: color),
+              curve: theme.motionCurve,
+              child: RefractionIcon(
+                RefractionIcons.sortAscending,
+                size: size,
+                color: color,
               ),
+            ),
+          ),
+          focusRing(
+            shown: ring,
+            color: widget.ringColor,
+            width: theme.focusRingWidth,
+            borderRadius: BorderRadius.circular(
+              math.max(0, theme.radiusSm - 2),
             ),
           ),
         ),

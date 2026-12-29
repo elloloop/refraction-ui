@@ -124,7 +124,7 @@ class RefractionProgressDisplay extends StatelessWidget {
   /// The part that is done, 0 to [max]. Values outside this range are clamped.
   final double value;
 
-  /// Where it ends. Defaults to 1, so that [value] is a fraction.
+  /// Where it ends. Defaults to 100, so that [value] is a percentage.
   final double max;
 
   /// What this is the progress of: above a bar, below a circle.
@@ -132,6 +132,11 @@ class RefractionProgressDisplay extends StatelessWidget {
 
   /// What a screen reader calls it instead of [label].
   final String? semanticLabel;
+
+  /// Drawn in the place of [label], where words alone are not enough. A screen
+  /// reader says [semanticLabel] or [label] for it, and without both its own
+  /// words.
+  final Widget? labelChild;
 
   /// A bar or a circle. Defaults to a bar.
   final ProgressDisplayType type;
@@ -152,9 +157,10 @@ class RefractionProgressDisplay extends StatelessWidget {
   const RefractionProgressDisplay({
     super.key,
     required this.value,
-    this.max = 1,
+    this.max = 100,
     this.label,
     this.semanticLabel,
+    this.labelChild,
     this.type = ProgressDisplayType.linear,
     this.size,
     this.color,
@@ -228,28 +234,43 @@ class RefractionProgressDisplay extends StatelessWidget {
                 backgroundColor: trackColor,
                 valueColor: valueColor,
                 strokeWidth: look?.strokeWidth ?? 4,
+                // The line stays inside the size of the circle.
+                strokeAlign: CircularProgressIndicator.strokeAlignInside,
                 // A round cap would leave a dot where nothing is done.
                 strokeCap: drawn > 0 ? StrokeCap.round : StrokeCap.butt,
               ),
             ),
     );
 
-    final text = switch (label) {
-      final label? => Text(
+    final labelStyle = theme.resolvedTypography.label
+        .copyWith(color: colors.foreground, height: 1.375)
+        .merge(look?.labelStyle);
+    final align = linear ? null : TextAlign.center;
+    final name = semanticLabel ?? label;
+    final text = switch ((labelChild, label)) {
+      (final child?, _) => DefaultTextStyle.merge(
+        style: labelStyle,
+        textAlign: align,
+        child: ExcludeSemantics(excluding: name != null, child: child),
+      ),
+      (null, final label?) => Text(
         label,
         semanticsLabel: semanticLabel,
-        textAlign: linear ? null : TextAlign.center,
-        style: theme.resolvedTypography.label
-            .copyWith(color: colors.foreground, height: 1.375)
-            .merge(look?.labelStyle),
+        textAlign: align,
+        style: labelStyle,
       ),
-      null => null,
+      _ => null,
     };
 
     // The label and the progress are read as one.
     return MergeSemantics(
       child: Semantics(
-        label: label == null ? semanticLabel : null,
+        // A [Text] label says its own name.
+        label: labelChild != null
+            ? name
+            : label == null
+            ? semanticLabel
+            : null,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: linear
@@ -446,6 +467,8 @@ class RefractionStatsGrid extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
+      // A region has a name.
+      role: semanticLabel.isEmpty ? null : SemanticsRole.region,
       label: semanticLabel,
       child: EvenGrid(
         columns: columns,
@@ -709,6 +732,8 @@ class RefractionBadgeDisplay extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       role: SemanticsRole.list,
+      // Read in the order of the list also from right to left.
+      textDirection: Directionality.of(context),
       label: semanticLabel,
       child: EvenGrid(
         columns: columns,

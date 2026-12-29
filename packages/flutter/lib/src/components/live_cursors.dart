@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../internal/focus_ring.dart';
+import '../internal/name_text.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -293,39 +294,40 @@ class RefractionCursor extends StatelessWidget {
               style?.arrowBorderColor ?? theme.colors.background,
             ),
           ),
-          Transform.translate(
-            // Beside the foot of the arrow.
-            offset: const Offset(0, -2),
-            child: Container(
-              margin: EdgeInsets.only(left: arrow * 0.6),
-              constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 192),
-              padding:
-                  style?.padding ??
-                  EdgeInsets.symmetric(
-                    horizontal: theme.spacingSm,
-                    vertical: theme.spacingXs / 2,
-                  ),
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius:
-                    style?.borderRadius ??
-                    BorderRadius.circular(theme.badgeRadius),
-                boxShadow: style?.shadow ?? theme.elevationMd,
-              ),
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.resolvedTypography.caption
-                    .copyWith(
-                      fontWeight: FontWeight.w500,
-                      decoration: TextDecoration.none,
-                    )
-                    .merge(style?.textStyle)
-                    .copyWith(color: style?.foreground ?? _ink),
+          // Without a name there is nothing to label.
+          if (name.isNotEmpty)
+            Transform.translate(
+              // Beside the foot of the arrow.
+              offset: const Offset(0, -2),
+              child: Container(
+                margin: EdgeInsets.only(left: arrow * 0.6),
+                constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 192),
+                padding:
+                    style?.padding ??
+                    EdgeInsets.symmetric(
+                      horizontal: theme.spacingSm,
+                      vertical: theme.spacingXs / 2,
+                    ),
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius:
+                      style?.borderRadius ??
+                      BorderRadius.circular(theme.badgeRadius),
+                  boxShadow: style?.shadow ?? theme.elevationMd,
+                ),
+                child: NameText(
+                  name,
+                  style: theme.resolvedTypography.caption
+                      .copyWith(
+                        height: 16 / 12,
+                        fontWeight: FontWeight.w500,
+                        decoration: TextDecoration.none,
+                      )
+                      .merge(style?.textStyle)
+                      .copyWith(color: style?.foreground ?? _ink),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

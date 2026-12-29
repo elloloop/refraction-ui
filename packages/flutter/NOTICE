@@ -40,3 +40,19 @@ tools in the project are under the Apache License 2.0.
   Copyright Google Inc. and other contributors
   Source: https://googlefonts.github.io/noto-emoji-animation/
           https://github.com/googlefonts/noto-emoji
+
+Inter (assets/fonts/Inter*.ttf)
+-------------------------------
+The default font of the text, from release 4.1.
+
+  Copyright (c) 2016 The Inter Project Authors
+  Licensed under the SIL Open Font License 1.1 (assets/fonts/OFL-inter.txt)
+  Source: https://github.com/rsms/inter
+
+JetBrains Mono (assets/fonts/JetBrainsMono.ttf)
+-----------------------------------------------
+The default font of code, from release 2.304, without its ligatures.
+
+  Copyright 2020 The JetBrains Mono Project Authors
+  Licensed under the SIL Open Font License 1.1 (assets/fonts/OFL-jetbrains-mono.txt)
+  Source: https://github.com/JetBrains/JetBrainsMono

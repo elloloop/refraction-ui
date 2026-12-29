@@ -402,6 +402,27 @@ describe('keyboard (time grid)', () => {
     expect($('[data-time-grid]').style.scrollPaddingTop).toBe('96px')
     height.mockRestore()
   })
+
+  it('brings now to a third of the hours that show below the head', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(90)
+    const viewport = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(390)
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return { top: this.hasAttribute('data-now-line') ? 500 : 0 } as DOMRect
+      })
+    render()
+    // 500, less the 90 of the head, less a third of the 300 left.
+    expect($('[data-time-grid]').scrollTop).toBe(310)
+    height.mockRestore()
+    viewport.mockRestore()
+    rect.mockRestore()
+  })
+
+  it('wraps a long title instead of cutting it', () => {
+    render()
+    expect($('h2').classList.contains('truncate')).toBe(false)
+  })
 })
 
 describe('keyboard (month)', () => {
@@ -532,5 +553,16 @@ describe('a quiet cascade', () => {
     render({ events })
     expect($('[data-event-id="busy"]').getAttribute('data-appearance')).toBe('solid')
     expect(container.querySelector('[data-folded]')).toBeNull()
+  })
+})
+
+describe('the first day of a month', () => {
+  it('has a shorter name for a day too narrow to name the month', () => {
+    render({ view: 'month' })
+    const [full, short] = Array.from($('[data-date="2026-10-01"] > span[aria-hidden]').children)
+    expect(full.textContent).toBe('Oct 1')
+    expect(full.className).toContain('max-width:3.49rem)]:hidden')
+    expect(short.textContent).toBe('1')
+    expect(short.className).toContain('max-width:3.49rem)]:inline')
   })
 })

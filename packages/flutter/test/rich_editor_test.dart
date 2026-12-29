@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildTestableWidget(Widget child) {
     return MaterialApp(
@@ -52,7 +54,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Hello ');
 
     // Tap Bold button
-    final boldButton = find.byTooltip('Bold');
+    final boldButton = find.byTooltip('Bold (Ctrl+B)');
     expect(boldButton, findsOneWidget);
     await tester.tap(boldButton);
     await tester.pumpAndSettle();
@@ -71,7 +73,7 @@ void main() {
       ),
     );
 
-    final italicButton = find.byTooltip('Italic');
+    final italicButton = find.byTooltip('Italic (Ctrl+I)');
     await tester.tap(italicButton);
     await tester.pumpAndSettle();
 
@@ -107,7 +109,7 @@ void main() {
       buildTestableWidget(RefractionRichEditor(controller: controller)),
     );
 
-    final boldButton = find.byTooltip('Bold');
+    final boldButton = find.byTooltip('Bold (Ctrl+B)');
     await tester.tap(boldButton);
     await tester.pumpAndSettle();
 
@@ -145,7 +147,10 @@ void main() {
         buildTestableWidget(const RefractionRichEditor(initialValue: 'Milk')),
       );
       final controller = controllerOf(tester);
-      final bold = find.widgetWithIcon(RefractionButton, Icons.format_bold);
+      final bold = find.ancestor(
+        of: findLineIcon(RefractionIcons.bold),
+        matching: find.byType(RefractionButton),
+      );
       expect(
         tester.getSemantics(bold),
         isSemantics(label: 'Bold', isButton: true, isToggled: false),
@@ -182,11 +187,11 @@ void main() {
       await tester.pump(rest);
       expect(controllerOf(tester).text, '## ');
 
-      await tester.tap(find.byTooltip('Undo'));
+      await tester.tap(find.byTooltip('Undo (Ctrl+Z)'));
       await tester.pump(rest);
       expect(controllerOf(tester).text, '');
 
-      await tester.tap(find.byTooltip('Redo'));
+      await tester.tap(find.byTooltip('Redo (Ctrl+Y)'));
       await tester.pump(rest);
       expect(controllerOf(tester).text, '## ');
       expect(changes, ['## ', '', '## ']);
@@ -240,9 +245,10 @@ void main() {
       await tester.enterText(find.byType(TextField), 'Two loaves');
       expect(controllerOf(tester).text, 'Two lo');
 
-      await tester.tap(find.byTooltip('Bold'));
+      // Signs are no words, so a format can still be put on.
+      await tester.tap(find.byTooltip('Bold (Ctrl+B)'));
       await tester.pumpAndSettle();
-      expect(controllerOf(tester).text, 'Two lo');
+      expect(controllerOf(tester).text, 'Two lo****');
     });
 
     testWidgets('counts the characters and words', (tester) async {
@@ -264,5 +270,76 @@ void main() {
       expect(find.text('1 char'), findsOneWidget);
       expect(find.text('1 word'), findsOneWidget);
     });
+  });
+
+  group('as the React one', () {
+    testWidgets('a link is made from the row for its address', (tester) async {
+      final controller = TextEditingController(text: 'Read this');
+      controller.selection = const TextSelection(
+        baseOffset: 5,
+        extentOffset: 9,
+      );
+      await tester.pumpWidget(
+        buildTestableWidget(RefractionRichEditor(controller: controller)),
+      );
+      await tester.tap(find.bySemanticsLabel('Link'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'javascript:x');
+      await tester.tap(find.text('Apply'));
+      await tester.pump();
+      expect(controller.text, 'Read this');
+      await tester.enterText(find.byType(TextField).first, 'example.com');
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(controller.text, 'Read [this](https://example.com)');
+    });
+
+    testWidgets('grows with its text unless told how far', (tester) async {
+      expect(const RefractionRichEditor().maxLines, isNull);
+    });
+  });
+
+  testWidgets('formats are drawn as formats, their signs take no room', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: '- **Milk** and _eggs_');
+    await tester.pumpWidget(
+      buildTestableWidget(RefractionRichEditor(controller: controller)),
+    );
+    final field = tester.widget<TextField>(find.byType(TextField));
+    final span = field.controller!.buildTextSpan(
+      context: tester.element(find.byType(TextField)),
+      withComposing: false,
+    );
+    // Every place in the value is a place in what is drawn.
+    expect(span.toPlainText().length, controller.text.length);
+    expect(span.toPlainText(), startsWith('\u2022 '));
+    bool bold(InlineSpan span) =>
+        span.style?.fontWeight == FontWeight.w700 ||
+        span is TextSpan && (span.children?.any(bold) ?? false);
+    expect(bold(span), isTrue);
+
+    controller.text = 'Changed';
+    await tester.pump();
+    expect(field.controller!.text, 'Changed');
+    field.controller!.text = 'Typed';
+    expect(controller.text, 'Typed');
+  });
+
+  testWidgets('The tooltips name the keys, as the web titles do', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: RefractionRichEditor())),
+    );
+    for (final title in [
+      'Bold (Ctrl+B)',
+      'Italic (Ctrl+I)',
+      'Strikethrough',
+      'Undo (Ctrl+Z)',
+      'Redo (Ctrl+Y)',
+    ]) {
+      expect(find.byTooltip(title), findsOneWidget, reason: title);
+    }
   });
 }

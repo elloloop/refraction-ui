@@ -1,0 +1,12 @@
+{
+  "keys": {},
+  "apple": {},
+  "detected": {},
+  "names": {},
+  "in-button": {
+    "focus": [["key", "Tab"]],
+    "alt-pressed": [["key", "Alt"]]
+  },
+  "narrow": {},
+  "rtl": {}
+}

@@ -162,8 +162,10 @@ void main() {
       paints
         ..drrect(color: _light.colors.input)
         ..drrect(
-          outer: corners.toRRect(whole),
-          inner: inside(_light.focusRingWidth),
+          // Half over the outline and half outside of the group.
+          outer: BorderRadius.circular(
+            _light.radiusSm + 1,
+          ).toRRect(whole.inflate(1)),
           color: _light.colors.ring,
         ),
     );
@@ -259,9 +261,9 @@ void main() {
     final after = tester.getRect(find.text('.com'));
     final typed = tester.getRect(find.byType(EditableText));
     expect(before.left - group.left, _light.spacingMd);
-    // The frame of the input takes the width of its outline.
-    expect(typed.left - before.right, _light.spacingSm + _light.borderWidth);
-    expect(after.left - typed.right, _light.spacingSm + _light.borderWidth);
+    // The input has no outline of its own, so no room for one either.
+    expect(typed.left - before.right, _light.spacingSm);
+    expect(after.left - typed.right, _light.spacingSm);
     expect(group.right - after.right, _light.spacingMd);
     expect(_lines(tester), 0);
     expect(
@@ -289,7 +291,7 @@ void main() {
     expect(
       tester.getRect(find.text('kg')).left -
           tester.getRect(find.byType(EditableText)).right,
-      data.spacingSm + data.borderWidth,
+      data.spacingSm,
     );
   });
 
@@ -346,10 +348,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(presses, 2);
-    expect(_frame(tester), isNot(paints..something(_isRing)));
-    final button = tester.widget<AnimatedContainer>(_buttonBox);
-    final ring = button.foregroundDecoration! as BoxDecoration;
-    expect((ring.border! as Border).top.color, _light.colors.ring);
+    // One ring, a pixel beyond the button and its line, and not the group's.
+    final group = tester.getRect(find.byType(RefractionInputGroup));
+    final button = tester
+        .getRect(find.byType(RefractionInputGroupButton))
+        .shift(-group.topLeft);
+    final around = Rect.fromLTRB(
+      button.left - _light.borderWidth - 1,
+      button.top - 1,
+      button.right + 1,
+      button.bottom + 1,
+    );
+    expect(
+      _frame(tester),
+      paints..something(
+        (method, arguments) =>
+            _isRing(method, arguments) &&
+            _near((arguments.first as RRect).outerRect, around),
+      ),
+    );
   });
 
   testWidgets('its button answers to the pointer, and not when disabled', (
@@ -557,6 +574,10 @@ PaintPattern _filledWith(Color color) => paints
         method == #drawRRect &&
         (arguments.last as Paint).color.toARGB32() == color.toARGB32(),
   );
+
+bool _near(Rect a, Rect b) =>
+    (a.topLeft - b.topLeft).distance < 0.01 &&
+    (a.bottomRight - b.bottomRight).distance < 0.01;
 
 bool _isRing(Symbol method, List<dynamic> arguments) =>
     method == #drawDRRect &&

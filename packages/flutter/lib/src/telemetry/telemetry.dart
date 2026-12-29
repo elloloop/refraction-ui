@@ -1,15 +1,6 @@
-/// Refraction UI telemetry — a 1:1 Dart port of the `@refraction-ui/logger`
-/// public surface. Same names and semantics: [createTelemetry], the
-/// vendor-neutral [TelemetrySink], dev/prod presets, a tree-shakeable noop
-/// kill switch, child loggers, spans, and redaction.
-///
-/// Uniform across every Flutter target (web / android / ios / desktop): the
-/// public API and package structure are identical; platform differences
-/// (app-exit flush wiring, vendor engine) are internal details behind one
-/// surface via conditional imports. The console engine is the default;
-/// the consumer supplies their own collector endpoint (data goes to *their*
-/// endpoint, never refraction-ui's). The OTLP/vendor wire envelope is
-/// identical to the web library.
+/// Refraction UI telemetry — a Dart port of `@refraction-ui/logger`: the same
+/// records, policy, scrubbing, sampling and batching, and the same requests to
+/// the collector `endpoint` the app supplies.
 ///
 /// ```dart
 /// import 'package:refraction_ui/refraction_ui.dart';
@@ -18,6 +9,8 @@
 ///   app: 'interview-service',
 ///   env: TelemetryEnv.production,
 ///   endpoint: 'https://collector.example/ingest', // optional
+///   release: '1.4.0',                              // needed to send
+///   environment: 'prod',                           // needed to send
 ///   sampleRate: 0.25,                              // optional
 ///   redactKeys: ['password', 'token'],             // optional
 /// ));
@@ -53,10 +46,49 @@ export 'types.dart'
         TelemetryEnv,
         TelemetryEnvName,
         TelemetryConfig,
+        TelemetrySdk,
+        TelemetrySpans,
+        CollectorSeams,
+        Deliver,
+        Delivery,
+        SetTimer,
+        ExceptionRecord,
+        ExceptionSink,
+        EventRecord,
+        EventSink,
+        CallReport,
+        CallRecord,
+        WorkLogged,
+        WorkReport,
+        WorkRecord,
+        TraceSink,
+        MeasurementRecord,
+        MeasurementSink,
+        ClosingSink,
+        StoppableSink,
+        Work,
+        WorkLog,
         SpanEndOptions,
         Logger,
         Span,
         Telemetry;
+
+// What reports may carry.
+export 'policy.dart'
+    show
+        TelemetryPolicy,
+        ErrorDescription,
+        ReportedError,
+        maxValueLength,
+        refusedName,
+        refusedKeysField;
+
+export 'stack_frames.dart' show StackFrame, stackFrames;
+
+export 'scrub.dart' show scrubText, scrubUrl, scrubPath, isSecretParameter;
+
+// The collector an `endpoint` is sent to.
+export 'collector_sink.dart' show CollectorSink, collectorSinkName;
 
 // Manager.
 export 'telemetry_manager.dart' show createTelemetry;
@@ -91,9 +123,8 @@ export 'redact.dart' show redact;
 // Mock sink (for testing).
 export 'mock_sink.dart' show createMockSink, MockSinkExtended;
 
-// App-exit / app-background flush hook (uniform surface; platform wiring —
-// web pagehide / mobile AppLifecycleState.paused·inactive·detached / desktop
-// SIGTERM — is an internal conditional-import detail).
+// App-exit / app-background flush hook (web pagehide and hidden; elsewhere the
+// app leaving the screen).
 export 'lifecycle.dart' show LifecycleHook, LifecycleSubscription;
 
 // ---- Wave-1 mobile/desktop layer (all internal behind the surface) -------
@@ -131,3 +162,4 @@ export 'att_gate.dart' show TelemetryConsent, TrackingState;
 // One-call mobile/desktop integration (additive; same usage as
 // createTelemetry — context auto-attach + crash + consent).
 export 'mobile.dart' show installMobileTelemetry, MobileTelemetry;
+export 'telemetry_provider.dart' show TelemetryProvider;

@@ -1,10 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart'
     hide createMockSink, MockSinkExtended;
-// Test-only mock sink — imported directly (intentionally NOT re-exported by
-// the analytics or package barrels, where it would collide with telemetry's
-// flat-barrel createMockSink / MockSinkExtended).
-import 'package:refraction_ui/src/analytics/mock_sink.dart';
 
 /// Let the dev-preset microtask delivery settle.
 Future<void> pump() => Future<void>.delayed(Duration.zero);
@@ -15,7 +11,7 @@ Future<void> pump() => Future<void>.delayed(Duration.zero);
   List<String> redactKeys = const [],
   double Function()? random,
 }) {
-  final s = sink ?? createMockSink();
+  final s = sink ?? createMockAnalyticsSink();
   final a = createAnalytics(
     AnalyticsConfig(
       app: 'test-app',
@@ -159,7 +155,7 @@ void main() {
       final c = devConfig();
       final child = c.a.withContext(const {});
       expect(child.anonymousId(), c.a.anonymousId());
-      child.addSink(createMockSink(name: 'extra'));
+      child.addSink(createMockAnalyticsSink(name: 'extra'));
       expect(c.a.sinks, contains('extra'));
     });
   });
@@ -168,7 +164,7 @@ void main() {
     test('lists, adds, and removes sinks', () {
       final c = devConfig();
       expect(c.a.sinks, contains('mock'));
-      c.a.addSink(createMockSink(name: 'extra'));
+      c.a.addSink(createMockAnalyticsSink(name: 'extra'));
       expect(c.a.sinks, contains('extra'));
       c.a.removeSink('extra');
       expect(c.a.sinks, isNot(contains('extra')));
@@ -215,8 +211,8 @@ void main() {
     test(
       'does not deliver to a sink whose categories are not granted',
       () async {
-        final open = createMockSink(name: 'open');
-        final gated = createMockSink(
+        final open = createMockAnalyticsSink(name: 'open');
+        final gated = createMockAnalyticsSink(
           name: 'gated',
           consentCategories: ['marketing'],
         );
@@ -243,11 +239,11 @@ void main() {
     );
 
     test('per-sink categories are independent', () async {
-      final analyticsSink = createMockSink(
+      final analyticsSink = createMockAnalyticsSink(
         name: 's-analytics',
         consentCategories: ['analytics'],
       );
-      final marketingSink = createMockSink(
+      final marketingSink = createMockAnalyticsSink(
         name: 's-marketing',
         consentCategories: ['marketing'],
       );
@@ -270,7 +266,7 @@ void main() {
 
   group('createAnalytics — batching (prod preset)', () {
     ({Analytics a, MockSink sink}) prod({int batchSize = 3}) {
-      final s = createMockSink();
+      final s = createMockAnalyticsSink();
       final a = createAnalytics(
         AnalyticsConfig(
           app: 'x',
@@ -338,7 +334,7 @@ void main() {
 
   group('createAnalytics — noop kill switch', () {
     test('returns a noop when enabled:false', () {
-      final sink = createMockSink();
+      final sink = createMockAnalyticsSink();
       final a = createAnalytics(
         AnalyticsConfig(
           app: 'x',

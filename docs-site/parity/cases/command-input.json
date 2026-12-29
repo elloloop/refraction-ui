@@ -1,0 +1,30 @@
+{
+  "empty": {
+    "hover": [["hover", "textbox", "Write a comment"]],
+    "focus": [["key", "Tab"]],
+    "typed": [["key", "Tab"], ["type", "Looks good to me"]]
+  },
+  "filled": {
+    "focus": [["key", "Tab"]]
+  },
+  "disabled": {
+    "hover": [["hover", "textbox", "Comment is closed"]],
+    "tab": [["key", "Tab"]]
+  },
+  "invalid": {
+    "focus": [["key", "Tab"]]
+  },
+  "mention": {
+    "open": [["key", "Tab"], ["type", "Hello @ad"]],
+    "committed": [["key", "Tab"], ["type", "Hello @ad"], ["key", "Enter"]],
+    "escaped": [["key", "Tab"], ["type", "Hello @ad"], ["key", "Escape"]],
+    "line-break": [["key", "Tab"], ["type", "Hello"], ["key", "Enter"], ["type", "World"]],
+    "pressed-outside": [["key", "Tab"], ["type", "Hello @ad"], ["click", "text", "Nothing yet"]],
+    "moved-out-of-word": [["key", "Tab"], ["type", "Hello @ad"], ["key", "Home"]],
+    "tabbed-away": [["key", "Tab"], ["type", "Hello @ad"], ["key", "Tab"]],
+    "at-line-end": [["key", "Tab"], ["type", "Ask somebody in the analysis team @ad"]]
+  },
+  "rtl": {
+    "open": [["key", "Tab"], ["type", "مرحبا @ad"]]
+  }
+}

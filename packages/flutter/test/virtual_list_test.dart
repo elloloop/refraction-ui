@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -290,15 +291,6 @@ void main() {
     await tester.pumpWidget(list(numbers(0, 41), anchor: atEnd));
     await tester.pumpAndSettle();
     expect(top(tester, 40), 160);
-
-    // One that is far away is shown at once.
-    controller.scrollToIndex(0);
-    await tester.pumpAndSettle();
-    controller.scrollToEnd(duration: const Duration(seconds: 1));
-    await tester.pump();
-    await tester.pump();
-    expect(top(tester, 40), 160);
-    await tester.pumpAndSettle();
   });
 
   testWidgets('its ring takes its own style, then the theme\'s, then the '
@@ -362,11 +354,11 @@ void main() {
     }
 
     await press(LogicalKeyboardKey.arrowDown);
-    expect(top(tester, 2), 32);
+    expect(top(tester, 2), 40);
     await press(LogicalKeyboardKey.pageDown);
-    expect(top(tester, 6), 12);
+    expect(top(tester, 6), 25);
     await press(LogicalKeyboardKey.pageUp);
-    expect(top(tester, 2), 32);
+    expect(top(tester, 2), 40);
     await press(LogicalKeyboardKey.end);
     expect(top(tester, 99), 160);
     await press(LogicalKeyboardKey.home);
@@ -443,7 +435,7 @@ void main() {
     expect(find.text('item 1', skipOffstage: false), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    expect(top(tester, 81), 2);
+    expect(top(tester, 81), 10);
   });
 
   testWidgets('follows new items after a jump', (tester) async {
@@ -500,5 +492,59 @@ void main() {
     expect(top(tester, 49), 160);
     await tester.pumpWidget(const SizedBox());
     expect(other.isAtEnd, isFalse);
+  });
+
+  testWidgets('a smooth scroll travels to an item that is not built yet', (
+    tester,
+  ) async {
+    await tester.pumpWidget(list(numbers(0, 200), heightOf: (i) => 30));
+    await tester.pumpAndSettle();
+    controller.scrollToEnd(duration: const Duration(milliseconds: 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    // Part of the way: neither where it was nor where it ends.
+    expect(find.text('item 0'), findsNothing);
+    expect(find.text('item 199'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(top(tester, 199), 170);
+    expect(ends.last, isTrue);
+    controller.scrollToIndex(
+      20,
+      align: RefractionVirtualListAlign.start,
+      duration: const Duration(milliseconds: 300),
+    );
+    await tester.pumpAndSettle();
+    expect(top(tester, 20), 0);
+  });
+
+  testWidgets('is a list of items to a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(list(numbers(0, 3)));
+    await tester.pumpAndSettle();
+    final item = tester.getSemantics(find.text('item 1'));
+    expect(item.role, SemanticsRole.listItem);
+    expect(item.parent!.role, SemanticsRole.list);
+    expect(item.label, 'item 1');
+    semantics.dispose();
+  });
+
+  testWidgets('rings outside the list', (tester) async {
+    await tester.pumpWidget(list(numbers(0, 100)));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final ring = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(RefractionVirtualList<int>),
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>()
+        .map((decoration) => decoration.border?.top)
+        .whereType<BorderSide>()
+        .single;
+    expect(ring.strokeAlign, greaterThan(BorderSide.strokeAlignCenter));
   });
 }

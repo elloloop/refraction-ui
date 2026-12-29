@@ -7,6 +7,8 @@ import 'package:refraction_ui/src/internal/button_look.dart';
 
 import 'choice_helper.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   final light = RefractionThemeData.light();
   final dark = RefractionThemeData.dark();
@@ -74,7 +76,7 @@ void main() {
         expect(tester.getSize(segments.at(i)), const Size.square(32));
       }
       expect(
-        tester.getSize(find.byIcon(Icons.dark_mode_outlined)),
+        tester.getSize(findLineIcon(RefractionIcons.moon)),
         const Size.square(16),
       );
     });
@@ -85,7 +87,7 @@ void main() {
         app(const RefractionThemeToggle(), onModeChanged: modes.add),
       );
       expect(shown(tester), same(light));
-      await tester.tap(find.byIcon(Icons.dark_mode_outlined));
+      await tester.tap(findLineIcon(RefractionIcons.moon));
       await tester.pumpAndSettle();
       expect(modes, [ThemeMode.dark]);
       expect(shown(tester), same(dark));
@@ -167,7 +169,12 @@ void main() {
           reason: name,
         );
       }
-      final check = find.byIcon(Icons.check);
+      // Every row keeps the room of the check; one shows it.
+      expect(findLineIcon(RefractionIcons.check), findsNWidgets(3));
+      final check = find.descendant(
+        of: find.byWidgetPredicate((w) => w is Visibility && w.visible),
+        matching: findLineIcon(RefractionIcons.check),
+      );
       expect(check, findsOneWidget);
       expect(
         tester.getCenter(check).dy,
@@ -180,18 +187,38 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('a press opens it at the chosen row, under a named menu', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(app(menu, mode: ThemeMode.dark));
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(focused(tester, 'Dark'), isTrue);
+      expect(find.bySemanticsLabel('Theme'), findsOneWidget);
+      expect(find.text('Toggle theme'), findsNothing);
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(tester, 'System'), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('its button has no tooltip', (tester) async {
+      await tester.pumpWidget(app(menu));
+      expect(tester.widget<RefractionIconButton>(button).showTooltip, isFalse);
+    });
+
     testWidgets('choosing closes it, changes the theme and the icon', (
       tester,
     ) async {
       await tester.pumpWidget(app(menu));
-      expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.sun), findsOneWidget);
       await tester.tap(button);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Dark'));
       await tester.pumpAndSettle();
       expect(find.text('Dark'), findsNothing);
-      expect(find.byIcon(Icons.light_mode_outlined), findsNothing);
-      expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.sun), findsNothing);
+      expect(findLineIcon(RefractionIcons.moon), findsOneWidget);
       expect(shown(tester), same(dark));
     });
 
@@ -285,7 +312,7 @@ void main() {
     await tester.pumpWidget(app(const RefractionThemeToggle(style: style)));
     expect(tester.getSize(find.byType(AnimatedContainer).first).width, 44);
     expect(
-      tester.getSize(find.byIcon(Icons.dark_mode_outlined)),
+      tester.getSize(findLineIcon(RefractionIcons.moon)),
       const Size.square(20),
     );
     expect(
@@ -311,7 +338,7 @@ void main() {
       fill,
     );
     expect(
-      tester.getSize(find.byIcon(Icons.light_mode_outlined)),
+      tester.getSize(findLineIcon(RefractionIcons.sun)),
       const Size.square(20),
     );
   });

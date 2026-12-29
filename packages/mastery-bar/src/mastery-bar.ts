@@ -21,6 +21,9 @@ export interface MasteryBarAPI {
   dataAttributes: Record<string, string>
 }
 
+/** What a screen reader calls a bar without a leading label. */
+export const MASTERY_BAR_DEFAULT_NAME = 'Mastery progress'
+
 /**
  * Clamp a raw numeric value to the [0, 100] range.
  *
@@ -36,7 +39,8 @@ export function clampPercent(value: number): number {
  *
  * Returns `role="progressbar"` ARIA attributes plus data attributes; adapters
  * spread these onto their track element. The bar is named by `leadingLabel`,
- * unless the adapter gives it an `aria-label` of its own.
+ * or else "Mastery progress", unless the adapter gives it an `aria-label` of
+ * its own.
  */
 export function createMasteryBar({ value, leadingLabel }: Pick<MasteryBarProps, 'value' | 'leadingLabel'>): MasteryBarAPI {
   const clamped = clampPercent(value)
@@ -46,7 +50,7 @@ export function createMasteryBar({ value, leadingLabel }: Pick<MasteryBarProps, 
     'aria-valuenow': clamped,
     'aria-valuemin': 0,
     'aria-valuemax': 100,
-    ...(leadingLabel ? { 'aria-label': leadingLabel } : {}),
+    'aria-label': leadingLabel || MASTERY_BAR_DEFAULT_NAME,
   }
 
   const dataAttributes: Record<string, string> = {

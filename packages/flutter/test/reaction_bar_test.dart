@@ -8,6 +8,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -425,12 +427,13 @@ void main() {
       isSemantics(
         label: '👍 5 reactions',
         isButton: true,
-        hasToggledState: true,
-        isToggled: false,
+        hasSelectedState: true,
+        isSelected: false,
+        hasToggledState: false,
         hasTapAction: true,
       ),
     );
-    expect(tester.getSemantics(find.text('❤️')), isSemantics(isToggled: true));
+    expect(tester.getSemantics(find.text('❤️')), isSemantics(isSelected: true));
   });
 
   testWidgets('every reaction is as high as the others', (tester) async {
@@ -470,6 +473,31 @@ void main() {
     expect(duration(), Duration.zero);
   });
 
+  testWidgets('fingers get more room between the reactions', (tester) async {
+    Future<double> gap(TargetPlatform platform) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          Theme(
+            data: ThemeData(platform: platform),
+            child: const RefractionReactionBar(
+              reactions: [
+                like,
+                RefractionReaction(id: 'new', icon: Text('🎉')),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final pills = find.byType(AnimatedContainer);
+      return tester.getTopLeft(pills.at(1)).dx -
+          tester.getTopRight(pills.at(0)).dx;
+    }
+
+    expect(await gap(TargetPlatform.linux), 4);
+    expect(await gap(TargetPlatform.android), 8);
+  });
+
   group('who reacted', () {
     const agree = RefractionReaction(
       id: 'agree',
@@ -493,7 +521,8 @@ void main() {
         tester.getSemantics(find.text('👍')),
         isSemantics(
           label: 'Agree 5 reactions, you reacted',
-          tooltip: sentence,
+          hint: sentence,
+          tooltip: '',
           isButton: true,
         ),
       );
@@ -603,7 +632,7 @@ void main() {
         ),
       );
       await tester.pumpWidget(bar());
-      final add = find.byIcon(Icons.add_reaction_outlined);
+      final add = findLineIcon(RefractionIcons.addReaction);
       expect(
         tester.getSemantics(add),
         isSemantics(label: 'Add reaction', isButton: true),
@@ -735,5 +764,34 @@ void main() {
     );
     final add = tester.widget<AnimatedContainer>(pills.at(2)).decoration!;
     expect((add as BoxDecoration).border!.top.color, edge);
+  });
+
+  testWidgets('fits a narrow place, right to left, with large text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        direction: TextDirection.rtl,
+        width: 320,
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: SingleChildScrollView(
+            child: RefractionReactionBar(
+              reactions: [
+                for (var i = 0; i < 12; i++)
+                  RefractionReaction(
+                    id: '$i',
+                    icon: const Text('👍'),
+                    count: 1000,
+                  ),
+              ],
+              onToggle: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

@@ -1,0 +1,14 @@
+{
+  "basic": {},
+  "viewport": {},
+  "movable": {
+    "hover": [["hover", "group", "Minimap"]],
+    "focus": [["key", "Tab"]],
+    "clicked": [["click", "group", "Minimap"]],
+    "arrows": [["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowRight"], ["key", "ArrowRight"], ["key", "ArrowDown"]],
+    "dragged": [["drag", "group", "Minimap", 60, 30]]
+  },
+  "sizes": {},
+  "points": {},
+  "rtl": {}
+}

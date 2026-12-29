@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -576,6 +577,21 @@ void main() {
       expect(focused(), isTrue);
     });
 
+    testWidgets('an open trigger names the content it controls', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(buildTestApp(details()));
+      SemanticsData trigger() =>
+          tester.getSemantics(find.text('Details')).getSemanticsData();
+      expect(trigger().controlsNodes, isNull);
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      final id = trigger().controlsNodes!.single;
+      expect(find.bySemanticsIdentifier(id), findsOneWidget);
+      handle.dispose();
+    });
+
     testWidgets('a screen reader hears whether it is open', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(buildTestApp(details()));
@@ -669,10 +685,10 @@ void main() {
       const fill = Color(0xFF112233);
       Color? filled() =>
           (tester
-                      .widget<AnimatedContainer>(
+                      .widget<Container>(
                         find.descendant(
                           of: find.byType(RefractionCollapsibleTrigger),
-                          matching: find.byType(AnimatedContainer),
+                          matching: find.byType(Container),
                         ),
                       )
                       .decoration
@@ -680,7 +696,7 @@ void main() {
               ?.color;
       await tester.pumpWidget(buildTestApp(details()));
       final mouse = await hover(tester, find.text('Details'));
-      expect(filled(), Colors.transparent);
+      expect(filled(), isNull);
       await mouse.moveTo(Offset.zero);
 
       await tester.pumpWidget(
@@ -704,7 +720,7 @@ void main() {
             .widget<SizeTransition>(find.byType(SizeTransition))
             .sizeFactor
             .value,
-        closeTo(0.5, 0.01),
+        closeTo(const Cubic(0, 0, 0.2, 1).transform(0.5), 0.01),
       );
       await tester.pumpAndSettle();
     });

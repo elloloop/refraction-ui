@@ -100,6 +100,18 @@ export const LocationSelector = React.forwardRef<HTMLDivElement, LocationSelecto
     [defaultCountry, defaultLanguage, handleCountryChange, handleLanguageChange],
   )
 
+  const countryOptions = countries ?? api.countries
+  const languageOptions = languages ?? api.languages
+
+  // A default that arrives later takes the place of a choice that is not offered.
+  const [defaults, setDefaults] = React.useState({ country: defaultCountry, language: defaultLanguage })
+  if (defaults.country !== defaultCountry || defaults.language !== defaultLanguage) {
+    const offered = (options: readonly LocationOption[], code: string) => options.some((o) => o.code === code)
+    if (defaults.country !== defaultCountry && !offered(countryOptions, country)) setCountry(defaultCountry)
+    if (defaults.language !== defaultLanguage && !offered(languageOptions, language)) setLanguage(defaultLanguage)
+    setDefaults({ country: defaultCountry, language: defaultLanguage })
+  }
+
   const words = { ...LOCATION_SELECTOR_DEFAULT_LABELS, ...labels }
   const field = (
     fieldId: string,
@@ -135,8 +147,8 @@ export const LocationSelector = React.forwardRef<HTMLDivElement, LocationSelecto
   return React.createElement(
     'div',
     { ref, className: cn(locationSelectorClass, className) },
-    field(countryId, api.countryProps.name, words.country, country, countries ?? api.countries, api.setCountry),
-    field(languageId, api.languageProps.name, words.language, language, languages ?? api.languages, api.setLanguage),
+    field(countryId, api.countryProps.name, words.country, country, countryOptions, api.setCountry),
+    field(languageId, api.languageProps.name, words.language, language, languageOptions, api.setLanguage),
   )
   },
 )

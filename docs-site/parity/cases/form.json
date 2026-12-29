@@ -1,0 +1,18 @@
+{
+  "signup": {
+    "focus": [["key", "Tab"]],
+    "submitted-empty": [["click", "button", "Create account"]],
+    "submitted-then-typed": [["click", "button", "Create account"], ["type", "Ada Lovelace"]],
+    "submitted-bad-email": [["click", "textbox", "Name"], ["type", "Ada Lovelace"], ["click", "textbox", "Email"], ["type", "ada"], ["key", "Enter"]],
+    "left-empty": [["click", "textbox", "Name"], ["key", "Tab"]]
+  },
+  "refused": {
+    "failed": [["click", "button", "Sign in"], ["wait", 300]]
+  },
+  "saving": {
+    "submitting": [["click", "button", "Save changes"]]
+  },
+  "rtl": {
+    "submitted-empty": [["click", "button", "Create account"]]
+  }
+}

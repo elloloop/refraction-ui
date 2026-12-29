@@ -229,8 +229,9 @@ export default function VirtualListPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            Tab reaches the list and shows a focus ring. The arrow keys, Page Up, Page Down, Home
-            and End scroll it.
+            While there is something to scroll to, Tab reaches the list and shows a focus ring.
+            The arrow keys, Page Up and Page Down scroll it, and Home and End go to the first and
+            last item.
           </li>
           <li>
             Screen readers say &ldquo;item 512 of 10,000&rdquo;, though only a few rows are on the

@@ -56,7 +56,7 @@ const itemProps = [
   {
     name: 'value',
     type: 'string',
-    description: 'What the search looks at, one of its own for every row. A row of plain text can go without; one with an icon or a shortcut needs it.',
+    description: 'What the search looks at. By default the words of the row, without the keys of its shortcut.',
   },
   {
     name: 'onSelect',

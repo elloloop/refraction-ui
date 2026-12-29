@@ -1,0 +1,34 @@
+{
+  "states": {
+    "hover": [["hover", "combobox", "Reviewers"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "combobox", "Reviewers"]],
+    "open-with-chips": [["click", "combobox", "Authors"]],
+    "option-hover": [["click", "combobox", "Reviewers"], ["hover", "text", "Grace Hopper"], ["hover", "text", "Katherine Johnson"]],
+    "typed": [["click", "combobox", "Reviewers"], ["type", "ha"]],
+    "no-match": [["click", "combobox", "Reviewers"], ["type", "zzz"]],
+    "chosen": [["click", "combobox", "Reviewers"], ["click", "text", "Margaret Hamilton"]],
+    "chosen-by-key": [["key", "Tab"], ["key", "ArrowDown"], ["key", "ArrowDown"], ["key", "Enter"]],
+    "backspace": [["click", "combobox", "Authors"], ["key", "Backspace"]],
+    "removed": [["click", "button", "Remove Ada Lovelace"]],
+    "remove-hover": [["hover", "button", "Remove Grace Hopper"]],
+    "chip-focus": [["key", "Tab"], ["key", "Tab"]],
+    "escape": [["click", "combobox", "Reviewers"], ["type", "gr"], ["key", "Escape"]]
+  },
+  "wrapped": {
+    "open": [["click", "combobox", "Team"]]
+  },
+  "full": {
+    "open": [["click", "combobox", "Pair"]]
+  },
+  "loading": {
+    "open": [["click", "combobox", "Searching"]]
+  },
+  "create": {
+    "typed": [["click", "combobox", "Guests"], ["type", "Alan Turing"]],
+    "created": [["click", "combobox", "Guests"], ["type", "Alan Turing"], ["key", "Enter"]]
+  },
+  "rtl": {
+    "open": [["click", "combobox", "Authors"]]
+  }
+}

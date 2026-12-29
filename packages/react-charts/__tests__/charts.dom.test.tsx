@@ -219,6 +219,13 @@ describe('the value of a mark', () => {
     expect(document.getElementById(own)!.textContent).toBe('0 – 2: 2; 2 – 4: 3')
   })
 
+  it('is said for a chart without a name whose data have names', () => {
+    render(<PieChart data={[1, 2]} value={(d) => d} label={(d) => `Part ${d}`} />)
+    expect(container.querySelector('desc')!.textContent).toBe('Part 1: 1; Part 2: 2')
+    expect(svg().getAttribute('role')).toBe('img')
+    expect(svg().getAttribute('tabindex')).toBe('0')
+  })
+
   it('is not said for a chart without a name', () => {
     render(<PieChart data={[1, 2]} value={(d) => d} />)
     expect(svg().hasAttribute('aria-describedby')).toBe(false)

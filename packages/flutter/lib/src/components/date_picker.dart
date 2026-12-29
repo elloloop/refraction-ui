@@ -20,6 +20,7 @@ import '../theme/refraction_theme_data.dart';
 import 'button.dart';
 import 'calendar.dart';
 import 'popover.dart';
+import '../internal/line_icons.dart';
 
 /// The look of a [RefractionDatePicker], down to the pixel. What a field leaves
 /// out comes from the theme's tokens.
@@ -293,6 +294,11 @@ class RefractionDatePicker extends StatefulWidget {
   /// The word before the time under the days.
   final String timeLabel;
 
+  /// What a screen reader calls the two arrows of the calendar. By default the
+  /// words of the app's language.
+  final String? previousMonthLabel;
+  final String? nextMonthLabel;
+
   /// The message for a refused entry, in place of the English one. Empty words
   /// show none.
   final String Function(RefractionDateInvalidReason reason)? invalidMessage;
@@ -314,6 +320,10 @@ class RefractionDatePicker extends StatefulWidget {
 
   /// The focus of the field, to move it there from outside.
   final FocusNode? focusNode;
+
+  /// Whether the field takes the focus when it first shows. The calendar stays
+  /// shut until it is asked for.
+  final bool autofocus;
 
   /// The look of this one picker, before the theme's own date picker style.
   final RefractionDatePickerStyle? style;
@@ -338,12 +348,15 @@ class RefractionDatePicker extends StatefulWidget {
     this.semanticLabel = 'Date',
     this.chooseDateLabel = 'Choose date',
     this.timeLabel = 'Time',
+    this.previousMonthLabel,
+    this.nextMonthLabel,
     this.invalidMessage,
     this.onInvalidChanged,
     this.invalid = false,
     this.enabled = true,
     this.readOnly = false,
     this.focusNode,
+    this.autofocus = false,
     this.style,
   }) : assert(
          weekStartsOn == null || (weekStartsOn >= 1 && weekStartsOn <= 7),
@@ -390,21 +403,25 @@ class _RefractionDatePickerState extends State<RefractionDatePicker>
   /// away from the field until a finger goes there again.
   bool _byTouch = false;
 
-  DateTime get _today => dayOf(widget.today ?? DateTime.now());
+  // A moment may come as UTC, and a date is read where the person is.
+  DateTime? get _minDate => widget.minDate?.toLocal();
+
+  DateTime? get _maxDate => widget.maxDate?.toLocal();
+
+  DateTime get _today => dayOf((widget.today ?? DateTime.now()).toLocal());
 
   /// The day that a time alone belongs to.
   DateTime get _timeDay => value ?? _inRange(_today);
 
   /// The day of the range that is nearest to [date].
   DateTime _inRange(DateTime date) {
-    final min = widget.minDate;
-    final max = widget.maxDate;
+    final min = _minDate;
+    final max = _maxDate;
     if (min != null && date.isBefore(min)) return min;
     return max != null && date.isAfter(max) ? max : date;
   }
 
-  bool _isOutOfRange(DateTime date) =>
-      isOutOfRange(date, widget.minDate, widget.maxDate);
+  bool _isOutOfRange(DateTime date) => isOutOfRange(date, _minDate, _maxDate);
 
   DateTime? _parse(String text) =>
       _dates.parse(text, today: _today, value: value);
@@ -420,10 +437,10 @@ class _RefractionDatePickerState extends State<RefractionDatePicker>
   FocusNode? givenFocusNode(RefractionDatePicker widget) => widget.focusNode;
 
   @override
-  DateTime? givenValue(RefractionDatePicker widget) => widget.value;
+  DateTime? givenValue(RefractionDatePicker widget) => widget.value?.toLocal();
 
   @override
-  DateTime? get initialValue => widget.initialValue;
+  DateTime? get initialValue => widget.initialValue?.toLocal();
 
   @override
   bool get canChange => widget.enabled && !widget.readOnly;
@@ -688,8 +705,8 @@ class _RefractionDatePickerState extends State<RefractionDatePicker>
       final example = DateTime(_today.year, 12, 31, 9, 30);
       return 'Enter a date like ${_dates.write(example)}.';
     }
-    final min = widget.minDate;
-    final max = widget.maxDate;
+    final min = _minDate;
+    final max = _maxDate;
     return switch ((min, max)) {
       (final min?, final max?) =>
         'Choose a date between ${_dates.writeDay(min)} and '
@@ -731,6 +748,7 @@ class _RefractionDatePickerState extends State<RefractionDatePicker>
           },
           enabled: widget.enabled,
           readOnly: widget.readOnly,
+          autofocus: widget.autofocus,
           // The field belongs to its calendar.
           active: panel.isShowing,
           invalid: widget.invalid || reason != null,
@@ -746,7 +764,10 @@ class _RefractionDatePickerState extends State<RefractionDatePicker>
             // The Down arrow of the field does the same.
             child: ExcludeFocus(
               child: FieldAction(
-                icon: Icons.calendar_today,
+                icon: RefractionIcons.calendar,
+                // A field that is only read shows the button as off, as a
+                // field that is off does as a whole.
+                dimmed: widget.readOnly && widget.enabled,
                 label: widget.chooseDateLabel,
                 onPressed: canChange ? _onButton : null,
                 hoverColor: style?.hoverIconColor,
@@ -819,7 +840,9 @@ class _RefractionDatePickerState extends State<RefractionDatePicker>
       style: style?.panel,
       padding: EdgeInsets.all(data.spacingMd),
       child: Semantics(
-        container: true,
+        role: SemanticsRole.dialog,
+        scopesRoute: true,
+        namesRoute: true,
         explicitChildNodes: true,
         label: widget.chooseDateLabel,
         child: Column(
@@ -844,6 +867,8 @@ class _RefractionDatePickerState extends State<RefractionDatePicker>
                 isRangeMiddle: false,
               ),
               onDayPressed: _chooseDay,
+              previousMonthLabel: widget.previousMonthLabel,
+              nextMonthLabel: widget.nextMonthLabel,
               weekStartsOn: _weekStartsOn,
               style: RefractionComponentStyle.resolve(context, style?.calendar),
             ),

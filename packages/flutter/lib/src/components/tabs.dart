@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
-import '../internal/choice_area.dart';
 import '../internal/choice_keys.dart';
 import '../internal/focus_ring.dart';
 import '../internal/inner_corners.dart';
 import '../internal/pointer_focus.dart';
+import '../internal/press_actions.dart';
+import '../internal/pressable.dart' show PressableBuilder;
 import '../internal/raised_fill.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -82,6 +83,9 @@ class RefractionTabsStyle
   /// How much of a disabled tab shows, from 0 to 1.
   final double? disabledOpacity;
 
+  /// The corners of the focus ring round the panel.
+  final BorderRadius? contentRadius;
+
   /// How long a change of colour takes.
   final Duration? duration;
 
@@ -111,6 +115,7 @@ class RefractionTabsStyle
     this.borderWidth,
     this.focusRingColor,
     this.disabledOpacity,
+    this.contentRadius,
     this.duration,
     this.textStyle,
   });
@@ -140,6 +145,7 @@ class RefractionTabsStyle
       borderWidth: borderWidth ?? other.borderWidth,
       focusRingColor: focusRingColor ?? other.focusRingColor,
       disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+      contentRadius: contentRadius ?? other.contentRadius,
       duration: duration ?? other.duration,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
     );
@@ -154,6 +160,10 @@ class RefractionTabItem {
   /// An icon in front of the name, 16 high unless it has a size of its own.
   final Widget? icon;
 
+  /// What stands after the name, such as a count or a badge. A screen reader
+  /// reads it as part of the tab's name.
+  final Widget? trailing;
+
   /// Whether the tab can be chosen. The arrow keys pass over one that cannot.
   final bool enabled;
 
@@ -165,6 +175,7 @@ class RefractionTabItem {
     required this.label,
     required this.child,
     this.icon,
+    this.trailing,
     this.enabled = true,
   });
 }
@@ -177,8 +188,8 @@ class RefractionTabItem {
 /// [children] with the panels, or with [RefractionTabs.items] one list whose
 /// tabs can have an icon or be disabled.
 ///
-/// Tab stops at the bar once; the arrow keys, Home and End change the tab. A
-/// bar that is too narrow for its tabs scrolls.
+/// Tab stops at the bar once, then at the panel; the arrow keys, Home and End
+/// change the tab. A bar that is too narrow for its tabs scrolls.
 ///
 /// ```dart
 /// RefractionTabs(
@@ -216,8 +227,9 @@ class RefractionTabs extends StatefulWidget {
   /// The tabs with their panels, where [RefractionTabs.items] made this.
   final List<RefractionTabItem>? items;
 
-  /// The index of the tab to show when first mounted. Defaults to `0`.
-  final int initialIndex;
+  /// The index of the tab to show when first mounted. Left out, the first
+  /// that can be chosen.
+  final int? initialIndex;
 
   /// The index of the chosen tab, when you hold it yourself.
   final int? selectedIndex;
@@ -238,7 +250,7 @@ class RefractionTabs extends StatefulWidget {
     super.key,
     required this.tabs,
     required this.children,
-    this.initialIndex = 0,
+    this.initialIndex,
     this.selectedIndex,
     this.onChanged,
     this.orientation = Axis.horizontal,
@@ -250,7 +262,7 @@ class RefractionTabs extends StatefulWidget {
   const RefractionTabs.items({
     super.key,
     required List<RefractionTabItem> this.items,
-    this.initialIndex = 0,
+    this.initialIndex,
     this.selectedIndex,
     this.onChanged,
     this.orientation = Axis.horizontal,
@@ -263,7 +275,8 @@ class RefractionTabs extends StatefulWidget {
 }
 
 class _RefractionTabsState extends State<RefractionTabs> {
-  late int _ownIndex = widget.initialIndex;
+  /// The chosen tab, once there is one to choose.
+  late int? _ownIndex = widget.initialIndex;
   final _keys = ChoiceKeys();
 
   List<RefractionTabItem> get _items =>
@@ -291,10 +304,13 @@ class _RefractionTabsState extends State<RefractionTabs> {
     final items = _items;
     final vertical = widget.orientation == Axis.vertical;
     final contentGap = style?.contentGap ?? theme.spacingLg;
+    if (_ownIndex == null && items.isNotEmpty) {
+      _ownIndex = math.max(0, items.indexWhere((item) => item.enabled));
+    }
     // The open tab may be gone since the last build.
     final last = math.max(0, items.length - 1);
-    _ownIndex = _ownIndex.clamp(0, last);
-    final chosen = (widget.selectedIndex ?? _ownIndex).clamp(0, last);
+    _ownIndex = _ownIndex?.clamp(0, last);
+    final chosen = (widget.selectedIndex ?? _ownIndex ?? 0).clamp(0, last);
     _keys.update(
       count: items.length,
       chosen: items.isEmpty ? -1 : chosen,
@@ -315,11 +331,22 @@ class _RefractionTabsState extends State<RefractionTabs> {
             _buildTrack(context, items, chosen, style, pressed: pressed),
       ),
     );
-    final panel = Semantics(
-      container: true,
-      role: SemanticsRole.tabPanel,
-      child: items.isEmpty ? null : items[chosen].child,
-    );
+    final panel = items.isEmpty
+        ? const SizedBox.shrink()
+        : _Panel(
+            label: items[chosen].label,
+            radius:
+                style?.contentRadius ??
+                BorderRadius.circular(
+                  math.max(0, theme.radiusMd - _panelRadiusInset),
+                ),
+            ringColor: style?.focusRingColor ?? theme.colors.ring,
+            // Each tab has its own panel, with its own state.
+            child: KeyedSubtree(
+              key: ValueKey(chosen),
+              child: items[chosen].child,
+            ),
+          );
 
     return vertical
         ? Row(
@@ -359,26 +386,21 @@ class _RefractionTabsState extends State<RefractionTabs> {
     final gap = style?.gap ?? theme.spacingXs;
     final tabs = [
       for (final (index, item) in items.indexed)
-        MergeSemantics(
-          child: Semantics(
-            role: SemanticsRole.tab,
+        _TabNode(
+          focusNode: _keys[index],
+          label: item.label,
+          selected: index == chosen,
+          enabled: item.enabled,
+          stop: !_keys[index].skipTraversal,
+          onPressed: () => _select(index),
+          builder: (context, hovered, focused) => _Tab(
+            item: item,
             selected: index == chosen,
-            enabled: item.enabled ? null : false,
-            label: item.label,
-            child: ChoiceArea(
-              focusNode: _keys[index],
-              disabled: !item.enabled,
-              onPressed: () => _select(index),
-              builder: (context, hovered, focused) => _Tab(
-                item: item,
-                selected: index == chosen,
-                hovered: hovered,
-                focused: focused && !pressed,
-                stretched: vertical,
-                radius: style?.tabBorderRadius ?? innerCorners(radius, padding),
-                style: style,
-              ),
-            ),
+            hovered: hovered,
+            focused: focused && !pressed,
+            stretched: vertical,
+            radius: style?.tabBorderRadius ?? innerCorners(radius, padding),
+            style: style,
           ),
         ),
     ];
@@ -421,6 +443,164 @@ class _RefractionTabsState extends State<RefractionTabs> {
   }
 }
 
+const double _iconSize = 16;
+const double _iconGap = 6;
+
+/// How much less round the panel's ring is than the theme's corners.
+const double _panelRadiusInset = 2;
+
+/// How far the ring stands off the panel.
+const double _panelRingGap = 4;
+
+/// The input of one tab and what a screen reader is told of it.
+class _TabNode extends StatefulWidget {
+  final FocusNode focusNode;
+  final String label;
+  final bool selected;
+  final bool enabled;
+
+  /// Whether it is the tab that Tab stops at.
+  final bool stop;
+  final VoidCallback onPressed;
+  final PressableBuilder builder;
+
+  const _TabNode({
+    required this.focusNode,
+    required this.label,
+    required this.selected,
+    required this.enabled,
+    required this.stop,
+    required this.onPressed,
+    required this.builder,
+  });
+
+  @override
+  State<_TabNode> createState() => _TabNodeState();
+}
+
+class _TabNodeState extends State<_TabNode> {
+  bool _hovered = false;
+  bool _focused = false;
+  bool _ring = false;
+
+  void _press() {
+    widget.focusNode.requestFocus();
+    widget.onPressed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.enabled;
+    // Only the tab stop is focusable to a screen reader, so a browser with
+    // semantics on stops at it alone, as the arrow keys move inside the bar.
+    final focusable = enabled && (widget.stop || _focused);
+    return MergeSemantics(
+      child: Semantics(
+        role: SemanticsRole.tab,
+        selected: widget.selected,
+        enabled: enabled,
+        label: widget.label,
+        focusable: focusable ? true : null,
+        focused: focusable ? _focused : null,
+        onFocus: focusable ? widget.focusNode.requestFocus : null,
+        onTap: enabled ? _press : null,
+        child: MouseRegion(
+          cursor: enabled
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.forbidden,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: FocusableActionDetector(
+            enabled: enabled,
+            focusNode: widget.focusNode,
+            mouseCursor: MouseCursor.defer,
+            includeFocusSemantics: false,
+            onFocusChange: (focused) => setState(() => _focused = focused),
+            onShowFocusHighlight: (shown) => setState(() => _ring = shown),
+            actions: pressActions(enabled ? widget.onPressed : null),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: enabled ? _press : null,
+              child: widget.builder(
+                context,
+                enabled && _hovered,
+                enabled && _ring,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The panel of the chosen tab, which the keyboard reaches after the tabs.
+class _Panel extends StatefulWidget {
+  /// The name of its tab.
+  final String label;
+  final BorderRadius radius;
+  final Color ringColor;
+  final Widget child;
+
+  const _Panel({
+    required this.label,
+    required this.radius,
+    required this.ringColor,
+    required this.child,
+  });
+
+  @override
+  State<_Panel> createState() => _PanelState();
+}
+
+class _PanelState extends State<_Panel> {
+  late final _focus = FocusNode()..addListener(_changed);
+  bool _ring = false;
+
+  void _changed() => setState(() {});
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    role: SemanticsRole.tabPanel,
+    label: widget.label,
+    focusable: true,
+    focused: _focus.hasPrimaryFocus,
+    onFocus: _focus.requestFocus,
+    child: FocusableActionDetector(
+      focusNode: _focus,
+      includeFocusSemantics: false,
+      onShowFocusHighlight: (shown) => setState(() => _ring = shown),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration:
+            focusRing(
+              shown: _ring && _focus.hasPrimaryFocus,
+              color: widget.ringColor,
+              width: context.refractionTheme.focusRingWidth,
+              borderRadius: widget.radius,
+              gap: _panelRingGap,
+            ) ??
+            const BoxDecoration(),
+        // As wide as the room there is, as a block is in a page.
+        child: Align(
+          alignment: AlignmentDirectional.topStart,
+          heightFactor: 1,
+          child: widget.child,
+        ),
+      ),
+    ),
+  );
+}
+
 /// How one tab looks.
 class _Tab extends StatelessWidget {
   final RefractionTabItem item;
@@ -456,6 +636,10 @@ class _Tab extends StatelessWidget {
         : style?.foreground ?? colors.mutedForeground;
     final hoverFill = style?.hoverBackground ?? raisedHoverFill(colors);
     final outline = style?.selectedBorderColor ?? colors.border;
+    final text = type.body
+        .copyWith(fontWeight: type.label.fontWeight)
+        .merge(style?.textStyle)
+        .copyWith(color: foreground);
 
     final tab = AnimatedContainer(
       duration: motionOf(context, style?.duration),
@@ -463,11 +647,9 @@ class _Tab extends StatelessWidget {
       constraints: BoxConstraints(
         minHeight: style?.tabHeight ?? theme.controlHeightSm,
       ),
+      // The outline takes its own room outside this, as a border does in CSS.
       padding: EdgeInsets.symmetric(
-        horizontal: math.max(
-          0,
-          (style?.tabPadding ?? theme.spacingMd) - borderWidth,
-        ),
+        horizontal: style?.tabPadding ?? theme.spacingMd,
       ),
       decoration: BoxDecoration(
         color: selected
@@ -501,27 +683,22 @@ class _Tab extends StatelessWidget {
             : Alignment.center,
         widthFactor: 1,
         heightFactor: 1,
-        // The tab has said it already.
-        child: ExcludeSemantics(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: style?.iconGap ?? 6,
-            children: [
-              if (item.icon case final icon?)
-                IconTheme.merge(
-                  data: IconThemeData(color: foreground, size: 16),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: style?.iconGap ?? _iconGap,
+          children: [
+            if (item.icon case final icon?)
+              ExcludeSemantics(
+                child: IconTheme.merge(
+                  data: IconThemeData(color: foreground, size: _iconSize),
                   child: icon,
                 ),
-              Text(
-                item.label,
-                maxLines: 1,
-                style: type.body
-                    .copyWith(fontWeight: type.label.fontWeight)
-                    .merge(style?.textStyle)
-                    .copyWith(color: foreground),
               ),
-            ],
-          ),
+            // The tab has said it already.
+            ExcludeSemantics(child: Text(item.label, maxLines: 1, style: text)),
+            if (item.trailing case final trailing?)
+              DefaultTextStyle.merge(style: text, child: trailing),
+          ],
         ),
       ),
     );

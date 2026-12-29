@@ -42,7 +42,7 @@ const ALL_DAY_ROW_REM = 1.75
 const ALL_DAY_ROOM_REM = 0.125
 /** Inset that keeps adjacent events visibly separate. */
 const EVENT_GAP = '0.125rem'
-/** Where the now line lands when the grid scrolls to it (fraction of the viewport from the top). */
+/** Where the now line lands when the grid scrolls to it (fraction of the hours shown, from their top). */
 const NOW_SCROLL_ANCHOR = 1 / 3
 const PERCENT = 100
 
@@ -128,9 +128,11 @@ export function EventCalendarTimeGrid({
     if (!hasNow) return
     const container = scrollRef.current
     const line = container?.querySelector<HTMLElement>('[data-now-line]')
-    const cell = line?.parentElement
-    if (!container || !cell) return
-    container.scrollTop = Math.max(0, cell.offsetTop - container.clientHeight * NOW_SCROLL_ANCHOR)
+    if (!container || !line) return
+    // The head lies over the hours, so only the room below it shows them.
+    const head = headRef.current?.offsetHeight ?? 0
+    const top = line.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop
+    container.scrollTop = Math.max(0, top - head - (container.clientHeight - head) * NOW_SCROLL_ANCHOR)
   }, [firstDay, hasNow])
 
   // The head lies over the hours. A time that takes the focus scrolls to below it.

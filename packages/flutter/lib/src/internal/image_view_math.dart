@@ -71,9 +71,10 @@ ImageView zoomView(
   );
 }
 
-/// The zoom after a wheel moved [delta] pixels; scrolling up zooms in.
-double wheelZoom(double scale, double delta) =>
-    scale * math.exp(-delta * 0.002);
+/// The zoom after a wheel moved [delta] pixels; scrolling up zooms in. A
+/// [pinch] on a trackpad arrives in much smaller steps, so each counts for more.
+double wheelZoom(double scale, double delta, {bool pinch = false}) =>
+    scale * math.exp(-delta * (pinch ? 0.01 : 0.002));
 
 /// The image after [by] steps from [index].
 int stepIndex(int index, int by, int count, {required bool loop}) =>

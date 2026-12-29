@@ -365,6 +365,41 @@ describe('VirtualList (interaction, jsdom)', () => {
       expect(scroller().scrollTop).toBe(101 * ROW - VIEWPORT)
     })
 
+    function press(target: Element, key: string, init: KeyboardEventInit = {}) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+      act(() => {
+        target.dispatchEvent(event)
+        scroller().dispatchEvent(new Event('scroll'))
+      })
+      return event
+    }
+
+    it('End and Home go to the last and first item', () => {
+      render({ items: rows(100) })
+      expect(press(scroller(), 'End').defaultPrevented).toBe(true)
+      expect(scroller().scrollTop).toBe(100 * ROW - VIEWPORT)
+      expect(renderedIds()).toContain('r99')
+      press(scroller(), 'Home')
+      expect(scroller().scrollTop).toBe(0)
+      expect(press(scroller(), 'End', { shiftKey: true }).defaultPrevented).toBe(false)
+      expect(scroller().scrollTop).toBe(0)
+    })
+
+    it('leaves End and Home to someone editing in an item', () => {
+      render({ items: rows(100), renderItem: (row) => <input data-h={row.h} aria-label={row.id} /> })
+      expect(press(container.querySelector('input')!, 'End').defaultPrevented).toBe(false)
+      expect(scroller().scrollTop).toBe(0)
+    })
+
+    it('is a tab stop only while there is something to scroll to', () => {
+      render({ items: rows(100) })
+      expect(scroller().getAttribute('tabindex')).toBe('0')
+      render({ items: rows(2) })
+      expect(scroller().hasAttribute('tabindex')).toBe(false)
+      render({ items: rows(2), tabIndex: -1 })
+      expect(scroller().getAttribute('tabindex')).toBe('-1')
+    })
+
     it('getScrollElement returns the scroller', () => {
       const ref = React.createRef<VirtualListHandle>()
       render({ items: rows(5) }, ref)

@@ -44,25 +44,27 @@ export function AIProvider({ children, providers: providerMap, ...config }: AIPr
     }
   }
 
-  const [isGenerating, setIsGenerating] = React.useState(false)
-  const [providerNames, setProviderNames] = React.useState<string[]>(() => aiRef.current!.providers)
+  // Counted, so that the first of two requests to finish does not say that none is running.
+  const [running, setRunning] = React.useState(0)
+  const isGenerating = running > 0
+  const [providerNames] = React.useState<string[]>(() => aiRef.current!.providers)
 
   const value = React.useMemo<AIContextValue>(
     () => ({
       generateText: async (prompt, opts) => {
-        setIsGenerating(true)
+        setRunning((count) => count + 1)
         try {
           return await aiRef.current!.generateText(prompt, opts)
         } finally {
-          setIsGenerating(false)
+          setRunning((count) => count - 1)
         }
       },
       generateJSON: async <T = unknown,>(prompt: string, opts?: GenerateOptions) => {
-        setIsGenerating(true)
+        setRunning((count) => count + 1)
         try {
           return await aiRef.current!.generateJSON<T>(prompt, opts)
         } finally {
-          setIsGenerating(false)
+          setRunning((count) => count - 1)
         }
       },
       providers: providerNames,

@@ -141,6 +141,7 @@ vite.config.ts.timestamp-*
 
 # Playwright
 e2e/results/
+e2e/parity/
 playwright-report/
 
 # Lost Pixel (current and diff — baselines are committed)

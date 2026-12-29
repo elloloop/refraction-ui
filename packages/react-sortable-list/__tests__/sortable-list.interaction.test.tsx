@@ -133,6 +133,16 @@ describe('SortableList, with a finger', () => {
     expect(texts()).toEqual(['Two', 'Three', 'One'])
   })
 
+  it('tells the new order once, when the row is let go', () => {
+    show()
+    finger('pointerdown', grip(0), 20)
+    finger('pointermove', document, 65)
+    finger('pointermove', document, 119)
+    expect(orders).not.toHaveBeenCalled()
+    finger('pointerup', document, 119)
+    expect(orders.mock.calls).toEqual([[['Two', 'Three', 'One']]])
+  })
+
   it('says nothing for a row put back where it was', () => {
     show()
     finger('pointerdown', grip(0), 20)
@@ -141,6 +151,7 @@ describe('SortableList, with a finger', () => {
     finger('pointerup', document, 10)
     expect(texts()).toEqual(['One', 'Two', 'Three'])
     expect(said()).toBeFalsy()
+    expect(orders).not.toHaveBeenCalled()
   })
 
   it('takes no second finger, and leaves the mouse to the browser', () => {

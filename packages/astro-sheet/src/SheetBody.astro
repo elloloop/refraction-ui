@@ -1,0 +1,17 @@
+---
+import { sheetBodyStyles } from '@refraction-ui/sheet'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { class: className, ...props } = Astro.props
+// Between the header and the footer, where it scrolls and they stay.
+---
+
+<div
+  data-slot="sheet-body"
+  class={cn(sheetBodyStyles, className)}
+  {...props}
+>
+  <slot />
+</div>

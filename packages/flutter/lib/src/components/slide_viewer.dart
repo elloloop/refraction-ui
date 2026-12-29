@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/announce.dart';
 import '../internal/card_surface.dart';
+import '../internal/code_text.dart';
 import '../internal/focus_ring.dart';
+import '../internal/link_address.dart';
+import '../internal/linked_text.dart';
+import '../internal/selectable_words.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_category_colors.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'badge.dart';
 import 'button.dart';
+import '../internal/line_icons.dart';
 
 /// What kind of slide a [SlideData] is. It is written on the slide's badge.
 enum SlideType { lesson, quiz, exercise, intro, summary }
@@ -76,8 +83,7 @@ class RefractionSlideViewerStyle
   /// The ring around the viewer while it has the keyboard's focus.
   final Color? focusRingColor;
 
-  /// The room around the text of a slide. A slide drawn by
-  /// [RefractionSlideViewer.renderSlide] sets its own.
+  /// The room around a slide.
   final EdgeInsetsGeometry? padding;
 
   /// The room in the header and in the row of buttons.
@@ -98,8 +104,7 @@ class RefractionSlideViewerStyle
   /// The height of the progress bar.
   final double? progressHeight;
 
-  /// How long the progress bar takes to move, and a page to turn. Defaults to
-  /// 300 ms. A person who asked for less motion sees none.
+  /// How long the progress bar takes to move. Defaults to 300 ms. A person who asked for less motion sees none.
   final Duration? duration;
 
   /// The badge with the slide's type.
@@ -193,6 +198,10 @@ class RefractionSlideViewer extends StatefulWidget {
   final VoidCallback? onComplete;
 
   /// Custom renderer for slide content.
+  ///
+  /// What it returns stands in the padding of a slide and scrolls, as on a web
+  /// page, so it is as high as it asks to be: it cannot fill the height with an
+  /// [Expanded], and a list in it needs `shrinkWrap`.
   final Widget Function(BuildContext context, SlideData slide, int index)?
   renderSlide;
 
@@ -272,7 +281,7 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
       : 'Slide ${slide + 1} of ${widget.slides.length}: '
             '${widget.slides[slide].type.name} slide';
 
-  Duration get _pageTurn => motionOf(
+  Duration get _progressTime => motionOf(
     context,
     RefractionComponentStyle.resolve<RefractionSlideViewerStyle>(
           context,
@@ -287,18 +296,9 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
     widget.onSlideChange?.call(index);
   }
 
-  void _goTo(int slide) {
-    final duration = _pageTurn;
-    if (duration <= Duration.zero) {
-      _controller.jumpToPage(slide);
-    } else {
-      _controller.animateToPage(
-        slide,
-        duration: duration,
-        curve: Curves.easeOut,
-      );
-    }
-  }
+  /// A button or a key puts the slide there at once, so that the next press
+  /// counts from it. Only a finger drags a page along.
+  void _goTo(int slide) => _controller.jumpToPage(slide);
 
   void _next() {
     if (widget.slides.isEmpty) return;
@@ -331,7 +331,8 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     final keys = HardwareKeyboard.instance;
-    if (event is! KeyDownEvent ||
+    // A held key goes on turning.
+    if (event is KeyUpEvent ||
         keys.isAltPressed ||
         keys.isControlPressed ||
         keys.isMetaPressed ||
@@ -435,8 +436,8 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
                 ColoredBox(
                   color: style?.progressTrackColor ?? theme.colors.muted,
                   child: AnimatedFractionallySizedBox(
-                    duration: _pageTurn,
-                    curve: Curves.easeOut,
+                    duration: _progressTime,
+                    curve: const Cubic(0, 0, 0.2, 1),
                     alignment: AlignmentDirectional.centerStart,
                     widthFactor: _progress,
                     child: ColoredBox(
@@ -498,6 +499,7 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
                     container: true,
                     explicitChildNodes: true,
                     liveRegion: needsLiveRegion(context),
+                    role: SemanticsRole.region,
                     label: _nameOf(_currentSlide),
                     child: isEmpty
                         ? Center(
@@ -513,26 +515,27 @@ class _RefractionSlideViewerState extends State<RefractionSlideViewer> {
                                   height: 1.625,
                                 )
                                 .merge(style?.textStyle),
-                            child: PageView.builder(
-                              controller: _controller,
-                              onPageChanged: _onPageChanged,
-                              itemCount: widget.slides.length,
-                              itemBuilder: (context, index) {
-                                final slide = widget.slides[index];
-                                final render = widget.renderSlide;
-                                if (render != null) {
-                                  return render(context, slide, index);
-                                }
-                                return SingleChildScrollView(
-                                  padding:
-                                      style?.padding ??
-                                      EdgeInsets.symmetric(
-                                        horizontal: side,
-                                        vertical: theme.spacingXl,
-                                      ),
-                                  child: Text(slide.content),
-                                );
-                              },
+                            child: SelectableWords(
+                              child: PageView.builder(
+                                controller: _controller,
+                                onPageChanged: _onPageChanged,
+                                itemCount: widget.slides.length,
+                                itemBuilder: (context, index) {
+                                  final slide = widget.slides[index];
+                                  final render = widget.renderSlide;
+                                  return SingleChildScrollView(
+                                    padding:
+                                        style?.padding ??
+                                        EdgeInsets.symmetric(
+                                          horizontal: side,
+                                          vertical: theme.spacingXl,
+                                        ),
+                                    child: render == null
+                                        ? _SlideContent(slide.content)
+                                        : render(context, slide, index),
+                                  );
+                                },
+                              ),
                             ),
                           ),
                   ),
@@ -632,6 +635,7 @@ class _BookmarkButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final look = RefractionButtonStyle(
+      textStyle: TextStyle(fontSize: theme.resolvedTypography.body.fontSize),
       background: bookmarked ? theme.colors.accent : null,
       foreground: bookmarked
           ? theme.colors.accentForeground
@@ -660,7 +664,12 @@ class _BookmarkButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: theme.spacingXs * 1.5,
             children: [
-              Icon(bookmarked ? Icons.bookmark : Icons.bookmark_border),
+              RefractionIcon(
+                bookmarked
+                    ? RefractionIcons.bookmarked
+                    : RefractionIcons.bookmark,
+                size: 16,
+              ),
               Flexible(
                 child: ExcludeSemantics(
                   child: Text(bookmarked ? 'Bookmarked' : 'Bookmark'),
@@ -669,6 +678,225 @@ class _BookmarkButton extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+final _tags = RegExp(
+  r"""<!--[\s\S]*?-->|<(/?)([a-zA-Z][a-zA-Z0-9]*)((?:[^<>"']|"[^"]*"|'[^']*')*)>""",
+);
+
+/// A block of a slide given as HTML.
+class _Block {
+  /// The level of a heading, or 0.
+  final int heading;
+
+  /// The bullet or number of an item of a list, and how deep the list lies.
+  final String? marker;
+  final int depth;
+  final List<(String, Set<String>, String?)> words = [];
+
+  _Block({this.heading = 0, this.marker, this.depth = 0});
+}
+
+String _decode(String text) => text.replaceAllMapped(
+  RegExp(r'&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos|nbsp);'),
+  (match) {
+    final name = match[1]!;
+    if (name.startsWith('#')) {
+      final code = name.startsWith('#x')
+          ? int.tryParse(name.substring(2), radix: 16)
+          : int.tryParse(name.substring(1));
+      // Half of a pair is no character, and no text can be drawn with it.
+      return code == null ||
+              code > 0x10ffff ||
+              (code >= 0xd800 && code <= 0xdfff)
+          ? match[0]!
+          : String.fromCharCode(code);
+    }
+    return const {
+      'amp': '&',
+      'lt': '<',
+      'gt': '>',
+      'quot': '"',
+      'apos': "'",
+      'nbsp': '\u00a0',
+    }[name]!;
+  },
+);
+
+/// The blocks of [html]: paragraphs, headings and lists, with bold, italic,
+/// code and links in them. Other tags are left out and their words kept.
+List<_Block> _blocksOf(String html) {
+  final blocks = <_Block>[];
+  final formats = <String>[];
+  final lists = <int?>[];
+  String? href;
+  var skipped = 0;
+  _Block? block;
+
+  void write(String raw) {
+    if (skipped > 0) return;
+    var words = _decode(raw.replaceAll(RegExp(r'[ \t\r\n\f]+'), ' '));
+    final open = block;
+    if (open == null ||
+        open.words.isEmpty ||
+        open.words.last.$1.endsWith('\n')) {
+      words = words.trimLeft();
+    }
+    if (words.isEmpty) return;
+    if (open == null) blocks.add(block = _Block());
+    block!.words.add((words, formats.toSet(), href));
+  }
+
+  var from = 0;
+  for (final tag in _tags.allMatches(html)) {
+    write(html.substring(from, tag.start));
+    from = tag.end;
+    final name = tag[2]?.toLowerCase();
+    if (name == null) continue;
+    final closes = tag[1] == '/';
+    switch (name) {
+      case 'script' || 'style':
+        // A stray end tag must not let the next one show.
+        skipped = closes ? (skipped > 0 ? skipped - 1 : 0) : skipped + 1;
+      case 'strong' || 'b' || 'em' || 'i' || 'code':
+        final format = name == 'strong'
+            ? 'b'
+            : name == 'em'
+            ? 'i'
+            : name;
+        if (closes) {
+          formats.remove(format);
+        } else {
+          formats.add(format);
+        }
+      case 'a':
+        href = closes
+            ? null
+            : RegExp(
+                r"""href\s*=\s*["']([^"']*)["']""",
+              ).firstMatch(tag[3]!)?[1];
+        if (href != null) href = _decode(href);
+      case 'ul' || 'ol':
+        if (!closes) {
+          lists.add(name == 'ol' ? 0 : null);
+        } else if (lists.isNotEmpty) {
+          lists.removeLast();
+        }
+        block = null;
+      case 'li':
+        block = null;
+        if (closes) break;
+        var marker = '\u2022';
+        if (lists.isNotEmpty && lists.last != null) {
+          lists.last = lists.last! + 1;
+          marker = '${lists.last}.';
+        }
+        blocks.add(block = _Block(marker: marker, depth: lists.length));
+      case 'h1' || 'h2' || 'h3':
+        block = null;
+        if (!closes) {
+          blocks.add(block = _Block(heading: int.parse(name.substring(1))));
+        }
+      case 'br':
+        if (skipped == 0) block?.words.add(('\n', const {}, null));
+      case 'p' || 'div' || 'blockquote' || 'h4' || 'h5' || 'h6':
+        // A paragraph in an item is the item's.
+        if (block?.marker == null || block!.words.isNotEmpty) block = null;
+    }
+  }
+  write(html.substring(from));
+  return blocks.where((block) => block.words.isNotEmpty).toList();
+}
+
+/// A slide's text: as it stands, or as the web shows it where it is HTML.
+class _SlideContent extends StatelessWidget {
+  final String content;
+
+  const _SlideContent(this.content);
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_tags.hasMatch(content)) return Text(content);
+    final theme = context.refractionTheme;
+    final base = DefaultTextStyle.of(context).style;
+    final blocks = _blocksOf(content);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, block) in blocks.indexed)
+          Padding(
+            padding: EdgeInsets.only(
+              top: index == 0
+                  ? 0
+                  : block.marker != null && blocks[index - 1].marker != null
+                  ? 4
+                  : 12,
+            ),
+            child: _block(theme, base, block),
+          ),
+      ],
+    );
+  }
+
+  Widget _block(RefractionThemeData theme, TextStyle base, _Block block) {
+    final style = block.heading == 0
+        ? base
+        : base.copyWith(
+            fontSize: const [24.0, 20.0, 18.0][block.heading - 1],
+            fontWeight: FontWeight.w600,
+            height: 1.375,
+          );
+    final links = <String, TextLink>{};
+    final words = LinkedText(
+      style: style,
+      ringColor: theme.colors.ring,
+      ringWidth: theme.focusRingWidth,
+      borderRadius: BorderRadius.circular(2),
+      parts: [
+        for (final (text, formats, href) in block.words)
+          TextPart(
+            text,
+            style: (formats.contains('code') ? codeText(theme, style) : style)
+                .copyWith(
+                  fontWeight: formats.contains('b') ? FontWeight.w700 : null,
+                  fontStyle: formats.contains('i') ? FontStyle.italic : null,
+                ),
+            // Without a browser there is nothing to follow it with.
+            link: linkBrowser == null || linkAddress(href) == null
+                ? null
+                : links.putIfAbsent(
+                    href!,
+                    () => TextLink(
+                      address: linkAddress(href),
+                      onPressed: () => linkBrowser!.follow(
+                        linkAddress(href)!,
+                        newTab: opensElsewhere,
+                      ),
+                    ),
+                  ),
+          ),
+      ],
+    );
+    final heading = block.heading == 0
+        ? words
+        : Semantics(header: true, child: words);
+    if (block.marker == null) return heading;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(start: 20.0 * (block.depth - 1)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 20,
+            child: UnselectableWords(
+              child: ExcludeSemantics(child: Text(block.marker!, style: style)),
+            ),
+          ),
+          Expanded(child: heading),
+        ],
       ),
     );
   }

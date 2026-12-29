@@ -1,3 +1,14 @@
+## 0.3.0
+
+- The player, tiles, grid and stage look and behave like their web versions, with the package's
+  own line icons and fonts.
+- New `onPinnedIdChange` and `onZoomedIdChange` of `RefractionVideoStage`.
+- A screen reader hears a tile by the person's name, and each of its states on its own.
+- The video player keeps a 16:9 box for any video.
+- The video player and the actions of the stage show no tooltips.
+- Fix a list that broke when two participants had one id.
+- Needs `refraction_ui` 0.57.0.
+
 ## 0.2.0
 
 - Add `RefractionVideoStage`, the videos of a call as a grid or as one large video with the

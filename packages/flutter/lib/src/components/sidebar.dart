@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
+import 'package:flutter/semantics.dart';
 
 import '../internal/focus_ring.dart';
 import '../internal/label_tooltip.dart';
+import '../internal/link_address.dart';
 import '../internal/nav_look.dart';
 import '../internal/pressable.dart';
 import '../internal/rail_scope.dart';
@@ -13,7 +15,9 @@ import '../internal/within_path.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import 'app_shell.dart';
 import 'nav_item.dart';
+import '../internal/line_icons.dart';
 
 /// A single navigation entry inside a [SidebarSection].
 ///
@@ -157,6 +161,10 @@ class RefractionSidebarStyle
 /// end to the height, such as in a [RefractionSheet], it is as high as its items
 /// and what is around it scrolls.
 ///
+/// In a window narrower than 768 it draws nothing, as there is no room for it
+/// beside the page, unless a [RefractionAppShell], a sheet, a dialog or a
+/// drawer holds it.
+///
 /// ```dart
 /// RefractionSidebar(
 ///   currentPath: '/inbox',
@@ -231,11 +239,24 @@ class RefractionSidebar extends StatelessWidget {
     this.style,
   });
 
+  /// The narrowest window in which a sidebar stands beside the page.
+  static const double _wideFrom = 768;
+
+  static bool _opened(BuildContext context) =>
+      RefractionAppShell.layoutOf(context) != null ||
+      ModalRoute.of(context) is PopupRoute ||
+      context.findAncestorWidgetOfExactType<Drawer>() != null;
+
   bool _isVisible(SidebarItem item) =>
       item.roles.isEmpty || item.roles.any(userRoles.contains);
 
   @override
   Widget build(BuildContext context) {
+    // A narrow window has no room beside the page. A shell, a sheet, a dialog
+    // or a drawer is opened to show the sidebar, so it shows there.
+    if (MediaQuery.sizeOf(context).width < _wideFrom && !_opened(context)) {
+      return const SizedBox.shrink();
+    }
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final style = RefractionComponentStyle.resolve(context, this.style);
@@ -285,6 +306,7 @@ class RefractionSidebar extends StatelessWidget {
     ];
 
     return Semantics(
+      role: SemanticsRole.navigation,
       container: true,
       explicitChildNodes: true,
       label: semanticLabel,
@@ -363,7 +385,9 @@ class RefractionSidebar extends StatelessWidget {
               theme.spacingSm,
             ),
             child: Semantics(
+              container: true,
               header: true,
+              headingLevel: 3,
               child: Text(
                 title.toUpperCase(),
                 semanticsLabel: title,
@@ -380,19 +404,21 @@ class RefractionSidebar extends StatelessWidget {
               ),
             ),
           ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        _list(
           spacing: look.spacingIn(theme),
           children: [
-            for (final item in section.items)
+            for (final (index, item) in section.items.indexed)
               if (_isVisible(item))
-                _SidebarEntry(
-                  key: ValueKey(item.href),
-                  item: item,
-                  children: item.children.where(_isVisible).toList(),
-                  currentPath: currentPath,
-                  onNavigate: onNavigate,
-                  look: look,
+                // Two entries may lead to one address.
+                _listItem(
+                  key: ValueKey((index, item.href)),
+                  child: _SidebarEntry(
+                    item: item,
+                    children: item.children.where(_isVisible).toList(),
+                    currentPath: currentPath,
+                    onNavigate: onNavigate,
+                    look: look,
+                  ),
                 ),
           ],
         ),
@@ -400,6 +426,27 @@ class RefractionSidebar extends StatelessWidget {
     );
   }
 }
+
+/// Entries one under the other, which a screen reader counts.
+Widget _list({required double spacing, required List<Widget> children}) =>
+    Semantics(
+      role: SemanticsRole.list,
+      container: true,
+      explicitChildNodes: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: spacing,
+        children: children,
+      ),
+    );
+
+Widget _listItem({Key? key, required Widget child}) => Semantics(
+  key: key,
+  role: SemanticsRole.listItem,
+  container: true,
+  explicitChildNodes: true,
+  child: child,
+);
 
 /// What the entries of one sidebar are drawn with.
 class _SidebarLook {
@@ -441,7 +488,6 @@ class _SidebarEntry extends StatefulWidget {
   final _SidebarLook look;
 
   const _SidebarEntry({
-    super.key,
     required this.item,
     required this.children,
     required this.currentPath,
@@ -455,6 +501,8 @@ class _SidebarEntry extends StatefulWidget {
 
 class _SidebarEntryState extends State<_SidebarEntry>
     with AutomaticKeepAliveClientMixin {
+  static const double _labelLineHeight = 20;
+
   late bool _open = _isWithin(widget);
 
   /// A list forgets what is far out of sight, and with it what is open.
@@ -551,15 +599,16 @@ class _SidebarEntryState extends State<_SidebarEntry>
                       ),
                     ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: _list(
               spacing: spacing,
               children: [
                 for (final child in widget.children)
-                  _link(
-                    context,
-                    child,
-                    selected: identical(child, currentChild),
+                  _listItem(
+                    child: _link(
+                      context,
+                      child,
+                      selected: identical(child, currentChild),
+                    ),
                   ),
               ],
             ),
@@ -599,8 +648,8 @@ class _SidebarEntryState extends State<_SidebarEntry>
             turns: _open ? 0.5 : 0,
             duration: nav.durationIn(context),
             curve: nav.theme.motionCurve,
-            child: Icon(
-              Icons.keyboard_arrow_down,
+            child: RefractionIcon(
+              RefractionIcons.chevronDown,
               size: 16,
               color: selected
                   ? nav.selectedForeground
@@ -632,11 +681,20 @@ class _SidebarEntryState extends State<_SidebarEntry>
       child: NavEntry(
         look: look.nav,
         link: true,
+        linkUrl: linkAddress(item.href),
         selected: selected,
         within: within,
         label: item.label,
         onPressed: onNavigate == null ? null : () => onNavigate(item.href),
-        builder: (context, text, _) {
+        builder: (context, entryText, _) {
+          // A label that wraps keeps its lines this far apart.
+          final text = look.nav.style?.textStyle?.height != null
+              ? entryText
+              : entryText.copyWith(
+                  height:
+                      _labelLineHeight /
+                      (entryText.fontSize ?? kDefaultFontSize),
+                );
           final iconBox = icon == null
               ? null
               : SizedBox.square(

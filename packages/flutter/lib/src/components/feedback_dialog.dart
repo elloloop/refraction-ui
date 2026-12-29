@@ -12,6 +12,8 @@ import '../theme/refraction_theme_data.dart';
 import 'button.dart';
 import 'dialog.dart';
 import 'input.dart';
+import 'textarea.dart';
+import '../internal/line_icons.dart';
 
 /// The type of feedback being collected.
 enum RefractionFeedbackType {
@@ -193,8 +195,11 @@ class RefractionFeedbackDialog extends StatefulWidget {
 
   /// Displays the feedback dialog modally.
   ///
-  /// The comment field takes the focus. A press beside the dialog or Escape
-  /// closes it, and what was written goes with it.
+  /// The comment field takes the focus. A press beside the dialog, Escape or
+  /// the cancel button closes it. What was written and not sent is there again
+  /// when the dialog is next shown from the same [context]. Who leaves it
+  /// while it is sent gets the thanks all the same, if that place is still
+  /// there.
   static Future<void> show({
     required BuildContext context,
     String title = 'Send Feedback',
@@ -215,37 +220,85 @@ class RefractionFeedbackDialog extends StatefulWidget {
   }) {
     final data = RefractionTheme.of(context).data;
     final dialog = _dialogStyle(context, style);
-    return showOverlaySurface<void>(
+    final draft = _drafts[context] ??= _Draft();
+    Future<void> open() => showOverlaySurface<void>(
       context: context,
       scrimColor: dialog?.scrimColor,
       barrierDismissible: true,
       duration: dialog?.duration,
       transition: (animation, child) =>
           dialogTransition(data, animation, child),
-      builder: (context) => RefractionFeedbackDialog(
-        title: title,
-        description: description,
-        type: type,
-        onSubmit: onSubmit,
-        onCancel: () => Navigator.of(context).pop(),
-        submitText: submitText,
-        submittingText: submittingText,
-        cancelText: cancelText,
-        successMessage: successMessage,
-        errorMessage: errorMessage,
-        closeText: closeText,
-        commentLabel: commentLabel,
-        commentPlaceholder: commentPlaceholder,
-        emailLabel: emailLabel,
-        emailPlaceholder: emailPlaceholder,
-        style: style,
+      builder: (context) => _DraftScope(
+        draft: draft,
+        child: RefractionFeedbackDialog(
+          title: title,
+          description: description,
+          type: type,
+          onSubmit: onSubmit,
+          onCancel: () => Navigator.of(context).pop(),
+          submitText: submitText,
+          submittingText: submittingText,
+          cancelText: cancelText,
+          successMessage: successMessage,
+          errorMessage: errorMessage,
+          closeText: closeText,
+          commentLabel: commentLabel,
+          commentPlaceholder: commentPlaceholder,
+          emailLabel: emailLabel,
+          emailPlaceholder: emailPlaceholder,
+          style: style,
+        ),
       ),
     );
+    draft.thank = () {
+      if (!context.mounted) return;
+      draft.isSent = true;
+      open();
+    };
+    return open();
   }
 
   @override
   State<RefractionFeedbackDialog> createState() =>
       _RefractionFeedbackDialogState();
+}
+
+/// What was written and not yet sent.
+class _Draft {
+  String comment = '';
+  String email = '';
+
+  /// The sending of it, while that goes on.
+  Future<void>? sending;
+
+  /// The dialogs that hold it. One that is closing is still among them.
+  final Set<_RefractionFeedbackDialogState> holders = {};
+
+  /// Whether a dialog shows it, and is not on its way out.
+  bool get isShown => holders.any((dialog) => dialog._stays);
+
+  /// Whether sending it failed while none did.
+  bool isFailed = false;
+
+  /// Whether it was sent while none did, and the next one is to say thanks.
+  bool isSent = false;
+
+  /// Shows the dialog again.
+  VoidCallback? thank;
+}
+
+/// The drafts of the dialogs that were shown, each for as long as the place
+/// that showed it is there.
+final Expando<_Draft> _drafts = Expando<_Draft>();
+
+/// Hands a shown dialog the draft of the place that showed it.
+class _DraftScope extends InheritedWidget {
+  const _DraftScope({required this.draft, required super.child});
+
+  final _Draft draft;
+
+  @override
+  bool updateShouldNotify(_DraftScope oldWidget) => draft != oldWidget.draft;
 }
 
 class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
@@ -260,6 +313,13 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
   bool _isSubmitted = false;
   bool _isFailed = false;
 
+  _Draft? _draft;
+
+  ModalRoute<Object?>? _route;
+
+  /// Not so from the moment the dialog begins to close, while it still fades.
+  bool get _stays => mounted && (_route?.isActive ?? true);
+
   /// A node around a button, which takes no focus itself.
   static FocusNode _around(String label) =>
       FocusNode(debugLabel: label, canRequestFocus: false, skipTraversal: true);
@@ -267,7 +327,38 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
   @override
   void initState() {
     super.initState();
+    if (context.getInheritedWidgetOfExactType<_DraftScope>()
+        case final scope?) {
+      final draft = _draft = scope.draft;
+      _commentController.text = draft.comment;
+      _emailController.text = draft.email;
+      _commentController.addListener(
+        () => draft.comment = _commentController.text,
+      );
+      _emailController.addListener(() => draft.email = _emailController.text);
+      draft.holders.add(this);
+      _isFailed = draft.isFailed;
+      draft.isFailed = false;
+      if (draft.isSent) {
+        draft.isSent = false;
+        _isSubmitted = true;
+        _afterFrame(() => announce(context, widget.successMessage));
+        _focusIn(_closeFocus);
+        return;
+      }
+      // Left while it was sent, and shown again before that was done.
+      if (draft.sending case final sending?) {
+        _isSubmitting = true;
+        _follow(sending);
+      }
+    }
     _afterFrame(_commentFocus.requestFocus);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
   }
 
   /// Runs [then] once what this frame shows can take the focus.
@@ -282,6 +373,7 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
 
   @override
   void dispose() {
+    _draft?.holders.remove(this);
     _commentFocus.dispose();
     _submitFocus.dispose();
     _closeFocus.dispose();
@@ -311,11 +403,34 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
       type: widget.type,
     );
 
+    final sending = Future<void>.sync(() => widget.onSubmit?.call(data));
+    if (_draft case final draft?) {
+      draft.sending = sending;
+      // What was sent is not written any more, also when nothing shows it now.
+      sending.then(
+        (_) {
+          draft
+            ..sending = null
+            ..comment = ''
+            ..email = '';
+          if (!draft.isShown) draft.thank?.call();
+        },
+        // The form that shows says so, and else the next one does.
+        onError: (_) {
+          draft
+            ..sending = null
+            ..isFailed = !draft.isShown;
+        },
+      );
+    }
+    await _follow(sending);
+  }
+
+  /// Says how the [sending] ends, if the form still stays then.
+  Future<void> _follow(Future<void> sending) async {
     try {
-      if (widget.onSubmit != null) {
-        await widget.onSubmit!(data);
-      }
-      if (mounted) {
+      await sending;
+      if (mounted && _stays) {
         setState(() {
           _isSubmitting = false;
           _isSubmitted = true;
@@ -325,7 +440,7 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
         _focusIn(_closeFocus);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _stays) {
         setState(() {
           _isSubmitting = false;
           _isFailed = true;
@@ -377,31 +492,35 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
   ) {
     final colors = theme.colors;
     return [
+      // A heading without a title, so that the dialog drops the form's name.
+      const SurfaceHeading(),
       ExcludeSemantics(
-        child: Icon(
-          Icons.check_circle_outline,
+        child: RefractionIcon(
+          RefractionIcons.feedbackSuccess,
           size: 32,
           color: style?.successColor ?? colors.successText,
         ),
       ),
       SizedBox(height: theme.spacingMd),
-      Semantics(
+      _Said(
+        role: SemanticsRole.status,
         // It names the dialog now, in place of the title.
         namesRoute: defaultTargetPlatform != TargetPlatform.iOS,
-        container: true,
-        liveRegion: needsLiveRegion(context),
-        child: Text(
-          widget.successMessage,
-          key: const Key('feedback-success-message'),
-          style: theme.resolvedTypography.body
-              // The size of the body text a step up: 16 where it is 14.
-              .apply(fontSizeFactor: 8 / 7)
-              .copyWith(
-                color: dialog?.foreground ?? colors.popoverForeground,
-                fontWeight: FontWeight.w500,
-              )
-              .merge(style?.successStyle),
-          textAlign: TextAlign.center,
+        child: BalancedLines(
+          child: Text(
+            widget.successMessage,
+            key: const Key('feedback-success-message'),
+            style: theme.resolvedTypography.body
+                // The size of the body text a step up: 16 where it is 14.
+                .apply(fontSizeFactor: 8 / 7)
+                .copyWith(
+                  color: dialog?.foreground ?? colors.popoverForeground,
+                  fontWeight: FontWeight.w500,
+                  height: 1.5,
+                )
+                .merge(style?.successStyle),
+            textAlign: TextAlign.center,
+          ),
         ),
       ),
       SizedBox(height: _gap(dialog)),
@@ -458,8 +577,7 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
             children: [
               Semantics(
                 label: widget.commentLabel,
-                child: RefractionInput(
-                  maxLines: 4,
+                child: RefractionTextarea(
                   key: const Key('feedback-comment-input'),
                   controller: _commentController,
                   focusNode: _commentFocus,
@@ -467,8 +585,8 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
                   disabled: _isSubmitting,
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: (v) => setState(() {}),
-                  style: RefractionInputStyle(
-                    height: style?.commentHeight ?? 112,
+                  style: RefractionTextareaStyle(
+                    minHeight: style?.commentHeight ?? 112,
                   ),
                 ),
               ),
@@ -508,14 +626,13 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
       ),
       if (_isFailed) ...[
         SizedBox(height: _gap(dialog)),
-        Semantics(
-          container: true,
-          liveRegion: needsLiveRegion(context),
+        _Said(
+          role: SemanticsRole.alert,
           child: Text(
             widget.errorMessage,
             key: const Key('feedback-error-message'),
             style: theme.resolvedTypography.body
-                .copyWith(color: colors.destructiveText)
+                .copyWith(color: colors.destructiveText, height: 1.5)
                 .merge(style?.errorStyle),
           ),
         ),
@@ -527,7 +644,8 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
           RefractionButton(
             key: const Key('feedback-cancel-button'),
             variant: RefractionButtonVariant.outline,
-            onPressed: _isSubmitting ? null : _close,
+            // Also while it is sent: the sending goes on.
+            onPressed: _close,
             child: Text(widget.cancelText),
           ),
           Focus(
@@ -536,7 +654,6 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
             child: RefractionButton(
               key: const Key('feedback-submit-button'),
               variant: RefractionButtonVariant.primary,
-              isLoading: _isSubmitting,
               onPressed: _isSubmitting || _commentController.text.trim().isEmpty
                   ? null
                   : _handleSubmit,
@@ -549,4 +666,30 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
       ),
     ];
   }
+}
+
+/// A line that a screen reader says by itself once it shows.
+class _Said extends StatelessWidget {
+  const _Said({
+    required this.role,
+    required this.child,
+    this.namesRoute = false,
+  });
+
+  final SemanticsRole role;
+  final bool namesRoute;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    role: role,
+    // A node with a role of its own cannot be a live region too.
+    child: Semantics(
+      container: true,
+      namesRoute: namesRoute,
+      liveRegion: needsLiveRegion(context),
+      child: child,
+    ),
+  );
 }

@@ -5,11 +5,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/button_parts.dart';
+import 'package:refraction_ui/src/internal/link_address.dart';
 
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 void main() {
+  testWidgets('comes in on the curve of the web page', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: Scaffold(
+            body: RefractionCookieConsent(
+              controller: CookieConsentController(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 125));
+    final fade = find.ancestor(
+      of: find.text('Accept all'),
+      matching: find.byType(FadeTransition),
+    );
+    expect(
+      tester.widget<FadeTransition>(fade.first).opacity.value,
+      closeTo(Curves.easeOut.transform(0.5), 0.001),
+    );
+  });
+
   group('CookieConsentController', () {
     test('initializes with default state', () {
       final controller = CookieConsentController();
@@ -534,8 +560,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: const TextScaler.linear(1.6)),
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.6)),
           child: child!,
         ),
         home: RefractionTheme(
@@ -566,8 +593,9 @@ void main() {
     );
     await tester.tap(find.text('Customize'));
     await tester.pumpAndSettle();
-    final analytics = tester.getSemantics(find.text('Analytics'));
-    expect(analytics.label, contains('Helps us understand'));
+    final analytics = tester.getSemantics(find.byType(RefractionSwitch).at(1));
+    expect(analytics.label, 'Analytics');
+    expect(analytics.hint, contains('Helps us understand'));
     expect(analytics.flagsCollection.isToggled, Tristate.isFalse);
     handle.dispose();
   });
@@ -760,11 +788,103 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    TextStyle style() => tester.widget<Text>(find.text('Cookie policy')).style!;
-    expect(style().decorationThickness, 1);
-    expect(style().decorationColor, style().color);
+    final line = find.ancestor(
+      of: find.text('Cookie policy'),
+      matching: find.byType(LinkUnderline),
+    );
+    double thickness() => tester.widget<LinkUnderline>(line).thickness;
+    expect(thickness(), 1);
+    expect(
+      tester.widget<LinkUnderline>(line).color,
+      tester.widget<Text>(find.text('Cookie policy')).style!.color,
+    );
     await hover(tester, find.text('Cookie policy'));
-    expect(style().decorationThickness, 2);
+    expect(thickness(), 2);
+  });
+
+  testWidgets('opens the address of the policy where it can', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final browser = _Browser();
+    debugLinkBrowser = browser;
+    addTearDown(() => debugLinkBrowser = null);
+    await tester.pumpWidget(
+      wrap(
+        RefractionCookieConsent(
+          controller: CookieConsentController(),
+          policyUrl: 'https://example.com/cookies',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cookie policy'));
+    expect(browser.followed, ['https://example.com/cookies true']);
+  });
+
+  testWidgets('shows no link that could not open anything', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        RefractionCookieConsent(
+          controller: CookieConsentController(),
+          policyUrl: 'https://example.com/cookies',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Cookie policy'), findsNothing);
+  });
+
+  testWidgets('is a dialog with its name', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      wrap(RefractionCookieConsent(controller: CookieConsentController())),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Cookie consent')),
+      isSemantics(role: SemanticsRole.dialog, namesRoute: true),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('a long label takes a line of its own, and Tab starts at the '
+      'quiet button', (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      wrap(
+        RefractionCookieConsent(
+          controller: CookieConsentController(),
+          labels: const RefractionCookieConsentLabels(
+            rejectAll: 'Only what is needed',
+            acceptAll: 'Accept everything there is',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Rect button(String label) =>
+        tester.getRect(find.widgetWithText(RefractionButton, label));
+    final reject = button('Only what is needed');
+    final accept = button('Accept everything there is');
+    expect(accept.top, greaterThan(reject.bottom));
+    expect(accept.width, reject.width);
+
+    for (final label in [
+      'Customize',
+      'Only what is needed',
+      'Accept everything there is',
+    ]) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        Focus.of(tester.element(find.text(label))).hasPrimaryFocus,
+        isTrue,
+        reason: label,
+      );
+    }
   });
 
   testWidgets('the link to the policy follows the text', (tester) async {
@@ -894,4 +1014,18 @@ class _BannerState extends State<_Banner> {
       onPolicyTap: () {},
     ),
   );
+}
+
+class _Browser implements LinkBrowser {
+  final followed = <String>[];
+
+  @override
+  void follow(Uri address, {required bool newTab}) =>
+      followed.add('$address $newTab');
+
+  @override
+  void holdClicks() {}
+
+  @override
+  void pressedByKey() {}
 }

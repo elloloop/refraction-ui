@@ -43,6 +43,8 @@ export {
   shortcutsDialogContentClass,
   shortcutsDialogHeaderClass,
   shortcutsDialogSearchClass,
+  shortcutsDialogSearchFieldClass,
+  shortcutsDialogClearClass,
   shortcutsDialogListClass,
   shortcutsDialogSectionClass,
   shortcutsDialogGroupHeadingClass,

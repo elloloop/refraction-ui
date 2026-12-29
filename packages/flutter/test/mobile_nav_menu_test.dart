@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/link_address.dart';
 
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 void main() {
   const pages = ['Home', 'Classes', 'Shop'];
@@ -54,12 +58,80 @@ void main() {
           .findAncestorWidgetOfExactType<RefractionMobileNavTrigger>() !=
       null;
 
+  testWidgets('is a navigation with a menu of links, also while it opens', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionMobileNavMenu(
+          children: [
+            RefractionMobileNavTrigger(),
+            RefractionMobileNavContent(
+              children: [RefractionMobileNavLink(label: 'Shop', href: '/shop')],
+            ),
+          ],
+        ),
+        width: 320,
+      ),
+    );
+    await tester.tap(trigger);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    final shop = tester.getSemantics(find.text('Shop'));
+    expect(shop.getSemanticsData().role, SemanticsRole.menuItem);
+    expect(shop.getSemanticsData().label, 'Shop');
+    final roles = <SemanticsRole>[];
+    for (var node = shop.parent; node != null; node = node.parent) {
+      roles.add(node.role);
+    }
+    expect(
+      roles,
+      containsAllInOrder([SemanticsRole.menu, SemanticsRole.navigation]),
+    );
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('in a browser an address alone leads there and closes the menu', (
+    tester,
+  ) async {
+    final browser = _Browser();
+    debugLinkBrowser = browser;
+    addTearDown(() => debugLinkBrowser = null);
+    await tester.pumpWidget(
+      themed(
+        const RefractionMobileNavMenu(
+          defaultOpen: true,
+          children: [
+            RefractionMobileNavTrigger(),
+            RefractionMobileNavContent(
+              children: [RefractionMobileNavLink(label: 'Shop', href: '/shop')],
+            ),
+          ],
+        ),
+        width: 320,
+      ),
+    );
+    final shop = tester.getSemantics(find.text('Shop')).getSemanticsData();
+    expect(shop.linkUrl, Uri.parse('/shop'));
+    await tester.tap(find.text('Shop'));
+    await tester.pumpAndSettle();
+    expect(browser.followed, ['/shop']);
+    expect(tester.getSize(panel).height, 0);
+  });
+
   testWidgets('its button opens the panel in the page and closes it', (
     tester,
   ) async {
     await tester.pumpWidget(themed(menu(), width: 320));
     expect(tester.getSize(trigger), const Size(44, 44));
-    expect(tester.getSize(find.byIcon(Icons.menu)), const Size(24, 24));
+    expect(
+      tester.getSize(findLineIcon(RefractionIcons.menu)),
+      const Size(24, 24),
+    );
     expect(
       tester.getSemantics(trigger),
       isSemantics(
@@ -75,7 +147,7 @@ void main() {
     await tester.tap(trigger);
     await tester.pumpAndSettle();
     expect(tester.getSemantics(trigger), isSemantics(isExpanded: true));
-    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.close), findsOneWidget);
     // Three links of 44, 8 around them and the line below.
     expect(tester.getSize(panel), const Size(320, 3 * 44 + 16 + 1));
     expect(
@@ -86,6 +158,27 @@ void main() {
     await tester.tap(trigger);
     await tester.pumpAndSettle();
     expect(tester.getSize(panel).height, 0);
+  });
+
+  testWidgets('the lines of a long name are 20 apart', (tester) async {
+    Future<double> height(String name) async {
+      await tester.pumpWidget(
+        themed(
+          width: 300,
+          menu(
+            defaultOpen: true,
+            extra: RefractionMobileNavLink(label: name, onPressed: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.getSize(find.text(name)).height;
+    }
+
+    expect(await height('One'), 20);
+    final wrapped = await height('Correspondence and collected papers of all');
+    expect(wrapped, greaterThan(20));
+    expect(wrapped % 20, 0);
   });
 
   testWidgets('a chosen link closes it', (tester) async {
@@ -181,7 +274,7 @@ void main() {
       ),
     );
     Color? ofTrigger() =>
-        IconTheme.of(tester.element(find.byIcon(Icons.close))).color;
+        IconTheme.of(tester.element(findLineIcon(RefractionIcons.close))).color;
 
     expect(tester.getSize(trigger), const Size(52, 52));
     expect(ofTrigger(), ink);
@@ -216,4 +309,17 @@ void main() {
     'a mobile nav menu',
     () => menu(defaultOpen: true),
   );
+}
+
+class _Browser implements LinkBrowser {
+  final followed = <String>[];
+
+  @override
+  void follow(Uri address, {required bool newTab}) => followed.add('$address');
+
+  @override
+  void holdClicks() {}
+
+  @override
+  void pressedByKey() {}
 }

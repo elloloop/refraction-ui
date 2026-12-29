@@ -307,6 +307,26 @@ describe('tap', () => {
   })
 })
 
+describe('as in every other list of messages', () => {
+  it('Space on the focused row taps', () => {
+    const onTap = vi.fn()
+    render({ onTap })
+    focus(row())
+    expect(key(row(), ' ').defaultPrevented).toBe(true)
+    expect(onTap).toHaveBeenCalledTimes(1)
+  })
+
+  it('a mouse that puts the focus into the row does not hold the toolbar', () => {
+    render({ actions: actions() })
+    hover()
+    pointer('pointerdown', button('Reply'))
+    focus(button('Reply'))
+    pointer('pointerup', button('Reply'))
+    pointer('pointerleave', row())
+    expect(toolbarState()).toBe('hidden')
+  })
+})
+
 describe('long-press', () => {
   beforeEach(() => {
     vi.useFakeTimers()

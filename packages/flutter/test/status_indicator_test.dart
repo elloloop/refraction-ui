@@ -749,6 +749,31 @@ void main() {
     ),
   );
 
+  testWidgets('fades and comes back along the curve of a web pulse', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionStatusIndicator(type: RefractionStatusType.pending),
+      ),
+    );
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find.descendant(
+            of: find.byType(RefractionStatusIndicator),
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .opacity
+        .value;
+    const curve = Cubic(0.4, 0, 0.6, 1);
+    // A quarter into the fade, and as long before it is back.
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(opacity(), closeTo(1 - curve.transform(0.25) / 2, 0.001));
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(opacity(), closeTo(1 - curve.transform(0.25) / 2, 0.001));
+  });
+
   testWidgets('does not pulse under reduced motion', (tester) async {
     await tester.pumpWidget(
       MediaQuery(
@@ -886,5 +911,48 @@ void main() {
     );
     expect(color(), own);
     expect(fontSize(), 19);
+  });
+
+  testWidgets('a status is said when it changes, by its label', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionStatusIndicator(
+          type: RefractionStatusType.success,
+          label: 'All systems up',
+        ),
+      ),
+    );
+    // Away from the web, where the role would make it live by itself.
+    expect(
+      tester.getSemantics(find.byType(RefractionStatusIndicator)),
+      isSemantics(label: 'All systems up', isLiveRegion: true),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('a long label fits a narrow space at twice the text size', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      await tester.pumpWidget(
+        themed(
+          const MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: RefractionStatusIndicator(
+              type: RefractionStatusType.warning,
+              label: 'Waiting for the last of the reviewers to answer',
+            ),
+          ),
+          width: 160,
+          direction: direction,
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: direction.name);
+      expect(
+        tester.getSize(find.byType(RefractionStatusIndicator)).width,
+        lessThanOrEqualTo(160),
+      );
+    }
   });
 }

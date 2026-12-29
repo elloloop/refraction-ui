@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../internal/selectable_words.dart';
 import '../internal/hierarchy_layout.dart';
 import '../internal/keyboard_scroll_region.dart';
 import '../theme/refraction_component_style.dart';
@@ -41,8 +42,8 @@ class RefractionHierarchyCanvasStyle
   /// The width of those lines.
   final double? lineWidth;
 
-  /// How strong those lines are, all of them as one. Defaults to 0.5, and to 1
-  /// with a [lineColor], which can have a strength of its own.
+  /// How strong those lines are, all of them as one. Defaults to 0.5, also
+  /// with a [lineColor].
   final double? lineOpacity;
 
   /// How round the corners of those lines are. 0 for square ones.
@@ -221,7 +222,10 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SelectableWords(child: _canvas(context));
+
+  Widget _canvas(BuildContext context) {
     final grow = math.max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14);
     final card = widget.cardSize * grow;
     final look = RefractionComponentStyle.resolve(context, widget.style);
@@ -322,7 +326,7 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final levels = _levels();
     final color = look?.lineColor ?? context.refractionColors.mutedForeground;
-    final opacity = look?.lineOpacity ?? (look?.lineColor == null ? 0.5 : 1);
+    final opacity = look?.lineOpacity ?? 0.5;
     Rect rect(String id) {
       final at = places.cards[id]!;
       final left = rtl ? places.size.width - at.dx - card.width : at.dx;
@@ -358,8 +362,24 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
                     child: Semantics(
                       container: true,
                       explicitChildNodes: true,
-                      hint: widget.levelLabel(levels[item.id]!),
-                      child: widget.itemBuilder(context, item.id),
+                      child: Stack(
+                        fit: StackFit.passthrough,
+                        children: [
+                          widget.itemBuilder(context, item.id),
+                          // Words of its own, read after the card. A hint
+                          // is left unsaid by some screen readers.
+                          PositionedDirectional(
+                            start: 0,
+                            bottom: 0,
+                            width: 1,
+                            height: 1,
+                            child: Semantics(
+                              container: true,
+                              label: widget.levelLabel(levels[item.id]!),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
               ],

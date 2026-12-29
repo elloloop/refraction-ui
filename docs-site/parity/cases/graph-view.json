@@ -1,0 +1,16 @@
+{
+  "states": {
+    "fit": [["click", "button", "Fit to content"]],
+    "zoomed": [["click", "button", "Zoom in"]]
+  },
+  "legend": {},
+  "clickable": {
+    "hover": [["hover", "button", "Adding"]],
+    "down": [["down", "button", "Adding"]],
+    "focus": [["key", "Tab"]],
+    "focus-node": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "plain": { "fit": [["click", "button", "Fit to content"]] },
+  "empty": {},
+  "rtl": {}
+}

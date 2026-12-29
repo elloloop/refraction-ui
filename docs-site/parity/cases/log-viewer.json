@@ -1,0 +1,119 @@
+{
+ "all": {
+  "hover-filter": [
+   [
+    "hover",
+    "text",
+    "Warn"
+   ]
+  ],
+  "filtered": [
+   [
+    "click",
+    "button",
+    "Error"
+   ]
+  ],
+  "focus": [
+   [
+    "key",
+    "Tab"
+   ]
+  ],
+  "focus-second": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ]
+  ],
+  "down": [
+   [
+    "down",
+    "text",
+    "Debug"
+   ]
+  ],
+  "focus-fourth": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ]
+  ],
+  "copied": [
+   [
+    "click",
+    "button",
+    "Copy logs"
+   ]
+  ]
+ },
+ "plain": {
+  "focus": [
+   [
+    "key",
+    "Tab"
+   ]
+  ]
+ },
+ "long": {},
+ "many": {
+  "scrolled": [
+   [
+    "hover",
+    "text",
+    "Step 3 of 20"
+   ],
+   [
+    "wheel",
+    0,
+    200
+   ]
+  ],
+  "focus": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ]
+  ]
+ },
+ "tall-parent": {},
+ "height": {},
+ "empty": {},
+ "rtl": {}
+}

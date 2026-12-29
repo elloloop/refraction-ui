@@ -25,14 +25,16 @@
       "import": "./dist/form.js",
       "require": "./dist/form.cjs"
     },
-    "./styles.css": "./dist/styles.css"
+    "./styles.css": "./dist/styles.css",
+    "./fonts.css": "./dist/fonts/fonts.css"
   },
   "files": [
     "dist",
-    "cli"
+    "cli",
+    "NOTICE"
   ],
   "scripts": {
-    "build": "tsup && node ./scripts/build-esm-split.mjs && cp src/styles.css dist/styles.css && node ./scripts/embed-internal-types.mjs && node ./scripts/ensure-use-client.mjs && node ./scripts/embed-cli.mjs",
+    "build": "tsup && node ./scripts/build-esm-split.mjs && cp src/styles.css dist/styles.css && mkdir -p dist/fonts && cp src/fonts/* dist/fonts/ && node ./scripts/embed-internal-types.mjs && node ./scripts/ensure-use-client.mjs && node ./scripts/embed-cli.mjs",
     "dev": "tsup --watch",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",

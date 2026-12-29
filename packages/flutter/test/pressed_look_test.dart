@@ -5,6 +5,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 /// A widget that is pressed, and what it shows only while it is held down.
 typedef _Case = ({
   Widget child,
@@ -75,7 +77,7 @@ void main() {
           child: const SizedBox.expand(),
         ),
       ),
-      target: find.byIcon(Icons.arrow_back_ios_new),
+      target: findLineIcon(RefractionIcons.railBack),
       held: held,
     );
   }

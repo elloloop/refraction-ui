@@ -124,3 +124,16 @@ describe('NavItem (SSR)', () => {
     expect(html).toContain('id="nav-chats"')
   })
 })
+
+describe('NavItem in any direction and turned off', () => {
+  it('reads its label in the direction of its own words', () => {
+    expect(render({})).toMatch(/<span data-slot="label" dir="auto"/)
+  })
+
+  it('says with its cursor that it cannot be pressed, and takes no hover', () => {
+    const html = render({ disabled: true })
+    expect(html).toContain('disabled:cursor-not-allowed')
+    expect(html).toContain('disabled:hover:bg-transparent')
+    expect(html).not.toContain('disabled:pointer-events-none')
+  })
+})

@@ -13,6 +13,7 @@ export type { SegmentedControlSize }
 interface SegmentedControlContextValue {
   value: string | undefined
   size: SegmentedControlSize
+  tabs: boolean
   select: (value: string) => void
   /** The item Tab stops at while none that can be chosen is. */
   tabStop: string | undefined
@@ -46,6 +47,12 @@ export interface SegmentedControlProps
   onValueChange?: (value: string) => void
   /** Visual size of the control. */
   size?: SegmentedControlSize
+  /**
+   * Whether the segments are the tabs of a panel: the control is then a
+   * `tablist` of `tab`s with one selected, with the same keys. The panel is the
+   * caller's to draw and to name.
+   */
+  tabs?: boolean
 }
 
 interface ItemRegistration {
@@ -72,6 +79,7 @@ export const SegmentedControl = React.forwardRef<
       defaultValue,
       onValueChange,
       size = 'md',
+      tabs = false,
       className,
       children,
       ...props
@@ -128,11 +136,11 @@ export const SegmentedControl = React.forwardRef<
     })
 
     const ctx = React.useMemo<SegmentedControlContextValue>(
-      () => ({ value, size, tabStop, select, register, move }),
-      [value, size, tabStop, select, register, move],
+      () => ({ value, size, tabs, tabStop, select, register, move }),
+      [value, size, tabs, tabStop, select, register, move],
     )
 
-    const api = createSegmentedControl({ value, size })
+    const api = createSegmentedControl({ value, size, tabs })
 
     return (
       <SegmentedControlContext.Provider value={ctx}>
@@ -216,8 +224,9 @@ export const SegmentedControlItem = React.forwardRef<
     <button
       ref={mergedRef}
       type="button"
-      role="radio"
-      aria-checked={selected}
+      role={ctx.tabs ? 'tab' : 'radio'}
+      aria-checked={ctx.tabs ? undefined : selected}
+      aria-selected={ctx.tabs ? selected : undefined}
       tabIndex={selected || ctx.tabStop === value ? 0 : -1}
       data-state={selected ? 'checked' : 'unchecked'}
       className={cn(

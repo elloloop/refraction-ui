@@ -560,7 +560,8 @@ class _ReturnItemsState extends State<_ReturnItems> {
         // The line above says the same in words.
         ExcludeSemantics(
           child: RefractionProgressDisplay(
-            value: (_step + 1) / _Step.values.length,
+            value: _step + 1.0,
+            max: _Step.values.length.toDouble(),
             style: const RefractionProgressDisplayStyle(height: 4),
           ),
         ),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,8 @@ import 'package:refraction_ui/src/theme/hsl_color.dart';
 
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 const _picture = SizedBox(key: ValueKey('picture'), width: 36, height: 36);
 
@@ -65,8 +68,13 @@ void main() {
 
   Finder row() => find.byType(RefractionMessageRow);
 
-  bool toolbarShown() =>
-      find.semantics.byLabel('Message actions').evaluate().isNotEmpty;
+  bool toolbarShown() {
+    final fade = find.byWidgetPredicate(
+      (widget) => widget is AnimatedOpacity && widget.alwaysIncludeSemantics,
+    );
+    return fade.evaluate().isNotEmpty &&
+        (fade.evaluate().first.widget as AnimatedOpacity).opacity == 1;
+  }
 
   BoxDecoration surface(WidgetTester tester) =>
       tester
@@ -179,8 +187,9 @@ void main() {
                 themed(
                   Builder(
                     builder: (context) => MediaQuery(
-                      data: MediaQuery.of(context)
-                          .copyWith(textScaler: TextScaler.linear(scale)),
+                      data: MediaQuery.of(
+                        context,
+                      ).copyWith(textScaler: TextScaler.linear(scale)),
                       child: SingleChildScrollView(
                         child: Column(
                           children: [
@@ -448,13 +457,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      tester.getSemantics(row()),
-      isSemantics(
-        label: 'You, this morning\nGood morning',
-        hasLongPressAction: false,
-      ),
-    );
+    expect(find.semantics.byLabel('You, this morning\nGood morning'), findsOne);
   });
 
   group('the actions', () {
@@ -532,7 +535,7 @@ void main() {
     ) async {
       await tester.pumpWidget(message());
       final mouse = await hover(tester, find.text('Good morning'));
-      await click(tester, mouse, find.byIcon(Icons.more_horiz));
+      await click(tester, mouse, findLineIcon(RefractionIcons.more));
       expect(find.text('Pin'), findsOneWidget);
       expect(find.text('Copy'), findsNothing);
 
@@ -629,9 +632,48 @@ void main() {
       expect(find.text('Pin'), findsOneWidget);
     });
 
+    testWidgets('the arrow keys reach what leads the toolbar', (tester) async {
+      final first = FocusNode();
+      addTearDown(first.dispose);
+      await tester.pumpWidget(
+        themed(
+          RefractionMessageRow(
+            authorName: 'Ada',
+            toolbarLeading: TextButton(
+              focusNode: first,
+              onPressed: () {},
+              child: const Text('+1'),
+            ),
+            actions: [
+              RefractionMessageAction(
+                label: 'Reply',
+                icon: const Icon(Icons.reply),
+                onSelected: () {},
+              ),
+            ],
+            body: const Text('Good morning'),
+          ),
+        ),
+      );
+      await tester.pump();
+      // The first Tab is the row's, the next the toolbar's first thing.
+      await press(tester, LogicalKeyboardKey.tab);
+      for (var i = 0; i < 2 && !first.hasFocus; i++) {
+        await press(tester, LogicalKeyboardKey.tab);
+      }
+      expect(first.hasFocus, isTrue);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(first.hasFocus, isFalse);
+      expect(
+        Focus.of(tester.element(find.byIcon(Icons.reply))).hasFocus,
+        isTrue,
+      );
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(first.hasFocus, isTrue);
+    });
+
     testWidgets('the keyboard has them in one stop', (tester) async {
-      bool on(IconData icon) =>
-          Focus.of(tester.element(find.byIcon(icon))).hasFocus;
+      bool on(Object icon) => Focus.of(tester.element(findIcon(icon))).hasFocus;
 
       await tester.pumpWidget(message());
       await press(tester, LogicalKeyboardKey.tab);
@@ -643,23 +685,23 @@ void main() {
       expect(done, ['React']);
 
       await press(tester, LogicalKeyboardKey.end);
-      expect(on(Icons.more_horiz), isTrue);
+      expect(on(RefractionIcons.more), isTrue);
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(on(Icons.reply), isTrue, reason: 'the arrow keys go round');
       await press(tester, LogicalKeyboardKey.arrowLeft);
-      expect(on(Icons.more_horiz), isTrue);
+      expect(on(RefractionIcons.more), isTrue);
       await press(tester, LogicalKeyboardKey.enter);
       expect(find.text('Pin'), findsOneWidget);
       // On the first row: the next one is Delete.
       await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.enter);
       expect(done, ['React', 'Delete']);
-      expect(on(Icons.more_horiz), isTrue);
+      expect(on(RefractionIcons.more), isTrue);
 
       await press(tester, LogicalKeyboardKey.enter);
       await press(tester, LogicalKeyboardKey.escape);
       expect(find.text('Pin'), findsNothing);
-      expect(on(Icons.more_horiz), isTrue);
+      expect(on(RefractionIcons.more), isTrue);
       expect(toolbarShown(), isTrue);
 
       await press(tester, LogicalKeyboardKey.tab);
@@ -719,16 +761,119 @@ void main() {
       expect(find.text('Good morning'), findsNothing);
       expect(find.byIcon(Icons.reply), findsNothing);
       expect(
-        tester.getSemantics(row()),
-        isSemantics(
-          label: 'Ana, 10:42\nThis message was deleted',
-          hasLongPressAction: false,
-        ),
+        find.semantics.byLabel('Ana, 10:42\nThis message was deleted'),
+        findsOne,
       );
 
       await tester.longPress(find.text('This message was deleted'));
       await tester.pumpAndSettle();
       expect(find.text('Reply'), findsNothing);
+    });
+  });
+
+  group('as on a web page', () {
+    Widget message({int maxInline = 3, double avatarSize = 36}) => themed(
+      RefractionMessageRow(
+        authorName: 'Ana',
+        avatar: _picture,
+        body: const Text('Good morning'),
+        footer: const Text('3 replies'),
+        actions: five(),
+        maxInlineActions: maxInline,
+        avatarSize: avatarSize,
+      ),
+    );
+
+    TextStyle styleOf(WidgetTester tester, String text) => tester
+        .widget<RichText>(
+          find.descendant(of: find.text(text), matching: find.byType(RichText)),
+        )
+        .text
+        .style!;
+
+    testWidgets('what stands below the words has their text', (tester) async {
+      await tester.pumpWidget(message());
+      final body = styleOf(tester, 'Good morning');
+      expect(body.fontSize! * body.height!, 20);
+      expect(styleOf(tester, '3 replies').fontSize, body.fontSize);
+    });
+
+    testWidgets('its words can be selected with a mouse', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      await tester.pumpWidget(message());
+      expect(
+        find.ancestor(
+          of: find.text('Good morning'),
+          matching: find.byType(SelectionArea),
+        ),
+        findsOneWidget,
+      );
+      await tester.tapAt(
+        tester.getCenter(find.text('Good morning')),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryButton,
+      );
+      await tester.pumpAndSettle();
+      // The row's menu, not the one for selected words.
+      expect(find.text('Delete'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a screen reader has the toolbar before anybody sees it', (
+      tester,
+    ) async {
+      await tester.pumpWidget(message());
+      expect(toolbarShown(), isFalse);
+      expect(find.semantics.byLabel('Message actions'), findsOne);
+      tester.semantics.tap(find.semantics.byLabel('Reply'));
+      expect(done, ['Reply']);
+    });
+
+    testWidgets(
+      'the menu is under the end of its button, which says it is open',
+      (tester) async {
+        await tester.pumpWidget(message());
+        final mouse = await hover(tester, find.text('Good morning'));
+        await tester.pumpAndSettle();
+        final more = findLineIcon(RefractionIcons.more);
+        await mouse.moveTo(tester.getCenter(more));
+        await mouse.down(tester.getCenter(more));
+        await mouse.up();
+        await tester.pumpAndSettle();
+        // No tooltip over the menu.
+        expect(find.text('More actions'), findsNothing);
+        final button = tester.getRect(
+          find.ancestor(of: more, matching: find.byType(RefractionIconButton)),
+        );
+        final item = tester.getRect(
+          find.ancestor(
+            of: find.text('Pin'),
+            matching: find.byType(MenuItemButton),
+          ),
+        );
+        expect(item.width, lessThanOrEqualTo(160));
+        expect(item.right, closeTo(button.right, 6));
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('More actions')),
+          isSemantics(isExpanded: true),
+        );
+      },
+    );
+
+    testWidgets('less than nothing is the usual number and size', (
+      tester,
+    ) async {
+      await tester.pumpWidget(message(maxInline: -1, avatarSize: -1));
+      expect(tester.takeException(), isNull);
+      await hover(tester, find.text('Good morning'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.copy), findsOneWidget);
+      expect(find.byIcon(Icons.push_pin_outlined), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Good morning')).dx -
+            tester.getTopLeft(find.byKey(_picture.key!)).dx,
+        36 + 12,
+      );
     });
   });
 
@@ -750,6 +895,8 @@ void main() {
     await press(tester, LogicalKeyboardKey.tab);
     await press(tester, LogicalKeyboardKey.enter);
     expect(taps, 2);
+    await press(tester, LogicalKeyboardKey.space);
+    expect(taps, 3);
   });
 
   testWidgets('a message that is pointed out fades, or stays without motion', (

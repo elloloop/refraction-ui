@@ -5,6 +5,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildApp(Widget child) {
     return MaterialApp(
@@ -50,21 +52,25 @@ void main() {
       WidgetTester tester,
     ) async {
       final colors = RefractionThemeData.light().colors;
-      final cases = <(RefractionCalloutVariant, IconData, Color)>[
+      final cases = <(RefractionCalloutVariant, RefractionIconShape, Color)>[
         (
           RefractionCalloutVariant.success,
-          Icons.check_circle_outline,
+          RefractionIcons.successCircle,
           colors.successText,
         ),
         (
           RefractionCalloutVariant.warning,
-          Icons.warning_amber_rounded,
+          RefractionIcons.warningTriangle,
           colors.warningText,
         ),
-        (RefractionCalloutVariant.info, Icons.info_outline, colors.infoText),
+        (
+          RefractionCalloutVariant.info,
+          RefractionIcons.infoCircle,
+          colors.infoText,
+        ),
         (
           RefractionCalloutVariant.destructive,
-          Icons.cancel_outlined,
+          RefractionIcons.errorCircle,
           colors.destructiveText,
         ),
       ];
@@ -74,7 +80,7 @@ void main() {
           buildApp(RefractionCallout(description: 'msg', variant: variant)),
         );
 
-        expect(find.byIcon(icon), findsOneWidget);
+        expect(findLineIcon(icon), findsOneWidget);
         expect(iconThemeOf(tester).color, expectedColor);
         expect(iconThemeOf(tester).size, 18);
       }
@@ -208,7 +214,7 @@ void main() {
     ).style;
     final data = RefractionThemeData.light();
     expect(style.fontSize, data.resolvedTypography.body.fontSize);
-    expect(style.color, data.colors.foreground.withValues(alpha: 0.8));
+    expect(style.color, data.colors.foreground);
   });
 
   test('needs something to say, once', () {
@@ -375,4 +381,60 @@ void main() {
       ],
     ),
   );
+
+  group('as the web draws it', () {
+    Widget host(Widget child, {TextDirection direction = TextDirection.ltr}) =>
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light(),
+            child: Directionality(
+              textDirection: direction,
+              child: Scaffold(body: child),
+            ),
+          ),
+        );
+
+    Color? colorOf(WidgetTester tester, String words) =>
+        DefaultTextStyle.of(tester.element(find.text(words))).style.color;
+
+    testWidgets('a bare body has the colour of its status', (tester) async {
+      await tester.pumpWidget(
+        host(
+          const RefractionCallout(
+            variant: RefractionCalloutVariant.success,
+            child: Text('Saved'),
+          ),
+        ),
+      );
+      expect(
+        colorOf(tester, 'Saved'),
+        RefractionThemeData.light().colors.successText,
+      );
+    });
+
+    testWidgets('destructive is tinted with the shade that can be read', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          const RefractionCallout(
+            variant: RefractionCalloutVariant.destructive,
+            title: 'Gone',
+          ),
+        ),
+      );
+      final box = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(RefractionCallout),
+          matching: find.byType(Container),
+        ),
+      );
+      expect(
+        (box.decoration! as BoxDecoration).color,
+        RefractionThemeData.light().colors.destructiveText.withValues(
+          alpha: 0.08,
+        ),
+      );
+    });
+  });
 }

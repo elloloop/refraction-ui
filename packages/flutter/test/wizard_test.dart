@@ -1,9 +1,13 @@
+import 'dart:ui' show SemanticsRole;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 void main() {
   group('RefractionWizard Tests', () {
@@ -253,7 +257,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('Complete'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsNWidgets(2));
+    expect(findLineIcon(RefractionIcons.stepCheck), findsNWidgets(2));
   });
 
   testWidgets('a finished step opens on a press, if you let it', (
@@ -401,10 +405,9 @@ void main() {
     );
     Color? title() =>
         DefaultTextStyle.of(tester.element(find.text('Account'))).style.color;
-    Color? optional() =>
-        DefaultTextStyle.of(tester.element(find.text('(Optional)')))
-            .style
-            .color;
+    Color? optional() => DefaultTextStyle.of(
+      tester.element(find.text('(Optional)')),
+    ).style.color;
 
     await tester.pumpWidget(
       themed(const RefractionWizard(steps: steps), theme: data, width: 700),
@@ -438,5 +441,131 @@ void main() {
     );
     expect(title(), plain.colors.foreground);
     expect(optional(), plain.colors.mutedForeground);
+  });
+
+  group('RefractionWizard like the web', () {
+    const steps = [
+      RefractionWizardStep(id: '1', label: 'One'),
+      RefractionWizardStep(id: '2', label: 'Two'),
+      RefractionWizardStep(id: '3', label: 'Three'),
+      RefractionWizardStep(id: '4', label: 'Four'),
+    ];
+
+    testWidgets('the buttons are at the bottom of the rail', (tester) async {
+      await tester.pumpWidget(
+        themed(
+          const SingleChildScrollView(
+            child: RefractionWizard(steps: steps, child: Text('Short')),
+          ),
+          width: 700,
+        ),
+      );
+      expect(
+        tester.getRect(find.byType(RefractionButton).first).bottom,
+        tester.getRect(find.byType(RefractionWizard)).bottom,
+      );
+      expect(
+        tester.getRect(find.byType(RefractionButton).first).top,
+        greaterThan(150),
+      );
+    });
+
+    testWidgets('the steps are a navigation landmark', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(themed(const RefractionWizard(steps: steps)));
+      expect(
+        tester.semantics.simulatedAccessibilityTraversal().map(
+          (node) => node.role,
+        ),
+        isNotEmpty,
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Progress')).role,
+        SemanticsRole.navigation,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('right to left the buttons are read Back, then Next', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        themed(
+          const RefractionWizard(steps: steps, defaultStep: 1),
+          direction: TextDirection.rtl,
+          width: 600,
+        ),
+      );
+      expect(
+        tester.semantics
+            .simulatedAccessibilityTraversal()
+            .map((node) => node.label)
+            .where((label) => label == 'Back' || label == 'Next'),
+        ['Back', 'Next'],
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('the current step does not fill under the pointer', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(const RefractionWizard(steps: steps, openFinishedSteps: true)),
+      );
+      final rail = tester.widget<RefractionSteps>(find.byType(RefractionSteps));
+      expect(
+        rail.style!.of(RefractionStepState.current).hoverIndicatorBackground,
+        Colors.transparent,
+      );
+    });
+  });
+
+  testWidgets('the content can ask where the wizard is', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionWizard(
+          steps: const [
+            RefractionWizardStep(id: '1', label: 'One'),
+            RefractionWizardStep(id: '2', label: 'Two'),
+          ],
+          child: Builder(
+            builder: (context) {
+              final wizard = RefractionWizardScope.of(context);
+              return Text(
+                'at ${wizard.currentIndex} of ${wizard.steps.length}, '
+                '${wizard.orientation.name}',
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.text('at 0 of 2, vertical'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('at 1 of 2, vertical'), findsOneWidget);
+  });
+
+  testWidgets('Next can be reached and pressed with the keyboard', (
+    tester,
+  ) async {
+    var changed = -1;
+    await tester.pumpWidget(
+      themed(
+        RefractionWizard(
+          steps: const [
+            RefractionWizardStep(id: '1', label: 'One'),
+            RefractionWizardStep(id: '2', label: 'Two'),
+          ],
+          onStepChange: (index) => changed = index,
+        ),
+      ),
+    );
+    // Back is disabled on the first step, so Next is the first stop.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(changed, 1);
   });
 }

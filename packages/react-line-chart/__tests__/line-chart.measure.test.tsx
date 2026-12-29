@@ -100,7 +100,7 @@ describe('LineChart shows the values at one point', () => {
     press('Home')
     expect(tooltip()!.textContent).toBe('JanRatenot measured')
     expect(container.querySelectorAll('circle')).toHaveLength(0)
-    expect(container.querySelector('desc')!.textContent).toContain('Jan: not measured')
+    expect(container.querySelector('desc')!.textContent).toContain('Jan: Rate not measured')
   })
 
   it('until Escape, which is for something else when there is nothing to put away', () => {

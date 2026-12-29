@@ -31,7 +31,8 @@ void main() {
       );
     }
 
-    expect(await drawn(glyph('🎉')), (1, 0, 0));
+    // Its still picture stands in until the file is read.
+    expect(await drawn(glyph('🎉')), (1, 1, 0));
     expect(await drawn(glyph('🎉', animate: false)), (0, 1, 0));
     expect(await drawn(glyph('🎉', still: true)), (0, 1, 0));
     expect(await drawn(glyph('🇬🇧')), (0, 1, 0));
@@ -113,6 +114,21 @@ void main() {
     expect(
       tester.getSemantics(find.byType(RefractionEmojiGlyph)),
       isSemantics(label: 'Fire', isButton: true),
+    );
+  });
+
+  testWidgets('it grows with the reader\'s text size', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Center(child: RefractionEmojiGlyph('🇬🇧', size: 20)),
+        ),
+      ),
+    );
+    expect(
+      tester.getSize(find.byType(RefractionEmojiGlyph)),
+      const Size.square(40),
     );
   });
 }

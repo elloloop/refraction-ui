@@ -266,3 +266,18 @@ describe('Waveform interaction – what it is painted with', () => {
     expect(ctx.fillRect.mock.calls.map((call) => call[3])).toEqual([100, 50])
   })
 })
+
+describe('Waveform interaction – standing still', () => {
+  it('draws the same wave whenever it is drawn', () => {
+    const now = vi.spyOn(performance, 'now')
+    const [first, later] = [0, 1234].map((time) => {
+      now.mockReturnValue(time)
+      ctx.fillRect.mockClear()
+      render(React.createElement(Waveform, { key: time, intensity: 0.8, width: 400, height: 100, paused: true }))
+      return ctx.fillRect.mock.calls.map((call) => call[3])
+    })
+    now.mockRestore()
+
+    expect(later).toEqual(first)
+  })
+})

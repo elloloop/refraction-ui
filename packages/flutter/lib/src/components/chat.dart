@@ -3,10 +3,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/emoji_types.dart';
+import '../internal/selectable_words.dart';
 import '../internal/chat_composer.dart';
 import '../internal/chat_look.dart';
 import '../internal/chat_message.dart';
 import '../internal/focus_ring.dart';
+import '../internal/name_text.dart';
 import '../internal/nav_look.dart';
 import '../internal/pressable.dart';
 import '../internal/shown_on_hover.dart';
@@ -20,6 +23,7 @@ import 'conversation_store.dart';
 import 'icon_button.dart';
 import 'nav_item.dart';
 import 'segmented_control.dart';
+import '../internal/line_icons.dart';
 
 export 'conversation_store.dart';
 
@@ -268,6 +272,8 @@ class RefractionChat extends StatelessWidget {
     this.onAttachRequested,
     this.onAttachmentTap,
     this.onTapLink,
+    this.emojiArtwork = false,
+    this.emojiRenderer,
     this.style,
   });
 
@@ -308,11 +314,18 @@ class RefractionChat extends StatelessWidget {
   /// files shows.
   final Future<List<RefractionChatAttachment>> Function()? onAttachRequested;
 
-  /// Called with a picture or a file that was pressed.
+  /// Called with a picture or a file that was pressed. Without it a web page
+  /// opens it in a new tab.
   final RefractionChatAttachmentTap? onAttachmentTap;
 
-  /// Called with a link in a message. Without it a link does nothing.
+  /// Called with a link in a message. Without it a web page follows the link.
   final void Function(String text, String? href, String title)? onTapLink;
+
+  /// Whether the emoji in messages are drawn as pictures.
+  final bool emojiArtwork;
+
+  /// Draws the emoji of messages. Giving one turns [emojiArtwork] on.
+  final EmojiRenderer? emojiRenderer;
 
   /// Overrides the look. Its fields win over the theme's
   /// [RefractionChatStyle].
@@ -509,12 +522,7 @@ class _ConversationEntryState extends State<_ConversationEntry> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    entry.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text,
-                  ),
+                  NameText(entry.title, style: text),
                   Text(
                     time,
                     style: widget.look.caption.copyWith(
@@ -532,7 +540,7 @@ class _ConversationEntryState extends State<_ConversationEntry> {
               shown: _hovered,
               duration: widget.look.style?.duration,
               child: RefractionIconButton(
-                icon: const Icon(Icons.close),
+                icon: const RefractionIcon(RefractionIcons.close),
                 iconSize: 14,
                 size: RefractionIconButtonSize.xs,
                 minTapTarget: 28,
@@ -566,12 +574,7 @@ class _Header extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: look.titleStyle,
-            ),
+            child: NameText(title, style: look.titleStyle),
           ),
         ),
         ?action,
@@ -674,28 +677,30 @@ class _MessageList extends StatelessWidget {
   final Widget Function(RefractionChatMessage message) itemBuilder;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.topCenter,
-    child: ListView.builder(
-      reverse: true,
-      shrinkWrap: true,
-      primary: false,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      itemCount: messages.length,
-      findChildIndexCallback: (key) {
-        final index = messages.indexWhere(
-          (message) => ValueKey(message.id) == key,
-        );
-        return index < 0 ? null : messages.length - 1 - index;
-      },
-      itemBuilder: (context, index) {
-        final message = messages[messages.length - 1 - index];
-        return Padding(
-          key: ValueKey(message.id),
-          padding: EdgeInsets.only(bottom: index == 0 ? 0 : 2),
-          child: itemBuilder(message),
-        );
-      },
+  Widget build(BuildContext context) => SelectableWords(
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: ListView.builder(
+        reverse: true,
+        shrinkWrap: true,
+        primary: false,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        itemCount: messages.length,
+        findChildIndexCallback: (key) {
+          final index = messages.indexWhere(
+            (message) => ValueKey(message.id) == key,
+          );
+          return index < 0 ? null : messages.length - 1 - index;
+        },
+        itemBuilder: (context, index) {
+          final message = messages[messages.length - 1 - index];
+          return Padding(
+            key: ValueKey(message.id),
+            padding: EdgeInsets.only(bottom: index == 0 ? 0 : 2),
+            child: itemBuilder(message),
+          );
+        },
+      ),
     ),
   );
 }
@@ -740,7 +745,7 @@ class _ThreadPanel extends StatelessWidget {
                   ? 'Thread'
                   : 'Thread · ${repliesText(replies)}',
               action: RefractionIconButton(
-                icon: const Icon(Icons.close),
+                icon: const RefractionIcon(RefractionIcons.close),
                 size: RefractionIconButtonSize.sm,
                 minTapTarget: 32,
                 label: 'Close thread',

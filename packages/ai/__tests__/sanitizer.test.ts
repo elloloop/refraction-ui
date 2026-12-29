@@ -303,3 +303,13 @@ Visit [our site](https://example.com) for more.`
     })
   })
 })
+
+describe('sanitizeForSpeech with signs that are not markup', () => {
+  it('keeps two prices', () => {
+    expect(sanitizeForSpeech('It costs $5 and $10.')).toBe('It costs $5 and $10.')
+  })
+
+  it('keeps a comparison with both signs', () => {
+    expect(sanitizeForSpeech('a < b and c > d')).toBe('a < b and c > d')
+  })
+})

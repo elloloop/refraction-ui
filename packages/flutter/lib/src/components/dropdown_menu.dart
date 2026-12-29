@@ -370,6 +370,9 @@ class RefractionDropdownMenu extends StatefulWidget {
   /// Called when it opens and when it closes.
   final ValueChanged<bool>? onOpenChanged;
 
+  /// What a screen reader calls the menu.
+  final String? semanticLabel;
+
   /// The look of this one menu, before the theme's own menu style.
   final RefractionMenuStyle? style;
 
@@ -386,6 +389,7 @@ class RefractionDropdownMenu extends StatefulWidget {
     this.closeOnTriggerTap = true,
     this.controller,
     this.onOpenChanged,
+    this.semanticLabel,
     this.style,
   }) : assert(
          (trigger == null) != (triggerBuilder == null),
@@ -475,7 +479,10 @@ class _RefractionDropdownMenuState extends State<RefractionDropdownMenu> {
         ),
         onOpen: _onOpen,
         onClose: _onClose,
-        menuChildren: [_align.probe, ..._menu.rows(context, widget.items)],
+        menuChildren: [
+          _align.probe,
+          ..._menu.rows(context, widget.items, label: widget.semanticLabel),
+        ],
         builder: (context, controller, _) => Focus(
           focusNode: _anchor,
           includeSemantics: false,

@@ -125,3 +125,14 @@ describe('an input group with a read-only input', () => {
     expect(classes).not.toContain(' hover:after:border-')
   })
 })
+
+describe('an input group read from right to left', () => {
+  it('names the start and the end of a part, never the left or the right', () => {
+    const classes = [
+      inputGroupVariants({ orientation: 'horizontal' }),
+      inputGroupAddonVariants({ orientation: 'horizontal' }),
+      inputGroupButtonVariants({ orientation: 'horizontal' }),
+    ].join(' ')
+    expect(classes).not.toMatch(/(rounded|border)-[lr]-|:p[lr]-/)
+  })
+})

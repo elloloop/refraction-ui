@@ -1,0 +1,20 @@
+{
+  "basic": {
+    "hover": [["hover", "combobox", "Country"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]],
+    "open": [["click", "combobox", "Country"]],
+    "open-keys": [["key", "Tab"], ["key", "Enter"]],
+    "typed": [["key", "Tab"], ["type", "ind"]],
+    "arrow": [["key", "Tab"], ["key", "ArrowDown"]]
+  },
+  "chosen": {},
+  "own": {},
+  "disabled": {
+    "hover": [["hover", "combobox", "Country"]]
+  },
+  "narrow": {},
+  "rtl": {
+    "focus": [["key", "Tab"]]
+  }
+}

@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../internal/button_colors.dart';
 import '../internal/button_look.dart';
 import '../internal/button_parts.dart';
+import '../internal/focus_ring.dart';
+import '../internal/link_address.dart';
 import '../internal/press_actions.dart';
 import '../internal/theme_measures.dart';
 import '../internal/touch_area.dart';
@@ -115,6 +117,14 @@ class RefractionButtonStyle
   /// The ring around the button that has the keyboard's focus.
   final Color? focusRingColor;
 
+  /// Whether that ring lies inside the edge, for a button in a strip that would
+  /// cut it off.
+  final bool? focusRingInside;
+
+  /// How far the focus ring stands off the button: 0 for on its edge. Without
+  /// it, the usual small gap.
+  final double? ringGap;
+
   /// The corners.
   final BorderRadius? borderRadius;
 
@@ -154,6 +164,8 @@ class RefractionButtonStyle
     this.borderColor,
     this.borderWidth,
     this.focusRingColor,
+    this.focusRingInside,
+    this.ringGap,
     this.borderRadius,
     this.height,
     this.padding,
@@ -177,6 +189,8 @@ class RefractionButtonStyle
       borderColor: borderColor ?? other.borderColor,
       borderWidth: borderWidth ?? other.borderWidth,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      focusRingInside: focusRingInside ?? other.focusRingInside,
+      ringGap: ringGap ?? other.ringGap,
       borderRadius: borderRadius ?? other.borderRadius,
       height: height ?? other.height,
       padding: padding ?? other.padding,
@@ -207,9 +221,9 @@ class RefractionButtonStyle
     RefractionButtonVariant variant,
     RefractionButtonSize size,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionButtonStyle>()
-        ?.of(variant, size);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionButtonStyle>()?.of(variant, size);
     return own?.of(variant, size).merge(themed) ?? themed;
   }
 }
@@ -226,6 +240,8 @@ class RefractionButtonStyle
 /// Give [shortcut] or [action] for keys that press the button from anywhere on
 /// the page. Inside a [RefractionShortcutProvider] they show on it while Alt is
 /// held down.
+///
+/// With [href] it is a link that looks like a button.
 ///
 /// Mirrors the shadcn-ui `Button` primitive shipped in the React
 /// and Astro Refraction UI packages.
@@ -295,6 +311,13 @@ class RefractionButton extends StatefulWidget {
   /// `RefractionShortcutsDialog` can list it with its words.
   final RefractionShortcutAction? action;
 
+  /// Where the button leads, which makes it a link: a screen reader says so,
+  /// and Enter follows it, as Space does not. In a web page the browser shows
+  /// the address and opens it in a new tab for a middle click or one with Ctrl,
+  /// Command or Shift. A press does [onPressed], or without one follows the
+  /// address. Outside of a browser only [onPressed] can open it.
+  final String? href;
+
   /// The look of this one button, before the theme's own button style.
   final RefractionButtonStyle? style;
 
@@ -311,6 +334,7 @@ class RefractionButton extends StatefulWidget {
     this.touchTarget = false,
     this.shortcut,
     this.action,
+    this.href,
     this.style,
   });
 
@@ -319,8 +343,29 @@ class RefractionButton extends StatefulWidget {
 }
 
 class _RefractionButtonState extends State<RefractionButton> {
+  /// The gap to the focus ring of a button whose style names none.
+  static const double _usualRingGap = 2;
+
   bool _isHovered = false;
   bool _showFocusHighlight = false;
+
+  /// Whether Space is held down on the button.
+  bool _spaceDown = false;
+
+  /// Space presses a button as it comes up, as it does in a browser, where
+  /// Enter presses on its way down.
+  KeyEventResult _onKey(KeyEvent event, VoidCallback? onPressed) {
+    if (event.logicalKey != LogicalKeyboardKey.space || onPressed == null) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) {
+      _spaceDown = true;
+    } else if (event is KeyUpEvent && _spaceDown) {
+      _spaceDown = false;
+      onPressed();
+    }
+    return KeyEventResult.handled;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -331,110 +376,192 @@ class _RefractionButtonState extends State<RefractionButton> {
       widget.variant,
       widget.size,
     );
-    final enabled = widget.onPressed != null && !widget.isLoading;
+    final browser = linkBrowser;
+    final address = linkAddress(widget.href);
+    final follows = browser != null && address != null;
+    final own = widget.onPressed;
+    final VoidCallback? press = widget.isLoading || (own == null && !follows)
+        ? null
+        : () {
+            if (follows && (own == null || opensElsewhere)) {
+              browser.follow(address, newTab: opensElsewhere);
+            } else {
+              own!();
+            }
+          };
+    final enabled = press != null;
+    // The keys of a shortcut are held for the shortcut, not for a new tab.
+    VoidCallback? byShortcut = enabled ? own : null;
+    if (enabled && own == null && follows) {
+      byShortcut = () => browser.follow(address, newTab: false);
+    }
+    final isLink = widget.href != null;
+    // In a web page a link without an address is none.
+    final asLink = isLink && (browser == null || address != null);
+    final url = asLink && enabled ? address : null;
+    final held = browser != null && url != null;
+    if (held) browser.holdClicks();
     final colors = buttonColors(
       widget.variant,
       data,
       hovered: _isHovered && enabled,
-      enabled: enabled,
+      // The button fades as one piece below, not colour by colour.
+      enabled: true,
       style: style,
     );
     final iconOnly = widget.size.isSquare;
     final height = style?.height ?? widget.size.heightIn(data);
     final textStyle = widget.size
         .textIn(data)
-        .copyWith(
-          decoration:
-              widget.variant == RefractionButtonVariant.link &&
-                  _isHovered &&
-                  enabled
-              ? TextDecoration.underline
-              : null,
-        )
         .merge(style?.textStyle)
         .copyWith(color: colors.foreground);
     final iconSize = style?.iconSize ?? 16;
 
-    final content = DefaultTextStyle.merge(
-      style: textStyle,
-      child: IconTheme.merge(
-        data: IconThemeData(size: iconSize, color: colors.foreground),
-        child: ButtonContent(
-          isLoading: widget.isLoading,
-          loadingLabel: widget.loadingLabel,
-          square: iconOnly,
-          iconSize: iconSize,
-          gap: style?.gap,
-          color: colors.foreground,
-          child: widget.child,
+    // Words, icons and the spinner change their colour as slowly as the box.
+    final content = TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: colors.foreground),
+      duration: motionOf(context),
+      curve: data.motionCurve,
+      builder: (context, color, child) => DefaultTextStyle.merge(
+        style: textStyle.copyWith(color: color),
+        textAlign: TextAlign.center,
+        child: IconTheme.merge(
+          data: IconThemeData(size: iconSize, color: color),
+          child: ButtonContent(
+            isLoading: widget.isLoading,
+            loadingLabel: widget.loadingLabel,
+            square: iconOnly,
+            iconSize: iconSize,
+            gap: style?.gap,
+            color: color!,
+            child: child!,
+          ),
         ),
       ),
+      child: widget.child,
     );
+    final name = widget.isLoading
+        ? widget.loadingLabel ?? widget.semanticLabel
+        : widget.semanticLabel;
 
     // A person who pressed it with the keyboard is still there afterwards, also
     // where the app takes onPressed away for as long as it is busy.
-    final focusable = widget.onPressed != null || widget.isLoading;
+    final focusable = own != null || follows || widget.isLoading;
+    final ringColor = _showFocusHighlight && focusable
+        ? style?.focusRingColor ?? data.colors.ring
+        : null;
+    final ringInside = style?.focusRingInside ?? false;
     Widget button = Semantics(
       // Or a screen reader takes the text beside the button for its name. It is
       // around the focus, so that name and focus are said of one thing.
       container: true,
-      child: FocusableActionDetector(
-        enabled: focusable,
-        onShowFocusHighlight: (value) =>
-            setState(() => _showFocusHighlight = value),
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-        },
-        actions: pressActions(enabled ? widget.onPressed : null),
-        child: Semantics(
-          label: widget.isLoading
-              ? widget.loadingLabel ?? widget.semanticLabel
-              : widget.semanticLabel,
-          hint: enabled
-              ? ButtonShortcut.hintOf(widget.shortcut, widget.action)
-              : null,
-          button: true,
-          enabled: enabled,
-          child: MouseRegion(
-            onEnter: (_) => setState(() => _isHovered = true),
-            onExit: (_) => setState(() => _isHovered = false),
-            cursor: enabled
-                ? SystemMouseCursors.click
-                : widget.isLoading
-                ? SystemMouseCursors.basic
-                : SystemMouseCursors.forbidden,
-            child: GestureDetector(
-              onTap: widget.isLoading ? null : widget.onPressed,
-              behavior: HitTestBehavior.opaque,
-              child: ButtonBox(
-                constraints: BoxConstraints(
-                  minWidth: iconOnly ? height : 0,
-                  maxWidth: iconOnly ? height : double.infinity,
-                  minHeight: height,
-                ),
-                padding: style?.padding ?? widget.size.paddingIn(data),
-                decoration: BoxDecoration(
-                  color: colors.background,
-                  borderRadius:
-                      style?.borderRadius ??
-                      BorderRadius.circular(data.buttonRadius),
-                  boxShadow:
-                      style?.shadow ??
-                      widget.variant.shadowIn(data, enabled: enabled),
-                  border: colors.border == null
-                      ? null
-                      : Border.all(
-                          color: colors.border!,
-                          width: style?.borderWidth ?? data.lineWidth,
-                        ),
-                ),
-                focusRing: _showFocusHighlight && focusable
-                    ? style?.focusRingColor ?? data.colors.ring
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, event) => _onKey(event, isLink ? null : press),
+        child: FocusableActionDetector(
+          enabled: focusable,
+          onShowFocusHighlight: (value) =>
+              setState(() => _showFocusHighlight = value),
+          // Without the focus, a Space that was held down presses nothing.
+          onFocusChange: (focused) {
+            if (!focused) _spaceDown = false;
+          },
+          shortcuts: isLink
+              ? linkShortcuts
+              : const {
+                  SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+                  SingleActivator(LogicalKeyboardKey.numpadEnter):
+                      ActivateIntent(),
+                },
+          actions: isLink ? linkActions(press) : pressActions(press),
+          child: Semantics(
+            label: name,
+            hint: enabled
+                ? ButtonShortcut.hintOf(widget.shortcut, widget.action)
+                : null,
+            button: !asLink,
+            link: asLink,
+            linkUrl: url,
+            identifier: held ? linkIdentifier : null,
+            enabled: enabled,
+            child: MouseRegion(
+              onEnter: (_) => setState(() => _isHovered = true),
+              onExit: (_) => setState(() => _isHovered = false),
+              cursor: enabled
+                  ? SystemMouseCursors.click
+                  : widget.isLoading
+                  ? SystemMouseCursors.basic
+                  : SystemMouseCursors.forbidden,
+              child: GestureDetector(
+                onTap: press,
+                // The middle button opens a link in a new tab.
+                onTertiaryTapUp: held
+                    ? (_) => browser.follow(url, newTab: true)
                     : null,
-                // As large as its content, however large the space around it is.
-                child: Center(widthFactor: 1, heightFactor: 1, child: content),
+                behavior: HitTestBehavior.opaque,
+                child: Opacity(
+                  opacity: enabled
+                      ? 1
+                      : style?.disabledOpacity ?? data.disabledOpacity,
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration:
+                        focusRing(
+                          shown: ringInside && ringColor != null,
+                          color: ringColor ?? data.colors.ring,
+                          width: data.focusRingWidth,
+                          gap: -data.focusRingWidth,
+                          borderRadius:
+                              style?.borderRadius ??
+                              BorderRadius.circular(data.buttonRadius),
+                        ) ??
+                        const BoxDecoration(),
+                    child: ButtonBox(
+                      constraints: BoxConstraints(
+                        minWidth: iconOnly ? height : 0,
+                        maxWidth: iconOnly ? height : double.infinity,
+                        minHeight: height,
+                      ),
+                      padding: style?.padding ?? widget.size.paddingIn(data),
+                      decoration: BoxDecoration(
+                        color: colors.background,
+                        borderRadius:
+                            style?.borderRadius ??
+                            BorderRadius.circular(data.buttonRadius),
+                        boxShadow:
+                            style?.shadow ?? widget.variant.shadowIn(data),
+                        border: colors.border == null
+                            ? null
+                            : Border.all(
+                                color: colors.border!,
+                                width: style?.borderWidth ?? data.lineWidth,
+                              ),
+                      ),
+                      ringGap: style?.ringGap ?? _usualRingGap,
+                      focusRing: ringInside ? null : ringColor,
+                      // As large as its content, however large the space around it is.
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: LinkUnderline(
+                          color:
+                              widget.variant == RefractionButtonVariant.link &&
+                                  _isHovered &&
+                                  enabled
+                              ? colors.foreground
+                              : null,
+                          thickness: (textStyle.fontSize ?? 14) / 14,
+                          // A name given to the button stands for what is in it.
+                          child: ExcludeSemantics(
+                            excluding: name != null,
+                            child: content,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -445,7 +572,7 @@ class _RefractionButtonState extends State<RefractionButton> {
     button = ButtonShortcut(
       shortcut: widget.shortcut,
       action: widget.action,
-      onPressed: enabled ? widget.onPressed : null,
+      onPressed: byShortcut,
       inset: iconOnly ? data.spacingSm : data.spacingLg,
       child: button,
     );

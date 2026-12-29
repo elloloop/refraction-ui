@@ -68,9 +68,9 @@ void main() {
   SemanticsNode node(WidgetTester tester, String label) =>
       tester.getSemantics(find.bySemanticsLabel(label));
 
-  bool isChecked(WidgetTester tester, String label) =>
-      isSemantics(isChecked: true)
-          .matches(node(tester, label), <dynamic, dynamic>{});
+  bool isChecked(WidgetTester tester, String label) => isSemantics(
+    isChecked: true,
+  ).matches(node(tester, label), <dynamic, dynamic>{});
 
   String chosenOf(WidgetTester tester) =>
       colours.firstWhere((colour) => isChecked(tester, _labelOf(colour)));
@@ -248,12 +248,12 @@ void main() {
   ) async {
     final chosen = <String>[];
     await tester.pumpWidget(picker(chosen: chosen));
-    // There are 4 pixels between the two.
+    // There are 12 pixels between the two.
     final swatch = tester.getRect(find.byTooltip('Destructive'));
-    await tester.tapAt(swatch.centerLeft - const Offset(1, 0));
+    await tester.tapAt(swatch.centerLeft - const Offset(5, 0));
     expect(chosen, ['destructive']);
     await tester.pump();
-    await tester.tapAt(swatch.centerLeft - const Offset(3, 0));
+    await tester.tapAt(swatch.centerLeft - const Offset(7, 0));
     expect(chosen, ['destructive', 'primary']);
   });
 
@@ -347,13 +347,52 @@ void main() {
           ),
         );
         final tick = ticks(tester).single.color;
+        final edge = Color.alphaBlend(edges(tester).single.color, fill);
+        // Whatever the swatch, the edge sets the tick apart.
         expect(
-          ColorMath.contrast(tick, fill),
+          ColorMath.contrast(tick, edge),
           greaterThanOrEqualTo(3),
           reason: '$name, $fill',
         );
       }
     }
+  });
+
+  testWidgets('rings take no room, and swatches stand as on the web', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(picker()));
+    final first = tester.getRect(find.byTooltip('Neutral'));
+    final group = tester.getRect(find.byType(RefractionSwatchPicker<String>));
+    expect(first.size, const Size(28, 28));
+    expect(first.topLeft, group.topLeft);
+    expect(tester.getRect(find.byTooltip('Primary')).left - first.right, 12);
+  });
+
+  testWidgets('the tick is the colour of the page, with a darker edge', (
+    tester,
+  ) async {
+    final colors = RefractionThemeData.minimalLight().colors;
+    await tester.pumpWidget(picker());
+    expect(ticks(tester).single.color, colors.background);
+    expect(ticks(tester).single.width, 3);
+    expect(
+      edges(tester).single.color,
+      colors.foreground.withValues(alpha: 0.7),
+    );
+    expect(edges(tester).single.width, 5.5);
+  });
+
+  testWidgets('the name of a colour shows only after the pointer rests', (
+    tester,
+  ) async {
+    await tester.pumpWidget(picker());
+    await hover(tester, find.byTooltip('Neutral'));
+    // The hover itself has let 400 ms pass.
+    expect(find.text('Neutral'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 200));
+    // The bubble and its words are both text widgets.
+    expect(find.text('Neutral'), findsWidgets);
   });
 
   testWidgets('answers the pointer with a ring', (tester) async {
@@ -398,7 +437,7 @@ void main() {
     expect(look(drawnBox(tester)).borderRadius, BorderRadius.zero);
     expect(drawnBox(tester).duration, const Duration(seconds: 1));
     expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.3);
-    expect(tester.getSize(find.byTooltip('Teal')), const Size(48, 48));
+    expect(tester.getSize(find.byTooltip('Teal')), const Size(40, 40));
 
     await tester.pumpWidget(
       themed(
@@ -407,7 +446,7 @@ void main() {
       ),
     );
     expect(ringColor(), own);
-    expect(tester.getSize(find.byTooltip('Teal')), const Size(48, 48));
+    expect(tester.getSize(find.byTooltip('Teal')), const Size(40, 40));
 
     await tester.pumpWidget(themed(one(null)));
     expect(ringColor(), RefractionThemeData.minimalLight().colors.foreground);
@@ -426,6 +465,12 @@ Color ringOf(WidgetTester tester, String label) => ring(
 
 /// Every tick that is drawn.
 Iterable<TickPainter> ticks(WidgetTester tester) => tester
+    .widgetList<CustomPaint>(find.byType(CustomPaint))
+    .map((paint) => paint.foregroundPainter)
+    .whereType();
+
+/// The edges under the ticks.
+Iterable<TickPainter> edges(WidgetTester tester) => tester
     .widgetList<CustomPaint>(find.byType(CustomPaint))
     .map((paint) => paint.painter)
     .whereType();

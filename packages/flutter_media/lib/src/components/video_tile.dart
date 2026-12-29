@@ -294,17 +294,8 @@ class RefractionVideoTile extends StatelessWidget {
   /// How much is drawn of a badge, and of a button in the menu.
   static const double _badgeSize = 28;
 
-  /// How much closer to the corner the menu stands. The touch area of a button
-  /// goes past what is drawn of it, which has to line up with the badges.
-  double _menuReach(RefractionVideoTileStyle? look) => switch (menu) {
-    null => 0,
-    RefractionIconButton(:final minTapTarget) =>
-      ((minTapTarget - (look?.menuButton?.dimension ?? _badgeSize)) / 2).clamp(
-        0,
-        _inset,
-      ),
-    _ => 4,
-  };
+  /// The share of the avatar's height that the initials take.
+  static const double _initialsShare = 0.36;
 
   static const double _nameHeight = 24;
 
@@ -339,56 +330,84 @@ class RefractionVideoTile extends StatelessWidget {
           RefractionAvatarStyle(
             background: colors.card,
             foreground: colors.cardForeground,
+            borderColor: Colors.transparent,
           ),
         );
-    return ColoredBox(
-      color: look?.background ?? colors.muted,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // In the middle of the tile, but never under the name.
-          final Size(:width, :height) = constraints.biggest;
-          final floor = height - _inset - name - 4;
-          final side = math.min(
-            style.size ?? ((floor - 4) * 0.36).clamp(64, 112),
-            math.min(width - _inset, floor - 4),
-          );
-          // Too little is left to tell who it is; the name does.
-          if (side < 24) return const SizedBox.shrink();
-          return Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              padding: EdgeInsets.only(
-                top: math.min((height - side) / 2, floor - side),
-              ),
-              child: ExcludeSemantics(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // In the middle of the tile, but never under the name.
+        final Size(:width, :height) = constraints.biggest;
+        final floor = height - _inset - name - 4;
+        final side = math.min(
+          style.size ?? ((floor - 4) * 0.36).clamp(64, 112),
+          math.min(width - _inset, floor - 4),
+        );
+        // Too little is left to tell who it is; the name does.
+        if (side < 24) return const SizedBox.shrink();
+        final picture = avatarUrl?.isNotEmpty ?? false;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: EdgeInsets.only(
+              top: math.min((height - side) / 2, floor - side),
+            ),
+            // A picture is named; initials only repeat the tile's name.
+            child: Semantics(
+              container: picture,
+              image: picture,
+              label: picture ? this.name : null,
+              excludeSemantics: true,
+              // The letters grow with the circle, not with the text size.
+              child: MediaQuery.withNoTextScaling(
                 child: RefractionAvatar(
                   fallbackText: this.name,
-                  imageUrl: avatarUrl,
+                  // Without a name the circle stays empty.
+                  icon: this.name.trim().isEmpty
+                      ? const SizedBox.shrink()
+                      : null,
+                  imageUrl: picture ? avatarUrl : null,
                   size: side,
-                  style: style,
+                  style: style.merge(
+                    RefractionAvatarStyle(
+                      textStyle: TextStyle(fontSize: side * _initialsShare),
+                    ),
+                  ),
                 ),
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
   Widget _badge(
     RefractionThemeData theme,
     RefractionVideoTileStyle? look,
-    IconData icon, {
+    RefractionIconShape icon, {
+    required String label,
     required Color fill,
     required Color ink,
   }) {
     final size = look?.badgeSize ?? _badgeSize;
-    return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: _badgeLook(theme, look, fill),
-        child: Icon(icon, size: look?.iconSize ?? size * 4 / 7, color: ink),
+    return Semantics(
+      container: true,
+      image: true,
+      label: label,
+      child: RefractionTooltip(
+        message: ExcludeSemantics(child: Text(label)),
+        child: Container(
+          width: size,
+          height: size,
+          decoration: _badgeLook(theme, look, fill),
+          child: Center(
+            child: RefractionIcon(
+              icon,
+              size: look?.iconSize ?? size * 4 / 7,
+              color: ink,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -422,10 +441,11 @@ class RefractionVideoTile extends StatelessWidget {
           widthFactor: 1,
           heightFactor: 1,
           child: DefaultTextStyle.merge(
-            style: _nameStyle(
-              theme,
-              look,
-            ).copyWith(fontSize: size * 4 / 7, height: 1),
+            style: _nameStyle(theme, look).copyWith(
+              fontSize: size * 4 / 7,
+              fontWeight: FontWeight.w400,
+              height: 1,
+            ),
             child: reaction,
           ),
         ),
@@ -440,8 +460,17 @@ class RefractionVideoTile extends StatelessWidget {
   ) {
     final colors = theme.colors;
     final text = _nameStyle(theme, look);
-    Widget mark(IconData icon, Color color) =>
-        Icon(icon, size: look?.iconSize ?? 14, color: color);
+    Widget mark(RefractionIconShape icon, Color color, [String? label]) {
+      final drawn = RefractionIcon(
+        icon,
+        size: look?.iconSize ?? 14,
+        color: color,
+      );
+      return label == null
+          ? drawn
+          : Semantics(container: true, image: true, label: label, child: drawn);
+    }
+
     return Container(
       constraints: const BoxConstraints(minHeight: _nameHeight),
       decoration: BoxDecoration(
@@ -455,22 +484,35 @@ class RefractionVideoTile extends StatelessWidget {
         spacing: 6,
         children: [
           if (speaking)
-            mark(Icons.graphic_eq, look?.speakingColor ?? colors.successText),
+            mark(
+              RefractionIcons.tileSpeaking,
+              look?.speakingColor ?? colors.successText,
+              labels.speaking,
+            ),
           if (screenShare)
             mark(
-              Icons.screen_share_outlined,
+              RefractionIcons.tileScreen,
               text.color!.withValues(alpha: text.color!.a * 0.8),
             ),
           Flexible(
-            child: Text(
-              shown,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text,
+            // The tile is named after it already.
+            child: ExcludeSemantics(
+              child: Text(
+                shown,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                // A name is cut at its own end, whichever way the page runs.
+                textDirection: videoTileNameDirection(shown),
+                style: text,
+              ),
             ),
           ),
           if (micState == RefractionVideoTileMicState.muted)
-            mark(Icons.mic_off, look?.mutedColor ?? colors.destructiveText),
+            mark(
+              RefractionIcons.tileMuted,
+              look?.mutedColor ?? colors.destructiveText,
+              labels.muted,
+            ),
         ],
       ),
     );
@@ -490,6 +532,7 @@ class RefractionVideoTile extends StatelessWidget {
           dimension: _badgeSize,
           iconSize: 16,
         ),
+        theme.overMediaGhostButton(),
       ],
     ),
     child: menu,
@@ -505,13 +548,6 @@ class RefractionVideoTile extends StatelessWidget {
       screenShare: screenShare,
       screenShareLabel: labels.screenShare,
     );
-    final said = [
-      shown,
-      if (speaking) labels.speaking,
-      if (micState == RefractionVideoTileMicState.muted) labels.muted,
-      if (handRaised) labels.handRaised,
-      if (pinned) labels.pinned,
-    ].join(', ');
     final radius = look?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
     final pinnedEdge = look?.pinnedEdgeColor ?? colors.primary;
     final badges = [
@@ -520,21 +556,25 @@ class RefractionVideoTile extends StatelessWidget {
         _badge(
           theme,
           look,
-          Icons.push_pin_outlined,
+          RefractionIcons.tilePin,
+          label: labels.pinned,
           fill: _badgeFill(theme, look),
           ink: look?.badgeForeground ?? colors.primaryText,
         ),
     ];
-    final reach = _menuReach(look);
 
     final tile = Semantics(
       container: true,
       explicitChildNodes: true,
-      label: said,
+      label: shown,
       child: ClipRRect(
         borderRadius: radius,
         child: Stack(
           children: [
+            // Behind the media too: it may be letterboxed or see-through.
+            Positioned.fill(
+              child: ColoredBox(color: look?.background ?? colors.muted),
+            ),
             Positioned.fill(child: mediaSlot ?? _avatar(context, theme, look)),
             Positioned.fill(
               child: IgnorePointer(
@@ -564,30 +604,29 @@ class RefractionVideoTile extends StatelessWidget {
                 child: _badge(
                   theme,
                   look,
-                  Icons.back_hand_outlined,
+                  RefractionIcons.tileHand,
+                  label: labels.handRaised,
                   fill: look?.handBackground ?? colors.warning,
                   ink: look?.handForeground ?? colors.warningForeground,
                 ),
               ),
             if (badges.isNotEmpty || menu != null)
               PositionedDirectional(
-                top: _inset - reach,
-                end: _inset - reach,
+                top: _inset,
+                end: _inset,
                 start: handRaised
                     ? _inset + (look?.badgeSize ?? _badgeSize) + 4
                     : _inset,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
                   children: [
                     if (badges.isNotEmpty)
-                      Padding(
-                        padding: EdgeInsets.only(top: reach),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: badges,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 4,
+                        children: badges,
                       ),
                     if (menu != null)
                       Flexible(child: _menu(theme, look, menu!)),
@@ -600,7 +639,7 @@ class RefractionVideoTile extends StatelessWidget {
               end: _inset,
               child: Align(
                 alignment: AlignmentDirectional.bottomStart,
-                child: ExcludeSemantics(child: _nameChip(theme, look, shown)),
+                child: _nameChip(theme, look, shown),
               ),
             ),
           ],

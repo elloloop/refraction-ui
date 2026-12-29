@@ -150,17 +150,17 @@ class RefractionDialog {
   ///
   /// The dialog displays [title] and, under it, a [description] in muted text;
   /// then come the [content], such as the fields of a form, and the [actions].
-  /// Content without a description beside it stands and looks like one. If
+  /// A [Text] as content without a description stands and looks like one. If
   /// [actions] is null, a single outline-styled button is rendered that says
   /// [closeLabel]. In a window less than 640 wide the actions are one above
   /// the other, with the last one, which is the main one, first.
   ///
-  /// Content that may be taller than the screen scrolls when [scrollable];
-  /// leave that out for a list that scrolls by itself.
+  /// Content that is taller than the room there is scrolls. Pass [scrollable]
+  /// as false for content that scrolls by itself, such as a [ListView].
   ///
   /// A press on the page beside it closes the dialog when
-  /// [barrierDismissible], and so does Escape, unless [closeOnEscape] says
-  /// otherwise.
+  /// [barrierDismissible]. Escape closes it too, whatever that says, unless
+  /// [closeOnEscape] is false.
   ///
   /// [style] is the look of this one dialog, before the theme's own
   /// [RefractionDialogStyle].
@@ -176,7 +176,7 @@ class RefractionDialog {
     bool barrierDismissible = true,
     bool? closeOnEscape,
     String closeLabel = 'Close',
-    bool scrollable = false,
+    bool scrollable = true,
     RefractionDialogStyle? style,
   }) {
     final resolved = RefractionComponentStyle.resolve(context, style);
@@ -234,7 +234,8 @@ class _DialogLayout extends StatelessWidget {
     final RefractionThemeData(:colors, resolvedTypography: type) =
         context.refractionTheme;
     final gap = style?.gap ?? 20;
-    final plain = description == null;
+    final plain = description == null && content is Text;
+    final narrow = MediaQuery.sizeOf(context).width < 640;
     final heading = SurfaceHeading(
       title: title,
       description: description,
@@ -242,7 +243,6 @@ class _DialogLayout extends StatelessWidget {
       titleStyle: style?.titleStyle,
       descriptionStyle: style?.descriptionStyle,
       gap: style?.titleGap,
-      centered: !plain || content == null,
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -256,6 +256,7 @@ class _DialogLayout extends StatelessWidget {
               container: true,
               explicitChildNodes: true,
               child: DefaultTextStyle(
+                textAlign: plain && narrow ? TextAlign.center : null,
                 style: type.body
                     .copyWith(
                       color: plain

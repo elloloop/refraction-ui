@@ -22,10 +22,10 @@ export interface NavbarAPI {
 }
 
 export function createNavbar(props: NavbarProps = {}): NavbarAPI {
-  const { currentPath = '/' } = props
+  const { currentPath } = props
 
   function isActive(href: string): boolean {
-    return isWithinPath(currentPath, href)
+    return currentPath !== undefined && isWithinPath(currentPath, href)
   }
 
   function linkAriaProps(href: string): Record<string, string> {

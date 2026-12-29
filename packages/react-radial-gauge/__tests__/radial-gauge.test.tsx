@@ -93,3 +93,11 @@ describe('RadialGauge (SSR)', () => {
     expect(render({ value: 50, width: 48, height: 48 })).toMatch(/<svg[^>]* width="48" height="48"/)
   })
 })
+
+describe('RadialGauge name', () => {
+  it('has a name unless it is given one', () => {
+    expect(render({ value: 1 })).toContain('aria-label="Radial Gauge"')
+    expect(render({ value: 1, 'aria-label': 'Score' })).toContain('aria-label="Score"')
+    expect(render({ value: 1, 'aria-labelledby': 'x' })).not.toContain('aria-label="Radial Gauge"')
+  })
+})

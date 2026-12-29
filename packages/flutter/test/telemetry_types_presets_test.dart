@@ -23,21 +23,17 @@ void main() {
     test('development preset', () {
       final p = resolvePreset(TelemetryEnv.development);
       expect(p.minLevel, LogLevel.debug);
-      expect(p.batch, isFalse);
-      expect(p.batchSize, 1);
       expect(p.sampleRate, 1);
       expect(p.pretty, isTrue);
-      expect(p.beaconFlush, isFalse);
+      expect(p.console, isTrue);
     });
 
     test('production preset', () {
       final p = resolvePreset(TelemetryEnv.production);
       expect(p.minLevel, LogLevel.warn);
-      expect(p.batch, isTrue);
-      expect(p.batchSize, 20);
-      expect(p.sampleRate, 0.25);
+      expect(p.sampleRate, 1);
       expect(p.pretty, isFalse);
-      expect(p.beaconFlush, isTrue);
+      expect(p.console, isFalse);
     });
 
     test(

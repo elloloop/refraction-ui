@@ -21,6 +21,7 @@
  * Five more themes, which the Flutter package has too, are in palettes.ts.
  */
 
+import { monoFonts, sansFonts } from './fonts.js'
 import { categoryTokens } from './categories.js'
 import { creativeTheme, fintechTheme, minimalTheme, productivityTheme, wellnessTheme } from './palettes.js'
 
@@ -326,9 +327,9 @@ export const refractionTheme: ThemeDefinition = {
     },
   },
   fonts: {
-    sans: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
-    heading: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
-    mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+    sans: sansFonts,
+    heading: sansFonts,
+    mono: monoFonts,
   },
   headingWeight: '600',
   headingLetterSpacing: '-0.02em',
@@ -567,9 +568,9 @@ export const luxeTheme: ThemeDefinition = {
     },
   },
   fonts: {
-    sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    heading: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    mono: "'SF Mono', ui-monospace, monospace",
+    sans: sansFonts,
+    heading: sansFonts,
+    mono: monoFonts,
   },
   headingWeight: '300',
   headingLetterSpacing: '-0.03em',
@@ -810,9 +811,9 @@ export const warmTheme: ThemeDefinition = {
     },
   },
   fonts: {
-    sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    heading: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    mono: "'JetBrains Mono', ui-monospace, monospace",
+    sans: sansFonts,
+    heading: sansFonts,
+    mono: monoFonts,
   },
   headingWeight: '600',
   headingLetterSpacing: '-0.01em',
@@ -1052,9 +1053,9 @@ export const signalTheme: ThemeDefinition = {
     },
   },
   fonts: {
-    sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    heading: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    mono: "'JetBrains Mono', ui-monospace, monospace",
+    sans: sansFonts,
+    heading: sansFonts,
+    mono: monoFonts,
   },
   headingWeight: '600',
   headingLetterSpacing: '-0.02em',
@@ -1294,9 +1295,9 @@ export const pulseTheme: ThemeDefinition = {
     },
   },
   fonts: {
-    sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    heading: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    mono: "'JetBrains Mono', ui-monospace, monospace",
+    sans: sansFonts,
+    heading: sansFonts,
+    mono: monoFonts,
   },
   headingWeight: '700',
   headingLetterSpacing: '-0.01em',
@@ -1537,9 +1538,9 @@ export const monoTheme: ThemeDefinition = {
     },
   },
   fonts: {
-    sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    heading: "'JetBrains Mono', ui-monospace, monospace",
-    mono: "'JetBrains Mono', ui-monospace, monospace",
+    sans: sansFonts,
+    heading: monoFonts,
+    mono: monoFonts,
   },
   headingWeight: '500',
   headingLetterSpacing: '-0.02em',

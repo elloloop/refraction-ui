@@ -251,6 +251,17 @@ describe('styles', () => {
     expect(listItemTrailingClass).toContain('flex-none')
   })
 
+  it('cuts words off at their end, on the side the row starts from', () => {
+    for (const classes of [listItemTitleVariants(), listItemSubtitleVariants()]) {
+      expect(classes).toContain('[unicode-bidi:plaintext]')
+      expect(classes).toContain('[text-align:match-parent]')
+    }
+  })
+
+  it('reads a time or a date the way its own words read', () => {
+    expect(listItemMetaVariants()).toContain('[unicode-bidi:plaintext]')
+  })
+
   it('emphasis bolds the title and puts subtitle and meta in full colour', () => {
     expect(listItemTitleVariants({ emphasized: 'true' })).toContain('[font-weight:var(--rfr-list-item-font-weight-emphasized,700)]')
     expect(listItemSubtitleVariants({ emphasized: 'true' })).toContain('text-inherit')

@@ -19,18 +19,18 @@ const {
   ...props
 } = Astro.props
 
-// A labelled landmark ("Notifications" unless aria-label says otherwise) with
-// a polite and an assertive live region that exist before any toast, which is
+// A polite and an assertive live region that exist before any toast, which is
 // what makes screen readers announce reliably. Errors interrupt; everything
-// else waits its turn.
+// else waits its turn. The client script makes it a labelled landmark
+// ("Notifications" unless aria-label says otherwise) while it holds a toast.
 ---
 
 <div
   data-rfr-toaster
-  aria-label={label}
+  data-rfr-toaster-label={label}
   data-rfr-toast-dismiss-label={dismissLabel}
   class={cn(toasterClass, className)}
-  {...{ role: 'region', ...props }}
+  {...props}
 >
   <div
     class={toastAnnouncerClass}

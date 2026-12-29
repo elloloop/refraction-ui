@@ -286,4 +286,68 @@ void main() {
       tester.getCenter(find.byKey(const Key('action'))).dy,
     );
   });
+
+  testWidgets('writes its kicker in capitals across the whole width', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(const RefractionPageHeader(kicker: Text('Team'), title: Text('A'))),
+    );
+    expect(find.text('TEAM'), findsOneWidget);
+    expect(tester.getSize(find.byType(RefractionPageHeader)).width, 800);
+  });
+
+  testWidgets('its description is at most 65 characters wide', (tester) async {
+    Future<double> widest(double fontSize) async {
+      await tester.pumpWidget(
+        app(
+          RefractionPageHeader(
+            title: const Text('A'),
+            description: const SizedBox(
+              key: Key('description'),
+              width: double.infinity,
+              height: 8,
+            ),
+            style: RefractionPageHeaderStyle(
+              descriptionStyle: TextStyle(fontSize: fontSize),
+            ),
+          ),
+          width: 800,
+        ),
+      );
+      return tester.getSize(find.byKey(const Key('description'))).width;
+    }
+
+    // The test font draws each character as wide as it is high.
+    expect(await widest(10), 650);
+    expect(await widest(12), 780);
+  });
+
+  testWidgets('long words in large text fit a small phone', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 800)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      app(
+        const SingleChildScrollView(
+          child: RefractionPageHeader(
+            kicker: Text(
+              'Antidisestablishmentarianism and other very long words',
+            ),
+            title: Text(
+              'Antidisestablishmentarianism and other very long words',
+            ),
+            description: Text(
+              'Antidisestablishmentarianism and other very long words',
+            ),
+          ),
+        ),
+        width: 320,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

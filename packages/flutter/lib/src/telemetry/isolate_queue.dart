@@ -17,11 +17,8 @@ library;
 
 import 'dart:isolate';
 
+import 'policy.dart';
 import 'types.dart';
-
-/// Wire shape posted over the [SendPort]. Kept to JSON-safe primitives so it
-/// crosses the isolate boundary without custom codecs.
-typedef _Envelope = Map<String, Object?>;
 
 /// Host side: owns a [ReceivePort], re-emits worker records into [target].
 class TelemetryIsolateHost {
@@ -45,37 +42,36 @@ class TelemetryIsolateHost {
   void _onMessage(dynamic message) {
     if (_closed || message is! Map) return;
     final env = message.cast<String, Object?>();
-    final kind = env['kind'];
     final ctx =
         (env['context'] as Map?)?.cast<String, Object?>() ??
         const <String, Object?>{};
-    if (kind == 'log') {
-      final level = env['level'] as String? ?? 'info';
-      final msg = env['message'] as String? ?? '';
-      switch (level) {
-        case 'debug':
-          _target.debug(msg, ctx);
-          break;
-        case 'warn':
-          _target.warn(msg, ctx);
-          break;
-        case 'error':
-          _target.error(msg, ctx);
-          break;
-        case 'fatal':
-          _target.fatal(msg, ctx);
-          break;
-        case 'info':
-        default:
-          _target.info(msg, ctx);
-          break;
-      }
-    } else if (kind == 'span') {
-      // Spans crossing isolates are recorded as a synthetic completed span
-      // (start/end already happened in the worker).
-      final name = env['name'] as String? ?? 'isolate-span';
-      final span = _target.startSpan(name, ctx);
-      span.end();
+    final text = env['message'] as String? ?? '';
+    final errorType = env['errorType'] as String?;
+    final error = errorType == null
+        ? null
+        : ReportedError(
+            errorType,
+            env['errorMessage'] as String? ?? '',
+            env['errorStack'] as String?,
+          );
+    final key = env['key'] as String?;
+    switch (env['kind']) {
+      case 'log':
+        final log = switch (env['level']) {
+          'debug' => _target.debug,
+          'warn' => _target.warn,
+          'error' => _target.error,
+          'fatal' => _target.fatal,
+          _ => _target.info,
+        };
+        log(text, ctx, error);
+      case 'exception':
+        _target.exception(error, ctx, key);
+      case 'event':
+        _target.event(text, ctx, key);
+      case 'span':
+        // Start and end already happened in the worker.
+        _target.startSpan(env['name'] as String? ?? 'isolate-span', ctx).end();
     }
   }
 
@@ -87,69 +83,101 @@ class TelemetryIsolateHost {
   }
 }
 
-/// Worker side: a minimal [Logger] that serializes onto [port]. Only the
-/// emit/child surface is meaningful in a worker; [flush] is a no-op (the host
-/// isolate owns flushing), spans post a single completed-span envelope.
+/// Worker side: a minimal [Logger] that serializes onto [port]. [flush] is a
+/// no-op (the host isolate owns flushing) and a span posts one envelope.
 class _IsolateLogger implements Logger {
   _IsolateLogger(this._port, this._bound);
 
   final SendPort _port;
   final Map<String, Object?> _bound;
 
-  void _post(String level, String message, Map<String, Object?>? ctx) {
-    final env = <String, Object?>{
-      'kind': 'log',
-      'level': level,
-      'message': message,
-      'context': <String, Object?>{..._bound, ...?ctx},
-    };
-    _safeSend(env);
-  }
+  /// [value] as something a port can carry.
+  Map<String, Object?> _sendable(Map<String, Object?>? value) =>
+      <String, Object?>{
+        for (final MapEntry(:key, value: v) in <String, Object?>{
+          ..._bound,
+          ...?value,
+        }.entries)
+          key: v == null || v is num || v is bool ? v : textOf(v),
+      };
 
-  void _safeSend(_Envelope env) {
-    try {
-      _port.send(env);
-    } catch (_) {
-      // Port closed / non-sendable payload — drop rather than crash a worker.
-    }
-  }
+  Map<String, Object?> _error(Object? error, [StackTrace? stack]) =>
+      error == null
+      ? const <String, Object?>{}
+      : <String, Object?>{
+          'errorType': exceptionTypeOf(error),
+          'errorMessage': messageOf(error),
+          'errorStack': (stack ?? (error is Error ? error.stackTrace : null))
+              ?.toString(),
+        };
+
+  void _post(
+    String level,
+    String message,
+    Map<String, Object?>? context,
+    Object? error,
+  ) => _port.send(<String, Object?>{
+    'kind': 'log',
+    'level': level,
+    'message': message,
+    'context': _sendable(context),
+    ..._error(error),
+  });
 
   @override
-  void debug(String message, [LogContext? context]) =>
-      _post('debug', message, context);
+  void debug(String message, [LogContext? context, Object? error]) =>
+      _post('debug', message, context, error);
 
   @override
-  void info(String message, [LogContext? context]) =>
-      _post('info', message, context);
+  void info(String message, [LogContext? context, Object? error]) =>
+      _post('info', message, context, error);
 
   @override
-  void warn(String message, [LogContext? context]) =>
-      _post('warn', message, context);
+  void warn(String message, [LogContext? context, Object? error]) =>
+      _post('warn', message, context, error);
 
   @override
-  void error(String message, [LogContext? context]) =>
-      _post('error', message, context);
+  void error(String message, [LogContext? context, Object? error]) =>
+      _post('error', message, context, error);
 
   @override
-  void fatal(String message, [LogContext? context]) =>
-      _post('fatal', message, context);
+  void fatal(String message, [LogContext? context, Object? error]) =>
+      _post('fatal', message, context, error);
+
+  @override
+  void exception(
+    Object? error, [
+    LogContext? context,
+    String? key,
+    StackTrace? stackTrace,
+  ]) => _port.send(<String, Object?>{
+    'kind': 'exception',
+    'context': _sendable(context),
+    'key': key,
+    ..._error(error, stackTrace),
+  });
+
+  @override
+  void event(String name, [LogContext? attributes, String? key]) =>
+      _port.send(<String, Object?>{
+        'kind': 'event',
+        'message': name,
+        'context': _sendable(attributes),
+        'key': key,
+      });
 
   @override
   Logger child(LogContext context) =>
       _IsolateLogger(_port, <String, Object?>{..._bound, ...context});
 
   @override
-  Span startSpan(String name, [LogContext? attributes]) {
-    final port = _port;
-    final bound = _bound;
-    return _IsolateSpan(() {
-      port.send(<String, Object?>{
-        'kind': 'span',
-        'name': name,
-        'context': <String, Object?>{...bound, ...?attributes},
-      });
-    });
-  }
+  Span startSpan(String name, [LogContext? attributes]) => _IsolateSpan(
+    () => _port.send(<String, Object?>{
+      'kind': 'span',
+      'name': name,
+      'context': _sendable(attributes),
+    }),
+  );
 
   @override
   Future<void> flush() async {
@@ -167,16 +195,12 @@ class _IsolateSpan implements Span {
   void end([SpanEndOptions? opts]) {
     if (_ended) return;
     _ended = true;
-    try {
-      _onEnd();
-    } catch (_) {
-      // ignore
-    }
+    _onEnd();
   }
 }
 
 /// Build a worker-isolate [Logger] that forwards to the host via [port]
 /// (obtained from [TelemetryIsolateHost.sendPort] and passed into the
-/// spawned isolate). Background-isolate logs are no longer lost.
+/// spawned isolate).
 Logger createIsolateLogger(SendPort port) =>
     _IsolateLogger(port, const <String, Object?>{});

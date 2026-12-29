@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
 import 'theme_sweep.dart';
+
+import 'line_icon_find.dart';
 
 Widget _app(Widget child, {RefractionThemeData? theme, double width = 600}) =>
     MaterialApp(
@@ -143,7 +146,7 @@ void main() {
     );
     await tester.tap(find.text('Text'));
     await tester.pumpAndSettle();
-    final icon = tester.element(find.byIcon(Icons.format_bold));
+    final icon = tester.element(findLineIcon(RefractionIcons.bold));
     expect(IconTheme.of(icon).color, pink);
     final cancel = tester.element(find.text('Cancel'));
     expect(DefaultTextStyle.of(cancel).style.color, pink);
@@ -180,7 +183,7 @@ void main() {
 
     double height() => tester.getSize(find.byType(TextField)).height + 20;
     Color? icon() =>
-        IconTheme.of(tester.element(find.byIcon(Icons.format_bold))).color;
+        IconTheme.of(tester.element(findLineIcon(RefractionIcons.bold))).color;
 
     await edit();
     expect(height(), 112);
@@ -188,7 +191,7 @@ void main() {
     expect(
       tester.getSize(
         find.ancestor(
-          of: find.byIcon(Icons.format_bold),
+          of: findLineIcon(RefractionIcons.bold),
           matching: find.byType(RefractionButton),
         ),
       ),

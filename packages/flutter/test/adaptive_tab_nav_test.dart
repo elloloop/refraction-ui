@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -67,6 +68,37 @@ void main() {
     );
     expect(find.bySemanticsLabel('Main'), findsOneWidget);
   });
+
+  for (final width in [320.0, 1024.0]) {
+    testWidgets('right to left and in large text it fits $width', (
+      tester,
+    ) async {
+      window(tester, width);
+      await tester.pumpWidget(
+        themed(
+          MediaQuery(
+            data: MediaQueryData(
+              size: Size(width, 800),
+              textScaler: const TextScaler.linear(2),
+            ),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: RefractionAdaptiveTabNav(
+                items: _items,
+                active: 1,
+                onSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getCenter(find.text('Home')).dx,
+        greaterThan(tester.getCenter(find.text('Search')).dx),
+      );
+    });
+  }
 
   testWidgets('it has a name until it is given another', (tester) async {
     await tester.pumpWidget(
@@ -191,17 +223,88 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('two sections cannot have the same value', () {
-    expect(
-      () => RefractionAdaptiveTabNav(
-        items: const [
-          RefractionAdaptiveTabItem(value: 1, label: 'a'),
-          RefractionAdaptiveTabItem(value: 1, label: 'b'),
-        ],
-        active: 1,
-        onSelected: (_) {},
+  testWidgets('docked, a tab is its icon, its name and the room around them', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionAdaptiveTabNav(
+          docked: true,
+          items: _items,
+          active: 1,
+          onSelected: (_) {},
+        ),
       ),
-      throwsAssertionError,
+    );
+    expect(tester.getSemantics(find.text('Home')).rect.height, 52);
+  });
+
+  testWidgets('of two sections with one value only the first is current', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionAdaptiveTabNav(
+          docked: false,
+          items: const [
+            RefractionAdaptiveTabItem(value: 1, label: 'a'),
+            RefractionAdaptiveTabItem(value: 1, label: 'b'),
+          ],
+          active: 1,
+          onSelected: (_) {},
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getSemantics(find.text('a')), isSemantics(isSelected: true));
+    expect(tester.getSemantics(find.text('b')), isSemantics(isSelected: false));
+  });
+
+  testWidgets('a short name is not cut while the row has room', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        width: 500,
+        RefractionAdaptiveTabNav(
+          docked: false,
+          items: const [
+            RefractionAdaptiveTabItem(value: 1, label: 'A very long name here'),
+            RefractionAdaptiveTabItem(value: 2, label: 'Me'),
+          ],
+          active: 1,
+          onSelected: (_) {},
+        ),
+      ),
+    );
+    for (final name in ['A very long name here', 'Me']) {
+      expect(
+        tester.renderObject<RenderParagraph>(find.text(name)).didExceedMaxLines,
+        isFalse,
+      );
+    }
+  });
+
+  testWidgets('the navigation is a landmark, and docked its line adds to its '
+      'height', (tester) async {
+    Future<double> height(double line) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionAdaptiveTabNav(
+            docked: true,
+            items: _items,
+            active: 1,
+            onSelected: (_) {},
+            style: RefractionAdaptiveTabNavStyle(borderWidth: line),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(RefractionAdaptiveTabNav<int>)).height;
+    }
+
+    final bare = await height(0);
+    expect(await height(3), bare + 3);
+    expect(
+      tester.getSemantics(find.byType(RefractionAdaptiveTabNav<int>)),
+      isSemantics(label: 'Main navigation', role: SemanticsRole.navigation),
     );
   });
 

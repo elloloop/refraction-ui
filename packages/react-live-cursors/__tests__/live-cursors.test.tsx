@@ -78,3 +78,10 @@ describe('Cursor (SSR)', () => {
     expect(html).toContain('top:77px')
   })
 })
+
+describe('a cursor without a name', () => {
+  it('draws no label', () => {
+    const html = render(<Cursor name="" x={0} y={0} />)
+    expect(html).not.toContain('dir="auto"')
+  })
+})

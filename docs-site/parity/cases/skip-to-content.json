@@ -1,0 +1,14 @@
+{
+  "page": {
+    "focus": [["key", "Tab"]],
+    "hover": [["key", "Tab"], ["hover", "link", "Skip to main content"]],
+    "moved-on": [["key", "Tab"], ["key", "Tab"]],
+    "followed": [["key", "Tab"], ["key", "Enter"]],
+    "followed-space": [["key", "Tab"], ["key", "Space"]],
+    "followed-then-tab": [["key", "Tab"], ["key", "Enter"], ["key", "Tab"]],
+    "clicked": [["key", "Tab"], ["click", "link", "Skip to main content"]]
+  },
+  "custom-label": { "focus": [["key", "Tab"]] },
+  "long-label": { "focus": [["key", "Tab"]] },
+  "rtl": { "focus": [["key", "Tab"]] }
+}

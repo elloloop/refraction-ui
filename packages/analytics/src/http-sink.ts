@@ -40,6 +40,12 @@ import { uuidv4 } from './uuid.js'
 
 const NO_RETRY = new Set([400, 401, 413])
 
+/**
+ * Bytes a browser lets a `keepalive` request carry, with some spare; a larger
+ * one is refused outright.
+ */
+const KEEPALIVE_LIMIT = 60_000
+
 function base64(input: string): string {
   const g = globalThis as unknown as {
     btoa?: (s: string) => string
@@ -167,7 +173,7 @@ export function createHttpSink(options: HttpSinkOptions): AnalyticsSink {
             Authorization: authHeader,
           },
           body,
-          keepalive: true,
+          keepalive: byteLength(body) <= KEEPALIVE_LIMIT,
         })
         status = res.status
       } catch {

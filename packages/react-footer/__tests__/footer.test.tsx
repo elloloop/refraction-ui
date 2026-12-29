@@ -93,3 +93,25 @@ describe('Footer (React)', () => {
     for (const link of links) expect(link).toContain('focus-visible:[outline:2px_solid_var(--rfr-footer-ring,')
   })
 })
+
+describe('Footer (React) links', () => {
+  it('names the footer for a screen reader', () => {
+    expect(renderToString(React.createElement(Footer))).toContain('aria-label="Footer"')
+  })
+
+  it('gives only an icon link a tooltip', () => {
+    const html = renderToString(
+      React.createElement(Footer, {
+        socialLinks: [
+          { label: 'Code', href: '/code', icon: React.createElement('svg') },
+          { label: 'Forum', href: '/forum' },
+        ],
+      }),
+    )
+    // As high as the link: a wrapper in the line would make the row higher.
+    expect(html).toMatch(/<span[^>]*class="inline-flex"[^>]*><a href="\/code"/)
+    expect(html).not.toMatch(/<span[^>]*><a href="\/forum"/)
+    // The tooltip repeats the name, so it does not describe the link as well.
+    expect(html).not.toContain('aria-describedby')
+  })
+})

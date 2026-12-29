@@ -7,7 +7,7 @@ export type ComboboxAlign = DropdownMenuAlign
 /** Gap between the trigger or field and its list, in px. */
 export const DEFAULT_SIDE_OFFSET = 4
 
-/** Gap kept between the list and the top or bottom edge of the viewport, in px. */
+/** Gap kept between the list and the edges of the viewport, in px. */
 const VIEWPORT_PADDING = 8
 
 /** Layout can only be read in a browser; on the server the effect does nothing. */
@@ -72,7 +72,11 @@ export function computeComboboxPlacement({
   const roomAbove = bottomEdge - VIEWPORT_PADDING - viewport.top
   const side = content.height <= roomBelow || roomBelow >= roomAbove ? 'bottom' : 'top'
   const room = Math.max(0, side === 'bottom' ? roomBelow : roomAbove)
-  const left = Math.max(viewport.left, Math.min(below.left, viewport.right - width))
+  // The start edge wins where the list is wider than the room between the two.
+  const left = Math.max(
+    viewport.left + VIEWPORT_PADDING,
+    Math.min(below.left, viewport.right - VIEWPORT_PADDING - width),
+  )
 
   return {
     side,

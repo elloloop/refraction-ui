@@ -1,3 +1,5 @@
+'use client'
+
 export {
   RadialGauge,
   type RadialGaugeProps,

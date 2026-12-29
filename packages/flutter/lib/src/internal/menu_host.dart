@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,8 +8,10 @@ import '../components/dropdown_menu.dart';
 import 'typeahead.dart';
 
 /// What the package's menus share around a [MenuAnchor] filled with
-/// [RefractionDropdownEntry]s: the first row's focus, typing to find a row,
-/// Home, End and Tab, and giving the focus back. `MenuLook` draws the surface.
+/// [RefractionDropdownEntry]s: the first row's focus, the arrows, which go
+/// round, typing to find a row, Home, End and Tab, giving the focus back, and
+/// telling a screen reader that the rows are a menu. `MenuLook` draws the
+/// surface.
 ///
 /// For the package's own widgets. The owner holds one for as long as it lives
 /// and disposes it.
@@ -122,7 +125,11 @@ class MenuHost {
     final rows = level.enabled();
     final current = rows.indexWhere((row) => row.focus.hasFocus);
     final int next;
-    if (event.logicalKey == LogicalKeyboardKey.home) {
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      next = rows.isEmpty ? -1 : (current + 1) % rows.length;
+    } else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      next = current < 0 ? rows.length - 1 : (current - 1) % rows.length;
+    } else if (event.logicalKey == LogicalKeyboardKey.home) {
       next = 0;
     } else if (event.logicalKey == LogicalKeyboardKey.end) {
       next = rows.length - 1;
@@ -146,16 +153,19 @@ class MenuHost {
     return KeyEventResult.handled;
   }
 
-  /// The rows to give a [MenuAnchor] for [entries].
+  /// The rows to give a [MenuAnchor] for [entries]. A screen reader calls the
+  /// menu [label]; that of a submenu is called after its row.
   List<Widget> rows(
     BuildContext context,
-    List<RefractionDropdownEntry> entries,
-  ) => _rows(context, entries, '');
+    List<RefractionDropdownEntry> entries, {
+    String? label,
+  }) => _rows(context, entries, '', label);
 
   List<Widget> _rows(
     BuildContext context,
     List<RefractionDropdownEntry> entries,
     String path,
+    String? name,
   ) {
     final level = _levels.putIfAbsent(path, _Level.new);
     final out = <Widget>[];
@@ -186,7 +196,9 @@ class MenuHost {
             label: entry.label,
             disabled: entry.disabled,
             inset: entry.inset,
-            children: [_Built(_rows(context, entry.children, '$path/'))],
+            children: [
+              _Built(_rows(context, entry.children, '$path/', entry.label)),
+            ],
           );
           for (final child in submenu.build(context)) {
             add(child, entry.label);
@@ -206,7 +218,19 @@ class MenuHost {
     for (final (i, entry) in entries.indexed) {
       addEntry(entry, '$path$i');
     }
-    return out;
+    return [
+      Semantics(
+        role: SemanticsRole.menu,
+        container: true,
+        explicitChildNodes: true,
+        label: name,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: out,
+        ),
+      ),
+    ];
   }
 }
 

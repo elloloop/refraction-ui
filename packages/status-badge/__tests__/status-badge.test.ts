@@ -168,3 +168,15 @@ describe('statusBadgeVariants', () => {
     }
   })
 })
+
+describe('the dot of a status on a coloured fill', () => {
+  const inTextColour = '[--rfr-live-dot-pending-bg:currentColor]'
+
+  it('has the colour of the words while no colour is asked for', () => {
+    expect(statusBadgeVariants({ variant: 'destructive' })).toContain(inTextColour)
+  })
+
+  it('keeps the colour that is asked for, pending too', () => {
+    expect(statusBadgeVariants({ variant: 'destructive', dotColor: 'pending' })).not.toContain(inTextColour)
+  })
+})

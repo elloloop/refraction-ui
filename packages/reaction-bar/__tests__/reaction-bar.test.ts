@@ -222,10 +222,8 @@ describe('styles - keyboard and motion', () => {
     expect(reactionTooltipStyles).toContain('pb-1')
   })
 
-  it('the tooltip lines up with the start edge, or the end edge when flipped', () => {
+  it('the tooltip begins at the start edge until it is placed', () => {
     expect(reactionTooltipStyles).toContain('start-0')
-    expect(reactionTooltipStyles).toContain('data-[align=end]:start-auto')
-    expect(reactionTooltipStyles).toContain('data-[align=end]:end-0')
   })
 })
 

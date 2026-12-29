@@ -21,7 +21,9 @@ BoxDecoration? focusRing({
   if (!shown || width <= 0) return null;
   return BoxDecoration(
     shape: shape,
-    borderRadius: borderRadius,
+    // Square corners stay square: a rounded rectangle without a radius would
+    // be given one as it is made larger.
+    borderRadius: borderRadius == BorderRadius.zero ? null : borderRadius,
     border: Border.all(
       color: color,
       width: width,
@@ -29,6 +31,10 @@ BoxDecoration? focusRing({
     ),
   );
 }
+
+/// The [focusRing] gap of a text field or a select: half of the ring lies over
+/// the field's outline and half outside of it, so the outline seems to grow.
+const double fieldRingGap = -1;
 
 /// How long a control takes from one state to another, which is [own] where its
 /// style says so; no time at all for a person who asked for less motion.

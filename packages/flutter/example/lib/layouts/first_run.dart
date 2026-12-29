@@ -688,7 +688,8 @@ class _SetUpList extends StatelessWidget {
               // The words above say the same.
               child: ExcludeSemantics(
                 child: RefractionProgressDisplay(
-                  value: done.length / _Task.values.length,
+                  value: done.length.toDouble(),
+                  max: _Task.values.length.toDouble(),
                   style: const RefractionProgressDisplayStyle(height: 4),
                 ),
               ),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/focus_ring.dart';
@@ -12,6 +13,7 @@ import '../internal/theme_measures.dart';
 import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../internal/line_icons.dart';
 
 /// The look of a [RefractionCollapsibleRail]. What a field leaves out comes from
 /// the theme's tokens. What is in the rail brings its own look, and its two
@@ -208,7 +210,8 @@ enum RefractionRailTone {
 /// beside it or the Escape key closes it again.
 ///
 /// A press on an empty place of the rail makes it small or wide, as does the
-/// round button on its edge.
+/// round button on its edge. A press on something that is turned off does
+/// nothing.
 ///
 /// ```dart
 /// RefractionCollapsibleRail(
@@ -221,8 +224,11 @@ class RefractionCollapsibleRail extends StatefulWidget {
   /// The width and height of the round button.
   static const double _toggleSize = 24;
 
-  /// How far beside the round button a finger may press it.
-  static const double _touchReach = 10;
+  /// How far beside the round button a press still is one on it.
+  static const double _pressReach = 8;
+
+  /// The least a finger needs to press the round button.
+  static const double _fingerArea = 44;
 
   /// Knows how wide the rail is.
   final RefractionCollapsibleRailController controller;
@@ -298,6 +304,9 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
     super.initState();
     _wasOpen = _isOverlayOpen;
     _rail.addListener(_onChange);
+    // Escape closes the open rail wherever the focus is, unless what has it
+    // uses the key itself.
+    FocusManager.instance.addLateKeyEventHandler(_onKey);
   }
 
   @override
@@ -319,6 +328,7 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeLateKeyEventHandler(_onKey);
     _rail.removeListener(_onChange);
     _railFocus.dispose();
     super.dispose();
@@ -348,14 +358,31 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
     setState(() {});
   }
 
-  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+  KeyEventResult _onKey(KeyEvent event) {
     if (!_isOverlayOpen ||
+        // What lies over this page has the key.
+        !(ModalRoute.isCurrentOf(context) ?? true) ||
         event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
     }
     _rail.close();
     return KeyEventResult.handled;
+  }
+
+  /// A press on an empty place of the rail. What is turned off is not empty.
+  void _onRailPress(BuildContext rail, TapUpDetails details) {
+    final box = rail.findRenderObject()! as RenderBox;
+    final hit = BoxHitTestResult();
+    box.hitTest(hit, position: details.localPosition);
+    final turnedOff = hit.path.any(
+      (entry) => switch (entry.target) {
+        RenderSemanticsAnnotations(:final properties) =>
+          properties.enabled == false,
+        _ => false,
+      },
+    );
+    if (!turnedOff) _rail.toggle();
   }
 
   @override
@@ -368,7 +395,14 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
     final duration = motionOf(context, style?.duration);
     final half =
         (style?.toggleSize ?? RefractionCollapsibleRail._toggleSize) / 2;
-    const reach = RefractionCollapsibleRail._touchReach;
+    final byFinger = TouchArea.byFinger(context);
+    // How far the button's press area goes past the edge of the rail.
+    final reach = byFinger
+        ? math.max(
+            RefractionCollapsibleRail._pressReach,
+            RefractionCollapsibleRail._fingerArea / 2 - half,
+          )
+        : RefractionCollapsibleRail._pressReach;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -380,50 +414,51 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
             ? math.min(wanted, constraints.maxWidth * 0.8)
             : wanted;
 
-        return Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          includeSemantics: false,
-          onKeyEvent: _onKey,
-          child: Stack(
-            clipBehavior: Clip.hardEdge,
-            children: [
-              AnimatedPositionedDirectional(
+        return Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            AnimatedPositionedDirectional(
+              duration: duration,
+              curve: theme.motionCurve,
+              start: overlay ? 0 : width,
+              end: 0,
+              top: 0,
+              bottom: 0,
+              child: ExcludeFocus(excluding: overlayOpen, child: widget.child),
+            ),
+            if (overlayOpen)
+              _Shade(
+                color: style?.scrimColor ?? overlayScrim(theme),
+                label: widget.closeLabel,
                 duration: duration,
-                curve: theme.motionCurve,
-                start: overlay ? 0 : width,
-                end: 0,
-                top: 0,
-                bottom: 0,
-                child: ExcludeFocus(
-                  excluding: overlayOpen,
-                  child: widget.child,
-                ),
+                onPressed: _rail.close,
               ),
-              if (overlayOpen)
-                ModalBarrier(
-                  color: style?.scrimColor ?? overlayScrim(theme),
-                  semanticsLabel: widget.closeLabel,
-                  onDismiss: _rail.close,
-                ),
-              AnimatedPositionedDirectional(
-                key: const ValueKey('rail'),
-                duration: duration,
-                curve: theme.motionCurve,
-                // The button hangs over the edge, and only a press inside the
-                // box of its parent reaches it.
-                start: hidden ? -width - half - reach : 0,
-                width: width + half + reach,
-                top: 0,
-                bottom: 0,
-                child: ExcludeFocus(
+            AnimatedPositionedDirectional(
+              key: const ValueKey('rail'),
+              duration: duration,
+              curve: theme.motionCurve,
+              // The button hangs over the edge, and only a press inside the
+              // box of its parent reaches it. A closed rail moves by its own
+              // width, so the button goes at once.
+              start: hidden ? -width : 0,
+              width: width + half + reach,
+              top: 0,
+              bottom: 0,
+              child: ExcludeFocus(
+                excluding: hidden,
+                child: ExcludeSemantics(
                   excluding: hidden,
-                  child: ExcludeSemantics(
-                    excluding: hidden,
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    role: SemanticsRole.complementary,
                     child: Focus(
                       focusNode: _railFocus,
                       canRequestFocus: overlayOpen,
                       includeSemantics: false,
+                      // Inside the rail the key is the rail's before it is
+                      // the app's.
+                      onKeyEvent: (_, event) => _onKey(event),
                       child: Stack(
                         children: [
                           PositionedDirectional(
@@ -431,36 +466,51 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
                             end: half + reach,
                             top: 0,
                             bottom: 0,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              excludeFromSemantics: true,
-                              onTap: _rail.toggle,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: overlay
-                                      ? style?.overlayBackground ??
-                                            theme.colors.card
-                                      : null,
-                                  boxShadow: overlayOpen
-                                      ? style?.overlayShadow ??
-                                            theme.elevationLg
-                                      : null,
-                                ),
-                                child: _overlayText(
-                                  overlay
-                                      ? style?.overlayForeground ??
-                                            theme.colors.cardForeground
-                                      : null,
-                                  child: Builder(builder: widget.railBuilder),
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: Builder(
+                                builder: (rail) => GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  excludeFromSemantics: true,
+                                  onTapUp: (details) =>
+                                      _onRailPress(rail, details),
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: overlay
+                                          ? style?.overlayBackground ??
+                                                theme.colors.card
+                                          : null,
+                                      boxShadow: overlayOpen
+                                          ? style?.overlayShadow ??
+                                                theme.elevationLg
+                                          : null,
+                                    ),
+                                    child: _overlayText(
+                                      overlay
+                                          ? style?.overlayForeground ??
+                                                theme.colors.cardForeground
+                                          : null,
+                                      child: Builder(
+                                        builder: widget.railBuilder,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                          if (widget.showEdgeToggle)
+                          if (widget.showEdgeToggle && !hidden)
                             PositionedDirectional(
                               end: reach,
                               top: 12,
-                              child: TouchArea(child: _toggle(style)),
+                              child: TouchArea(
+                                least: byFinger
+                                    ? RefractionCollapsibleRail._fingerArea
+                                    : 0,
+                                reach: RefractionCollapsibleRail._pressReach,
+                                mouse: true,
+                                child: _toggle(style),
+                              ),
                             ),
                         ],
                       ),
@@ -468,8 +518,8 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
@@ -554,14 +604,61 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
               width: style?.focusRingWidth ?? theme.focusRingWidth,
               borderRadius: corners,
             ),
-            // The icon points the other way when read from right to left. It
-            // fills its box, unlike that of the web, which is as large in 12.
-            child: Icon(
-              collapsed ? Icons.arrow_forward_ios : Icons.arrow_back_ios_new,
-              size: 10,
+            // The arrow points the other way when read from right to left.
+            child: RefractionIcon(
+              collapsed
+                  ? RefractionIcons.railForward
+                  : RefractionIcons.railBack,
+              mirrorsInRtl: true,
+              size: 12,
               color: hovered || pressed
                   ? style?.toggleHoverForeground ?? hoverArrow
                   : style?.toggleForeground ?? arrow,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The shade over the page beside an open rail. A press on it closes the rail.
+class _Shade extends StatelessWidget {
+  final Color color;
+  final String label;
+  final Duration duration;
+  final VoidCallback onPressed;
+
+  const _Shade({
+    required this.color,
+    required this.label,
+    required this.duration,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // What is under the shade is not read, and the shade is a button to a
+    // screen reader on every system.
+    return BlockSemantics(
+      child: Semantics(
+        container: true,
+        button: true,
+        label: label,
+        onTap: onPressed,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: onPressed,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: duration,
+              curve: Curves.easeOut,
+              builder: (context, opacity, child) =>
+                  Opacity(opacity: opacity, child: child),
+              child: ColoredBox(color: color, child: const SizedBox.expand()),
             ),
           ),
         ),

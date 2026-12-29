@@ -21,3 +21,11 @@ describe('nativeSelectTokens', () => {
     expect(read.filter((variable) => !declared.has(variable))).toEqual([])
   })
 })
+
+describe('nativeSelectIconClass', () => {
+  it('keeps the chevron as far from the outer edge as the text: the padding and the outline', () => {
+    expect(nativeSelectIconClass).toContain(
+      'end-[calc(var(--rfr-native-select-padding-x,0.75rem)+var(--rfr-native-select-border-width,max(1px,var(--border-width,1px))))]',
+    )
+  })
+})

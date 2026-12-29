@@ -1,0 +1,20 @@
+{
+ "checkout": {
+  "hover": [["hover", "text", "Invoice"]],
+  "chosen": [["click", "text", "Invoice"]],
+  "focus": [["key", "Tab"]],
+  "arrow": [["key", "Tab"], ["key", "ArrowDown"]],
+  "end": [["key", "Tab"], ["key", "End"]],
+  "focus-button": [["key", "Tab"], ["key", "Tab"]],
+  "hover-button": [["hover", "button", "Pay - $20.00"]]
+ },
+ "disabled": {},
+ "summary": {},
+ "methods": {
+  "hover": [["hover", "text", "Bank transfer"]]
+ },
+ "card": {},
+ "rtl": {
+  "arrow": [["key", "Tab"], ["key", "ArrowDown"]]
+ }
+}

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../internal/notice_panel.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../internal/line_icons.dart';
 
 /// Visual tone for a [RefractionCallout].
 enum RefractionCalloutVariant {
@@ -126,9 +127,9 @@ class RefractionCalloutStyle
     RefractionCalloutStyle? own,
     RefractionCalloutVariant variant,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionCalloutStyle>()
-        ?.of(variant);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionCalloutStyle>()?.of(variant);
     return own?.of(variant).merge(themed) ?? themed;
   }
 }
@@ -157,7 +158,8 @@ class RefractionCallout extends StatelessWidget {
   final String? description;
 
   /// The main content as a widget, in place of [description]: words with a
-  /// link in them, or a list. Text in it has the look of a description.
+  /// link in them, or a list. Text in it is in the color of the [variant],
+  /// unless the style gives a description color.
   final Widget? child;
 
   /// Color palette applied to the callout. Defaults to
@@ -210,19 +212,19 @@ class RefractionCallout extends StatelessWidget {
       RefractionCalloutVariant.standard => (plainNotice(data), null),
       RefractionCalloutVariant.success => (
         statusNotice(colors.success, colors.successText),
-        const Icon(Icons.check_circle_outline),
+        const RefractionIcon(RefractionIcons.successCircle),
       ),
       RefractionCalloutVariant.warning => (
         statusNotice(colors.warning, colors.warningText),
-        const Icon(Icons.warning_amber_rounded),
+        const RefractionIcon(RefractionIcons.warningTriangle),
       ),
       RefractionCalloutVariant.destructive => (
-        statusNotice(colors.destructive, colors.destructiveText),
-        const Icon(Icons.cancel_outlined),
+        statusNotice(colors.destructiveText, colors.destructiveText),
+        const RefractionIcon(RefractionIcons.errorCircle),
       ),
       RefractionCalloutVariant.info => (
         statusNotice(colors.info, colors.infoText),
-        const Icon(Icons.info_outline),
+        const RefractionIcon(RefractionIcons.infoCircle),
       ),
     };
 

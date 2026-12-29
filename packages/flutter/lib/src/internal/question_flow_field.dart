@@ -15,6 +15,7 @@ import '../components/radio.dart';
 import '../components/rating_scale.dart';
 import '../components/select.dart';
 import '../components/textarea.dart';
+import 'line_icons.dart';
 
 /// A file the app's own picker gave, to hand to the app's upload.
 class QuestionFlowPickedFile {
@@ -75,6 +76,7 @@ class QuestionFlowFieldHost {
     required this.submitted,
     this.loadOptions,
     required this.known,
+    required this.letters,
     this.rows = false,
     this.choiceStyle,
     this.choiceBorderColor,
@@ -113,6 +115,32 @@ class QuestionFlowFieldHost {
 
   /// The options seen of each question, for their words.
   final Map<String, List<QuestionFlowOption>> known;
+
+  /// What the letter keys do at each question, in the order on screen.
+  final Map<String, List<VoidCallback>> letters;
+}
+
+/// Size of the words of a choice: the web's base size.
+const _choiceSize = 16.0;
+
+/// Width of the line around a row that holds the focus, and its distance.
+const _ringWidth = 2.0;
+const _ringOffset = 1.0;
+
+/// The value of the "Other" choice, which no option has.
+const _otherValue = '\u0000other';
+
+/// Whether an arrow, Home or End is down: what it chooses does not continue.
+bool get _arrowed {
+  final down = HardwareKeyboard.instance.logicalKeysPressed;
+  return const [
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.home,
+    LogicalKeyboardKey.end,
+  ].any(down.contains);
 }
 
 String _day(DateTime date) =>
@@ -241,6 +269,7 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
     required VoidCallback onTap,
     String? description,
     String? letter,
+    bool radio = false,
   }) {
     final data = RefractionTheme.of(context).data;
     final host = widget.host;
@@ -251,7 +280,11 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
         Text(
           label,
           style: data.resolvedTypography.body
-              .copyWith(color: data.colors.foreground)
+              .copyWith(
+                color: data.colors.foreground,
+                fontSize: _choiceSize,
+                height: 1.5,
+              )
               .merge(host.choiceStyle),
         ),
         if (description != null)
@@ -259,17 +292,37 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
             description,
             style: data.resolvedTypography.label.copyWith(
               color: data.colors.mutedForeground,
+              fontWeight: FontWeight.w400,
+              height: 1.5,
             ),
           ),
       ],
     );
-    Widget press(Widget child) => MergeSemantics(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: child,
+    Widget press(Widget child) => Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      // Enter on a circle that is not chosen chooses it, as a button does.
+      // On the chosen one it goes to the flow, which continues.
+      onKeyEvent: (_, event) {
+        if (!radio ||
+            chosen ||
+            event is! KeyDownEvent ||
+            HardwareKeyboard.instance.isShiftPressed ||
+            (event.logicalKey != LogicalKeyboardKey.enter &&
+                event.logicalKey != LogicalKeyboardKey.numpadEnter)) {
+          return KeyEventResult.ignored;
+        }
+        onTap();
+        return KeyEventResult.handled;
+      },
+      child: MergeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: child,
+          ),
         ),
       ),
     );
@@ -308,11 +361,15 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
                           data.colors.mutedForeground.withValues(alpha: 0.35),
               ),
             ),
-            // Inside the row, so nothing around the flow cuts it off.
+            // Around the row, in the room the flow leaves at its sides.
             foregroundDecoration: focused
                 ? BoxDecoration(
                     borderRadius: radius,
-                    border: Border.all(color: data.colors.ring, width: 2),
+                    border: Border.all(
+                      color: data.colors.ring,
+                      width: _ringWidth,
+                      strokeAlign: 1 + 2 * _ringOffset / _ringWidth,
+                    ),
                   )
                 : null,
             child: Stack(
@@ -343,7 +400,11 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
                     SizedBox.square(
                       dimension: 16,
                       child: chosen
-                          ? Icon(Icons.check, size: 16, color: accent)
+                          ? RefractionIcon(
+                              RefractionIcons.checkBold,
+                              size: 16,
+                              color: accent,
+                            )
                           : null,
                     ),
                   ],
@@ -397,7 +458,7 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
 
     void single(String one) {
       setState(() => _otherOpen = false);
-      host.choose(one);
+      _arrowed ? setValue(one) : host.choose(one);
     }
 
     void openOther(bool open) {
@@ -410,69 +471,83 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
       }
     }
 
-    final Widget list;
+    Widget list;
     if (!many && _question.settings?['display'] == 'dropdown') {
-      const otherValue = '\u0000other';
+      host.letters[_question.id] = const [];
       list = RefractionSelect<String>(
         focusNode: widget.data.focusNode,
         semanticLabel: _question.title,
         placeholder: _question.placeholder,
-        value: other ? otherValue : chosen.firstOrNull,
+        value: other ? _otherValue : chosen.firstOrNull,
         items: [
           for (final option in shown)
             DropdownMenuItem(value: option.value, child: Text(option.label)),
           if (_question.allowOther)
-            DropdownMenuItem(value: otherValue, child: Text(labels.other)),
+            DropdownMenuItem(value: _otherValue, child: Text(labels.other)),
         ],
         onChanged: (next) {
           if (next == null) return;
-          if (next == otherValue) return openOther(true);
+          if (next == _otherValue) return openOther(true);
           setState(() => _otherOpen = false);
           setValue(next);
         },
       );
     } else {
-      Widget choice(
-        int at,
-        String label,
-        String? description,
-        bool on,
-        VoidCallback press,
-      ) => _row(
-        label: label,
-        description: description,
-        letter: questionFlowLetter(at),
-        onTap: press,
-        chosen: on,
-        control: many
-            ? RefractionCheckbox(value: on, onChanged: (_) => press())
-            : RefractionRadio<bool>(
-                value: true,
-                groupValue: on,
-                onChanged: (_) => press(),
-              ),
-      );
+      final rows = [
+        for (final option in shown)
+          (
+            value: option.value,
+            label: option.label,
+            description: option.description,
+            on: chosen.contains(option.value),
+            press: () => many ? toggle(option.value) : single(option.value),
+          ),
+        if (_question.allowOther)
+          (
+            value: _otherValue,
+            label: labels.other,
+            description: null,
+            on: other,
+            press: () => openOther(many ? !other : true),
+          ),
+      ];
+      host.letters[_question.id] = [for (final row in rows) row.press];
+      final picked = other ? _otherValue : chosen.firstOrNull;
       list = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          for (final (at, option) in shown.indexed)
-            choice(
-              at,
-              option.label,
-              option.description,
-              chosen.contains(option.value),
-              () => many ? toggle(option.value) : single(option.value),
-            ),
-          if (_question.allowOther)
-            choice(
-              shown.length,
-              labels.other,
-              null,
-              other,
-              () => openOther(many ? !other : true),
+          for (final (at, row) in rows.indexed)
+            _row(
+              label: row.label,
+              description: row.description,
+              letter: questionFlowLetter(at),
+              onTap: row.press,
+              chosen: row.on,
+              radio: !many,
+              control: many
+                  ? RefractionCheckbox(
+                      value: row.on,
+                      onChanged: (_) => row.press(),
+                    )
+                  : RefractionRadio<String>(
+                      value: row.value,
+                      groupValue: picked,
+                      onChanged: (_) => row.press(),
+                    ),
             ),
         ],
+      );
+      // One Tab stop and the arrows for circles; a named group for boxes.
+      list = _enters(
+        many
+            ? Semantics(
+                container: true,
+                explicitChildNodes: true,
+                label: _question.title,
+                child: list,
+              )
+            : RefractionRadioSet(semanticLabel: _question.title, child: list),
       );
     }
 
@@ -609,74 +684,70 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
       case 'single-choice' || 'multiple-choice':
         return _choices();
       case 'yes-no':
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
-          children: [
-            for (final (label, answer) in [
-              (host.labels.yes, true),
-              (host.labels.no, false),
-            ])
-              _row(
-                label: label,
-                letter: label.characters.first.toUpperCase(),
-                chosen: value == answer,
-                onTap: () => host.choose(answer),
-                control: RefractionRadio<bool>(
-                  value: answer,
-                  groupValue: value is bool ? value : null,
-                  onChanged: (_) => host.choose(answer),
-                ),
-              ),
-          ],
-        );
-      case 'rating':
-        return Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          // Arrows choose without continuing.
-          onKeyEvent: (_, event) {
-            _arrowed =
-                event.logicalKey == LogicalKeyboardKey.arrowLeft ||
-                event.logicalKey == LogicalKeyboardKey.arrowRight ||
-                event.logicalKey == LogicalKeyboardKey.arrowUp ||
-                event.logicalKey == LogicalKeyboardKey.arrowDown ||
-                event.logicalKey == LogicalKeyboardKey.home ||
-                event.logicalKey == LogicalKeyboardKey.end;
-            return KeyEventResult.ignored;
-          },
-          child: Listener(
-            onPointerDown: (_) => _arrowed = false,
-            child: RefractionRatingScale(
-              count: _question.max is num ? (_question.max! as num).toInt() : 5,
-              value: value is num ? value.toInt() : null,
-              minLabel: _question.minLabel == null
-                  ? null
-                  : Text(_question.minLabel!),
-              maxLabel: _question.maxLabel == null
-                  ? null
-                  : Text(_question.maxLabel!),
-              semanticLabel: _question.title,
-              onChanged: (next) =>
-                  _arrowed ? setValue(next) : host.choose(next),
+        void pick(bool answer) =>
+            _arrowed ? setValue(answer) : host.choose(answer);
+        return _enters(
+          RefractionRadioSet(
+            semanticLabel: _question.title,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                for (final (label, answer) in [
+                  (host.labels.yes, true),
+                  (host.labels.no, false),
+                ])
+                  _row(
+                    label: label,
+                    letter: label.characters.first.toUpperCase(),
+                    chosen: value == answer,
+                    onTap: () => pick(answer),
+                    radio: true,
+                    control: RefractionRadio<bool>(
+                      value: answer,
+                      groupValue: value is bool ? value : null,
+                      onChanged: (_) => pick(answer),
+                    ),
+                  ),
+              ],
             ),
           ),
         );
+      case 'rating':
+        return _enters(
+          RefractionRatingScale(
+            count: _question.max is num ? (_question.max! as num).toInt() : 5,
+            value: value is num ? value.toInt() : null,
+            minLabel: _question.minLabel == null
+                ? null
+                : Text(_question.minLabel!),
+            maxLabel: _question.maxLabel == null
+                ? null
+                : Text(_question.maxLabel!),
+            semanticLabel: _question.title,
+            // Arrows choose without continuing.
+            onChanged: (next) => _arrowed ? setValue(next) : host.choose(next),
+          ),
+        );
       case 'date':
-        return RefractionDatePicker(
-          focusNode: widget.data.focusNode,
-          value: _fromDay(value),
-          minDate: _fromDay(_question.min),
-          maxDate: _fromDay(_question.max),
-          placeholder: _question.placeholder,
-          semanticLabel: _question.title,
-          invalid: invalid,
-          onChanged: (date) => setValue(_day(date)),
-          onClear: () => setValue(null),
-          // Words that are no date stay an answer that does not pass.
-          onInvalidChanged: (reason) {
-            if (reason != null) setValue('invalid');
-          },
+        // As narrow as the date field is, not as wide as the question.
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: RefractionDatePicker(
+            focusNode: widget.data.focusNode,
+            value: _fromDay(value),
+            minDate: _fromDay(_question.min),
+            maxDate: _fromDay(_question.max),
+            placeholder: _question.placeholder,
+            semanticLabel: _question.title,
+            invalid: invalid,
+            onChanged: (date) => setValue(_day(date)),
+            onClear: () => setValue(null),
+            // Words that are no date stay an answer that does not pass.
+            onInvalidChanged: (reason) {
+              if (reason != null) setValue('invalid');
+            },
+          ),
         );
       case 'file':
         return RefractionFileUpload(
@@ -693,7 +764,26 @@ class _QuestionFlowFieldState extends State<QuestionFlowField> {
     }
   }
 
-  bool _arrowed = false;
+  /// The question's focus goes on to the Tab stop inside: the chosen choice,
+  /// or the first.
+  Widget _enters(Widget child) {
+    final node = widget.data.focusNode;
+    return Focus(
+      focusNode: node,
+      skipTraversal: true,
+      onFocusChange: (_) {
+        if (!node.hasPrimaryFocus) return;
+        // The set names its Tab stop after a frame.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && node.hasPrimaryFocus) {
+            node.traversalDescendants.firstOrNull?.requestFocus();
+          }
+        });
+        WidgetsBinding.instance.scheduleFrame();
+      },
+      child: child,
+    );
+  }
 }
 
 /// Knows whether a choice row is under the pointer, or holds the focus that the

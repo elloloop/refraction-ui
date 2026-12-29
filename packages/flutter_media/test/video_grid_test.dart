@@ -5,6 +5,8 @@ import 'package:refraction_ui_media/refraction_ui_media.dart';
 
 import 'on_picture.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -163,7 +165,7 @@ void main() {
     );
 
     expect(find.text('Ada (Sharing)'), findsOneWidget);
-    expect(find.byIcon(Icons.back_hand_outlined), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.tileHand), findsOneWidget);
   });
 
   testWidgets('adds columns as the call grows', (tester) async {
@@ -306,5 +308,63 @@ void main() {
     expect(gap(), 2);
     expect(tile(tester, 'Bob Johnson').size, const Size(160, 90));
     expect(fillAround(tester, find.text('Bob Johnson')), light.colors.muted);
+  });
+
+  testWidgets('starts a tile at the edge, also under a system inset', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        MediaQuery(
+          data: const MediaQueryData(padding: EdgeInsets.only(top: 40)),
+          child: RefractionVideoGrid(
+            participants: demoParticipants,
+            layout: RefractionVideoGridLayout.grid,
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getTopLeft(find.byType(RefractionVideoTile).first).dy,
+      tester.getTopLeft(find.byType(GridView)).dy,
+    );
+  });
+
+  testWidgets('takes two entries with one id as they move', (tester) async {
+    const twice = RefractionVideoTileData(id: '1', name: 'Alice Smith');
+    for (final layout in [
+      RefractionVideoGridLayout.grid,
+      RefractionVideoGridLayout.speaker,
+    ]) {
+      for (final people in [
+        [...demoParticipants, twice],
+        [...demoParticipants.reversed, twice],
+      ]) {
+        await tester.pumpWidget(
+          buildTestApp(
+            RefractionVideoGrid(participants: people, layout: layout),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+      }
+    }
+  });
+
+  testWidgets('shows a scroll bar under a filmstrip', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionVideoGrid(
+          participants: demoParticipants,
+          layout: RefractionVideoGridLayout.speaker,
+        ),
+      ),
+    );
+    expect(
+      find.ancestor(
+        of: find.byType(ListView),
+        matching: find.byType(RawScrollbar),
+      ),
+      findsOneWidget,
+    );
   });
 }

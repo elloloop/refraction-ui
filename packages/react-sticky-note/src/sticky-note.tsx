@@ -3,6 +3,7 @@ import {
   createStickyNote,
   stickyNoteVariants,
   stickyNoteTextClass,
+  stickyNoteFieldClass,
   stickyNoteAuthorClass,
   type StickyNoteColor,
 } from '@refraction-ui/sticky-note'
@@ -68,6 +69,17 @@ export const StickyNote = React.forwardRef<HTMLDivElement, StickyNoteProps>(
     const placed = x !== undefined && y !== undefined
     const positionStyle: React.CSSProperties = placed ? { position: 'absolute', left: x, top: y } : {}
 
+    // The field is as high as its text, from its two rows up.
+    const fieldRef = React.useRef<HTMLTextAreaElement>(null)
+    React.useLayoutEffect(() => {
+      const field = fieldRef.current
+      if (!field) return
+      field.style.height = 'auto'
+      if (field.scrollHeight) field.style.height = `${field.scrollHeight}px`
+    }, [text, onTextChange != null])
+    // A field reached by the keyboard is written on at its end.
+    const fieldPressed = React.useRef(false)
+
     const handlePointerDown = React.useCallback(
       (e: React.PointerEvent<HTMLDivElement>) => {
         if (!canDrag) return
@@ -115,7 +127,14 @@ export const StickyNote = React.forwardRef<HTMLDivElement, StickyNoteProps>(
       >
         {onTextChange != null ? (
           <textarea
-            className={stickyNoteTextClass}
+            ref={fieldRef}
+            className={cn(stickyNoteTextClass, stickyNoteFieldClass)}
+            onPointerDown={() => (fieldPressed.current = true)}
+            onFocus={(e) => {
+              const field = e.currentTarget
+              if (!fieldPressed.current) field.setSelectionRange(field.value.length, field.value.length)
+            }}
+            onBlur={() => (fieldPressed.current = false)}
             aria-label={props['aria-label'] ?? 'Note'}
             value={text ?? ''}
             onChange={(e) => onTextChange(e.target.value)}

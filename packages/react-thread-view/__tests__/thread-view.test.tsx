@@ -140,3 +140,16 @@ describe('ThreadView (React SSR)', () => {
     expect(html).toContain('my-thread')
   })
 })
+
+describe('ThreadView names and counts', () => {
+  it('leaves out a count of 0 and lets a name read in its own direction', () => {
+    const html = renderToString(
+      React.createElement(ThreadView, {
+        messages: [makeMessage({ reactions: [{ emoji: '👍', count: 0, userReacted: false }] })],
+      }),
+    )
+    expect(html).not.toContain('>👍 0<')
+    expect(html).toContain('dir="auto"')
+    expect(html).toContain('flex-wrap items-baseline')
+  })
+})

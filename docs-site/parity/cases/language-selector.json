@@ -1,0 +1,28 @@
+{
+  "states": {
+    "hover": [["hover", "combobox", "Language"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "combobox", "Language"]],
+    "open-with-choice": [["click", "combobox", "Reading"]],
+    "option-hover": [["click", "combobox", "Language"], ["hover", "option", "Deutsch"]],
+    "arrow-open": [["key", "Tab"], ["key", "ArrowDown"]],
+    "arrows": [["key", "Tab"], ["key", "ArrowDown"], ["key", "ArrowDown"]],
+    "from-end": [["key", "Tab"], ["key", "ArrowUp"]],
+    "chosen": [["click", "combobox", "Language"], ["click", "option", "Español"]],
+    "chosen-by-key": [["key", "Tab"], ["key", "Enter"], ["key", "ArrowDown"], ["key", "Enter"]],
+    "escape": [["key", "Tab"], ["key", "Enter"], ["key", "Escape"]]
+  },
+  "sizes": {
+    "open-large": [["click", "combobox", "Large"]]
+  },
+  "multiple": {
+    "open": [["click", "combobox", "Spoken"]],
+    "added": [["click", "combobox", "Spoken"], ["click", "option", "Deutsch"]]
+  },
+  "groups": {
+    "open": [["click", "combobox", "Region"]]
+  },
+  "rtl": {
+    "open": [["click", "combobox", "Reading"]]
+  }
+}

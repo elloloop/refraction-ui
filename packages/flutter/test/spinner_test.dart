@@ -71,7 +71,12 @@ void main() {
         themed(RefractionSpinner(sizeName: name, style: look)),
       );
       expect(tester.getSize(spinner), Size.square(size), reason: '$name');
-      expect(ring(tester).strokeWidth, stroke, reason: '$name');
+      // A width is one in a drawing 24 wide.
+      expect(
+        ring(tester).strokeWidth,
+        closeTo(stroke * size / 24, 0.001),
+        reason: '$name',
+      );
     }
   });
 
@@ -179,7 +184,7 @@ void main() {
     expect(tester.getSize(spinner), const Size(32, 32));
     expect(ring(tester).color, drawn(brand));
     expect(ring(tester).backgroundColor, track);
-    expect(ring(tester).strokeWidth, 2);
+    expect(ring(tester).strokeWidth, closeTo(2 * 32 / 24, 0.001));
 
     await tester.pumpWidget(
       themed(
@@ -206,8 +211,16 @@ void main() {
 
   testWidgets('can be seen on every surface of every theme', (tester) async {
     for (final MapEntry(key: name, value: data) in themeSweep.entries) {
-      await tester.pumpWidget(themed(const RefractionSpinner(), theme: data));
       final colors = data.colors;
+      await tester.pumpWidget(
+        themed(
+          DefaultTextStyle(
+            style: TextStyle(color: colors.foreground),
+            child: const RefractionSpinner(),
+          ),
+          theme: data,
+        ),
+      );
       for (final surface in [colors.background, colors.card, colors.muted]) {
         expect(
           ColorMath.contrast(
@@ -219,5 +232,31 @@ void main() {
         );
       }
     }
+  });
+
+  testWidgets('has the colour of the words around it', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const DefaultTextStyle(
+          style: TextStyle(color: Color(0xFF00FF00)),
+          child: RefractionSpinner(),
+        ),
+      ),
+    );
+    expect(ring(tester).color, drawn(const Color(0xFF00FF00)));
+  });
+
+  testWidgets('a stroke width grows with the ring, as on the web', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionSpinner(
+          size: 48,
+          style: RefractionSpinnerStyle(strokeWidth: 3),
+        ),
+      ),
+    );
+    expect(ring(tester).strokeWidth, 6);
   });
 }

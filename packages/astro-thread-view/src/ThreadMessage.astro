@@ -68,15 +68,21 @@ const icon = {
 >
   <div class={threadAvatarStyles}>
     {author.avatarUrl ? (
-      <img src={author.avatarUrl} alt={author.name} class={threadAvatarImageStyles} />
+      <img
+        src={author.avatarUrl}
+        alt={author.name}
+        class={threadAvatarImageStyles}
+        data-rfr-thread-avatar={Array.from(author.name)[0]?.toUpperCase() ?? ''}
+        data-initial-class={threadAvatarInitialStyles}
+      />
     ) : (
-      <span class={threadAvatarInitialStyles}>{author.name.charAt(0).toUpperCase()}</span>
+      <span class={threadAvatarInitialStyles}>{Array.from(author.name)[0]?.toUpperCase()}</span>
     )}
   </div>
 
   <div class={threadContentStyles}>
     <div class={threadHeaderStyles}>
-      <span class={threadAuthorStyles}>{author.name}</span>
+      <span class={threadAuthorStyles} dir="auto">{author.name}</span>
       <span class={threadTimestampStyles}>{api.formatTimestamp(message.timestamp)}</span>
       {message.edited && <span class={threadEditedStyles}>(edited)</span>}
     </div>
@@ -126,7 +132,7 @@ const icon = {
               'data-emoji': reaction.emoji,
             })}
           >
-            {`${reaction.emoji} ${reaction.count}`}
+            {reaction.count > 0 ? `${reaction.emoji} ${reaction.count}` : reaction.emoji}
           </Reaction>
         ))}
       </div>

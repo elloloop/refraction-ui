@@ -109,6 +109,8 @@ const SCROLL_EPSILON = 0.5
 /** Size changes below this are layout noise, not a new measurement. */
 const SIZE_EPSILON = 0.1
 const ITEM_SELECTOR = '[data-virtual-list-index]'
+/** Where Home and End move a text cursor. */
+const TEXT_ENTRY_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const NO_PINNED_INDEXES: readonly number[] = []
 
@@ -186,7 +188,7 @@ function VirtualListInner<T>(
     onWheel,
     onTouchStart,
     onKeyDown,
-    tabIndex = 0,
+    tabIndex,
     ...props
   }: VirtualListProps<T>,
   ref: React.ForwardedRef<VirtualListHandle>,
@@ -472,6 +474,25 @@ function VirtualListInner<T>(
     pendingRef.current = null
   }
 
+  /**
+   * Home and End go to the first and last item. Left to the browser they stop
+   * short, at the end of what has been measured so far.
+   */
+  const handleEndKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const { key, altKey, ctrlKey, metaKey, shiftKey } = event
+    if (key !== 'Home' && key !== 'End') return
+    if (event.defaultPrevented || altKey || ctrlKey || metaKey || shiftKey) return
+    // Someone editing text in an item keeps them for the cursor.
+    if ((event.target as Element).closest?.(TEXT_ENTRY_SELECTOR)) return
+    const current = layoutRef.current.keys
+    if (current.length === 0) return
+    event.preventDefault()
+    startScroll(
+      key === 'End' ? { type: 'end' } : { type: 'key', key: current[0], align: 'start' },
+      'auto',
+    )
+  }
+
   const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
     syncFromScroll()
     onScroll?.(event)
@@ -503,7 +524,8 @@ function VirtualListInner<T>(
       ref={scrollerRef}
       className={cn(virtualListScrollerClass, className)}
       style={style}
-      tabIndex={tabIndex}
+      // A tab stop while there is something to scroll to.
+      tabIndex={tabIndex ?? (contentSize > viewportSize ? 0 : undefined)}
       data-anchor={anchor}
       data-at-end={atEnd ? 'true' : 'false'}
       {...aria.scroller}
@@ -522,6 +544,7 @@ function VirtualListInner<T>(
       onKeyDown={(event) => {
         cancelPending()
         onKeyDown?.(event)
+        handleEndKeys(event)
       }}
     >
       <div

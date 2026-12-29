@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show OrdinalSortKey;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -37,7 +38,8 @@ class RefractionMarqueeStripStyle
   /// How far in from an end a moving item fades.
   final double? fade;
 
-  /// How far a moving item gets in a second.
+  /// How far a moving item gets in a second. Without it and without [duration]
+  /// one round takes 30 seconds.
   final double? speed;
 
   /// The time the items take to come round once, which takes the place of
@@ -166,27 +168,51 @@ class RefractionMarqueeStrip extends StatelessWidget {
               textStyle: itemStyle,
               gap: gap,
               fade: look?.fade ?? theme.spacingSm * 4,
-              speed: look?.speed ?? 30,
-              duration: look?.duration,
+              speed: look?.speed ?? 0,
+              // Without a speed of its own, one round takes as long as on the
+              // web, however long the strip is.
+              duration:
+                  look?.duration ?? (look?.speed == null ? _roundTime : null),
             )
-          : Wrap(
-              spacing: gap,
-              runSpacing: theme.spacingSm,
-              children: [
-                if (label case final label? when !scroll)
-                  Text(
-                    label.toUpperCase(),
-                    semanticsLabel: label,
-                    style: labelStyle,
-                    // On the line of the items, at any text size.
-                    strutStyle: StrutStyle.fromTextStyle(itemStyle),
-                  ),
-                for (final item in items) Text(item, style: itemStyle),
-              ],
+          // Read in the order the items are written, also from right to left.
+          : Semantics(
+              container: true,
+              explicitChildNodes: true,
+              child: Wrap(
+                spacing: gap,
+                runSpacing: theme.spacingSm,
+                children: [
+                  if (label case final label? when !scroll)
+                    _inOrder(
+                      0,
+                      Text(
+                        label.toUpperCase(),
+                        semanticsLabel: label,
+                        style: labelStyle,
+                        // On the line of the items, at any text size.
+                        strutStyle: items.isEmpty
+                            ? null
+                            : StrutStyle.fromTextStyle(itemStyle),
+                      ),
+                    ),
+                  for (final (index, item) in items.indexed)
+                    _inOrder(index + 1, Text(item, style: itemStyle)),
+                ],
+              ),
             ),
     );
   }
 }
+
+/// The time of one round, where neither it nor a speed is given.
+const _roundTime = Duration(seconds: 30);
+
+/// A word of a still strip, which a screen reader comes to at this place.
+Widget _inOrder(int place, Widget child) => Semantics(
+  container: true,
+  sortKey: OrdinalSortKey(place.toDouble()),
+  child: child,
+);
 
 /// Two groups of the same items, one after the other, each at least as wide as
 /// the strip. When the second is where the first one was, the strip goes back

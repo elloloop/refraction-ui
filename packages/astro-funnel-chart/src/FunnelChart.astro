@@ -35,7 +35,7 @@ const {
 const rows = computeFunnel(steps, minBarPercent)
 ---
 
-<ol role="list" class={cn(c.root, className)} {...{ 'data-slot': 'funnel-chart', ...rest }}>
+<ol role="list" class={cn(c.root, className)} {...{ 'aria-label': 'Funnel', 'data-slot': 'funnel-chart', ...rest }}>
   {
     rows.map((row, index) => (
       <li>

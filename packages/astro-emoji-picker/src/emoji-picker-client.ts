@@ -32,7 +32,29 @@ export function initEmojiPickers(): void {
     // The tab whose panel is shown: a category, or the stickers.
     let shown = root.dataset.rfrEmojiCategory!
 
+    const clear = root.querySelector<HTMLButtonElement>('[data-rfr-emoji-clear]')!
+    function empty() {
+      search.value = ''
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    clear.addEventListener('click', () => {
+      empty()
+      search.focus()
+    })
+    search.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || search.value === '') return
+      event.preventDefault()
+      event.stopPropagation()
+      empty()
+    })
+    /** The clear button shows while there is text, which stops short of it. */
+    function offerClear() {
+      clear.hidden = search.value === ''
+      for (const name of clear.dataset.rfrEmojiClearRoom!.split(' ')) search.classList.toggle(name, !clear.hidden)
+    }
+
     function show() {
+      offerClear()
       root.dataset.rfrEmojiCategory = shown
       const searching = hasEmojiQuery(search.value)
       bar.hidden = searching

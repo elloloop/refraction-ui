@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../components/placement.dart';
 import '../components/tooltip.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import 'place_beside.dart';
 
 /// What every tooltip of the package is drawn with: the one a caller places
 /// and the names of controls without a visible text.
@@ -53,6 +55,37 @@ class TooltipLook {
       .copyWith(color: foreground, fontWeight: FontWeight.w500, height: 4 / 3)
       .merge(_style?.textStyle);
 
-  /// From the middle of the child to the tooltip, where the style says so.
-  double? get verticalOffset => _style?.verticalOffset;
+  /// How long a tooltip takes to appear.
+  Duration get duration =>
+      _style?.duration ?? const Duration(milliseconds: 150);
+
+  /// The gap between a tooltip and its child.
+  static const double gap = 6;
+
+  /// Where a tooltip goes: on [side] of the child, [gap] from its edge, on
+  /// another side when only there is room, and inside the window. A style's
+  /// vertical offset is counted from the middle of the child instead.
+  Offset place(
+    TooltipPositionContext position, {
+    RefractionPlacement side = RefractionPlacement.top,
+    TextDirection direction = TextDirection.ltr,
+    double gap = gap,
+  }) {
+    final fromMiddle = _style?.verticalOffset;
+    final size = fromMiddle == null
+        ? position.targetSize
+        : Size(position.targetSize.width, fromMiddle * 2);
+    return placeBeside(
+      trigger: Rect.fromCenter(
+        center: position.target,
+        width: size.width,
+        height: size.height,
+      ),
+      size: position.tooltipSize,
+      window: (Offset.zero & position.overlaySize).deflate(windowMargin),
+      side: side,
+      direction: direction,
+      gap: fromMiddle == null ? gap : 0,
+    ).at;
+  }
 }

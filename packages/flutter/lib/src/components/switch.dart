@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../internal/choice_area.dart';
+import '../internal/choice_mark.dart';
 import '../internal/corrected_style.dart';
 import '../internal/focus_ring.dart';
 import '../internal/touch_area.dart';
@@ -185,17 +186,30 @@ class RefractionSwitch extends StatelessWidget {
 
     return TouchArea(
       child: RefractionFieldControl(
+        disabled: disabled,
         child: Semantics(
           toggled: value,
           enabled: !disabled,
-          child: ChoiceArea(
-            disabled: disabled,
-            onPressed: onChanged == null ? null : () => onChanged(!value),
-            builder: (context, hovered, focused) => Opacity(
-              opacity: disabled
-                  ? look?.disabledOpacity ?? data.disabledOpacity
-                  : 1,
-              child: _track(context, look, hovered: hovered, focused: focused),
+          child: SpaceOnce(
+            child: ChoiceArea(
+              disabled: disabled,
+              onPressed: onChanged == null ? null : () => onChanged(!value),
+              builder: (context, hovered, focused) => Opacity(
+                opacity: disabled
+                    ? look?.disabledOpacity ?? data.disabledOpacity
+                    : 1,
+                child: _track(
+                  context,
+                  look,
+                  // Also with the pointer on the label of its field.
+                  hovered:
+                      hovered ||
+                      (!disabled &&
+                          onChanged != null &&
+                          RefractionFieldControl.labelHoveredOf(context)),
+                  focused: focused,
+                ),
+              ),
             ),
           ),
         ),

@@ -1,0 +1,14 @@
+{
+  "basic": {
+    "hover": [["hover", "link", "Installation"]],
+    "hover-current": [["hover", "link", "Introduction"]],
+    "pressed": [["down", "link", "Installation"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]],
+    "clicked": [["click", "link", "Installation"]]
+  },
+  "deep": { "focus": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"]] },
+  "unmarked": {},
+  "long": {},
+  "rtl": { "focus": [["key", "Tab"]] }
+}

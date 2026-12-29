@@ -129,6 +129,13 @@ describe('FeedbackDialog in a page', () => {
     expect(host.querySelector('textarea')!.value).toBe('')
   })
 
+  it('sends what was written without the room around it', async () => {
+    const onSubmit = vi.fn()
+    render({ defaultOpen: true, onSubmit })
+    await send('  Search is slow \n')
+    expect(onSubmit).toHaveBeenCalledWith({ comment: 'Search is slow', type: 'general' })
+  })
+
   it('leaves on Escape once the feedback is sent', async () => {
     render({ defaultOpen: true })
     await send('Thanks')

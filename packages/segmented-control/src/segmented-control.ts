@@ -11,6 +11,12 @@ export interface SegmentedControlProps {
   value?: SegmentedControlValue
   /** Visual size of the control. */
   size?: SegmentedControlSize
+  /**
+   * Whether the segments are the tabs of a panel: a screen reader then hears a
+   * tab list with one tab selected, and not a choice of radios. The panel is
+   * the caller's to draw and to name.
+   */
+  tabs?: boolean
 }
 
 export interface SegmentedControlAPI {
@@ -23,16 +29,16 @@ export interface SegmentedControlAPI {
 /**
  * Build the framework-agnostic group props for a segmented control.
  *
- * Returns `role="radiogroup"` plus data attributes; adapters spread these
+ * Returns `role="radiogroup"` (`tablist` with `tabs`) plus data attributes; adapters spread these
  * onto their group element and handle their own rendering/state.
  */
 export function createSegmentedControl(
   props: SegmentedControlProps = {},
 ): SegmentedControlAPI {
-  const { value, size = 'md' } = props
+  const { value, size = 'md', tabs = false } = props
 
   const ariaProps: Partial<AccessibilityProps> = {
-    role: 'radiogroup',
+    role: tabs ? 'tablist' : 'radiogroup',
   }
 
   const dataAttributes: Record<string, string> = {

@@ -32,6 +32,14 @@ export interface InlineOptions {
   /** Whether the picture at this address is shown. Else it is a link of its description. */
   allowImage?: (url: string) => boolean
   references?: LinkReferences
+  footnotes?: Footnotes
+}
+
+/** The footnotes of a text: what each says, and how often each has been pointed to. */
+export interface Footnotes {
+  texts: Map<string, string>
+  /** In the order they are first pointed to, which numbers them. */
+  used: Map<string, { number: number; times: number }>
 }
 
 /** A piece of the line that is read, and the marks for bold, italic or struck text that stand in it. */
@@ -170,9 +178,21 @@ const maxOpenImages = 8
 /** The most characters in the name of an address. */
 const maxNameLength = 999
 
+const footnoteReference = /\[\^([^[\]\s]+)\]/y
+
+/** The raised number that stands where `[^name]` is, and leads to what the footnote says. */
+function footnoteNumber({ used }: Footnotes, name: string): string {
+  const found = used.get(name) ?? { number: used.size + 1, times: 0 }
+  used.set(name, found)
+  const times = ++found.times
+  const { number } = found
+  const id = times > 1 ? `fnref-${number}-${times}` : `fnref-${number}`
+  return `<sup class="footnote-ref"><a href="#fn-${number}" id="${id}">${number}</a></sup>`
+}
+
 /** The words of a paragraph or a heading as HTML. */
 export function parseInline(text: string, options: InlineOptions = {}): string {
-  const { linkResolver, lineBreaks = false, images = true, allowImage, references } = options
+  const { linkResolver, lineBreaks = false, images = true, allowImage, references, footnotes } = options
   const pieces: Piece[] = []
   // The brackets that are open: the piece that holds each, and where its text begins.
   const brackets: Array<{ at: number; start: number; image: boolean; active: boolean }> = []
@@ -270,6 +290,13 @@ export function parseInline(text: string, options: InlineOptions = {}): string {
       flush()
       pieces.push(marks(text, index, end))
       index = end
+    } else if (
+      character === '[' &&
+      text[index + 1] === '^' &&
+      footnotes?.texts.has(matchAt(footnoteReference, text, index)?.[1] ?? '')
+    ) {
+      const name = matchAt(footnoteReference, text, index)![1]
+      add(footnoteNumber(footnotes, name), footnoteReference.lastIndex)
     } else if (character === '[' || (character === '!' && text[index + 1] === '[')) {
       const image = character === '!' && openImages < maxOpenImages
       flush()

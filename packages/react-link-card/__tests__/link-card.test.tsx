@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest'
+// @vitest-environment jsdom
+import { describe, it, expect, vi } from 'vitest'
 import * as React from 'react'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { LinkCard } from '../src/link-card.js'
 
@@ -135,5 +138,52 @@ describe('a disabled LinkCard (React SSR)', () => {
     expect(html).toContain('role="link"')
     expect(html).toContain('aria-disabled="true"')
     expect(html).toContain('--rfr-link-card-disabled-opacity')
+  })
+})
+
+describe('a disabled LinkCard under the pointer', () => {
+  it('shows that it cannot be used and does not answer to hover', () => {
+    const html = renderToString(<LinkCard href="/billing" title="Billing" disabled />)
+    expect(html).toContain('cursor-not-allowed')
+    expect(html).not.toContain('pointer-events-none')
+    expect(html).toContain(':hover:not([aria-disabled=true])')
+  })
+})
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+describe('a press on a disabled LinkCard', () => {
+  it.each([
+    ['with its own content', false],
+    ['as its child', true],
+  ])('reaches no handler, %s', (_name, asChild) => {
+    const onClick = vi.fn()
+    const own = vi.fn()
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    act(() =>
+      root.render(
+        <LinkCard href="/billing" disabled asChild={asChild} onClick={onClick}>
+          {asChild ? (
+            <a href="/own" onClick={own}>
+              Billing
+            </a>
+          ) : (
+            'Billing'
+          )}
+        </LinkCard>,
+      ),
+    )
+    const link = container.querySelector('a') as HTMLAnchorElement
+    const press = new MouseEvent('click', { bubbles: true, cancelable: true })
+    act(() => {
+      link.dispatchEvent(press)
+    })
+    expect(press.defaultPrevented).toBe(true)
+    expect(onClick).not.toHaveBeenCalled()
+    expect(own).not.toHaveBeenCalled()
+    act(() => root.unmount())
+    container.remove()
   })
 })

@@ -7,7 +7,7 @@ library;
 import 'types.dart';
 import 'http_transport_stub.dart'
     if (dart.library.io) 'http_transport_io.dart'
-    if (dart.library.html) 'http_transport_html.dart'
+    if (dart.library.js_interop) 'http_transport_web.dart'
     as platform;
 
 /// Resolve the platform transport (throws if no transport is reachable —

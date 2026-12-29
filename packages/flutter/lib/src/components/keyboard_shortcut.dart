@@ -139,6 +139,7 @@ class RefractionShortcutBadge extends StatelessWidget {
 
     return Semantics(
       label: semanticLabel,
+      image: semanticLabel == null ? null : true,
       excludeSemantics: true,
       child: apple
           ? _badge(data, printed.join(), text, style)
@@ -146,7 +147,6 @@ class RefractionShortcutBadge extends StatelessWidget {
               spacing: style?.gap ?? data.spacingXs,
               runSpacing: style?.gap ?? data.spacingXs,
               crossAxisAlignment: WrapCrossAlignment.center,
-              alignment: WrapAlignment.center,
               children: [
                 for (final (index, key) in printed.indexed) ...[
                   if (index > 0)
@@ -197,7 +197,7 @@ class RefractionShortcutBadge extends StatelessWidget {
       child: Center(
         widthFactor: 1,
         heightFactor: 1,
-        child: Text(keys, style: text),
+        child: Text(keys, style: text, softWrap: false),
       ),
     );
   }

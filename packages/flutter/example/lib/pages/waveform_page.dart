@@ -78,7 +78,10 @@ class _WaveformPageState extends State<WaveformPage> {
                         onChanged: (v) => setState(() => _variant = v!),
                         items: WaveformVariant.values
                             .map(
-                              (v) => DropdownMenuItem(value: v, child: Text(v.name)),
+                              (v) => DropdownMenuItem(
+                                value: v,
+                                child: Text(v.name),
+                              ),
                             )
                             .toList(),
                       ),
@@ -127,18 +130,24 @@ class _WaveformPageState extends State<WaveformPage> {
             const SizedBox(height: 24),
             Text('Intensity: ${_intensity.toStringAsFixed(2)}'),
             RefractionSlider(
+              max: 1,
+              step: null,
               value: _intensity,
               onChanged: (v) => setState(() => _intensity = v),
             ),
             const SizedBox(height: 16),
             Text('Amplitude: ${_amplitude.toStringAsFixed(2)}'),
             RefractionSlider(
+              max: 1,
+              step: null,
               value: _amplitude,
               onChanged: (v) => setState(() => _amplitude = v),
             ),
             const SizedBox(height: 16),
             Text('Smoothing: ${_smoothing.toStringAsFixed(2)}'),
             RefractionSlider(
+              max: 1,
+              step: null,
               value: _smoothing,
               onChanged: (v) => setState(() => _smoothing = v),
             ),

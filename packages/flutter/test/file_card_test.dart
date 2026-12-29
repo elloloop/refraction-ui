@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -7,6 +8,8 @@ import 'package:refraction_ui/src/internal/clock_text.dart';
 import 'package:refraction_ui/src/internal/file_info.dart';
 
 import 'theme_sweep.dart';
+
+import 'line_icon_find.dart';
 
 Widget app(
   Widget child, {
@@ -37,6 +40,31 @@ Widget app(
 );
 
 void main() {
+  testWidgets('a card with an address is a link, and a press does onOpen', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    var opened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RefractionFileCard(
+            name: 'a.pdf',
+            href: 'https://example.com/a.pdf',
+            onOpen: () => opened++,
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('a.pdf')),
+      isSemantics(isLink: true),
+    );
+    await tester.tap(find.text('a.pdf'));
+    expect(opened, 1);
+    handle.dispose();
+  });
+
   test('tells the kind by the type, then by the name', () {
     for (final (name, type, kind) in [
       ('a', 'application/pdf', RefractionFileKind.pdf),
@@ -98,10 +126,12 @@ void main() {
   });
 
   testWidgets('has an icon and a name for every kind', (tester) async {
-    final icons = <IconData>{};
+    final icons = <RefractionIconShape>{};
     for (final kind in RefractionFileKind.values) {
       await tester.pumpWidget(app(RefractionFileCard(name: 'a', kind: kind)));
-      icons.add(tester.widget<Icon>(find.byType(Icon)).icon!);
+      icons.add(
+        tester.widget<RefractionIcon>(find.byType(RefractionIcon)).shape,
+      );
       expect(
         find.text(const RefractionFileCardLabels().kinds[kind]!),
         findsOneWidget,
@@ -166,9 +196,13 @@ void main() {
     );
     await tester.pumpWidget(card());
     final box = tester.getRect(find.byType(RefractionFileCard));
-    expect(box.height, 80);
-    // The button is drawn 32 wide, 8 from the edge.
-    expect(tester.getCenter(find.byIcon(Icons.close)).dx, box.right - 24);
+    // The line around the card takes room, as on the web.
+    expect(box.height, 82);
+    // The button is drawn 32 wide, 8 inside the line.
+    expect(
+      tester.getCenter(findLineIcon(RefractionIcons.closeThin)).dx,
+      box.right - 25,
+    );
     expect(tester.widget<Text>(find.text('a.pdf')).style!.height, 1.375);
     expect(
       tester.widget<Text>(find.text('Uploading · 50%')).style!.height,
@@ -178,9 +212,9 @@ void main() {
     await tester.pumpWidget(
       card(style: const RefractionFileCardStyle(iconSize: 60)),
     );
-    expect(tester.getSize(find.byType(RefractionFileCard)).height, 100);
+    expect(tester.getSize(find.byType(RefractionFileCard)).height, 102);
     expect(
-      tester.widget<Icon>(find.byIcon(Icons.picture_as_pdf_outlined)).size,
+      tester.widget<RefractionIcon>(findLineIcon(RefractionIcons.filePdf)).size,
       30,
     );
   });
@@ -191,10 +225,72 @@ void main() {
       app(RefractionFileCard(name: 'a.pdf', onDownload: () {})),
     );
     expect(
-      tester.getSemantics(find.byIcon(Icons.download)),
+      tester.getSemantics(findLineIcon(RefractionIcons.download)),
       isSemantics(label: 'Download', hint: 'a.pdf', isButton: true),
     );
     handle.dispose();
+  });
+
+  testWidgets('a card that opens is one button, named by its file', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      app(RefractionFileCard(name: 'a.pdf', onOpen: () {}, onDownload: () {})),
+    );
+    expect(
+      tester.getSemantics(find.text('a.pdf')),
+      isSemantics(label: 'a.pdf', hint: 'PDF', isButton: true),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the hover fill stands in place of the fill of the card', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(RefractionFileCard(name: 'a.pdf', onOpen: () {})),
+    );
+    final fill = RefractionThemeData.minimalLight().colors.card;
+    final filled = find.descendant(
+      of: find.byType(RefractionFileCard),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration! as BoxDecoration).color == fill,
+      ),
+    );
+    expect(filled, findsOneWidget);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('a.pdf')));
+    await tester.pumpAndSettle();
+    expect(filled, findsNothing);
+  });
+
+  testWidgets('stays lit with the pointer on one of its buttons', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(RefractionFileCard(name: 'a.pdf', onOpen: () {}, onDownload: () {})),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byTooltip('Download')));
+    await tester.pumpAndSettle();
+    final muted = RefractionThemeData.minimalLight().colors.muted;
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is AnimatedContainer &&
+            (w.decoration as BoxDecoration?)?.color ==
+                muted.withValues(alpha: 0.5),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('keeps the full name for a screen reader and the tooltip', (
@@ -316,7 +412,10 @@ void main() {
     await tester.pumpWidget(app(card(null)));
     expect(find.text('Uploading'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
-    expect(find.bySemanticsLabel('Uploading a.pdf'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Uploading a.pdf')).role,
+      SemanticsRole.loadingSpinner,
+    );
     await tester.pump(const Duration(milliseconds: 500));
     expect(light(), lessThan(1));
     await tester.pumpWidget(app(card(double.nan), still: true));
@@ -338,7 +437,7 @@ void main() {
     expect(find.textContaining('Upload failed'), findsOneWidget);
     await tester.pumpWidget(app(card('Too large')));
     expect(find.textContaining('Too large'), findsOneWidget);
-    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.fileAlert), findsOneWidget);
     await tester.tap(find.byTooltip('Retry upload'));
     expect(retried, 1);
   });
@@ -385,7 +484,7 @@ void main() {
     expect(text.maxLines, isNull);
     expect(text.overflow, isNull);
     // The sign stands level with the first line, not in the middle of all.
-    final sign = tester.getCenter(find.byIcon(Icons.error_outline)).dy;
+    final sign = tester.getCenter(findLineIcon(RefractionIcons.fileAlert)).dy;
     final lines = tester.getRect(find.text(error));
     expect(sign, lessThan(lines.top + 14));
     expect(lines.height, greaterThan(40));

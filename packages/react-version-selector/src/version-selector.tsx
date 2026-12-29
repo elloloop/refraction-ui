@@ -103,13 +103,16 @@ export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorP
     }: VersionSelectorProps,
     ref,
   ) {
-  const [selectedVersion, setSelectedVersion] = React.useState(controlledValue ?? defaultValue ?? '')
-  // A new `value` from outside replaces the choice made here.
-  const [lastGivenValue, setLastGivenValue] = React.useState(controlledValue)
-  if (controlledValue !== lastGivenValue) {
-    setLastGivenValue(controlledValue)
-    setSelectedVersion(controlledValue ?? '')
+  // A given `value` is the choice. Without one the field keeps its own, which
+  // starts empty when the value is taken away.
+  const isControlled = controlledValue !== undefined
+  const [ownVersion, setSelectedVersion] = React.useState(defaultValue ?? '')
+  const [wasControlled, setWasControlled] = React.useState(isControlled)
+  if (isControlled !== wasControlled) {
+    setWasControlled(isControlled)
+    setSelectedVersion('')
   }
+  const selectedVersion = controlledValue ?? ownVersion
   const [isOpen, setIsOpen] = React.useState(false)
   if (disabled && isOpen) setIsOpen(false)
   const fromEndRef = React.useRef(false)

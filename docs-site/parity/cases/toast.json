@@ -1,0 +1,166 @@
+{
+  "plain": {
+    "shown": [
+      [
+        "click",
+        "button",
+        "Show"
+      ]
+    ],
+    "dismissed": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "click",
+        "button",
+        "Dismiss"
+      ]
+    ],
+    "hover-cross": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "hover",
+        "button",
+        "Dismiss"
+      ]
+    ],
+    "timed-out": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "wait",
+        4600
+      ]
+    ]
+  },
+  "success": {
+    "shown": [
+      [
+        "click",
+        "button",
+        "Show"
+      ]
+    ],
+    "focus": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "key",
+        "Tab"
+      ]
+    ],
+    "escape": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "Escape"
+      ]
+    ]
+  },
+  "warning": {
+    "shown": [
+      [
+        "click",
+        "button",
+        "Show"
+      ]
+    ]
+  },
+  "error": {
+    "shown": [
+      [
+        "click",
+        "button",
+        "Show"
+      ]
+    ],
+    "hover-action": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "hover",
+        "button",
+        "Try again"
+      ]
+    ],
+    "held-by-pointer": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "hover",
+        "button",
+        "Try again"
+      ],
+      [
+        "wait",
+        4600
+      ]
+    ],
+    "acted": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "click",
+        "button",
+        "Try again"
+      ]
+    ]
+  },
+  "long": {
+    "shown": [
+      [
+        "click",
+        "button",
+        "Show"
+      ]
+    ]
+  },
+  "stack": {
+    "shown": [
+      [
+        "click",
+        "button",
+        "Show"
+      ]
+    ]
+  },
+  "rtl": {
+    "shown": [
+      [
+        "click",
+        "button",
+        "Show"
+      ]
+    ]
+  }
+}

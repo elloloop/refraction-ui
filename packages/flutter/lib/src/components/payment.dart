@@ -254,6 +254,57 @@ class RefractionPaymentStyle
   }
 }
 
+/// The web's line height of the words of a payment.
+const _lineHeight = 1.5;
+
+/// The web's line height of what is said under an item or a method.
+const _detailHeight = 1.375;
+
+/// The signs of the currencies that have one in American English, which is
+/// how the web writes amounts unless it is told otherwise.
+const _currencySigns = {
+  'USD': r'$',
+  'EUR': '€',
+  'GBP': '£',
+  'JPY': '¥',
+  'CNY': 'CN¥',
+  'INR': '₹',
+  'KRW': '₩',
+  'CAD': r'CA$',
+  'AUD': r'A$',
+  'NZD': r'NZ$',
+  'HKD': r'HK$',
+  'MXN': r'MX$',
+  'BRL': r'R$',
+  'ILS': '₪',
+  'TWD': r'NT$',
+  'PHP': '₱',
+  'VND': '₫',
+};
+
+/// Currencies without hundredths.
+const _wholeCurrencies = {
+  'BIF',
+  'CLP',
+  'DJF',
+  'GNF',
+  'ISK',
+  'JPY',
+  'KMF',
+  'KRW',
+  'PYG',
+  'RWF',
+  'UGX',
+  'VND',
+  'VUV',
+  'XAF',
+  'XOF',
+  'XPF',
+};
+
+/// Currencies with three decimals.
+const _thousandthCurrencies = {'BHD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'};
+
 /// The card of a checkout: a title, the fields, and a footer with the button
 /// that pays. The fields are yours, or a [RefractionPayment] with the summary
 /// and the payment methods.
@@ -328,7 +379,7 @@ class RefractionPaymentCard extends StatelessWidget {
         shadow: style?.shadow,
       ),
       child: DefaultTextStyle.merge(
-        style: type.body.copyWith(color: foreground),
+        style: type.body.copyWith(color: foreground, height: _lineHeight),
         child: column(style?.gap ?? data.spacingXl, [
           if (title != null || description != null)
             column(style?.headerGap ?? _headerGap, [
@@ -343,7 +394,10 @@ class RefractionPaymentCard extends StatelessWidget {
                 Text(
                   description,
                   style: type.body
-                      .copyWith(color: data.colors.mutedForeground)
+                      .copyWith(
+                        color: data.colors.mutedForeground,
+                        height: _lineHeight,
+                      )
                       .merge(style?.cardDescriptionStyle),
                 ),
             ]),
@@ -368,7 +422,9 @@ class RefractionPaymentCard extends StatelessWidget {
               opacity: enabled
                   ? 1
                   : style?.disabledOpacity ?? data.disabledOpacity,
-              child: card,
+              // As the web's inert card: a screen reader does not find
+              // what cannot be used.
+              child: ExcludeSemantics(excluding: !enabled, child: card),
             ),
           ),
         ),
@@ -444,15 +500,15 @@ class RefractionPayment extends StatefulWidget {
   final double taxAmount;
   final double shippingAmount;
 
-  /// The code of the currency. It is not shown: [currencySymbol] is, or what
-  /// [formatAmount] writes.
+  /// The code of the currency, such as `EUR`. Amounts are written with its
+  /// sign, or with the code where it has none.
   final String currency;
 
-  /// What stands in front of an amount.
-  final String currencySymbol;
+  /// What stands in front of an amount, in place of the sign of [currency].
+  final String? currencySymbol;
 
   /// Writes an amount in your own way, such as in the form of a language, in
-  /// place of [currencySymbol] and two decimals.
+  /// place of the sign, the grouped thousands and the decimals.
   final String Function(double amount)? formatAmount;
 
   /// The words of the summary and the headings.
@@ -460,6 +516,10 @@ class RefractionPayment extends StatefulWidget {
 
   final List<RefractionPaymentMethod> paymentMethods;
   final String? initialPaymentMethodId;
+
+  /// The chosen method, when your code keeps track of it. A press then only
+  /// asks, through [onPaymentMethodChanged].
+  final String? paymentMethodId;
   final ValueChanged<String>? onPaymentMethodChanged;
 
   final VoidCallback? onSubmit;
@@ -476,11 +536,12 @@ class RefractionPayment extends StatefulWidget {
     this.taxAmount = 0.0,
     this.shippingAmount = 0.0,
     this.currency = 'USD',
-    this.currencySymbol = '\$',
+    this.currencySymbol,
     this.formatAmount,
     this.labels = const RefractionPaymentLabels(),
     this.paymentMethods = const [],
     this.initialPaymentMethodId,
+    this.paymentMethodId,
     this.onPaymentMethodChanged,
     this.onSubmit,
     this.submitButtonText = 'Pay',
@@ -503,44 +564,54 @@ class _RefractionPaymentState extends State<RefractionPayment> {
     super.dispose();
   }
 
+  /// The given method, or the one the person chose while it is offered, or
+  /// the first. The choice is kept while the methods are not there.
+  String? get _current {
+    final given = widget.paymentMethodId;
+    if (given != null) return given;
+    final methods = widget.paymentMethods;
+    return methods.any((method) => method.id == _selectedMethodId)
+        ? _selectedMethodId
+        : methods.firstOrNull?.id;
+  }
+
   @override
   void initState() {
     super.initState();
     _selectedMethodId = widget.initialPaymentMethodId;
-    if (_selectedMethodId == null && widget.paymentMethods.isNotEmpty) {
-      _selectedMethodId = widget.paymentMethods.first.id;
-    }
-  }
-
-  @override
-  void didUpdateWidget(RefractionPayment oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.paymentMethods != oldWidget.paymentMethods) {
-      if (!widget.paymentMethods.any((m) => m.id == _selectedMethodId)) {
-        setState(() {
-          _selectedMethodId = widget.paymentMethods.isNotEmpty
-              ? widget.paymentMethods.first.id
-              : null;
-        });
-      }
-    }
   }
 
   void _handleMethodChanged(String id) {
-    if (id != _selectedMethodId) {
-      setState(() {
-        _selectedMethodId = id;
-      });
-      widget.onPaymentMethodChanged?.call(id);
-    }
+    if (id == _current) return;
+    if (widget.paymentMethodId == null) setState(() => _selectedMethodId = id);
+    widget.onPaymentMethodChanged?.call(id);
   }
 
   double get _subtotal => widget.items.fold(0, (sum, item) => sum + item.total);
   double get _total => _subtotal + widget.taxAmount + widget.shippingAmount;
 
   String _formatCurrency(double amount) =>
-      widget.formatAmount?.call(amount) ??
-      '${widget.currencySymbol}${amount.toStringAsFixed(2)}';
+      widget.formatAmount?.call(amount) ?? _written(amount);
+
+  /// As `$1,349.60`.
+  String _written(double amount) {
+    final code = widget.currency.toUpperCase();
+    final sign = widget.currencySymbol ?? _currencySigns[code] ?? '$code\u00a0';
+    final decimals = _wholeCurrencies.contains(code)
+        ? 0
+        : _thousandthCurrencies.contains(code)
+        ? 3
+        : 2;
+    final digits = amount.abs().toStringAsFixed(decimals);
+    final point = digits.indexOf('.');
+    final whole = point < 0 ? digits : digits.substring(0, point);
+    final grouped = whole.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+$)'),
+      (_) => ',',
+    );
+    final minus = amount < 0 && digits.contains(RegExp('[1-9]')) ? '-' : '';
+    return '$minus$sign$grouped${digits.substring(whole.length)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -556,13 +627,19 @@ class _RefractionPaymentState extends State<RefractionPayment> {
       spacing: style?.sectionSpacing ?? data.spacingXl,
       children: [
         if (widget.items.isNotEmpty)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: data.spacingLg,
-            children: [
-              _Heading(widget.labels.orderSummary, style: headingStyle),
-              _buildSummary(data, style),
-            ],
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            role: SemanticsRole.region,
+            label: widget.labels.orderSummary,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: data.spacingLg,
+              children: [
+                _Heading(widget.labels.orderSummary, style: headingStyle),
+                _buildSummary(data, style),
+              ],
+            ),
           ),
         if (widget.paymentMethods.isNotEmpty)
           Column(
@@ -576,7 +653,6 @@ class _RefractionPaymentState extends State<RefractionPayment> {
         if (widget.errorText case final error?)
           RefractionAlert(
             variant: RefractionAlertVariant.destructive,
-            icon: const Icon(Icons.error_outline),
             title: error,
             style: style?.error,
           ),
@@ -586,6 +662,9 @@ class _RefractionPaymentState extends State<RefractionPayment> {
           style: style?.button,
           child: Text(
             '${widget.submitButtonText} - ${_formatCurrency(_total)}',
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
           ),
         ),
       ],
@@ -605,13 +684,22 @@ class _RefractionPaymentState extends State<RefractionPayment> {
           color: colors.foreground,
           fontWeight: type.label.fontWeight,
           fontFeatures: figures,
+          height: _lineHeight,
         )
         .merge(style?.itemStyle);
     final descriptionStyle = type.caption
-        .copyWith(color: colors.mutedForeground, fontFeatures: figures)
+        .copyWith(
+          color: colors.mutedForeground,
+          fontFeatures: figures,
+          height: _detailHeight,
+        )
         .merge(style?.descriptionStyle);
     final summaryStyle = type.body
-        .copyWith(color: colors.foreground, fontFeatures: figures)
+        .copyWith(
+          color: colors.foreground,
+          fontFeatures: figures,
+          height: _lineHeight,
+        )
         .merge(style?.summaryStyle);
     final summaryLabelStyle = summaryStyle
         .copyWith(color: colors.mutedForeground)
@@ -621,7 +709,19 @@ class _RefractionPaymentState extends State<RefractionPayment> {
         .merge(style?.totalStyle);
     final separator = RefractionSeparator(style: style?.separator);
 
+    Widget lines(double spacing, List<Widget> children) => Semantics(
+      container: true,
+      explicitChildNodes: true,
+      role: SemanticsRole.list,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: spacing,
+        children: children,
+      ),
+    );
+
     Widget sum(String label, double amount) => _Line(
+      listed: true,
       amount: Text(_formatCurrency(amount), style: summaryStyle),
       child: Text(label, style: summaryLabelStyle),
     );
@@ -630,40 +730,33 @@ class _RefractionPaymentState extends State<RefractionPayment> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: data.spacingLg,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: style?.itemSpacing ?? data.spacingMd,
-          children: [
-            for (final item in widget.items)
-              _Line(
-                amount: Text(_formatCurrency(item.total), style: itemStyle),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.name, style: itemStyle),
-                    if (item.description case final description?)
-                      Text(description, style: descriptionStyle),
-                    if (item.quantity > 1)
-                      Text(
-                        '${item.quantity} × ${_formatCurrency(item.price)}',
-                        style: descriptionStyle,
-                      ),
-                  ],
-                ),
+        lines(style?.itemSpacing ?? data.spacingMd, [
+          for (final item in widget.items)
+            _Line(
+              listed: true,
+              amount: Text(_formatCurrency(item.total), style: itemStyle),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.name, style: itemStyle),
+                  if (item.description case final description?)
+                    Text(description, style: descriptionStyle),
+                  if (item.quantity > 1)
+                    Text(
+                      '${item.quantity} × ${_formatCurrency(item.price)}',
+                      style: descriptionStyle,
+                    ),
+                ],
               ),
-          ],
-        ),
+            ),
+        ]),
         separator,
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: data.spacingSm,
-          children: [
-            sum(widget.labels.subtotal, _subtotal),
-            if (widget.taxAmount > 0) sum(widget.labels.tax, widget.taxAmount),
-            if (widget.shippingAmount > 0)
-              sum(widget.labels.shipping, widget.shippingAmount),
-          ],
-        ),
+        lines(data.spacingMd, [
+          sum(widget.labels.subtotal, _subtotal),
+          if (widget.taxAmount > 0) sum(widget.labels.tax, widget.taxAmount),
+          if (widget.shippingAmount > 0)
+            sum(widget.labels.shipping, widget.shippingAmount),
+        ]),
         separator,
         _Line(
           amount: Text(_formatCurrency(_total), style: totalStyle),
@@ -680,13 +773,14 @@ class _RefractionPaymentState extends State<RefractionPayment> {
     final methods = widget.paymentMethods;
     _keys.update(
       count: methods.length,
-      chosen: methods.indexWhere((method) => method.id == _selectedMethodId),
+      chosen: methods.indexWhere((method) => method.id == _current),
     );
 
     return Semantics(
       container: true,
       explicitChildNodes: true,
       role: SemanticsRole.radioGroup,
+      label: widget.labels.paymentMethod,
       child: ChoiceKeyListener(
         onKeyEvent: (_, event) => _keys.onKey(
           event,
@@ -703,7 +797,7 @@ class _RefractionPaymentState extends State<RefractionPayment> {
                 style,
                 method,
                 focusNode: _keys[index],
-                chosen: method.id == _selectedMethodId,
+                chosen: method.id == _current,
               ),
           ],
         ),
@@ -727,7 +821,7 @@ class _RefractionPaymentState extends State<RefractionPayment> {
         .copyWith(color: colors.foreground, fontWeight: type.label.fontWeight)
         .merge(style?.methodStyle);
     final descriptionStyle = type.caption
-        .copyWith(color: colors.mutedForeground)
+        .copyWith(color: colors.mutedForeground, height: _detailHeight)
         .merge(style?.descriptionStyle);
 
     return MergeSemantics(
@@ -805,7 +899,8 @@ class _RefractionPaymentState extends State<RefractionPayment> {
                   ),
                   RadioMark(
                     chosen: chosen,
-                    hovered: hovered,
+                    // The whole method answers the pointer, not its circle.
+                    hovered: false,
                     // The ring goes around the whole method.
                     focused: false,
                     style: RefractionComponentStyle.resolve(
@@ -831,7 +926,7 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Semantics(header: true, child: Text(text, style: style));
+      Semantics(header: true, headingLevel: 3, child: Text(text, style: style));
 }
 
 /// What something costs, at the end of its line. Read out as one.
@@ -839,17 +934,24 @@ class _Line extends StatelessWidget {
   final Widget child;
   final Widget amount;
 
-  const _Line({required this.child, required this.amount});
+  /// Whether it is one entry of a list.
+  final bool listed;
+
+  const _Line({required this.child, required this.amount, this.listed = false});
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: RefractionTheme.of(context).data.spacingLg,
-      children: [
-        Expanded(child: child),
-        amount,
-      ],
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    role: listed ? SemanticsRole.listItem : SemanticsRole.none,
+    child: MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: RefractionTheme.of(context).data.spacingLg,
+        children: [
+          Expanded(child: child),
+          amount,
+        ],
+      ),
     ),
   );
 }

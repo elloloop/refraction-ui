@@ -235,8 +235,9 @@ describe('astro-toast (Toaster + Toast composed)', () => {
     const toaster = await render(Toaster, {
       props: { 'aria-label': 'Benachrichtigungen', dismissLabel: 'Schließen' },
     })
-    expect(toaster).toContain('aria-label="Benachrichtigungen"')
-    expect(count(toaster, 'aria-label=')).toBe(1)
+    // It is a landmark, which has the name, only while it holds a toast.
+    expect(toaster).toContain('data-rfr-toaster-label="Benachrichtigungen"')
+    expect(count(toaster, 'aria-label=')).toBe(0)
     expect(toaster).toContain('data-rfr-toast-dismiss-label="Schließen"')
 
     const toast = await render(Toast, { props: { message: 'Gespeichert', dismissLabel: 'Schließen' } })

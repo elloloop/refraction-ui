@@ -4,7 +4,8 @@ import { CATALOG_SCHEMA, type Catalog, type Component, type Framework, type Part
 import { readDocsPage, type DocsPage, type PropsTable } from './docs-page.js'
 import { createProgram } from './program.js'
 import { readExports, type ReadExport } from './components.js'
-import { readsOf } from './reads.js'
+import { codeIn, readsOf } from './reads.js'
+import { ownDefaultsOf } from './own-defaults.js'
 import { settingsOf } from './settings.js'
 import { readTokens, type ColorScale } from './tokens.js'
 
@@ -65,6 +66,7 @@ export function generateCatalog(options: GenerateOptions): Catalog {
     const page = existsSync(pageFile) ? readDocsPage(readFileSync(pageFile, 'utf8'), framework) : undefined
     if (page) applyDocs(parts, types, page)
     const code = options.codeOf(origin)
+    applyOwnDefaults(parts, code)
     const reads = readsOf(code)
     const settings = settingsOf(code)
     const component = { ...toComponent(id, parts, [...types.values()], page, folder, options.docsUrl), ...(reads.length ? { reads } : {}), ...(settings.length ? { settings } : {}) }
@@ -109,6 +111,17 @@ function applyDocs(parts: Part[], types: Map<string, TypeShape>, page: DocsPage)
         if (row.default !== undefined) prop.default ??= row.default
         if (row.description) prop.description ??= row.description
       }
+    }
+  }
+}
+
+/** Puts right a default that was taken from a table a part shares with the component it wraps. */
+function applyOwnDefaults(parts: Part[], code: string[]): void {
+  const defaults = ownDefaultsOf(code.flatMap(codeIn))
+  for (const part of parts) {
+    for (const prop of part.props) {
+      const own = defaults.get(part.name)?.get(prop.name)
+      if (own !== undefined && prop.default !== undefined) prop.default = own
     }
   }
 }

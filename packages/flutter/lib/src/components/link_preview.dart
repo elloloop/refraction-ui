@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../internal/card_surface.dart';
 import '../internal/focus_ring.dart';
+import '../internal/link_address.dart';
 import '../internal/pressable.dart';
 import '../internal/punycode.dart';
 import '../internal/theme_measures.dart';
@@ -12,6 +14,8 @@ import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'button.dart';
 import 'icon_button.dart';
+import '../internal/line_icons.dart';
+import 'card/fill_width.dart';
 
 /// How much of a page a [RefractionLinkPreview] shows.
 enum RefractionLinkPreviewVariant {
@@ -225,6 +229,10 @@ class RefractionLinkPreview extends StatelessWidget {
   /// Opens the address. Without it the card is not a link.
   final ValueChanged<Uri>? onOpen;
 
+  /// Said after the link's name in a web page, where it opens a new tab. Empty
+  /// for none, for an [onOpen] that stays in this one.
+  final String newTabLabel;
+
   /// Adds a button that removes the preview.
   final VoidCallback? onDismiss;
 
@@ -244,9 +252,10 @@ class RefractionLinkPreview extends StatelessWidget {
     required this.metadata,
     this.variant = RefractionLinkPreviewVariant.full,
     this.onOpen,
+    this.newTabLabel = 'opens in a new tab',
     this.onDismiss,
     this.dismissLabel = 'Remove preview',
-    this.dismissIcon = const Icon(Icons.close),
+    this.dismissIcon = const RefractionIcon(RefractionIcons.close),
     this.style,
   });
 
@@ -318,7 +327,7 @@ class RefractionLinkPreview extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: type.caption
-          .copyWith(color: colors.mutedForeground)
+          .copyWith(color: colors.mutedForeground, height: 16 / 12)
           .merge(look?.siteStyle),
     );
 
@@ -339,26 +348,32 @@ class RefractionLinkPreview extends StatelessWidget {
           children: [
             if (site != null || metadata.siteIcon != null)
               Row(
-                spacing: 6,
                 children: [
                   if (metadata.siteIcon != null)
-                    ClipRRect(
-                      borderRadius:
-                          look?.siteIconRadius ??
-                          BorderRadius.circular(
-                            math.min(theme.spacingXs, theme.radiusLg),
-                          ),
-                      child: Image(
-                        image: metadata.siteIcon!,
-                        width: look?.siteIconSize ?? 16,
-                        height: look?.siteIconSize ?? 16,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    Image(
+                      image: metadata.siteIcon!,
+                      width: look?.siteIconSize ?? 16,
+                      height: look?.siteIconSize ?? 16,
+                      // The gap goes with the icon when it cannot be shown.
+                      frameBuilder: (_, icon, _, _) => Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 6),
+                        child: ClipRRect(
+                          borderRadius:
+                              look?.siteIconRadius ??
+                              BorderRadius.circular(
+                                math.min(theme.spacingXs, theme.radiusLg),
+                              ),
+                          child: icon,
+                        ),
                       ),
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
                   if (site != null) Flexible(child: siteText(site)),
                   // By itself, so that a long name cannot push it out.
                   if (showHost) ...[
+                    const SizedBox(width: 6),
                     siteText('·'),
+                    const SizedBox(width: 6),
                     Flexible(child: siteText(host)),
                   ],
                 ],
@@ -370,7 +385,11 @@ class RefractionLinkPreview extends StatelessWidget {
               style: type.title
                   // A step above the text, and as large as it in a small one.
                   .apply(fontSizeFactor: compact ? 0.7 : 0.8)
-                  .copyWith(color: colors.cardForeground)
+                  .copyWith(
+                    color: colors.cardForeground,
+                    height: 1.375,
+                    letterSpacing: 0,
+                  )
                   .merge(look?.titleStyle)
                   .merge(compact ? look?.compactTitleStyle : null)
                   .copyWith(
@@ -383,7 +402,7 @@ class RefractionLinkPreview extends StatelessWidget {
                 maxLines: compact ? 1 : 3,
                 overflow: TextOverflow.ellipsis,
                 style: type.body
-                    .copyWith(color: colors.mutedForeground)
+                    .copyWith(color: colors.mutedForeground, height: 1.375)
                     .merge(look?.descriptionStyle),
               ),
           ],
@@ -477,10 +496,7 @@ class RefractionLinkPreview extends StatelessWidget {
                 : background,
             borderRadius: radius,
             boxShadow: hovered ? look?.hoverShadow : look?.shadow,
-          ),
-          // Over the picture, which reaches to the edge.
-          foregroundDecoration: BoxDecoration(
-            borderRadius: radius,
+            // The picture and the words stand inside the line.
             border: borderWidth > 0
                 ? Border.all(color: line, width: borderWidth)
                 : null,
@@ -491,7 +507,10 @@ class RefractionLinkPreview extends StatelessWidget {
     }
 
     final from = siteName ?? host;
-    final name = from == title ? title : '$title, $from';
+    final named = from == title ? title : '$title, $from';
+    final newTab =
+        open != null && linkBrowser != null && newTabLabel.isNotEmpty;
+    final name = newTab ? '$named, $newTabLabel' : named;
     // The host is the one part of a preview that its page cannot make up.
     final about = [if (showHost) host, ?description].join(', ');
     final hint = about.isEmpty ? null : about;
@@ -503,39 +522,48 @@ class RefractionLinkPreview extends StatelessWidget {
             child: card(context, false, false),
           )
         : Pressable(
-            link: true,
+            // The host as a browser writes it, never in look-alike letters.
+            linkUrl: uri.replace(host: asciiHost(_letters(uri))),
             onPressed: () => open(uri),
             builder: (context, hovered, focused) => Semantics(
               label: name,
               hint: hint,
-              link: true,
-              linkUrl: uri,
               child: card(context, hovered, focused),
             ),
           );
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: look?.maxWidth ?? 448),
-      child: dismiss == null
-          ? main
-          : Stack(
-              children: [
-                main,
-                PositionedDirectional(
-                  top: 8,
-                  end: 8,
-                  child: RefractionIconButton(
-                    icon: dismissIcon,
-                    label: dismissLabel,
-                    variant: RefractionButtonVariant.secondary,
-                    size: RefractionIconButtonSize.sm,
-                    minTapTarget: 36,
-                    onPressed: dismiss,
-                    style: look?.dismissButton,
-                  ),
+      child: FillWidth(
+        child: dismiss == null
+            ? main
+            : Semantics(
+                container: true,
+                explicitChildNodes: true,
+                child: Stack(
+                  children: [
+                    // The link is read first, on whichever side the button is.
+                    Semantics(sortKey: const OrdinalSortKey(0), child: main),
+                    PositionedDirectional(
+                      top: 8,
+                      end: 8,
+                      child: Semantics(
+                        sortKey: const OrdinalSortKey(1),
+                        child: RefractionIconButton(
+                          icon: dismissIcon,
+                          label: dismissLabel,
+                          variant: RefractionButtonVariant.secondary,
+                          size: RefractionIconButtonSize.sm,
+                          minTapTarget: 36,
+                          onPressed: dismiss,
+                          style: look?.dismissButton,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+      ),
     );
   }
 }

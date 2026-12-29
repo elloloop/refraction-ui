@@ -308,6 +308,13 @@ export const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentPro
       contentRef,
     )
 
+    // In <body> the content no longer takes the direction of the text around its trigger.
+    const [dir, setDir] = React.useState<'rtl'>()
+    useIsomorphicLayoutEffect(() => {
+      const trigger = triggerRef.current
+      setDir(open && trigger && directionOf(trigger) === 'rtl' ? 'rtl' : undefined)
+    }, [open, triggerRef])
+
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       onKeyDown?.(e)
       if (e.key !== 'Escape' || e.defaultPrevented) return
@@ -328,6 +335,7 @@ export const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentPro
         className={cn(popoverContentVariants({ side: placement.side, sheetOnPhone: sheetOnPhone ? 'true' : 'false' }), className)}
         style={{ ...placement.style, ...style }}
         tabIndex={-1}
+        dir={dir}
         onKeyDown={handleKeyDown}
         {...props}
         // React's events also come from portals opened in here, such as a menu's.

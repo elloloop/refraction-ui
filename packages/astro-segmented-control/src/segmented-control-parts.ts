@@ -9,9 +9,10 @@ const attribute = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&
  * Astro draws an item without telling it what is around it. So the control
  * reads its finished items, gives them its size, marks the chosen one and
  * makes that the one Tab stops at. With none chosen Tab stops at the first
- * that can be, or the control cannot be reached from the keyboard.
+ * that can be, or the control cannot be reached from the keyboard. With `tabs`
+ * each item is a tab that is selected or not.
  */
-export function connectItems(html: string, value: string | undefined, size: SegmentedControlSize): string {
+export function connectItems(html: string, value: string | undefined, size: SegmentedControlSize, tabs = false): string {
   const items = [...html.matchAll(ITEM)].map(([, name, , state, rest]) => ({
     chosen: value === undefined ? state === 'checked' : name === attribute(value),
     disabled: / disabled( |$)/.test(rest.replace(/"[^"]*"/g, '')),
@@ -23,10 +24,12 @@ export function connectItems(html: string, value: string | undefined, size: Segm
     i += 1
     const state = items[i].chosen ? 'checked' : 'unchecked'
     const look = own ?? size
-    const classes = rest.replace(
-      attribute(segmentedControlItemVariants({ size: own ?? 'md', state: was })),
-      () => attribute(segmentedControlItemVariants({ size: look, state })),
-    )
-    return `<button data-rfr-segmented-item data-rfr-segmented-item-value="${name}" data-rfr-segmented-item-size="${look}" data-state="${state}" aria-checked="${items[i].chosen}" tabindex="${i === stop ? 0 : -1}"${classes}>`
+    const classes = rest
+      .replace(
+        attribute(segmentedControlItemVariants({ size: own ?? 'md', state: was })),
+        () => attribute(segmentedControlItemVariants({ size: look, state })),
+      )
+      .replace(' role="radio"', tabs ? ' role="tab"' : ' role="radio"')
+    return `<button data-rfr-segmented-item data-rfr-segmented-item-value="${name}" data-rfr-segmented-item-size="${look}" data-state="${state}" ${tabs ? 'aria-selected' : 'aria-checked'}="${items[i].chosen}" tabindex="${i === stop ? 0 : -1}"${classes}>`
   })
 }

@@ -18,6 +18,7 @@ import '../internal/roving_grid.dart';
 import '../theme/refraction_component_style.dart';
 import 'dropdown_menu.dart';
 import 'input.dart';
+import '../internal/line_icons.dart';
 
 // The emoji model + dataset are defined once in `lib/src/data/*` and shared
 // by the composer's shortcode resolver, so a picker selection and a
@@ -314,8 +315,10 @@ class _RefractionEmojiPickerState extends State<RefractionEmojiPicker> {
           final tabHeight = style?.tabHeight ?? look.itemHeight;
           final panel = AnimatedSwitcher(
             duration: motionOf(context, style?.duration),
+            // The old panel goes at once, so that two never show over each
+            // other; the new one fades in.
+            reverseDuration: Duration.zero,
             switchInCurve: look.theme.motionCurve,
-            switchOutCurve: look.theme.motionCurve,
             // Only the opacity changes; nothing slides.
             transitionBuilder: (child, animation) =>
                 FadeTransition(opacity: animation, child: child),
@@ -340,9 +343,10 @@ class _RefractionEmojiPickerState extends State<RefractionEmojiPicker> {
           // ignore: deprecated_member_use_from_same_package
           final gridHeight = style?.height == null ? style?.gridHeight : null;
           final fromGrid = gridHeight != null && !widget.fillHeight;
-          return Semantics(
+          final surface = Semantics(
             container: true,
             explicitChildNodes: true,
+            role: SemanticsRole.dialog,
             label: 'Emoji picker',
             child: Container(
               width: widget.width ?? style?.width ?? 320,
@@ -389,6 +393,23 @@ class _RefractionEmojiPickerState extends State<RefractionEmojiPicker> {
               ),
             ),
           );
+          // It fades and grows in as it appears, as a menu does.
+          return TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: motionOf(context, style?.duration),
+            curve: Curves.easeOut,
+            builder: (context, shown, child) => Opacity(
+              opacity: shown,
+              // It is there for a screen reader from the start.
+              alwaysIncludeSemantics: true,
+              child: Transform.scale(
+                scale: _entranceScale + (1 - _entranceScale) * shown,
+                alignment: Alignment.topCenter,
+                child: child,
+              ),
+            ),
+            child: surface,
+          );
         },
       ),
     );
@@ -397,21 +418,28 @@ class _RefractionEmojiPickerState extends State<RefractionEmojiPicker> {
   Widget _buildSearch(MenuLook look, RefractionEmojiPickerStyle? style) {
     return Padding(
       padding: EdgeInsets.all(look.padding.left * 2),
-      child: RefractionInput(
-        controller: _search,
-        onChanged: (_) => setState(_onSearch),
-        placeholder: 'Search emojis...',
-        leadingIcon: const Icon(Icons.search),
-        style: style?.search,
-        suffix: _search.text.isEmpty
-            ? null
-            : FieldAction(
-                icon: Icons.close,
-                label: 'Clear search',
-                onPressed: _clearSearch,
-                hoverColor: look.foreground,
-                focusRingColor: look.ringColor,
-              ),
+      // Escape empties the field, as it does a search field of a web page.
+      child: CallbackShortcuts(
+        bindings: {
+          if (_search.text.isNotEmpty)
+            const SingleActivator(LogicalKeyboardKey.escape): _clearSearch,
+        },
+        child: RefractionInput(
+          controller: _search,
+          onChanged: (_) => setState(_onSearch),
+          placeholder: 'Search emojis...',
+          leadingIcon: const RefractionIcon(RefractionIcons.pickerSearch),
+          style: style?.search,
+          suffix: _search.text.isEmpty
+              ? null
+              : FieldAction(
+                  icon: RefractionIcons.close,
+                  label: 'Clear search',
+                  onPressed: _clearSearch,
+                  hoverColor: look.foreground,
+                  focusRingColor: look.ringColor,
+                ),
+        ),
       ),
     );
   }
@@ -609,6 +637,9 @@ class _RefractionEmojiPickerState extends State<RefractionEmojiPicker> {
 
 /// The line below the tabs.
 const double _lineWidth = 1;
+
+/// The size the picker grows from as it appears.
+const double _entranceScale = 0.95;
 
 /// Greyscale at half the contrast, so that a black emoji is grey as well and
 /// can be seen on a dark surface.

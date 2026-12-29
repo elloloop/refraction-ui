@@ -14,7 +14,7 @@ export const appShellTokens: TokenContract = {
     'sidebar-fg': { variable: '--rfr-app-shell-sidebar-fg', fallback: 'hsl(var(--sidebar-foreground,var(--foreground)))', description: 'Text of the sidebar' },
     'sidebar-border': { variable: '--rfr-app-shell-sidebar-border', fallback: 'hsl(var(--sidebar-border,var(--border)))', description: 'Line between sidebar and page' },
     'drawer-bg': { variable: '--rfr-app-shell-drawer-bg', fallback: 'var(--rfr-app-shell-sidebar-bg,hsl(var(--sidebar-background,var(--background))))', description: 'Fill of the sidebar while it lies over the page' },
-    'drawer-shadow': { variable: '--rfr-app-shell-drawer-shadow', fallback: 'var(--shadow-lg)', description: 'Shadow of the sidebar while it lies over the page' },
+    'drawer-shadow': { variable: '--rfr-app-shell-drawer-shadow', fallback: 'var(--shadow-lg,0_8px_12px_rgb(0_0_0/0.04),0_12px_32px_rgb(0_0_0/0.02))', description: 'Shadow of the sidebar while it lies over the page' },
     'overlay-bg': { variable: '--rfr-app-shell-overlay-bg', fallback: 'hsl(var(--overlay,var(--neutral-foreground,var(--foreground)))/var(--overlay-opacity,0.5))', description: 'Shade over the page behind the open sidebar' },
     'header-bg': { variable: '--rfr-app-shell-header-bg', fallback: 'hsl(var(--background))', description: 'Fill of the header' },
     'header-border': { variable: '--rfr-app-shell-header-border', fallback: 'hsl(var(--border))', description: 'Line below the header' },
@@ -63,7 +63,7 @@ const gutters =
 
 /** The whole shell: what stands in it is side by side, or one below the other if it holds a body. */
 export const appShellStyles = [
-  'flex w-full overflow-hidden [:where(&)]:h-screen [:where(&)]:bg-[var(--rfr-app-shell-bg,transparent)]',
+  'relative flex w-full overflow-hidden [:where(&)]:h-screen [:where(&)]:bg-[var(--rfr-app-shell-bg,transparent)]',
   'has-[>[data-shell-body]]:flex-col has-[>[data-rfr-shell-body]]:flex-col',
 ].join(' ')
 
@@ -109,11 +109,11 @@ export const appShellSidebarVariants = cva({
     },
     drawer: {
       false: 'relative [:where(&)]:w-[var(--shell-sidebar-width)]',
-      true: 'fixed top-0 z-40 max-w-[85vw] [:where(&)]:w-[var(--shell-sidebar-full-width)]',
+      true: 'absolute top-0 z-40 max-w-[85%] [:where(&)]:w-[var(--shell-sidebar-full-width)]',
     },
     // A closed drawer is hidden, not only moved away: nothing in it takes the keyboard.
     open: {
-      true: 'translate-x-0 [box-shadow:var(--rfr-app-shell-drawer-shadow,var(--shadow-lg))]',
+      true: 'translate-x-0 [box-shadow:var(--rfr-app-shell-drawer-shadow,var(--shadow-lg,0_8px_12px_rgb(0_0_0/0.04),0_12px_32px_rgb(0_0_0/0.02)))]',
       false: 'invisible',
       none: '',
     },
@@ -175,7 +175,7 @@ export const appShellFooterStyles = 'mb-[var(--shell-bottom-inset,0px)] w-full s
 
 /** The bar at the bottom of a phone. Around a BottomNav, which has a look of its own, it only gives the place. */
 export const appShellMobileNavStyles = [
-  'fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-solid pb-[env(safe-area-inset-bottom,0px)]',
+  'absolute inset-x-0 bottom-0 z-30 flex items-center justify-around border-solid pb-[env(safe-area-inset-bottom,0px)]',
   'has-[>[data-slot=bottom-nav]]:h-auto has-[>[data-slot=bottom-nav]]:border-t-0 has-[>[data-slot=bottom-nav]]:pb-0',
   '[:where(&)]:h-[calc(var(--rfr-app-shell-mobile-nav-height,3.5rem)+env(safe-area-inset-bottom,0px))] [:where(&)]:bg-[var(--rfr-app-shell-mobile-nav-bg,hsl(var(--background)))]',
   '[:where(&)]:border-t-[length:var(--rfr-app-shell-border-width,max(1px,var(--border-width,1px)))] [:where(&)]:border-[color:var(--rfr-app-shell-mobile-nav-border,hsl(var(--border)))]',
@@ -183,12 +183,12 @@ export const appShellMobileNavStyles = [
 
 /** Above the header and the mobile nav, below the drawer. */
 export const appShellOverlayStyles = [
-  'fixed inset-0 z-[35] bg-[var(--rfr-app-shell-overlay-bg,hsl(var(--overlay,var(--neutral-foreground,var(--foreground)))/var(--overlay-opacity,0.5)))]',
+  'absolute inset-0 z-[35] bg-[var(--rfr-app-shell-overlay-bg,hsl(var(--overlay,var(--neutral-foreground,var(--foreground)))/var(--overlay-opacity,0.5)))]',
   'transition-opacity duration-[var(--rfr-app-shell-duration,var(--transition-duration,150ms))] ease-out starting:opacity-0 motion-reduce:transition-none',
 ].join(' ')
 
 export const pageShellNavVariants = cva({
-  base: `flex items-center border-solid [:where(&)]:h-[var(--page-nav-height)] ${gutters}`,
+  base: `flex items-center border-solid [:where(&)]:min-h-[var(--page-nav-height)] ${gutters}`,
   variants: {
     sticky: {
       true: 'sticky top-0 z-40',
@@ -248,11 +248,11 @@ export const pageShellFooterGridVariants = cva({
 })
 
 export const authShellVariants = cva({
-  base: 'flex w-full items-center [:where(&)]:min-h-screen p-[var(--rfr-app-shell-gutter,1rem)]',
+  base: 'flex w-full flex-col justify-center [:where(&)]:min-h-screen p-[var(--rfr-app-shell-gutter,1rem)]',
   variants: {
     position: {
-      center: 'justify-center',
-      left: 'justify-start sm:ps-16 lg:ps-24',
+      center: 'items-center',
+      left: 'items-start sm:ps-16 lg:ps-24',
     },
     background: {
       true: '[:where(&)]:bg-[var(--rfr-app-shell-auth-bg,hsl(var(--muted)))]',

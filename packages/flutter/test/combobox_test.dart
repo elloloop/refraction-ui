@@ -11,6 +11,8 @@ import 'open_sweep.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   const fruit = [
     RefractionComboboxItem(value: 'apple', label: 'Apple'),
@@ -289,7 +291,7 @@ void main() {
     expect(
       tester.getSemantics(find.text('Apple')),
       isSemantics(
-        label: 'Apple',
+        value: 'Apple',
         isButton: true,
         hasExpandedState: true,
         isExpanded: false,
@@ -389,6 +391,113 @@ void main() {
     expect(chosen, ['cherry']);
     expect(find.text('Cherry'), findsOneWidget);
     expect(find.text('Apple'), findsNothing);
+  });
+
+  for (final types in [false, true]) {
+    testWidgets('with no value at all it shows what was chosen, '
+        '${types ? 'typed in' : 'pressed'}', (tester) async {
+      await tester.pumpWidget(
+        themed(
+          types
+              ? RefractionCombobox<String>.field(
+                  items: fruit,
+                  onChanged: chosen.add,
+                )
+              : RefractionCombobox<String>(items: fruit, onChanged: chosen.add),
+          width: 240,
+        ),
+      );
+      await open(tester);
+      await tester.tap(find.text('Cherry'));
+      await tester.pumpAndSettle();
+      expect(chosen, ['cherry']);
+      expect(find.text('Cherry'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a value that is taken away takes the choice with it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(combobox(value: 'cherry'), width: 240));
+    await open(tester);
+    await tester.tap(find.text('Banana').last);
+    await tester.pumpAndSettle();
+    // Given a value, it shows that until it is given another.
+    expect(find.text('Cherry'), findsOneWidget);
+    await tester.pumpWidget(themed(combobox(), width: 240));
+    expect(find.text('Choose a fruit'), findsOneWidget);
+  });
+
+  testWidgets('a screen reader hears the name and the choice apart', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionCombobox<String>(
+          items: fruit,
+          value: 'cherry',
+          semanticLabel: 'Fruit',
+        ),
+        width: 240,
+      ),
+    );
+    final node = tester.getSemantics(find.text('Cherry')).getSemanticsData();
+    expect(node.label, 'Fruit');
+    expect(node.value, 'Cherry');
+    handle.dispose();
+  });
+
+  testWidgets('the list widens to its longest label, to the window at most', (
+    tester,
+  ) async {
+    const long = 'The second largest city on the northern shore of the lake';
+    for (final (window, width) in [(1200.0, greaterThan(400)), (300.0, 284)]) {
+      tester.view.physicalSize = Size(window, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        themed(
+          combobox(
+            items: const [RefractionComboboxItem(value: 'a', label: long)],
+          ),
+          width: 240,
+        ),
+      );
+      await open(tester);
+      expect(tester.getSize(list).width, width);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('a list of short labels is as wide as its field', (tester) async {
+    await tester.pumpWidget(themed(combobox(), width: 240));
+    await open(tester);
+    expect(tester.getSize(list).width, tester.getSize(field).width);
+    final row = tester.getRect(find.byType(MenuRow).first);
+    final surface = tester.getRect(list);
+    // The edge and the room beside the rows, and nothing twice.
+    expect(row.left - surface.left, 5);
+    expect(surface.right - row.right, 5);
+  });
+
+  testWidgets('the list lines up and keeps off as it is asked to', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionCombobox<String>(
+          items: fruit,
+          align: RefractionPlacementAlign.end,
+          sideOffset: 12,
+        ),
+        width: 100,
+      ),
+    );
+    await open(tester);
+    expect(tester.getRect(list).right, tester.getRect(field).right);
+    expect(tester.getRect(list).top, tester.getRect(field).bottom + 12);
   });
 
   testWidgets('has the heights of a select, and a style can correct one', (
@@ -648,7 +757,7 @@ void main() {
       tester.getTopLeft(find.byType(EditableText)).dx,
       tester.getTopLeft(find.text('Apple')).dx,
     );
-    expect(find.byIcon(Icons.search), findsNothing);
+    expect(findLineIcon(RefractionIcons.search), findsNothing);
   });
 
   testWidgets(
@@ -788,7 +897,7 @@ void main() {
 
     testWidgets('its arrow opens and closes it', (tester) async {
       await tester.pumpWidget(themed(typing(), width: 240));
-      final arrow = find.byIcon(Icons.keyboard_arrow_down);
+      final arrow = findLineIcon(RefractionIcons.chevronDown);
       await tester.tap(arrow);
       await tester.pumpAndSettle();
       expect(list, findsOneWidget);

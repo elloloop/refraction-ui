@@ -47,11 +47,12 @@ const AuthShellRoot = function AuthShell({
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
 }: AuthShellProps) {
-  const apiRef = React.useRef<AuthShellAPI | null>(null)
-  if (apiRef.current === null) {
-    apiRef.current = createAuthShell(config)
-  }
-  const api = apiRef.current
+  const { maxWidth, position, showBackground } = config ?? {}
+  // By value: the object is often written anew at each render.
+  const api = React.useMemo(
+    () => createAuthShell({ maxWidth, position, showBackground }),
+    [maxWidth, position, showBackground],
+  )
 
   const ctxValue = React.useMemo<AuthShellContextValue>(
     () => ({ api }),

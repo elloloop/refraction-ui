@@ -1,0 +1,14 @@
+{
+  "basic": {
+    "hover": [["hover", "text", "README.md"]],
+    "down": [["down", "text", "README.md"]],
+    "clicked": [["click", "text", "components"]],
+    "focus": [["key", "Tab"]],
+    "focus-moved": [["key", "Tab"], ["key", "ArrowDown"]],
+    "focus-opened": [["key", "Tab"], ["key", "ArrowUp"], ["key", "ArrowRight"]]
+  },
+  "closed": { "focus": [["key", "Tab"]] },
+  "long": {},
+  "empty": {},
+  "rtl": {}
+}

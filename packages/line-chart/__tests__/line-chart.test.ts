@@ -160,6 +160,13 @@ describe('text along the axes', () => {
     expect(at([2000000], { formatTick, padding: { left: 10 } }).padding.left).toBe(10)
   })
 
+  it('shows fewer numbers where the plot is too low for all of them', () => {
+    const low = at([10, 40], { height: 60 }).ticks
+    expect(low.length).toBeLessThan(at([10, 40]).ticks.length)
+    expect(low.map((t) => t.value)).toContain(0)
+    for (const [i, tick] of low.slice(1).entries()) expect(low[i].y - tick.y).toBeGreaterThanOrEqual(16)
+  })
+
   it('never says the same number twice', () => {
     for (const data of [[0, 0], [1, 1], [0.4, 0.2]]) {
       const labels = at(data).ticks.map((t) => t.label)
@@ -265,22 +272,22 @@ describe('formatLineChartValue', () => {
 describe('describeLineChart', () => {
   const costs = { id: 'c', name: 'Costs', data: [5] }
 
-  it('says the values of each label, and the name of a series where there are more', () => {
+  it('says the values of each label with the name of its series', () => {
     const revenue = { id: 'r', name: 'Revenue', data: [10, 0.5] }
-    expect(describeLineChart([revenue], ['Jan', 'Feb'])).toBe('Jan: 10; Feb: 0.5')
+    expect(describeLineChart([revenue], ['Jan', 'Feb'])).toBe('Jan: Revenue 10; Feb: Revenue 0.5')
     expect(describeLineChart([revenue, costs], ['Jan', 'Feb'], (v) => `$${v}`)).toBe('Jan: Revenue $10, Costs $5; Feb: Revenue $0.5, Costs —')
   })
 
   it('says a missing value in the words it is given', () => {
     const rate = { id: 'r', name: 'Rate', data: [1, null, NaN] }
-    expect(describeLineChart([rate], ['Jan', 'Feb', 'Mar'])).toBe('Jan: 1; Feb: —; Mar: —')
-    expect(describeLineChart([rate], ['Jan', 'Feb'], undefined, 'not measured')).toBe('Jan: 1; Feb: not measured')
+    expect(describeLineChart([rate], ['Jan', 'Feb', 'Mar'])).toBe('Jan: Rate 1; Feb: Rate —; Mar: Rate —')
+    expect(describeLineChart([rate], ['Jan', 'Feb'], undefined, 'not measured')).toBe('Jan: Rate 1; Feb: Rate not measured')
   })
 
   it('has an end', () => {
     const days = Array.from({ length: 400 }, (_, i) => `Day ${i + 1}`)
     const text = describeLineChart([{ ...costs, data: days.map((_, i) => i) }], days)
-    expect(text.endsWith('Day 50: 49; …')).toBe(true)
+    expect(text.endsWith('Day 50: Costs 49; …')).toBe(true)
   })
 })
 

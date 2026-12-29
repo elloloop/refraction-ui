@@ -170,4 +170,69 @@ void main() {
     expect(tester.getSemantics(find.text('Start here')).headingLevel, 1);
     semantics.dispose();
   });
+
+  testWidgets('writes its kicker in capitals across the whole width', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const Column(
+          children: [
+            RefractionSectionHead(
+              kicker: Text('New'),
+              title: Text('Short'),
+              align: RefractionSectionHeadAlign.left,
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('NEW'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('NEW')).semanticsLabel, 'New');
+    expect(tester.getTopLeft(find.text('Short')).dx, 0);
+  });
+
+  testWidgets('long words in large text fit a small phone', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 800)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      buildTestApp(
+        const SingleChildScrollView(
+          child: RefractionSectionHead(
+            kicker: Text(
+              'Antidisestablishmentarianism and other very long words',
+            ),
+            title: Text(
+              'Antidisestablishmentarianism and other very long words',
+            ),
+            lede: Text(
+              'Antidisestablishmentarianism and other very long words',
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('from right to left its words stand at the right', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const Directionality(
+          textDirection: TextDirection.rtl,
+          child: RefractionSectionHead(
+            title: Text('Short'),
+            align: RefractionSectionHeadAlign.left,
+          ),
+        ),
+      ),
+    );
+    expect(tester.getTopRight(find.text('Short')).dx, 800);
+  });
 }

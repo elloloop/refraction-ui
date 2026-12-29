@@ -50,11 +50,29 @@ Rect panelWindow(BuildContext context, Size size) {
   return (area: Rect.fromLTWH(left, top, width, height), below: goesBelow);
 }
 
+/// Which side of its child an [AnchoredPanel] is on. It is known once the panel
+/// is laid out, so it is read while drawing, not while building.
+class PanelSide {
+  bool below = true;
+
+  static PanelSide? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PanelSideScope>()?.side;
+}
+
+class _PanelSideScope extends InheritedWidget {
+  const _PanelSideScope({required this.side, required super.child});
+
+  final PanelSide side;
+
+  @override
+  bool updateShouldNotify(_PanelSideScope oldWidget) => side != oldWidget.side;
+}
+
 /// Shows a panel beside [child] in the overlay, inside the window.
 ///
 /// The panel stays a descendant of [child]'s place in the tree, so keys
 /// pressed in it reach the [Focus] around this widget.
-class AnchoredPanel extends StatelessWidget {
+class AnchoredPanel extends StatefulWidget {
   final OverlayPortalController controller;
   final Widget child;
   final WidgetBuilder panelBuilder;
@@ -77,39 +95,36 @@ class AnchoredPanel extends StatelessWidget {
   });
 
   @override
+  State<AnchoredPanel> createState() => _AnchoredPanelState();
+}
+
+class _AnchoredPanelState extends State<AnchoredPanel> {
+  final _side = PanelSide();
+
+  @override
   Widget build(BuildContext context) => OverlayPortal.overlayChildLayoutBuilder(
-    controller: controller,
+    controller: widget.controller,
     overlayChildBuilder: (context, info) {
       final anchor = MatrixUtils.transformRect(
         info.childPaintTransform,
         Offset.zero & info.childSize,
       );
-      final window = panelWindow(context, info.overlaySize);
-      final place = placePanel(
-        anchor: anchor,
-        window: window,
-        wanted: Size(math.max(width ?? anchor.width, minWidth), maxHeight),
-        direction: Directionality.of(context),
-      );
-      // A panel above the child grows upwards from it.
-      return Stack(
-        children: [
-          Positioned(
-            left: place.area.left,
-            width: place.area.width,
-            top: place.below ? place.area.top : null,
-            bottom: place.below
-                ? null
-                : info.overlaySize.height - place.area.bottom,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: place.area.height),
-              child: Builder(builder: panelBuilder),
-            ),
-          ),
-        ],
+      return CustomSingleChildLayout(
+        delegate: PanelLayout(
+          anchor: anchor,
+          window: panelWindow(context, info.overlaySize),
+          width: math.max(widget.width ?? anchor.width, widget.minWidth),
+          maxHeight: widget.maxHeight,
+          direction: Directionality.of(context),
+          side: _side,
+        ),
+        child: _PanelSideScope(
+          side: _side,
+          child: Builder(builder: widget.panelBuilder),
+        ),
       );
     },
-    child: child,
+    child: widget.child,
   );
 }
 
@@ -119,6 +134,7 @@ class PanelLayout extends SingleChildLayoutDelegate {
   final Rect anchor;
   final Rect window;
   final double width;
+  final double maxHeight;
   final TextDirection direction;
 
   const PanelLayout({
@@ -126,7 +142,12 @@ class PanelLayout extends SingleChildLayoutDelegate {
     required this.window,
     required this.width,
     required this.direction,
+    this.maxHeight = double.infinity,
+    this.side,
   });
+
+  /// Told which side the panel went to.
+  final PanelSide? side;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
@@ -135,23 +156,28 @@ class PanelLayout extends SingleChildLayoutDelegate {
     return BoxConstraints(
       minWidth: math.min(width, window.width),
       maxWidth: math.min(width, window.width),
-      maxHeight: math.max(0, math.max(below, above)),
+      maxHeight: math.max(0, math.min(maxHeight, math.max(below, above))),
     );
   }
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) => placePanel(
-    anchor: anchor,
-    window: window,
-    wanted: childSize,
-    direction: direction,
-  ).area.topLeft;
+  Offset getPositionForChild(Size size, Size childSize) {
+    final place = placePanel(
+      anchor: anchor,
+      window: window,
+      wanted: childSize,
+      direction: direction,
+    );
+    side?.below = place.below;
+    return place.area.topLeft;
+  }
 
   @override
   bool shouldRelayout(PanelLayout oldDelegate) =>
       anchor != oldDelegate.anchor ||
       window != oldDelegate.window ||
       width != oldDelegate.width ||
+      maxHeight != oldDelegate.maxHeight ||
       direction != oldDelegate.direction;
 }
 

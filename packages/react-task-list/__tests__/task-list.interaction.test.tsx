@@ -430,3 +430,24 @@ describe('selection mode', () => {
     expect(selectBox('a').getAttribute('aria-checked')).toBe('false')
   })
 })
+
+describe('folding a group', () => {
+  it('keeps the rows, out of reach, until it has closed', () => {
+    vi.useFakeTimers()
+    render(
+      <TaskGroup title="Today">
+        <TaskRow taskId="a" title="Water the plants" />
+      </TaskGroup>,
+    )
+    // jsdom has no transitions.
+    vi.spyOn(globalThis, 'getComputedStyle').mockReturnValue({ transitionDuration: '0.15s' } as CSSStyleDeclaration)
+    click(header('Today'))
+    const content = container.querySelector('[role="region"]')!
+    expect(content.hasAttribute('inert')).toBe(true)
+    expect(content.getAttribute('aria-hidden')).toBe('true')
+    expect(row('a')).toBeDefined()
+    act(() => vi.advanceTimersByTime(150))
+    expect(container.querySelector('li')).toBeNull()
+    vi.restoreAllMocks()
+  })
+})

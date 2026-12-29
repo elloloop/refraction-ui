@@ -26,7 +26,7 @@ export const Everything = {
           {LIVE_DOT_SIZES.map((size) => <LiveDot key={size} color={color} size={size} live={false} />)}
         </div>
       ))}
-      <LiveDot size={1.5} color="info" label="A size of its own" />
+      <LiveDot size={24} color="info" label="A size of its own" />
     </div>
   ),
 }

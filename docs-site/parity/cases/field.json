@@ -1,0 +1,14 @@
+{
+  "stacked": {
+    "focus": [["key", "Tab"]],
+    "label-click": [["click", "text", "Nickname"]],
+    "typed": [["click", "textbox", "Nickname (optional)"], ["type", "Countess"]]
+  },
+  "beside": {
+    "focus": [["key", "Tab"]],
+    "label-click": [["click", "text", "Keep me signed in"]]
+  },
+  "eyebrow": {},
+  "long": {},
+  "rtl": {}
+}

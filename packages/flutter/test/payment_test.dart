@@ -7,6 +7,8 @@ import 'choice_helper.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart' show hover, themed;
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildPayment({
     List<RefractionPaymentItem>? items,
@@ -46,6 +48,88 @@ void main() {
       ),
     );
   }
+
+  testWidgets('an amount takes the sign of its currency, in thousands', (
+    tester,
+  ) async {
+    for (final (currency, written) in [
+      ('USD', r'$1,349.60'),
+      ('EUR', '€1,349.60'),
+      ('JPY', '¥1,350'),
+      ('CHF', 'CHF\u00a01,349.60'),
+      ('CLP', 'CLP\u00a01,350'),
+      ('KWD', 'KWD\u00a01,349.600'),
+    ]) {
+      await tester.pumpWidget(
+        themed(
+          RefractionPayment(
+            currency: currency,
+            items: const [
+              RefractionPaymentItem(id: '1', name: 'Plan', price: 1349.6),
+            ],
+            paymentMethods: const [],
+          ),
+          width: 480,
+        ),
+      );
+      expect(find.text(written), findsWidgets, reason: currency);
+    }
+  });
+
+  testWidgets('a chosen method is kept while the methods are loaded anew', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    const methods = [
+      RefractionPaymentMethod(id: 'card', title: 'Card'),
+      RefractionPaymentMethod(id: 'bank', title: 'Bank', description: 'Slow'),
+    ];
+    Widget payment(List<RefractionPaymentMethod> offered) => themed(
+      RefractionPayment(
+        items: const [],
+        paymentMethods: offered,
+        initialPaymentMethodId: 'bank',
+      ),
+      width: 480,
+    );
+    await tester.pumpWidget(payment([]));
+    await tester.pumpWidget(payment([]));
+    await tester.pumpWidget(payment(methods));
+    expect(
+      tester.getSemantics(find.text('Bank')),
+      isSemantics(isChecked: true),
+    );
+    // The line height of what is said under a method, as on the web.
+    expect(tester.widget<Text>(find.text('Slow')).style!.height, 1.375);
+    handle.dispose();
+  });
+
+  testWidgets('the chosen method is the one your code gives', (tester) async {
+    String? asked;
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        RefractionPayment(
+          items: const [],
+          paymentMethods: const [
+            RefractionPaymentMethod(id: 'card', title: 'Card'),
+            RefractionPaymentMethod(id: 'bank', title: 'Bank'),
+          ],
+          paymentMethodId: 'card',
+          onPaymentMethodChanged: (id) => asked = id,
+        ),
+        width: 480,
+      ),
+    );
+    await tester.tap(find.text('Bank'));
+    await tester.pumpAndSettle();
+    expect(asked, 'bank');
+    expect(
+      tester.getSemantics(find.text('Card')),
+      isSemantics(isChecked: true),
+    );
+    handle.dispose();
+  });
 
   group('RefractionPayment - Layout and Rendering', () {
     testWidgets('renders Order Summary when items are provided', (
@@ -407,7 +491,7 @@ void main() {
     ) async {
       await tester.pumpWidget(buildPayment(errorText: null));
 
-      expect(find.byIcon(Icons.error_outline), findsNothing);
+      expect(findLineIcon(RefractionIcons.errorCircle), findsNothing);
     });
 
     testWidgets('renders error text if provided', (WidgetTester tester) async {
@@ -416,7 +500,7 @@ void main() {
       );
 
       expect(find.text('Payment failed. Please try again.'), findsOneWidget);
-      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.errorCircle), findsOneWidget);
     });
   });
 
@@ -936,5 +1020,63 @@ void main() {
     // A hover color left out follows the fill that was set.
     await hover(tester, find.text('Invoice'));
     expect(look(method(tester, 'Invoice')).color, mine);
+  });
+
+  testWidgets('a card that is not enabled is neither read nor animated '
+      'under reduced motion', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: RefractionPaymentCard(title: 'Checkout', enabled: false),
+        ),
+        width: 400,
+      ),
+    );
+    expect(find.bySemanticsLabel('Checkout'), findsNothing);
+    expect(
+      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).duration,
+      Duration.zero,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('long words at twice the text size fit a narrow screen, right '
+      'to left too', (tester) async {
+    for (final direction in TextDirection.values) {
+      await tester.pumpWidget(
+        themed(
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(2)),
+              child: const SingleChildScrollView(
+                child: RefractionPayment(
+                  items: [
+                    RefractionPaymentItem(
+                      id: '1',
+                      name: 'A plan with a very long name that has to wrap',
+                      description: 'Billed every month until it is cancelled',
+                      price: 12.5,
+                    ),
+                  ],
+                  paymentMethods: [
+                    RefractionPaymentMethod(
+                      id: 'bank',
+                      title: 'A transfer from your bank account',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          direction: direction,
+          width: 320,
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: '$direction');
+    }
   });
 }

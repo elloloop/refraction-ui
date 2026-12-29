@@ -70,3 +70,12 @@ describe('StickyNote text field', () => {
     expect(field()).toBe('Risks')
   })
 })
+
+describe('StickyNote field height', () => {
+  it('is as high as what is written in it', () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(96)
+    show({ text: 'Two\nlines', onTextChange: () => {} })
+    expect(container.querySelector('textarea')!.style.height).toBe('96px')
+    scroll.mockRestore()
+  })
+})

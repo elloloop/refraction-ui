@@ -5,8 +5,9 @@ import '../internal/choice_area.dart';
 import '../internal/choice_keys.dart';
 import '../internal/choice_mark.dart';
 import '../internal/focus_ring.dart';
+import '../internal/tooltip_host.dart';
+import '../internal/tooltip_look.dart';
 import '../internal/touch_area.dart';
-import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -30,9 +31,12 @@ class RefractionSwatchPickerStyle
   /// from being lost in it.
   final Color? edgeColor;
 
-  /// The tick. Without it the tick has whichever of the theme's background and
-  /// foreground is seen on the colour.
+  /// The tick. Defaults to the theme's background.
   final Color? checkColor;
+
+  /// The edge around the tick, which shows it on a swatch of its own colour.
+  /// Defaults to most of the theme's foreground.
+  final Color? checkEdgeColor;
 
   /// The corners of a swatch, which is round by default. The rings follow them.
   final BorderRadius? borderRadius;
@@ -62,6 +66,7 @@ class RefractionSwatchPickerStyle
     this.focusRingColor,
     this.edgeColor,
     this.checkColor,
+    this.checkEdgeColor,
     this.borderRadius,
     this.ringWidth,
     this.ringGap,
@@ -80,6 +85,7 @@ class RefractionSwatchPickerStyle
       focusRingColor: focusRingColor ?? other.focusRingColor,
       edgeColor: edgeColor ?? other.edgeColor,
       checkColor: checkColor ?? other.checkColor,
+      checkEdgeColor: checkEdgeColor ?? other.checkEdgeColor,
       borderRadius: borderRadius ?? other.borderRadius,
       ringWidth: ringWidth ?? other.ringWidth,
       ringGap: ringGap ?? other.ringGap,
@@ -188,6 +194,9 @@ class RefractionSwatchPicker<T> extends StatefulWidget {
       _RefractionSwatchPickerState<T>();
 }
 
+/// How long the pointer rests on a swatch before its name shows.
+const _nameDelay = Duration(milliseconds: 500);
+
 class _RefractionSwatchPickerState<T> extends State<RefractionSwatchPicker<T>> {
   final _keys = ChoiceKeys();
 
@@ -214,55 +223,65 @@ class _RefractionSwatchPickerState<T> extends State<RefractionSwatchPicker<T>> {
     final data = RefractionTheme.of(context).data;
     final style = RefractionComponentStyle.resolve(context, widget.style);
     final gap = style?.gap ?? data.spacingXs;
+    // The rings take no room of their own: they lie between the swatches.
+    final spacing = gap + 2 * ((style?.ringGap ?? 2) + (style?.ringWidth ?? 2));
     final chosen = _chosen;
     _keys.update(count: widget.options.length, chosen: chosen);
 
-    return RefractionFieldControl.group(
-      role: SemanticsRole.radioGroup,
-      label: widget.label,
-      child: ChoiceKeyListener(
-        onKeyEvent: (_, event) => _keys.onKey(
-          event,
-          direction: Directionality.of(context),
-          onMove: _choose,
-        ),
-        child: Opacity(
-          opacity: widget.disabled
-              ? style?.disabledOpacity ?? data.disabledOpacity
-              : 1,
-          child: Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final (index, option) in widget.options.indexed)
-                TouchArea(
-                  child: MergeSemantics(
-                    child: Semantics(
-                      inMutuallyExclusiveGroup: true,
-                      checked: index == chosen,
-                      enabled: !widget.disabled,
-                      label: option.label,
-                      child: Tooltip(
-                        message: option.label,
-                        excludeFromSemantics: true,
-                        child: ChoiceArea(
-                          disabled: widget.disabled,
-                          focusNode: _keys[index],
-                          onPressed: () => _choose(index),
-                          builder: (context, hovered, focused) => _Swatch(
-                            color: option.color,
-                            chosen: index == chosen,
-                            hovered: hovered,
-                            focused: focused,
-                            data: data,
-                            style: style,
+    // Around the group too: a swatch at its edge cannot take a finger beyond
+    // the group by itself.
+    return TouchArea(
+      child: RefractionFieldControl.group(
+        role: SemanticsRole.radioGroup,
+        label: widget.label,
+        child: ChoiceKeyListener(
+          onKeyEvent: (_, event) => _keys.onKey(
+            event,
+            direction: Directionality.of(context),
+            onMove: _choose,
+          ),
+          child: Opacity(
+            opacity: widget.disabled
+                ? style?.disabledOpacity ?? data.disabledOpacity
+                : 1,
+            child: Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: [
+                for (final (index, option) in widget.options.indexed)
+                  TouchArea(
+                    child: MergeSemantics(
+                      child: Semantics(
+                        inMutuallyExclusiveGroup: true,
+                        checked: index == chosen,
+                        enabled: !widget.disabled,
+                        label: option.label,
+                        // The library's own tooltip, as on the web. The name
+                        // is said with the swatch already.
+                        child: TooltipHost(
+                          look: TooltipLook.of(context),
+                          content: Text(option.label),
+                          text: option.label,
+                          waitDuration: _nameDelay,
+                          child: ChoiceArea(
+                            disabled: widget.disabled,
+                            focusNode: _keys[index],
+                            onPressed: () => _choose(index),
+                            builder: (context, hovered, focused) => _Swatch(
+                              color: option.color,
+                              chosen: index == chosen,
+                              hovered: hovered,
+                              focused: focused,
+                              data: data,
+                              style: style,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -288,16 +307,6 @@ class _Swatch extends StatelessWidget {
     required this.style,
   });
 
-  /// A tick that is seen on [color], which may be any color at all.
-  Color get _checkColor {
-    final colors = data.colors;
-    final fill = Color.alphaBlend(color, colors.background);
-    final light = ColorMath.contrast(colors.background, fill);
-    return light >= 3 || light >= ColorMath.contrast(colors.foreground, fill)
-        ? colors.background
-        : colors.foreground;
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = data.colors;
@@ -308,57 +317,61 @@ class _Swatch extends StatelessWidget {
     final ringGap = style?.ringGap ?? 2;
     final reach = ringGap + ringWidth;
 
-    return Padding(
-      // Every swatch has the room of the ring, so none moves when it is chosen.
-      padding: EdgeInsets.all(reach),
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        // Around the ring of the chosen one, so that both are seen.
-        decoration:
-            focusRing(
-              shown: focused,
-              color: style?.focusRingColor ?? colors.ring,
-              width: data.focusRingWidth,
-              borderRadius: radius,
-              gap: reach + 2,
-            ) ??
-            const BoxDecoration(),
-        child: AnimatedContainer(
-          duration: motionOf(context, style?.duration),
-          curve: data.motionCurve,
-          width: size,
-          height: size,
-          decoration: BoxDecoration(color: color, borderRadius: radius),
-          foregroundDecoration: focusRing(
-            shown: true,
-            color: chosen
-                ? style?.ringColor ?? colors.foreground
-                : hovered
-                ? style?.hoverRingColor ??
-                      colors.mutedForeground.withValues(alpha: 0.6)
-                : Colors.transparent,
-            width: ringWidth,
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      // Around the ring of the chosen one, so that both are seen.
+      decoration:
+          focusRing(
+            shown: focused,
+            color: style?.focusRingColor ?? colors.ring,
+            width: data.focusRingWidth,
             borderRadius: radius,
-            gap: ringGap,
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(
-                color:
-                    style?.edgeColor ??
-                    colors.foreground.withValues(alpha: 0.12),
-              ),
+            gap: reach + 2,
+          ) ??
+          const BoxDecoration(),
+      child: AnimatedContainer(
+        duration: motionOf(context, style?.duration),
+        curve: data.motionCurve,
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: color, borderRadius: radius),
+        foregroundDecoration: focusRing(
+          shown: true,
+          color: chosen
+              ? style?.ringColor ?? colors.foreground
+              : hovered
+              ? style?.hoverRingColor ??
+                    colors.mutedForeground.withValues(alpha: 0.6)
+              : Colors.transparent,
+          width: ringWidth,
+          borderRadius: radius,
+          gap: ringGap,
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color:
+                  style?.edgeColor ?? colors.foreground.withValues(alpha: 0.12),
             ),
-            child: chosen
-                ? Center(
-                    child: CustomPaint(
-                      size: Size.square(size / 2),
-                      painter: TickPainter(style?.checkColor ?? _checkColor),
-                    ),
-                  )
-                : null,
           ),
+          child: chosen
+              ? Center(
+                  child: CustomPaint(
+                    size: Size.square(size / 2),
+                    // The edge under the tick: a swatch can have any
+                    // colour, the tick's too.
+                    painter: TickPainter(
+                      style?.checkEdgeColor ??
+                          colors.foreground.withValues(alpha: 0.7),
+                      width: 5.5,
+                    ),
+                    foregroundPainter: TickPainter(
+                      style?.checkColor ?? colors.background,
+                    ),
+                  ),
+                )
+              : null,
         ),
       ),
     );

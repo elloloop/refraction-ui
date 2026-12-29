@@ -9,6 +9,8 @@ import 'opened.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 const _shadow = [BoxShadow(color: Color(0xFF010203), blurRadius: 3)];
 
 void main() {
@@ -508,7 +510,12 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(rectOf(tester, surface(tester)).width, 240);
-      expect(tester.widget<Icon>(find.byIcon(Icons.check)).color, check);
+      expect(
+        tester
+            .widget<RefractionIcon>(findLineIcon(RefractionIcons.check))
+            .color,
+        check,
+      );
       await hover(tester, find.text('Delete'));
       expect(
         find.byWidgetPredicate(
@@ -787,5 +794,22 @@ void main() {
       expect(node(), spoken(expanded: true));
       handle.dispose();
     });
+  });
+
+  testWidgets('a screen reader hears the menu by its name', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildApp(
+        RefractionDropdownMenu(
+          semanticLabel: 'File actions',
+          trigger: const Text('Open Menu'),
+          items: [RefractionDropdownItem(label: 'Rename', onSelected: () {})],
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open Menu'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('File actions'), findsOneWidget);
+    handle.dispose();
   });
 }

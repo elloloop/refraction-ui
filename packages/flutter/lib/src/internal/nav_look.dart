@@ -10,6 +10,10 @@ import '../theme/refraction_theme_data.dart';
 import 'focus_ring.dart';
 import 'pressable.dart';
 
+/// The line of the small text under an icon: 16 for its size of 12, as on the
+/// web. The caption's own line is higher and would make a docked tab higher.
+const double _smallLineHeight = 4 / 3;
+
 /// What every navigation entry of the package is drawn with: nav item, sidebar,
 /// navbar, mobile, bottom and adaptive tab nav. One place, so that at rest,
 /// under the pointer, pressed, current and focused look the same in all.
@@ -86,7 +90,7 @@ class NavLook {
         .merge(style?.textStyle);
     if (small) {
       text = text
-          .copyWith(fontSize: base.fontSize, height: base.height)
+          .copyWith(fontSize: base.fontSize, height: _smallLineHeight)
           .merge(smallTextStyle);
     }
     return selected
@@ -99,11 +103,8 @@ class NavLook {
 
 /// Draws the content of a [NavEntry] with its text, which has its colour. The
 /// [fill] is what the entry is filled with now, or null at rest.
-typedef NavEntryBuilder = Widget Function(
-  BuildContext context,
-  TextStyle text,
-  Color? fill,
-);
+typedef NavEntryBuilder =
+    Widget Function(BuildContext context, TextStyle text, Color? fill);
 
 /// One navigation entry: its fill, focus ring, icon colour, press and name.
 /// The owner gives the content and its room.
@@ -112,6 +113,10 @@ class NavEntry extends StatefulWidget {
 
   /// Whether this is where the person is now.
   final bool selected;
+
+  /// Whether a screen reader hears [selected]. Not for a button that is drawn
+  /// like an entry and leads nowhere.
+  final bool marksSelection;
 
   /// Whether the person is at an entry below this one, which has the fill. This
   /// one has the heavier text only.
@@ -126,6 +131,9 @@ class NavEntry extends StatefulWidget {
 
   /// Whether a press opens a page, and a screen reader says "link".
   final bool link;
+
+  /// The address of that page, as [Pressable.linkUrl].
+  final Uri? linkUrl;
 
   /// Whether the text is the small one under an icon.
   final bool small;
@@ -145,8 +153,10 @@ class NavEntry extends StatefulWidget {
     required this.onPressed,
     required this.label,
     required this.builder,
+    this.marksSelection = true,
     this.within = false,
     this.link = false,
+    this.linkUrl,
     this.small = false,
     this.borderRadius,
     this.focusNode,
@@ -171,9 +181,11 @@ class _NavEntryState extends State<NavEntry> {
     return Pressable(
       onPressed: widget.onPressed,
       link: widget.link,
+      linkUrl: widget.linkUrl,
       focusNode: widget.focusNode,
       builder: (context, hovered, focused) {
-        final pressed = _pressed && widget.onPressed != null;
+        final pressed =
+            _pressed && (widget.onPressed != null || widget.linkUrl != null);
         final foreground = selected
             ? look.selectedForeground
             : hovered || pressed || widget.within
@@ -192,7 +204,7 @@ class _NavEntryState extends State<NavEntry> {
           onPointerCancel: (_) => _press(false),
           child: Semantics(
             label: widget.label,
-            selected: selected,
+            selected: widget.marksSelection ? selected : null,
             excludeSemantics: true,
             child: Container(
               foregroundDecoration: focusRing(
@@ -266,13 +278,12 @@ class NavLabel extends StatelessWidget {
     }
 
     return ConstrainedBox(
+      // Not rounded up: a browser places entries at fractions of a pixel.
       constraints: BoxConstraints(
-        minWidth: math
-            .max(
-              widthOf(look.textStyle(selected: false, small: small)),
-              widthOf(look.textStyle(selected: true, small: small)),
-            )
-            .ceilToDouble(),
+        minWidth: math.max(
+          widthOf(look.textStyle(selected: false, small: small)),
+          widthOf(look.textStyle(selected: true, small: small)),
+        ),
       ),
       child: Text(
         label,
@@ -404,6 +415,9 @@ class NavTabEntry extends StatelessWidget {
   /// Whether a press opens a page, and a screen reader says "link".
   final bool link;
 
+  /// The address of that page, as [Pressable.linkUrl].
+  final Uri? linkUrl;
+
   /// Whether the name is drawn; a screen reader hears it all the same.
   final bool showLabel;
 
@@ -426,6 +440,7 @@ class NavTabEntry extends StatelessWidget {
     this.badge,
     this.surface,
     this.link = false,
+    this.linkUrl,
     this.showLabel = true,
     this.verticalPadding = 4,
   });
@@ -443,6 +458,7 @@ class NavTabEntry extends StatelessWidget {
       selected: selected,
       onPressed: onPressed,
       link: link,
+      linkUrl: linkUrl,
       label: navCountName(label, count, countLabel),
       small: true,
       builder: (context, text, fill) => ConstrainedBox(

@@ -1,5 +1,8 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { LocationSelector } from '../src/location-selector.js'
 
@@ -82,5 +85,23 @@ describe('LocationSelector (React SSR)', () => {
   it('disables both fields', () => {
     const html = renderToString(React.createElement(LocationSelector, { disabled: true }))
     expect(html.match(/<select[^>]* disabled=""/g)).toHaveLength(2)
+  })
+
+  it('takes a default that arrives later, where the choice is not offered', () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+    const countries = [
+      { code: 'FR', name: 'France' },
+      { code: 'JP', name: 'Japan' },
+    ]
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    const chosen = () => container.querySelector('select')!.value
+    act(() => root.render(<LocationSelector countries={countries} />))
+    act(() => root.render(<LocationSelector countries={countries} defaultCountry="JP" />))
+    expect(chosen()).toBe('JP')
+    // One that is offered stays.
+    act(() => root.render(<LocationSelector countries={countries} defaultCountry="FR" />))
+    expect(chosen()).toBe('JP')
+    act(() => root.unmount())
   })
 })

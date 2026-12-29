@@ -13,6 +13,7 @@ import {
   toastVariants,
   DEFAULT_TOAST_DISMISS_LABEL,
   DEFAULT_TOAST_DURATION,
+  DEFAULT_TOASTER_LABEL,
   TOAST_ANNOUNCEMENT_LIFETIME_MS,
   type ToastAction,
   type ToastOptions,
@@ -29,8 +30,8 @@ import { Keys } from '@refraction-ui/shared'
  *
  * It drives the markup through data attributes, the contract it shares with
  * the two components:
- * - `data-rfr-toaster` on the toaster, with `data-rfr-toast-dismiss-label`
- *   and two `data-rfr-toast-announcer="polite" | "assertive"` live regions;
+ * - `data-rfr-toaster` on the toaster, with `data-rfr-toaster-label`,
+ *   `data-rfr-toast-dismiss-label` and two `data-rfr-toast-announcer="polite" | "assertive"` live regions;
  * - `data-rfr-toast` on a toast, with `data-rfr-toast-variant` and
  *   `data-rfr-toast-duration`, and `data-rfr-toast-title`,
  *   `data-rfr-toast-message`, `data-rfr-toast-action` and
@@ -89,11 +90,31 @@ function textOf(root: HTMLElement, selector: string): string | undefined {
   return node?.textContent?.trim() || undefined
 }
 
+/**
+ * Makes the toaster a labelled landmark while it holds a toast, and not while
+ * it is empty. A role that the page gave it itself stays.
+ */
+function syncLandmark(toaster: HTMLElement): void {
+  const role = toaster.getAttribute('role')
+  if (role !== null && role !== 'region') return
+  if (toaster.querySelector(TOAST_SELECTOR)) {
+    toaster.setAttribute('role', 'region')
+    toaster.setAttribute(
+      'aria-label',
+      toaster.getAttribute('data-rfr-toaster-label') || DEFAULT_TOASTER_LABEL,
+    )
+  } else {
+    toaster.removeAttribute('role')
+    toaster.removeAttribute('aria-label')
+  }
+}
+
 function setUpToaster(toaster: HTMLElement): ToasterState {
   const existing = toasters.get(toaster)
   if (existing) return existing
   const state: ToasterState = { returnFocus: null }
   toasters.set(toaster, state)
+  syncLandmark(toaster)
   toaster.addEventListener('focusin', (event) => {
     const from = event.relatedTarget
     if (from instanceof Node && toaster.contains(from)) return
@@ -130,7 +151,10 @@ function setUpToast(toast: HTMLElement): void {
   toast.setAttribute(TOAST_INIT_ATTR, '')
 
   const toaster = toast.closest<HTMLElement>(TOASTER_SELECTOR)
-  if (toaster) setUpToaster(toaster)
+  if (toaster) {
+    setUpToaster(toaster)
+    syncLandmark(toaster)
+  }
   const variantValue = toast.getAttribute('data-rfr-toast-variant')
   const variant: ToastVariant = isToastVariant(variantValue) ? variantValue : 'default'
   const dismissButton = toast.querySelector<HTMLElement>('[data-rfr-toast-dismiss]')
@@ -144,6 +168,7 @@ function setUpToast(toast: HTMLElement): void {
   function remove(): void {
     const hadFocus = toast.contains(toast.ownerDocument.activeElement)
     toast.remove()
+    if (toaster) syncLandmark(toaster)
     if (hadFocus && toaster) restoreFocus(toaster)
   }
 

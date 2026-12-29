@@ -36,7 +36,7 @@ import {
 } from '@refraction-ui/react-command'
 import { Dialog, DialogContent, DialogOverlay, DialogTitle } from '@refraction-ui/react-dialog'
 import { HighlightText, splitHighlightQuery } from '@refraction-ui/react-highlight-text'
-import { useShortcut } from '@refraction-ui/react-keyboard-shortcut'
+import { ShortcutListener, useShortcut } from '@refraction-ui/react-keyboard-shortcut'
 import { cn, directionOf } from '@refraction-ui/shared'
 
 /** A result row: the headless item plus an optional leading icon/avatar. */
@@ -111,6 +111,8 @@ export interface CommandDialogProps {
   errorLabel?: string
   /** Screen-reader announcement of the result count once a query has results or none. */
   formatResultCount?: (count: number) => string
+  /** Accessible name of the list of results. */
+  listLabel?: string
   /** Extra classes for the dialog panel. */
   className?: string
 }
@@ -123,6 +125,7 @@ const DEFAULT_ERROR_LABEL = 'The search failed. Change the text to try again.'
 const DEFAULT_RECENT_HEADING = 'Recent'
 const DEFAULT_ALL_FILTER_LABEL = 'All'
 const DEFAULT_FILTERS_LABEL = 'Filter results'
+const DEFAULT_LIST_LABEL = 'Command suggestions'
 const defaultFormatResultCount = (count: number) => (count === 1 ? '1 result' : `${count} results`)
 const NO_ITEMS: readonly CommandDialogItemData[] = []
 const NO_FILTERS: readonly CommandDialogFilter[] = []
@@ -272,6 +275,7 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
     loadingLabel = DEFAULT_LOADING_LABEL,
     errorLabel = DEFAULT_ERROR_LABEL,
     formatResultCount = defaultFormatResultCount,
+    listLabel = DEFAULT_LIST_LABEL,
     className,
   },
   ref,
@@ -329,10 +333,8 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
   const toggle = React.useCallback(() => setOpen(!openRef.current), [setOpen])
   // `Mod` resolves to a single modifier for this platform, so the other one stays free.
   const platform = useCommandDialogPlatform(platformProp)
-  const shortcutKeys = React.useMemo(
-    () => joinCommandDialogShortcut(expandCommandDialogShortcut(shortcut, platform)),
-    [shortcut, platform],
-  )
+  const keys = React.useMemo(() => expandCommandDialogShortcut(shortcut, platform), [shortcut, platform])
+  const shortcutKeys = React.useMemo(() => joinCommandDialogShortcut(keys), [keys])
   useShortcut({ shortcut: shortcutKeys, onTrigger: toggle, enabled: shortcutKeys.length > 0 })
 
   // Command's own search resets when the closed panel unmounts; keep ours and the caller's in step.
@@ -370,6 +372,8 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
       <DialogOverlay />
       <DialogContent ref={ref} className={cn(commandDialogContentClass, className)}>
         <DialogTitle className="sr-only">{title}</DialogTitle>
+        {/* The page's shortcuts are silent behind a modal dialog, so this one listens for its own. */}
+        {shortcutKeys.length > 0 ? <ShortcutListener keys={keys} onTrigger={toggle} /> : null}
         <Command onOpenChange={setOpen} filter={keepEveryItem}>
           <div className={commandDialogInputRowClass} onKeyDown={handleInputRowKeyDown}>
             <CommandInput
@@ -391,7 +395,7 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
               onChange={setRequestedFilter}
             />
           ) : null}
-          <CommandList aria-busy={loading}>
+          <CommandList aria-busy={loading} aria-label={listLabel}>
             {/* The status above says it. */}
             {loading ? null : <CommandEmpty aria-live="off">{failed ? errorLabel : emptyLabel}</CommandEmpty>}
             {sections.map((section) => (

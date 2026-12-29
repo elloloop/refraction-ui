@@ -79,7 +79,13 @@ export const stickyNoteVariants = cva({
 
 /** Class for the editable/static text area inside the note. */
 export const stickyNoteTextClass =
-  `flex-1 w-full resize-none bg-transparent text-[length:var(--rfr-sticky-note-font-size,var(--font-size-sm,0.875rem))] [--typed-text-size:var(--rfr-sticky-note-font-size,var(--font-size-sm,0.875rem))] leading-[var(--line-height-normal,1.5)] outline-none [overflow-wrap:anywhere] placeholder:text-current placeholder:opacity-75 ${touchTextClass}`
+  `grow w-full bg-transparent text-[length:var(--rfr-sticky-note-font-size,var(--font-size-sm,0.875rem))] [--typed-text-size:var(--rfr-sticky-note-font-size,var(--font-size-sm,0.875rem))] leading-[var(--line-height-normal,1.5)] outline-none [overflow-wrap:anywhere]`
+
+/**
+ * Added to the text field: it grows with its text, and on a touch screen its
+ * letters are large enough that a phone does not zoom in to it.
+ */
+export const stickyNoteFieldClass = `resize-none overflow-hidden placeholder:text-current placeholder:opacity-75 ${touchTextClass}`
 
 /** Class for the author rendered in the note footer: smaller, never fainter, so it stays readable on the paper. */
 export const stickyNoteAuthorClass =

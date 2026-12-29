@@ -277,4 +277,45 @@ void main() {
     await tester.pumpWidget(terminal(TerminalMaxHeight.md));
     expect(height(), 320);
   });
+
+  testWidgets('Tabs stand on columns of four', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionTerminal(
+          lines: [TerminalLine(kind: TerminalLineKind.stdout, text: 'ab\tc')],
+        ),
+      ),
+    );
+    expect(find.text('ab  c'), findsOneWidget);
+  });
+
+  testWidgets('The lines can be selected, and the ring stands outside', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestApp(const RefractionTerminal(lines: run)));
+    expect(find.byType(SelectionArea), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.byType(ClipRRect),
+        matching: find.byType(RefractionTerminal),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Large text is drawn whole', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: RefractionTerminal(lines: run),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.text('Built 213 tables')).height,
+      greaterThan(30),
+    );
+  });
 }

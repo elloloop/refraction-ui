@@ -1,3 +1,5 @@
+'use client'
+
 import * as React from 'react'
 import {
   clampValue,
@@ -18,6 +20,7 @@ import {
   gaugeSublabelClass,
   gaugeSublabelSizeVariants,
   GAUGE_SIZE_PX,
+  GAUGE_DEFAULT_NAME,
   GAUGE_LABEL_FONT_SIZE,
   GAUGE_SUBLABEL_FONT_SIZE,
   type GaugeSize,
@@ -109,9 +112,23 @@ export const RadialGauge = React.forwardRef<SVGSVGElement, RadialGaugeProps>(
 
     // A text too long for the ring shrinks to fit; an element is the caller's own.
     const inner = r - thickness
-    const fit = (text: React.ReactNode, fontSize: number, dy: number) =>
+    const labelRef = React.useRef<SVGTextElement>(null)
+    const sublabelRef = React.useRef<SVGTextElement>(null)
+    const [widths, setWidths] = React.useState<(number | undefined)[]>([])
+    // The drawn width of each text, which depends on its letters. A server and a
+    // test without a layout know none: the estimate stands there.
+    React.useLayoutEffect(() => {
+      const measure = () => {
+        const next = [labelRef, sublabelRef].map((text) => text.current?.getComputedTextLength?.() || undefined)
+        setWidths((last) => (last[0] === next[0] && last[1] === next[1] ? last : next))
+      }
+      measure()
+      // Again with the letters of the page, once they have arrived.
+      document.fonts?.ready.then(measure)
+    })
+    const fit = (text: React.ReactNode, fontSize: number, dy: number, measured?: number) =>
       typeof text === 'string' || typeof text === 'number'
-        ? gaugeTextTransform(cx, cy + dy, gaugeTextScale(String(text), fontSize, inner, dy))
+        ? gaugeTextTransform(cx, cy + dy, gaugeTextScale(String(text), fontSize, inner, dy, measured))
         : undefined
 
     return (
@@ -123,6 +140,7 @@ export const RadialGauge = React.forwardRef<SVGSVGElement, RadialGaugeProps>(
         aria-valuemin={Number(api.ariaProps['aria-valuemin'])}
         aria-valuemax={Number(api.ariaProps['aria-valuemax'])}
         aria-valuetext={gaugeValueText(clamped, label, sublabel)}
+        aria-label={props['aria-labelledby'] ? undefined : GAUGE_DEFAULT_NAME}
         className={cn(radialGaugeRootVariants({ size }), className)}
         {...api.dataAttributes}
         {...props}
@@ -153,12 +171,13 @@ export const RadialGauge = React.forwardRef<SVGSVGElement, RadialGaugeProps>(
         {/* Center label */}
         {centerLabel != null && (
           <text
+            ref={labelRef}
             x={cx}
             y={cy}
             textAnchor="middle"
             dominantBaseline="central"
             dy={labelDy}
-            transform={fit(centerLabel, labelFontSize, labelDy)}
+            transform={fit(centerLabel, labelFontSize, labelDy, widths[0])}
             className={cn(gaugeLabelClass, gaugeLabelSizeVariants({ size }))}
           >
             {centerLabel}
@@ -168,12 +187,13 @@ export const RadialGauge = React.forwardRef<SVGSVGElement, RadialGaugeProps>(
         {/* Sub-label */}
         {sublabel != null && (
           <text
+            ref={sublabelRef}
             x={cx}
             y={cy}
             textAnchor="middle"
             dominantBaseline="central"
             dy={sublabelDy}
-            transform={fit(sublabel, sublabelFontSize, sublabelDy)}
+            transform={fit(sublabel, sublabelFontSize, sublabelDy, widths[1])}
             className={cn(gaugeSublabelClass, gaugeSublabelSizeVariants({ size }))}
           >
             {sublabel}

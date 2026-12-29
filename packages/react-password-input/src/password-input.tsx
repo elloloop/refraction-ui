@@ -73,7 +73,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
     const [revealed, setRevealed] = React.useState(false)
 
     // The core owns the type/label/pressed derivation; React owns the toggle state.
-    const { inputType, toggleLabel, togglePressed } = createPasswordInput({
+    const { inputType, toggleLabel } = createPasswordInput({
       revealed,
       revealLabel,
       hideLabel,
@@ -97,9 +97,11 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
         />
         <button
           type="button"
+          // No `aria-pressed`: the name says what a press does, and a toggle button keeps one name.
           aria-label={toggleLabel}
-          aria-pressed={togglePressed}
           disabled={props.disabled}
+          // The focus stays in the field, where the typing goes on.
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => setRevealed((v) => !v)}
           className={passwordToggleVariants()}
         >

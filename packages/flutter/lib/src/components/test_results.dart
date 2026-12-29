@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
+import '../internal/selectable_words.dart';
 import '../internal/code_text.dart';
 import '../internal/theme_measures.dart';
 import '../theme/hsl_color.dart';
@@ -23,8 +24,8 @@ class TestResultData {
   /// Execution status.
   final TestStatus status;
 
-  /// How long the test took to run, in milliseconds.
-  final int? durationMs;
+  /// How long the test took to run, in milliseconds. It may have a fraction.
+  final num? durationMs;
 
   /// Expected value (shown in diff when the test fails).
   final String? expected;
@@ -276,7 +277,10 @@ class RefractionTestResults extends StatelessWidget {
   static const double _badgeWidth = 48;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SelectableWords(child: _results(context));
+
+  Widget _results(BuildContext context) {
     if (results.isEmpty) return const SizedBox.shrink();
     final theme = context.refractionTheme;
     final themed = theme.componentStyle<RefractionTestResultsStyle>();
@@ -316,7 +320,8 @@ class RefractionTestResults extends StatelessWidget {
                   Semantics(
                     role: SemanticsRole.listItem,
                     container: true,
-                    child: DecoratedBox(
+                    // A Container, so that the line takes its own room.
+                    child: Container(
                       decoration: BoxDecoration(
                         color: switch (result.status) {
                           TestStatus.pass => look?.rowPassBackground,
@@ -325,7 +330,7 @@ class RefractionTestResults extends StatelessWidget {
                         },
                         border: index == 0 ? null : Border(top: border),
                       ),
-                      child: _row(theme, look, result),
+                      child: _row(context, theme, look, result),
                     ),
                   ),
               ],
@@ -405,7 +410,31 @@ class RefractionTestResults extends StatelessWidget {
     );
   }
 
+  /// The room of the word before a value: eight characters of code and the
+  /// space around them, so that all values start on one line.
+  double _wordWidth(
+    BuildContext context,
+    RefractionThemeData theme,
+    RefractionTestResultsStyle? look,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: '0' * 8,
+        style: codeText(
+          theme,
+          theme.resolvedTypography.caption,
+        ).merge(look?.codeStyle),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return 10 + width + 12;
+  }
+
   Widget _row(
+    BuildContext context,
     RefractionThemeData theme,
     RefractionTestResultsStyle? look,
     TestResultData result,
@@ -454,7 +483,7 @@ class RefractionTestResults extends StatelessWidget {
                     ),
                     if (result.durationMs case final duration?)
                       Text(
-                        '$duration ms',
+                        '${_number(duration)} ms',
                         style: detail.copyWith(
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -468,7 +497,9 @@ class RefractionTestResults extends StatelessWidget {
                         look?.diffBorderRadius ??
                         BorderRadius.circular(theme.radiusSm),
                     child: Table(
-                      columnWidths: const {0: IntrinsicColumnWidth()},
+                      columnWidths: {
+                        0: FixedColumnWidth(_wordWidth(context, theme, look)),
+                      },
                       children: [
                         if (expected != null)
                           _value(
@@ -503,7 +534,12 @@ class RefractionTestResults extends StatelessWidget {
                 if (result.message case final message?
                     when message.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  Text(message, style: _lines(detail)),
+                  // A node of its own, so that it is read after the values
+                  // above it.
+                  Semantics(
+                    container: true,
+                    child: Text(message, style: _lines(detail)),
+                  ),
                 ],
               ],
             ),
@@ -512,6 +548,12 @@ class RefractionTestResults extends StatelessWidget {
       ),
     );
   }
+
+  /// [number] without a fraction that says nothing.
+  static String _number(num number) =>
+      number.isFinite && number == number.roundToDouble()
+      ? number.toStringAsFixed(0)
+      : '$number';
 
   /// Text of several lines, with room between them.
   static TextStyle _lines(TextStyle style) => style.copyWith(height: 1.625);
@@ -545,11 +587,20 @@ class RefractionTestResults extends StatelessWidget {
         foreground: foreground,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         textStyle: theme.resolvedTypography.kicker.copyWith(
+          // A status is a step heavier; a skip says nothing went either way.
+          fontWeight: status == TestStatus.skip
+              ? FontWeight.w500
+              : FontWeight.w600,
           letterSpacing: 0.3,
           height: 16 / 11,
         ),
       ),
-      child: Text(label, textAlign: TextAlign.center),
+      // Capitals are a matter of looks; the word read is the status.
+      child: Text(
+        label,
+        semanticsLabel: status.name,
+        textAlign: TextAlign.center,
+      ),
     );
   }
 
@@ -575,7 +626,7 @@ class RefractionTestResults extends StatelessWidget {
         Padding(
           padding: EdgeInsetsDirectional.fromSTEB(10, theme.spacingXs, 12, 0),
           // It is not part of the value that is copied.
-          child: SelectionContainer.disabled(
+          child: UnselectableWords(
             child: Text(
               word,
               style: caption

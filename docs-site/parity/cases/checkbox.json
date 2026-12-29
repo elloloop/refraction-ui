@@ -1,0 +1,22 @@
+{
+  "states": {
+    "hover": [["hover", "checkbox", "Unchecked"]],
+    "hover-checked": [["hover", "checkbox", "Checked"]],
+    "down": [["down", "checkbox", "Unchecked"]],
+    "focus": [["key", "Tab"]],
+    "focus-checked": [["key", "Tab"], ["key", "Tab"]],
+    "clicked": [["click", "checkbox", "Unchecked"]],
+    "space": [["key", "Tab"], ["key", "Space"]],
+    "enter": [["key", "Tab"], ["key", "Enter"]],
+    "mixed-clicked": [["click", "checkbox", "Mixed"]]
+  },
+  "sizes": {},
+  "labelled": {
+    "hover-label": [["hover", "text", "Send me news"]],
+    "label-clicked": [["click", "text", "Send me news"]],
+    "focus": [["key", "Tab"]]
+  },
+  "rtl": {
+    "focus": [["key", "Tab"]]
+  }
+}

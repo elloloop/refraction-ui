@@ -1,0 +1,19 @@
+{
+  "basic": {
+    "open": [["click", "button", "Toggle sidebar"]],
+    "closed-by-escape": [["click", "button", "Toggle sidebar"], ["key", "Escape"]],
+    "open-then-tab": [["click", "button", "Toggle sidebar"], ["key", "Tab"]],
+    "toggle-hover": [["hover", "button", "Toggle sidebar"]],
+    "toggle-down": [["down", "button", "Toggle sidebar"]],
+    "toggle-focus": [["key", "Tab"]]
+  },
+  "header-above": { "open": [["click", "button", "Toggle sidebar"]] },
+  "both-sidebars": { "scrolled": [["hover", "text", "Quarterly report"], ["wheel", 0, 600]] },
+  "collapsible": {
+    "narrowed": [["click", "button", "Collapse"]],
+    "widened": [["click", "button", "Collapse"], ["click", "button", "Collapse"]]
+  },
+  "bottom-bar": { "scrolled": [["hover", "text", "Message 1"], ["wheel", 0, 2000]] },
+  "narrow-content": {},
+  "rtl": { "open": [["click", "button", "Toggle sidebar"]] }
+}

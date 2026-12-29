@@ -61,7 +61,8 @@ export function createInstallPrompt(
     },
 
     ariaProps: {
-      role: 'banner',
+      // Not a banner, which is the landmark of a page's header.
+      role: 'region',
       'aria-label': 'Install application',
     },
   }

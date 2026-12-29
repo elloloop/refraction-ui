@@ -14,6 +14,7 @@ export {
   footerInnerClass,
   footerLinkClass,
   footerSocialClass,
+  footerTooltipTriggerClass,
   footerTokens,
   footerVariants,
 } from './footer.styles.js'

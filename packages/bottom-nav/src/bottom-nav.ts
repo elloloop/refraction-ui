@@ -37,10 +37,10 @@ export interface BottomNavAPI {
 }
 
 export function createBottomNav(props: BottomNavProps = {}): BottomNavAPI {
-  const { currentPath = '/' } = props
+  const { currentPath } = props
 
   function isActive(href: string): boolean {
-    return isWithinPath(currentPath, href)
+    return currentPath !== undefined && isWithinPath(currentPath, href)
   }
 
   const tabAriaProps = (href: string): Record<string, string> =>

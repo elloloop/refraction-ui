@@ -211,4 +211,30 @@ void main() {
     // 60 less the room of 8 on both sides, from the theme's tokens.
     expect(tester.getSize(name).width, 44);
   });
+
+  testWidgets('a cursor without a name has no label', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionCursor(name: '', x: 0, y: 0, color: Colors.red),
+      ),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(RefractionCursor),
+        matching: find.byType(Text),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a name reads the way its first letter does', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionCursor(name: 'שלום', x: 0, y: 0, color: Colors.red),
+      ),
+    );
+    final name = tester.widget<Text>(find.text('שלום'));
+    expect(name.textDirection, TextDirection.rtl);
+    expect(tester.getSize(find.text('שלום')).height, 16);
+  });
 }

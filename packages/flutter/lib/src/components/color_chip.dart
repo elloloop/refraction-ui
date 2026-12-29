@@ -11,6 +11,7 @@ import '../internal/touch_area.dart';
 import '../theme/refraction_category_colors.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../internal/line_icons.dart';
 
 /// The look of a [RefractionColorChip]. Its colours are those of its category,
 /// from [RefractionCategoryColors], unless [washColors], [foregroundColors] or
@@ -120,7 +121,7 @@ class RefractionColorChipStyle
 /// the others: a dot on a pale surface.
 ///
 /// The label is always shown, so nothing depends on colour alone. With [onEdit]
-/// the whole chip is one button with a pencil, which a finger can also press a
+/// the whole chip is one button with a pencil, which can also be pressed a
 /// little beside the chip. In too little room the hint is cut short before the
 /// label.
 ///
@@ -137,10 +138,12 @@ class RefractionColorChip extends StatelessWidget {
   final String label;
 
   /// The category of the dot, from 1 to [RefractionCategoryColors.count]. The
-  /// default is the one that belongs to [label].
+  /// default, also for a number that is no category, is the one that belongs
+  /// to [label].
   final int? dot;
 
-  /// The category of the surface and the text. The default is that of [dot].
+  /// The category of the surface and the text. The default, also for a number
+  /// that is no category, is that of [dot].
   final int? wash;
 
   /// A few more words after the label.
@@ -182,8 +185,9 @@ class RefractionColorChip extends StatelessWidget {
   }) {
     final theme = context.refractionTheme;
     final look = RefractionComponentStyle.resolve(context, style);
-    final dot = this.dot ?? RefractionCategoryColors.categoryFor(label);
-    final wash = this.wash ?? dot;
+    final dot =
+        _category(this.dot) ?? RefractionCategoryColors.categoryFor(label);
+    final wash = _category(this.wash) ?? dot;
     final colors = RefractionCategoryColors.of(context, wash);
     final foreground = look?.foregroundColors?[wash] ?? colors.foreground;
     final radius =
@@ -236,8 +240,8 @@ class RefractionColorChip extends StatelessWidget {
             opacity: hovered || focused || pressed ? 1 : 0.7,
             duration: motionOf(context),
             curve: theme.motionCurve,
-            child: Icon(
-              Icons.edit_outlined,
+            child: RefractionIcon(
+              RefractionIcons.edit,
               size: look?.iconSize ?? theme.spacingMd,
               color: text.color,
             ),
@@ -288,8 +292,9 @@ class RefractionColorChip extends StatelessWidget {
           room,
           TextSpan(
             text: hint,
-            style: const TextStyle(fontWeight: FontWeight.w400)
-                .merge(hintStyle),
+            style: const TextStyle(
+              fontWeight: FontWeight.w400,
+            ).merge(hintStyle),
           ),
         ],
       ),
@@ -298,6 +303,13 @@ class RefractionColorChip extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
     );
   }
+
+  /// [number], if it is that of a category. A number may come from data, which
+  /// must not take the chip down.
+  static int? _category(int? number) =>
+      number != null && number >= 1 && number <= RefractionCategoryColors.count
+      ? number
+      : null;
 
   static String? _orNull(String? text) =>
       text == null || text.trim().isEmpty ? null : text;
@@ -315,6 +327,8 @@ class RefractionColorChip extends StatelessWidget {
       if (tooltip != null && tooltip != name) tooltip,
     ].join(', ');
     return TouchArea(
+      // As in a web page, where the pointer has the same room.
+      mouse: true,
       child: LabelTooltip(
         label: tooltip ?? name,
         enabled: tooltip != null,

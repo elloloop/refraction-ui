@@ -5,11 +5,15 @@ import 'package:flutter/services.dart';
 
 import '../internal/announce.dart';
 import '../internal/code_scroll.dart';
+import '../internal/code_text.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_syntax_colors.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
+import '../internal/line_icons.dart';
+import 'code_block/copy_field.dart'
+    if (dart.library.js_interop) 'code_block/copy_field_web.dart';
 
 /// The look of a [RefractionCodeBlock], down to the pixel.
 ///
@@ -138,6 +142,10 @@ class RefractionCodeBlock extends StatefulWidget {
   /// scrolled with the arrow keys. The [language] by default, else "Code".
   final String? semanticLabel;
 
+  /// The [code] as your own highlighter marked it up, drawn in place of the
+  /// colours that [language] gives. What is copied is still the [code].
+  final InlineSpan? highlighted;
+
   /// The look of this block. It comes before the theme's
   /// [RefractionCodeBlockStyle].
   final RefractionCodeBlockStyle? style;
@@ -150,11 +158,40 @@ class RefractionCodeBlock extends StatefulWidget {
     this.header,
     this.showCopyButton = true,
     this.semanticLabel,
+    this.highlighted,
     this.style,
   });
 
   @override
   State<RefractionCodeBlock> createState() => _RefractionCodeBlockState();
+}
+
+/// [span] with each tab drawn out to its stop, two columns apart, as the code
+/// itself is: Flutter gives a tab no width of its own.
+InlineSpan _withTabStops(InlineSpan span) {
+  const size = 2;
+  // What stands on the line so far, which may come from several spans.
+  var line = '';
+  InlineSpan spaced(InlineSpan span) {
+    if (span is! TextSpan) return span;
+    String? text;
+    if (span.text case final own?) {
+      text = expandTabs(
+        line + own,
+        size,
+      ).substring(expandTabs(line, size).length);
+      line = (line + own).split('\n').last;
+    }
+    return TextSpan(
+      text: text,
+      style: span.style,
+      recognizer: span.recognizer,
+      semanticsLabel: span.semanticsLabel,
+      children: span.children?.map(spaced).toList(),
+    );
+  }
+
+  return spaced(span);
 }
 
 class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
@@ -169,7 +206,13 @@ class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
   }
 
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.code));
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.code));
+    } on PlatformException {
+      // A web page can be refused the clipboard. Where the old way fails too,
+      // the button goes on saying "Copy".
+      if (!copyFromField(widget.code)) return;
+    }
     if (!mounted) return;
     announce(context, 'Copied');
     _reset?.cancel();
@@ -197,6 +240,9 @@ class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
             language,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: style?.headerStyle?.fontWeight ?? FontWeight.w500,
+            ),
           ),
           null => null,
         };
@@ -238,12 +284,14 @@ class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
                   children: [
                     Expanded(
                       child: DefaultTextStyle.merge(
-                        style: type.caption
-                            .copyWith(
-                              color: colors.mutedForeground,
-                              fontWeight: FontWeight.w500,
-                            )
-                            .merge(style?.headerStyle),
+                        style: wholeLines(
+                          type.caption
+                              .copyWith(
+                                color: colors.mutedForeground,
+                                height: 1.5,
+                              )
+                              .merge(style?.headerStyle),
+                        ),
                         child: header ?? const SizedBox.shrink(),
                       ),
                     ),
@@ -254,6 +302,10 @@ class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
             CodeScroll(
               code: widget.code,
               language: widget.language,
+              highlighted: switch (widget.highlighted) {
+                final span? => _withTabStops(span),
+                null => null,
+              },
               style: style?.codeStyle,
               padding: style?.padding,
               syntaxColors: style?.syntaxColors,
@@ -276,6 +328,7 @@ class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
       borderRadius: BorderRadius.circular(data.radiusSm),
       height: data.controlHeightSm - data.spacingXs,
       padding: EdgeInsets.symmetric(horizontal: data.spacingSm),
+      ringGap: 0,
     );
     final own = style?.copyButtonStyle?.merge(quiet) ?? quiet;
     return RefractionButton(
@@ -293,8 +346,8 @@ class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
         mainAxisSize: MainAxisSize.min,
         spacing: data.spacingXs,
         children: [
-          Icon(
-            _copied ? Icons.check : Icons.copy,
+          RefractionIcon(
+            _copied ? RefractionIcons.check : RefractionIcons.copy,
             size: data.resolvedTypography.body.fontSize,
           ),
           Semantics(

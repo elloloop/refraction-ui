@@ -1,0 +1,21 @@
+{
+  "states": {
+    "hover": [["hover", "combobox", "Version"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "combobox", "Version"]],
+    "open-with-choice": [["click", "combobox", "Current"]],
+    "option-hover": [["click", "combobox", "Current"], ["hover", "text", "v2.4.1"]],
+    "arrow-open": [["key", "Tab"], ["key", "ArrowDown"]],
+    "arrows": [["key", "Tab"], ["key", "ArrowDown"], ["key", "ArrowDown"]],
+    "from-end": [["key", "Tab"], ["key", "ArrowUp"]],
+    "chosen": [["click", "combobox", "Version"], ["click", "text", "v2.0.0"]],
+    "chosen-by-key": [["key", "Tab"], ["key", "Enter"], ["key", "ArrowDown"], ["key", "Enter"]],
+    "escape": [["key", "Tab"], ["key", "Enter"], ["key", "Escape"]]
+  },
+  "sizes": {
+    "open-small": [["click", "combobox", "Small"]]
+  },
+  "rtl": {
+    "open": [["click", "combobox", "Current"]]
+  }
+}

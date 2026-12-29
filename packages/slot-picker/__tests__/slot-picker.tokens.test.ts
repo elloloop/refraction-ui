@@ -53,7 +53,14 @@ describe('slotPickerSlotVariants', () => {
   })
 
   it('is high enough for a finger, whatever its height is', () => {
-    expect(slotPickerSlotVariants()).toContain('[@media(pointer:coarse)]:h-[max(2.75rem,var(--rfr-slot-picker-slot-height,')
+    expect(slotPickerSlotVariants()).toContain('[@media(pointer:coarse)]:min-h-[max(2.75rem,var(--rfr-slot-picker-slot-height,')
+  })
+
+  it('lets a long time wrap and grow its row', () => {
+    const classes = slotPickerSlotVariants().split(' ')
+    expect(classes).not.toContain('whitespace-nowrap')
+    expect(classes.filter((name) => /^h-/.test(name))).toEqual([])
+    expect(classes).toContain('text-center')
   })
 
   it('keeps its size when chosen', () => {

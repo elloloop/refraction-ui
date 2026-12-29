@@ -215,7 +215,7 @@ class RefractionMascot extends StatefulWidget {
 
   /// The side of the square that the mascot is drawn in, in pixels. It goes
   /// before [sizeName] and [RefractionMascotStyle.width]. Without any of the
-  /// three it is 200.
+  /// three it is [RefractionMascotSize.md].
   final double? size;
 
   /// How wide the mascot is, by name. Its height follows.
@@ -293,7 +293,11 @@ class _RefractionMascotState extends State<RefractionMascot>
         correctedStyle(
           context,
           widget.style,
-          (each) => each.of(widget.size == null ? widget.sizeName : null),
+          (each) => each.of(
+            widget.size == null
+                ? widget.sizeName ?? RefractionMascotSize.md
+                : null,
+          ),
         ) ??
         const RefractionMascotStyle();
     final half = _style.bobDuration ?? const Duration(milliseconds: 1500);
@@ -372,12 +376,10 @@ class _RefractionMascotState extends State<RefractionMascot>
   /// The mascot in its room: a square of [RefractionMascot.size], or a width
   /// that its height follows.
   Widget _sized(Widget child) {
-    final width = widget.size == null
-        ? _style.width ?? widget.sizeName?.width
-        : null;
-    if (width == null) {
-      return SizedBox.square(dimension: widget.size ?? 200, child: child);
-    }
+    final size = widget.size;
+    if (size != null) return SizedBox.square(dimension: size, child: child);
+    final width =
+        _style.width ?? (widget.sizeName ?? RefractionMascotSize.md).width;
     return SizedBox(
       width: width,
       child: AspectRatio(
@@ -392,8 +394,9 @@ class _RefractionMascotState extends State<RefractionMascot>
     final style = _style.merge(
       RefractionMascotStyle(
         // Black would not be seen on a dark page.
-        shadowColor: RefractionTheme.of(context).data.colors.foreground
-            .withValues(alpha: 0.12),
+        shadowColor: RefractionTheme.of(
+          context,
+        ).data.colors.foreground.withValues(alpha: 0.12),
       ),
     );
     double eased(AnimationController controller, double end) =>

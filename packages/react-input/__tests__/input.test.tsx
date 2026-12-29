@@ -160,7 +160,7 @@ describe('Input (React) - leadingIcon', () => {
     const icon = React.createElement('svg', { 'data-testid': 'lead-icon' })
     const html = renderToString(React.createElement(Input, { leadingIcon: icon }))
     expect(html).toContain('data-testid="lead-icon"')
-    expect(html).toContain('pl-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
+    expect(html).toContain('ps-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
   })
 
   it('wraps the input in a relative div when leadingIcon is set', () => {
@@ -177,13 +177,13 @@ describe('Input (React) - trailingIcon', () => {
     const html = renderToString(React.createElement(Input, { trailingIcon: icon }))
     expect(html.indexOf('data-testid="trail-icon"')).toBeGreaterThan(html.indexOf('<input'))
     expect(html).toContain('data-slot="input-trailing-icon"')
-    expect(html).toContain('pr-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
+    expect(html).toContain('pe-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
   })
 
   it('stands after the check of a valid input, with room for both', () => {
     const html = renderToString(React.createElement(Input, { trailingIcon: icon, validationState: 'valid' }))
-    expect(html).toContain('pr-[calc(var(--rfr-input-padding-x,0.75rem)+3rem)]')
-    expect(html).toContain('right-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
+    expect(html).toContain('pe-[calc(var(--rfr-input-padding-x,0.75rem)+3rem)]')
+    expect(html).toContain('end-[calc(var(--rfr-input-padding-x,0.75rem)+var(--rfr-input-border-width,max(1px,var(--border-width,1px)))+1.5rem)]')
     expect(html.indexOf('data-slot="input-valid-icon"')).toBeLessThan(html.indexOf('data-slot="input-trailing-icon"'))
   })
 })

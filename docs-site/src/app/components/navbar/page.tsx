@@ -8,7 +8,7 @@ const code = 'text-xs bg-muted px-1 rounded-sm'
 
 const navbarProps = [
   { name: 'links', type: 'NavbarLink[]', default: '[]', description: 'The links, each with a `label`, an `href` and, if you like, an `icon`. In Astro the icon is text, such as an emoji.' },
-  { name: 'currentPath', type: 'string', default: "'/'", description: 'The path of the page. The link it lies within is the current one and gets `aria-current="page"`.' },
+  { name: 'currentPath', type: 'string', description: 'The path of the page. The link it lies within is the current one and gets `aria-current="page"`. Without it no link is current.' },
   { name: 'variant', type: "'solid' | 'blur' | 'gradient' | 'transparent'", default: "'blur'", description: 'How much of the page shows through the bar.' },
   { name: 'logo', type: 'ReactNode', description: 'Before the links. A slot of the same name in Astro.' },
   { name: 'actions', type: 'ReactNode', description: 'After the links, such as buttons. A slot of the same name in Astro.' },

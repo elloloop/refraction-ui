@@ -37,9 +37,107 @@ Set<MarkdownMark> markdownMarksAt(TextEditingValue value) => {
     for (final mark in MarkdownMark.values)
       if (mark._startsLine
           ? _linesOf(value).every((line) => _has(line, mark))
-          : _around(value, mark) != null)
+          : _around(value, mark) != null ||
+                (mark == MarkdownMark.code && _blockAround(value) != null))
         mark,
 };
+
+final _fence = RegExp(r'^ *```[^\n]*$', multiLine: true);
+
+/// The fences of the code block the caret or all that is selected lies in.
+(RegExpMatch, RegExpMatch)? _blockAround(TextEditingValue value) {
+  final fences = _fence.allMatches(value.text).toList();
+  for (var i = 0; i + 1 < fences.length; i += 2) {
+    if (fences[i].end < value.selection.start &&
+        value.selection.end < fences[i + 1].start) {
+      return (fences[i], fences[i + 1]);
+    }
+  }
+  return null;
+}
+
+/// The line of the caret as a block of code, or the block it is in as text.
+TextEditingValue _toggleBlock(TextEditingValue value) {
+  final TextEditingValue(:text, :selection) = value;
+  TextEditingValue at(String text, int caret) => TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: caret),
+  );
+  if (_blockAround(value) case (final open, final close)?) {
+    final inside = text.substring(open.end + 1, close.start - 1);
+    return at(
+      text.replaceRange(open.start, close.end, inside),
+      selection.start - (open.end + 1 - open.start),
+    );
+  }
+  final (from, to) = _boundsOf(value);
+  return at(
+    text.replaceRange(from, to, '```\n${text.substring(from, to)}\n```'),
+    selection.start + 4,
+  );
+}
+
+/// [text] as it reads, without the signs of its formats.
+String markdownPlainText(String text) {
+  var plain = text
+      .replaceAll(RegExp(r'^ *```[^\n]*(\n|$)', multiLine: true), '')
+      .split('\n')
+      .map((line) => line.substring(_lineSign.firstMatch(line)?.end ?? 0))
+      .join('\n');
+  for (final mark in [
+    MarkdownMark.link,
+    MarkdownMark.bold,
+    MarkdownMark.strikethrough,
+    MarkdownMark.code,
+    MarkdownMark.italic,
+  ]) {
+    plain = plain.replaceAllMapped(
+      RegExp(mark._pattern),
+      (match) => match.group(1)!,
+    );
+  }
+  return plain;
+}
+
+final _continued = RegExp(r'^( *)([-*+] |\d+[.)] |> ?)');
+
+/// Enter at the end of an item of a list or a quoted line begins the next one.
+/// On one that has no words yet it ends the list or the quote.
+TextEditingValue continueMarkdownLines(
+  TextEditingValue oldValue,
+  TextEditingValue value,
+) {
+  final TextEditingValue(:text, :selection) = value;
+  final was = oldValue.selection;
+  if (!was.isValid || !selection.isValid || !selection.isCollapsed) {
+    return value;
+  }
+  final caret = selection.start;
+  if (caret == 0 ||
+      oldValue.text.replaceRange(was.start, was.end, '\n') != text ||
+      caret != was.start + 1) {
+    return value;
+  }
+  final from = caret < 2 ? 0 : text.lastIndexOf('\n', caret - 2) + 1;
+  final line = text.substring(from, caret - 1);
+  final sign = _continued.firstMatch(line);
+  if (sign == null) return value;
+  final restEnds = caret == text.length || text[caret] == '\n';
+  if (sign.end == line.length && restEnds) {
+    return TextEditingValue(
+      text: text.replaceRange(from, caret, ''),
+      selection: TextSelection.collapsed(offset: from),
+    );
+  }
+  final number = RegExp(r'^\d+').firstMatch(sign[2]!)?[0];
+  final next = number == null
+      ? sign[0]!
+      : '${sign[1]}${int.parse(number) + 1}${sign[2]!.substring(number.length)}';
+  return TextEditingValue(
+    text: text.replaceRange(caret, caret, next),
+    selection: TextSelection.collapsed(offset: caret + next.length),
+  );
+}
 
 /// [value] with [mark] where the caret is or around what is selected, or without
 /// it where it is there already. A text that never had a caret goes on at its end.
@@ -70,6 +168,59 @@ RegExpMatch? _around(TextEditingValue value, MarkdownMark mark) {
 TextEditingValue _toggle(TextEditingValue value, MarkdownMark mark) {
   final TextEditingValue(:text, selection: TextSelection(:start, :end)) = value;
   final sign = mark.sign;
+
+  if (mark == MarkdownMark.code &&
+      _around(value, mark) == null &&
+      (_blockAround(value) != null || start == end)) {
+    return _toggleBlock(value);
+  }
+
+  // Signs in the middle of a word stand around all of it.
+  if (start == end &&
+      _around(value, mark) == null &&
+      mark != MarkdownMark.link) {
+    final before = RegExp(
+      r'[\p{L}\p{N}]+$',
+      unicode: true,
+    ).firstMatch(text.substring(0, start));
+    final after = RegExp(
+      r'^[\p{L}\p{N}]+',
+      unicode: true,
+    ).firstMatch(text.substring(start));
+    if (before != null && after != null) {
+      final from = before.start;
+      final to = start + after.end;
+      return TextEditingValue(
+        text: text.replaceRange(
+          from,
+          to,
+          '$sign${text.substring(from, to)}$sign',
+        ),
+        selection: TextSelection.collapsed(offset: start + sign.length),
+      );
+    }
+  }
+
+  // Over several lines each one gets its own signs.
+  if (mark != MarkdownMark.link && text.substring(start, end).contains('\n')) {
+    final marked = [
+      for (final line in text.substring(start, end).split('\n'))
+        if (line.trim().isEmpty)
+          line
+        else
+          () {
+            final head = _lineSign.firstMatch(line)?.group(0) ?? '';
+            return '$head$sign${line.substring(head.length)}$sign';
+          }(),
+    ].join('\n');
+    return TextEditingValue(
+      text: text.replaceRange(start, end, marked),
+      selection: TextSelection(
+        baseOffset: start,
+        extentOffset: start + marked.length,
+      ),
+    );
+  }
 
   if (_around(value, mark) case final match?) {
     final words = match.group(1)!;

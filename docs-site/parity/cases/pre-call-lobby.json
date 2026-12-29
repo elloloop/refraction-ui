@@ -1,0 +1,13 @@
+{
+  "ready": {
+    "hover": [["hover", "button", "Join"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "text", "Built-in camera"]]
+  },
+  "off": {
+    "pressed": [["down", "button", "Join"]]
+  },
+  "loud": {},
+  "preview": {},
+  "rtl": {}
+}

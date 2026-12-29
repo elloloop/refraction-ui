@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import '../internal/code_text.dart';
 import '../internal/filled_text.dart';
 import '../internal/focus_ring.dart';
+import '../internal/link_address.dart';
 import '../internal/markup_parser.dart';
 import '../internal/pressable.dart';
+import '../internal/selectable_words.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -50,8 +52,9 @@ class RefractionMarkupTextStyle
   /// The corners of the fill of code.
   final BorderRadius? codeBorderRadius;
 
-  /// How far the fill of code reaches past its letters, over the space around
-  /// them: a run of letters takes no room of its own. 0.125 of their size.
+  /// How far the fill of code reaches past its letters. Beside them, plain
+  /// words make that room, as on a web page; above and below it takes none.
+  /// 0.375 of their size beside them and 0.125 above and below.
   final EdgeInsetsGeometry? codePadding;
 
   /// The words of a mention.
@@ -155,8 +158,10 @@ class RefractionMarkupTextStyle
 /// )
 /// ```
 ///
-/// A mark without its partner, such as one `**`, is shown as it was typed. Only
-/// http, https and mailto addresses become links. A mention is always a place
+/// A mark without its partner, such as one `**`, is shown as it was typed. In
+/// [RefractionMarkupMode.markup] spaces and new lines are one space, as on a web
+/// page; a message keeps its lines. Only http, https and mailto addresses become
+/// links. A mention is always a place
 /// that the app gives in [mentions]; "@name" in the text alone is plain text.
 class RefractionMarkupText extends StatefulWidget {
   /// The text with its marks.
@@ -176,7 +181,8 @@ class RefractionMarkupText extends StatefulWidget {
   /// What a press on a mention does. Without it a mention is only marked.
   final ValueChanged<RefractionMention>? onMentionTap;
 
-  /// Opens a link. Without it an address is plain text.
+  /// Opens a link. Without it a web page opens the address itself, and a phone
+  /// or desktop app only marks it.
   final ValueChanged<Uri>? onLinkTap;
 
   /// The style of the text, on top of the one around it.
@@ -274,9 +280,9 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final strong = segment.strong
-        ? const TextStyle(fontWeight: FontWeight.w600)
-              .merge(look?.strongStyle)
-              .merge(widget.strongStyle)
+        ? const TextStyle(
+            fontWeight: FontWeight.w600,
+          ).merge(look?.strongStyle).merge(widget.strongStyle)
         : null;
     final style = around.merge(strong);
     final radius =
@@ -295,7 +301,12 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
 
     switch (segment) {
       case MarkupText(:final text):
-        return TextSpan(text: text, style: strong);
+        return TextSpan(
+          text: widget.mode == RefractionMarkupMode.markup
+              ? text.replaceAll(_spaces, ' ')
+              : text,
+          style: strong,
+        );
       case MarkupToken(:final name):
         return _inLine(
           widget.inline[name] ?? const SizedBox.shrink(),
@@ -315,8 +326,13 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
               .copyWith(backgroundColor: Colors.transparent),
         );
       case MarkupLink(:final text, :final uri):
-        final open = widget.onLinkTap;
-        if (open == null) return TextSpan(text: text, style: strong);
+        final tap = widget.onLinkTap;
+        final browser = linkBrowser;
+        final VoidCallback? open = tap != null
+            ? () => tap(uri)
+            : browser == null
+            ? null
+            : () => browser.follow(uri, newTab: uri.scheme != 'mailto');
         final link = style
             .copyWith(
               color: colors.primaryText,
@@ -324,10 +340,18 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
               decorationThickness: 1,
             )
             .merge(look?.linkStyle);
+        final faint = link.copyWith(
+          decorationColor:
+              link.decorationColor ??
+              link.color?.withValues(alpha: link.color!.a * 0.4),
+        );
+        // Nothing here can open it: it is marked as a link all the same.
+        if (open == null) return TextSpan(text: text, style: faint);
         return _inLine(
           Pressable(
             link: true,
-            onPressed: () => open(uri),
+            linkUrl: followable(uri),
+            onPressed: open,
             builder: (context, hovered, focused) => DecoratedBox(
               decoration: ring(focused),
               position: DecorationPosition.foreground,
@@ -337,11 +361,7 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
                     ? link
                           .copyWith(decorationThickness: 2)
                           .merge(look?.linkHoverStyle)
-                    : link.copyWith(
-                        decorationColor:
-                            link.decorationColor ??
-                            link.color?.withValues(alpha: link.color!.a * 0.4),
-                      ),
+                    : faint,
               ),
             ),
           ),
@@ -389,6 +409,9 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
                     ],
                     child: Text(
                       text,
+                      // A name keeps its "@" in front of it in a line that
+                      // runs the other way.
+                      textDirection: _directionOf(text),
                       style: hovered
                           ? words.merge(look?.mentionHoverStyle)
                           : words,
@@ -410,6 +433,20 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
     }
   }
 
+  /// What a web page takes for one space.
+  static final _spaces = RegExp(r'[ \t\r\n\f]+');
+
+  /// The direction of the first letter of [text].
+  static TextDirection _directionOf(String text) {
+    final letter = RegExp(r'\p{L}', unicode: true).firstMatch(text)?.group(0);
+    return letter != null &&
+            RegExp(
+              r'[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]',
+            ).hasMatch(letter)
+        ? TextDirection.rtl
+        : TextDirection.ltr;
+  }
+
   /// The corners of something one line high: large ones would make it a pill.
   BorderRadius _cornersFor(double size) => BorderRadius.circular(
     math.min(context.refractionTheme.radiusMd, size * 0.375),
@@ -421,8 +458,9 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
     int start,
     RefractionMarkupTextStyle? look,
   ) {
-    final size = MediaQuery.textScalerOf(context)
-        .scale(code.style?.fontSize ?? kDefaultFontSize);
+    final size = MediaQuery.textScalerOf(
+      context,
+    ).scale(code.style?.fontSize ?? kDefaultFontSize);
     return (
       start: start,
       end: start + code.text!.length,
@@ -434,7 +472,10 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
       borderRadius: look?.codeBorderRadius ?? _cornersFor(size),
       padding:
           look?.codePadding?.resolve(Directionality.of(context)) ??
-          EdgeInsets.all(size * 0.125),
+          EdgeInsets.symmetric(
+            horizontal: size * 0.375,
+            vertical: size * 0.125,
+          ),
     );
   }
 
@@ -453,14 +494,40 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
       spans.add(span);
       length += span.toPlainText().length;
     }
-    return FilledText(
-      fills: fills,
-      child: Text.rich(
-        TextSpan(children: spans),
-        style: widget.style,
-        textAlign: widget.textAlign,
-        maxLines: widget.maxLines,
-        overflow: widget.overflow,
+    // The room of each fill, in the plain words beside it.
+    var code = 0;
+    final before = <int, double>{};
+    final after = <int, double>{};
+    for (final (index, segment) in _segments.indexed) {
+      if (segment is! MarkupCode) continue;
+      final padding = fills[code++].padding;
+      after[index - 1] = padding.left;
+      before[index + 1] = padding.right;
+    }
+    for (final (index, segment) in _segments.indexed) {
+      if (segment is! MarkupText) continue;
+      if (before[index] == null && after[index] == null) continue;
+      final span = spans[index] as TextSpan;
+      spans[index] = TextSpan(
+        children: textWithRoom(
+          span.text!,
+          style: span.style,
+          spacing: span.style?.letterSpacing ?? around.letterSpacing ?? 0,
+          before: before[index] ?? 0,
+          after: after[index] ?? 0,
+        ),
+      );
+    }
+    return SelectableWords(
+      child: FilledText(
+        fills: fills,
+        child: Text.rich(
+          TextSpan(children: spans),
+          style: widget.style,
+          textAlign: widget.textAlign,
+          maxLines: widget.maxLines,
+          overflow: widget.overflow,
+        ),
       ),
     );
   }

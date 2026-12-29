@@ -44,12 +44,14 @@ class BubbleLook {
   /// The look of one side of the conversation. [style] is resolved already.
   ///
   /// With [wordsOutside] the name and the time stand on the page, not in the
-  /// bubble.
+  /// bubble. With [quietIsInk] what is quiet in one of the reader's own has the
+  /// colour of the text, which is read on any primary colour.
   factory BubbleLook.of(
     BuildContext context,
     RefractionChatBubbleStyle? style, {
     required bool outgoing,
     bool wordsOutside = false,
+    bool quietIsInk = false,
   }) {
     final theme = RefractionTheme.of(context).data;
     final RefractionThemeData(:colors, resolvedTypography: type) = theme;
@@ -64,7 +66,7 @@ class BubbleLook {
     final quiet =
         look?.mutedForeground ??
         (outgoing
-            ? quietOn(background, foreground)
+            ? (quietIsInk ? foreground : quietOn(background, foreground))
             : ColorMath.readableOn(colors.mutedForeground, [background]));
 
     final corners =

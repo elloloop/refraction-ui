@@ -1,0 +1,10 @@
+{
+  "filled": {
+    "hover": [["hover", "button", "Create a project"]],
+    "focus": [["key", "Tab"]]
+  },
+  "tones": {},
+  "bordered": { "focus": [["key", "Tab"]] },
+  "long": {},
+  "rtl": {}
+}

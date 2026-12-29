@@ -18,7 +18,7 @@ const toastVariantInfo = [
 ]
 
 const toasterProps = [
-  { name: 'aria-label', type: 'string', default: "'Notifications'", description: 'Name of the landmark region that holds the toasts. Translate it with the rest of your UI.' },
+  { name: 'aria-label', type: 'string', default: "'Notifications'", description: 'Name of the landmark region that the toaster is while it holds toasts. Translate it with the rest of your UI.' },
   { name: 'dismissLabel', type: 'string', default: "'Dismiss'", description: "Accessible name of each toast's dismiss button." },
 ]
 

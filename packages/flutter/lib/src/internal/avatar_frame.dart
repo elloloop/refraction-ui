@@ -26,8 +26,9 @@ class AvatarLook {
   }) {
     // A number of pixels is no named size, so it takes no corrections for one.
     final name = sizeName ?? (size == null ? RefractionAvatarSize.md : null);
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionAvatarStyle>();
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionAvatarStyle>();
     double? named(RefractionAvatarStyle? from) =>
         from?.sizes[name]?.size ??
         // The plain size is that of an avatar that is given none.
@@ -178,7 +179,9 @@ class AvatarFrame extends StatelessWidget {
         BorderRadius.circular(theme.avatarRadius);
 
     final foreground = style?.foreground ?? theme.colors.mutedForeground;
-    final fallback = Center(
+    // The fill is the fallback's own: a photo with see-through parts lies on
+    // the page.
+    final initialsOrIcon = Center(
       child: icon != null
           ? IconTheme.merge(
               data: IconThemeData(size: size * _iconScale, color: foreground),
@@ -201,15 +204,16 @@ class AvatarFrame extends StatelessWidget {
               ),
             ),
     );
+    final fallback = ColoredBox(
+      color: style?.background ?? theme.colors.muted,
+      child: initialsOrIcon,
+    );
 
     return Container(
       width: size,
       height: size,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: style?.background ?? theme.colors.muted,
-        borderRadius: radius,
-      ),
+      decoration: BoxDecoration(borderRadius: radius),
       // Keeps a pale fill or photo from melting into the page.
       foregroundDecoration: BoxDecoration(
         borderRadius: radius,

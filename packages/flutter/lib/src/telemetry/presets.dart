@@ -3,27 +3,18 @@ library;
 
 import 'types.dart';
 
-/// Behavior derived from [TelemetryConfig.env]. The manager reads these
-/// fields to decide level filtering, batching, sampling, and flush triggers.
+/// Behavior derived from [TelemetryConfig.env].
 class TelemetryPreset {
   /// Creates a [TelemetryPreset].
   const TelemetryPreset({
     required this.minLevel,
-    required this.batch,
-    required this.batchSize,
     required this.sampleRate,
     required this.pretty,
-    required this.beaconFlush,
+    required this.console,
   });
 
   /// Records strictly below this level are dropped.
   final LogLevel minLevel;
-
-  /// Buffer records and deliver in batches instead of synchronously.
-  final bool batch;
-
-  /// Batch size before an automatic flush (only when [batch]).
-  final int batchSize;
 
   /// Default sample rate when config omits `sampleRate`.
   final double sampleRate;
@@ -31,27 +22,20 @@ class TelemetryPreset {
   /// Pretty, single-line console output (vs. structured JSON).
   final bool pretty;
 
-  /// Flush buffered records on app-exit / background signals, using a
-  /// beacon-style delivery when available.
-  ///
-  /// On the web this maps to `pagehide` + `visibilitychange` (hidden);
-  /// on mobile/desktop it maps to the equivalent app-lifecycle background
-  /// transition — handled internally behind one identical surface.
-  final bool beaconFlush;
+  /// Print records to the console.
+  final bool console;
 
   /// Defensive copy so callers can't mutate a shared preset.
   TelemetryPreset copy() => TelemetryPreset(
     minLevel: minLevel,
-    batch: batch,
-    batchSize: batchSize,
     sampleRate: sampleRate,
     pretty: pretty,
-    beaconFlush: beaconFlush,
+    console: console,
   );
 }
 
-/// - development: sync, pretty, level=debug, no batching, sample everything.
-/// - production: batched + sampled, level>=warn, beacon flush on exit.
+/// - development: level=debug, pretty console.
+/// - production: level>=warn, no console.
 ///
 /// The screaming-case name is intentional — it mirrors `PRESETS` in
 /// `@refraction-ui/logger` for 1:1 API parity.
@@ -60,19 +44,15 @@ const Map<TelemetryEnv, TelemetryPreset> PRESETS =
     <TelemetryEnv, TelemetryPreset>{
       TelemetryEnv.development: TelemetryPreset(
         minLevel: LogLevel.debug,
-        batch: false,
-        batchSize: 1,
         sampleRate: 1,
         pretty: true,
-        beaconFlush: false,
+        console: true,
       ),
       TelemetryEnv.production: TelemetryPreset(
         minLevel: LogLevel.warn,
-        batch: true,
-        batchSize: 20,
-        sampleRate: 0.25,
+        sampleRate: 1,
         pretty: false,
-        beaconFlush: true,
+        console: false,
       ),
     };
 

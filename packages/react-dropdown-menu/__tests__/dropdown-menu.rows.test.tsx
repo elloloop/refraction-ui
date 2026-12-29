@@ -217,3 +217,28 @@ it('lines the right edges up where the text runs from right to left', () => {
   click(trigger())
   expect(menus()[0].style.left).toBe('340px')
 })
+
+describe('under a trigger whose text runs from right to left', () => {
+  it('runs that way too', () => {
+    act(() =>
+      root.render(
+        <DropdownMenu>
+          <DropdownMenuTrigger style={{ direction: 'rtl' }}>Actions</DropdownMenuTrigger>
+          <DropdownMenuContent>{ROWS}</DropdownMenuContent>
+        </DropdownMenu>,
+      ),
+    )
+    click(trigger())
+    expect(menus()[0].getAttribute('dir')).toBe('rtl')
+  })
+})
+
+describe('the focus the pointer brings', () => {
+  it('marks the row, so that it shows no ring', () => {
+    open(ROWS)
+    act(() => void row('Cut').dispatchEvent(new PointerEvent('pointermove', { bubbles: true })))
+    expect(row('Cut').hasAttribute('data-pointer')).toBe(true)
+    key('ArrowDown')
+    expect(row('Cut').hasAttribute('data-pointer')).toBe(false)
+  })
+})

@@ -1,3 +1,4 @@
+import 'package:refraction_ui/src/internal/link_address.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -575,4 +576,191 @@ void main() {
     expect(tester.getSemantics(find.text('Seats')).headingLevel, 2);
     handle.dispose();
   });
+
+  testWidgets('it takes the width there is, and so do its parts', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const RefractionCard(
+        children: [RefractionCardContent(child: Text('Short'))],
+      ),
+      RefractionThemeData.light(),
+    );
+    final width = tester.getSize(find.byType(RefractionCard)).width;
+    expect(
+      width,
+      tester.view.physicalSize.width / tester.view.devicePixelRatio,
+    );
+    expect(tester.getSize(find.byType(RefractionCardContent)).width, width - 2);
+  });
+
+  testWidgets('it keeps the size of the text around it', (tester) async {
+    await _pump(
+      tester,
+      const DefaultTextStyle(
+        style: TextStyle(fontSize: 19),
+        child: RefractionCard(child: Text('Body')),
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('Body'))).style.fontSize,
+      19,
+    );
+  });
+
+  testWidgets('compact room follows the card padding of the theme', (
+    tester,
+  ) async {
+    final theme = RefractionThemeData.light();
+    await _pump(
+      tester,
+      const RefractionCard(
+        paddingSize: RefractionCardPadding.compact,
+        child: Text('Body'),
+      ),
+      theme,
+    );
+    expect(
+      tester.getTopLeft(find.text('Body')).dx,
+      theme.cardPadding / 1.5 + theme.borderWidth,
+    );
+  });
+
+  testWidgets('an empty address makes no link of a card', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      RefractionCard(href: '', onTap: () {}, child: const Text('Billing')),
+      RefractionThemeData.light(),
+    );
+    expect(
+      tester.getSemantics(find.text('Billing')),
+      isSemantics(label: 'Billing', isButton: true, isLink: false),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('with an address it is a link to it', (tester) async {
+    final handle = tester.ensureSemantics();
+    final browser = _Followed();
+    debugLinkBrowser = browser;
+    addTearDown(() => debugLinkBrowser = null);
+    await _pump(
+      tester,
+      const RefractionCard(
+        href: '/billing',
+        child: RefractionCardTitle('Billing'),
+      ),
+      RefractionThemeData.light(),
+    );
+    final node = tester.getSemantics(find.text('Billing'));
+    expect(node, isSemantics(label: 'Billing', isLink: true, isHeader: false));
+    expect(node.getSemanticsData().linkUrl, Uri.parse('/billing'));
+    await tester.tap(find.text('Billing'));
+    expect(browser.followed, ['/billing']);
+    handle.dispose();
+  });
+
+  testWidgets('description, content and footer are read apart and in order', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      Directionality(
+        textDirection: TextDirection.rtl,
+        child: RefractionCard(
+          children: [
+            const RefractionCardHeader(
+              children: [RefractionCardDescription('About')],
+            ),
+            const RefractionCardContent(child: Text('Body')),
+            RefractionCardFooter(
+              children: [
+                RefractionButton(onPressed: () {}, child: const Text('Cancel')),
+                RefractionButton(onPressed: () {}, child: const Text('Save')),
+              ],
+            ),
+          ],
+        ),
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(tester.getSemantics(find.text('About')).label, 'About');
+    final read = tester.semantics
+        .simulatedAccessibilityTraversal()
+        .map((node) => node.label)
+        .where((label) => label.isNotEmpty)
+        .toList();
+    expect(read, ['About', 'Body', 'Cancel', 'Save']);
+    handle.dispose();
+  });
+
+  testWidgets('long words stay inside at twice the text size', (tester) async {
+    await tester.pumpWidget(
+      _small(
+        const RefractionCard(
+          children: [
+            RefractionCardHeader(
+              children: [
+                RefractionCardTitle(
+                  'Donaudampfschifffahrtsgesellschaftskapitaensmuetze',
+                ),
+                RefractionCardDescription(
+                  'Donaudampfschifffahrtsgesellschaftskapitaensmuetze',
+                ),
+              ],
+            ),
+          ],
+        ),
+        scale: 2,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(RefractionCard)).width, 320);
+  });
 }
+
+class _Followed implements LinkBrowser {
+  final followed = <String>[];
+
+  @override
+  void follow(Uri address, {required bool newTab}) => followed.add('$address');
+
+  @override
+  void holdClicks() {}
+
+  @override
+  void pressedByKey() {}
+}
+
+Widget _small(
+  Widget child, {
+  TextDirection direction = TextDirection.ltr,
+  double width = 320,
+  double scale = 1,
+  bool still = false,
+}) => MaterialApp(
+  home: RefractionTheme(
+    data: RefractionThemeData.light(),
+    child: MediaQuery(
+      data: MediaQueryData(
+        textScaler: TextScaler.linear(scale),
+        disableAnimations: still,
+      ),
+      child: Directionality(
+        textDirection: direction,
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: SizedBox(width: width, child: child),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);

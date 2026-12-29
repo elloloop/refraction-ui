@@ -49,6 +49,7 @@ export const sidebarTokens: TokenContract = {
 export const sidebarVariants = cva({
   base: [
     'hidden md:flex [[data-shell-sidebar]_&]:flex [[data-rfr-shell-sidebar]_&]:flex [[role=dialog]_&]:flex shrink-0 flex-col overflow-y-auto overflow-x-hidden border-solid',
+    'transition-[width] duration-[var(--transition-duration,150ms)] motion-reduce:transition-none',
     '[:where(&)]:border-e-[length:var(--rfr-sidebar-border-width,max(1px,var(--border-width,1px)))] [:where(&)]:border-[color:var(--rfr-sidebar-border,hsl(var(--sidebar-border,var(--border))))]',
     '[:where(&)]:bg-[var(--rfr-sidebar-bg,hsl(var(--sidebar-background,var(--background))))]',
   ].join(' '),
@@ -69,7 +70,7 @@ export const sidebarBodyClass =
 
 /** Title of a section, on the same line as the labels or icons below it. */
 export const sidebarHeadingClass =
-  'mb-1 px-[var(--rfr-sidebar-item-padding-x,0.75rem)] py-1 text-[length:var(--rfr-sidebar-heading-font-size,var(--font-size-xs,0.75rem))] leading-4 [font-weight:var(--rfr-sidebar-heading-font-weight,600)] uppercase tracking-wider text-[color:var(--rfr-sidebar-heading-fg,hsl(var(--sidebar-foreground,var(--foreground))/0.7))]'
+  'mb-1 px-[var(--rfr-sidebar-item-padding-x,0.75rem)] py-1 text-[length:var(--rfr-sidebar-heading-font-size,var(--font-size-xs,0.75rem))] leading-4 [font-weight:var(--rfr-sidebar-heading-font-weight,600)] uppercase tracking-[0.05em] text-[color:var(--rfr-sidebar-heading-fg,hsl(var(--sidebar-foreground,var(--foreground))/0.7))]'
 
 export const sidebarListClass =
   'm-0 flex list-none flex-col gap-[var(--rfr-sidebar-list-gap,0.125rem)] p-0'
@@ -97,6 +98,19 @@ export const sidebarItemVariants = cva({
   },
   defaultVariants: {
     active: 'false',
+    collapsed: 'false',
+  },
+})
+
+/** Around an entry, for its tooltip: the box beside which it shows while collapsed, and none otherwise. */
+export const sidebarTooltipTriggerVariants = cva({
+  variants: {
+    collapsed: {
+      true: 'flex [&>*]:flex-1',
+      false: 'contents',
+    },
+  },
+  defaultVariants: {
     collapsed: 'false',
   },
 })

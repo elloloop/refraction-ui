@@ -7,4 +7,9 @@ export {
   swatchTickEdgeClass,
   swatchTickMarkClass,
   swatchPickerTokens,
+  swatchNameDelayMs,
+  swatchNameClass,
+  swatchNameSideClass,
+  swatchNameMargin,
+  swatchNameBubbleClass,
 } from './swatch-picker.styles.js'

@@ -92,7 +92,7 @@ export const threadContentStyles =
 
 /** The line with the name and the time. */
 export const threadHeaderStyles =
-  'flex min-w-0 items-baseline gap-2 pe-16 leading-[var(--rfr-thread-view-line-height,1.25rem)]'
+  'flex min-w-0 flex-wrap items-baseline gap-x-2 pe-16 leading-[var(--rfr-thread-view-line-height,1.25rem)]'
 
 export const threadAuthorStyles =
   'truncate text-[length:var(--rfr-thread-view-font-size,var(--font-size-sm,0.875rem))] text-[color:var(--rfr-thread-view-author-fg,hsl(var(--foreground)))] [font-weight:var(--rfr-thread-view-author-font-weight,600)]'

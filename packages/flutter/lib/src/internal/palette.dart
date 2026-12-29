@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show SemanticsInputType, SemanticsRole;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -6,11 +7,123 @@ import 'package:flutter/services.dart';
 
 import '../components/command.dart';
 import '../components/dropdown_menu.dart';
+import '../components/popover.dart';
 import '../theme/refraction_component_style.dart';
 import 'announce.dart';
 import 'field_text.dart';
 import 'menu_look.dart';
 import 'multi_combobox_logic.dart';
+import 'line_icons.dart';
+
+/// The width of the line below the field of a palette.
+const _lineWidth = 1.0;
+
+/// What a screen reader calls the list of a palette.
+const paletteListLabel = 'Command suggestions';
+
+/// The list of a palette, as a screen reader hears it.
+class PaletteList extends StatelessWidget {
+  const PaletteList({super.key, required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    role: SemanticsRole.list,
+    label: label,
+    container: true,
+    explicitChildNodes: true,
+    child: child,
+  );
+}
+
+/// The rows of one group under its heading, which names them.
+class PaletteGroup extends StatelessWidget {
+  const PaletteGroup({
+    super.key,
+    required this.heading,
+    required this.padding,
+    required this.children,
+  });
+
+  /// Empty for rows without one.
+  final String heading;
+
+  /// The room around the group.
+  final EdgeInsets padding;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    role: SemanticsRole.list,
+    label: heading.isEmpty ? null : heading,
+    container: true,
+    explicitChildNodes: true,
+    child: Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Said by the group.
+          if (heading.isNotEmpty) ExcludeSemantics(child: MenuHeading(heading)),
+          ...children,
+        ],
+      ),
+    ),
+  );
+}
+
+/// One row of a palette, as a screen reader hears it.
+class PaletteOption extends StatelessWidget {
+  const PaletteOption({
+    super.key,
+    required this.selected,
+    required this.enabled,
+    required this.child,
+  });
+
+  final bool selected;
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    role: SemanticsRole.listItem,
+    container: true,
+    child: MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        enabled: enabled,
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// Scrolls the list of a palette, and not the page around it, to [row]. The
+/// [first] one brings its heading back with it. [room] is what stays free
+/// above and below the row.
+void revealPaletteRow(
+  ScrollController scroll,
+  GlobalKey row, {
+  required bool first,
+  required EdgeInsets room,
+}) {
+  final box = row.currentContext?.findRenderObject();
+  if (box == null || !scroll.hasClients) return;
+  final position = scroll.position;
+  if (first) return position.jumpTo(0);
+  final viewport = RenderAbstractViewport.of(box);
+  final highest = viewport.getOffsetToReveal(box, 0).offset - room.top;
+  final lowest = viewport.getOffsetToReveal(box, 1).offset + room.bottom;
+  if (position.pixels > highest) {
+    position.jumpTo(highest);
+  } else if (position.pixels < lowest) {
+    position.jumpTo(lowest.clamp(0, position.maxScrollExtent));
+  }
+}
 
 /// The search field of a palette. Its icon, or without one its text, stands
 /// above what the rows start with, and a line closes it. It has no ring: it is
@@ -26,6 +139,8 @@ class PaletteField extends StatelessWidget {
     this.label,
     this.autofocus = false,
     this.hasIcon = true,
+    this.lineAddsHeight = false,
+    this.enabled = true,
     this.onChanged,
     this.onEditingComplete,
     this.trailing,
@@ -42,10 +157,17 @@ class PaletteField extends StatelessWidget {
   final String? label;
   final bool autofocus;
 
+  /// Whether it can be typed in.
+  final bool enabled;
+
   /// Whether a magnifying glass stands before the text.
   final bool hasIcon;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onEditingComplete;
+
+  /// Whether the line below comes on top of the height of the field, as in a
+  /// command palette.
+  final bool lineAddsHeight;
 
   /// After the text, such as a status.
   final Widget? trailing;
@@ -63,6 +185,7 @@ class PaletteField extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       autofocus: autofocus,
+      enabled: enabled,
       autocorrect: false,
       textInputAction: TextInputAction.search,
       onChanged: onChanged,
@@ -81,35 +204,48 @@ class PaletteField extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
-        onTap: focusNode.requestFocus,
+        onTap: enabled ? focusNode.requestFocus : null,
         child: MouseRegion(
-          cursor: SystemMouseCursors.text,
+          cursor: enabled
+              ? SystemMouseCursors.text
+              : SystemMouseCursors.forbidden,
           child: Container(
             constraints: BoxConstraints(
-              minHeight: style?.fieldHeight ?? look.theme.controlHeightLg,
+              minHeight:
+                  (style?.fieldHeight ?? look.theme.controlHeightLg) +
+                  (lineAddsHeight ? _lineWidth : 0),
             ),
             padding: EdgeInsets.only(
               left: look.padding.left + look.itemPadding.left,
               right: look.padding.right + look.itemPadding.right,
             ),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: look.separatorColor)),
+              border: Border(
+                bottom: BorderSide(
+                  color: look.separatorColor,
+                  width: _lineWidth,
+                ),
+              ),
             ),
             child: Row(
               spacing: look.itemGap,
               children: [
                 if (hasIcon)
                   ExcludeSemantics(
-                    child: Icon(
-                      Icons.search,
+                    child: RefractionIcon(
+                      RefractionIcons.commandSearch,
                       size: look.iconSize,
                       color: look.iconColor,
                     ),
                   ),
                 Expanded(
-                  child: label == null
-                      ? field
-                      : Semantics(label: label, child: field),
+                  child: Semantics(
+                    label: label,
+                    inputType: SemanticsInputType.search,
+                    child: enabled
+                        ? field
+                        : Opacity(opacity: look.disabledOpacity, child: field),
+                  ),
                 ),
                 ?trailing,
               ],
@@ -151,6 +287,10 @@ class CommandPalette extends StatefulWidget {
     required this.menuStyle,
     required this.takesFocus,
     required this.lifted,
+    this.query,
+    this.onQueryChanged,
+    this.enabled = true,
+    this.autofocus = false,
   });
 
   final List<RefractionCommandGroup> groups;
@@ -176,15 +316,28 @@ class CommandPalette extends StatefulWidget {
   /// Whether the keys are for it from the start.
   final bool takesFocus;
 
-  /// Whether it has a shadow.
+  /// Whether it has an edge and a shadow, as one that lies above the page. In
+  /// a popover, which has both, it draws neither.
   final bool lifted;
+
+  /// The text of the field, when the app keeps it.
+  final String? query;
+
+  /// Called with what was typed.
+  final ValueChanged<String>? onQueryChanged;
+
+  /// Whether the field can be typed in.
+  final bool enabled;
+
+  /// Whether the field takes the focus as it appears.
+  final bool autofocus;
 
   @override
   State<CommandPalette> createState() => _CommandPaletteState();
 }
 
 class _CommandPaletteState extends State<CommandPalette> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.query);
   final _field = FocusNode();
   final _keys = FocusNode();
   final _scroll = ScrollController();
@@ -192,7 +345,10 @@ class _CommandPaletteState extends State<CommandPalette> {
   /// On the highlighted row, to scroll to it.
   final _activeRow = GlobalKey();
 
-  String _query = '';
+  late String _query = widget.query ?? '';
+
+  /// While the app's text goes into the field, during a build that shows it.
+  bool _following = false;
 
   /// The place of the highlighted row, as long as that one can be chosen.
   int _active = 0;
@@ -213,6 +369,7 @@ class _CommandPaletteState extends State<CommandPalette> {
   @override
   void didUpdateWidget(CommandPalette oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _followQuery();
     final count = _matches().fold(0, (sum, group) => sum + group.items.length);
     if (_active >= count) _active = count == 0 ? 0 : count - 1;
   }
@@ -226,15 +383,44 @@ class _CommandPaletteState extends State<CommandPalette> {
     super.dispose();
   }
 
+  /// Puts the app's text in the field, when it keeps one.
+  void _followQuery() {
+    final query = widget.query;
+    if (query == null || query == _text.text) return;
+    _following = true;
+    _text.value = TextEditingValue(
+      text: query,
+      selection: TextSelection.collapsed(offset: query.length),
+    );
+    _following = false;
+  }
+
+  /// What was typed stands only once an app that keeps the text has taken it.
+  void _onTyped(String typed) {
+    widget.onQueryChanged?.call(typed);
+    if (widget.query == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(_followQuery);
+    });
+  }
+
   /// Also called when only the caret moves, which leaves the highlight alone.
   void _onText() {
     final query = _text.text;
     if (query == _query) return;
-    setState(() {
-      _query = query;
-      _active = 0;
-    });
-    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _query = query;
+    _active = 0;
+    if (!_following) {
+      setState(() {});
+      _toTop();
+    } else {
+      // The list cannot move during the build that brought the text.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _toTop());
+    }
+  }
+
+  void _toTop() {
+    if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
   }
 
   bool _isKept(RefractionCommandItem item) {
@@ -317,25 +503,15 @@ class _CommandPaletteState extends State<CommandPalette> {
     // The focus stays in the field, so nothing else tells where the keys are.
     announce(context, items[next].label);
     final isFirst = next == stepEnabled(enabled, -1, 1);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(isFirst));
-  }
-
-  /// Scrolls the list, and not the page around it, to the highlighted row.
-  void _reveal(bool isFirst) {
-    final row = _activeRow.currentContext?.findRenderObject();
-    if (row == null || !_scroll.hasClients) return;
-    final position = _scroll.position;
-    // The first one brings its heading back with it.
-    if (isFirst) return position.jumpTo(0);
-    final room = MenuLook.of(context, widget.menuStyle).padding;
-    final viewport = RenderAbstractViewport.of(row);
-    final highest = viewport.getOffsetToReveal(row, 0).offset - room.top;
-    final lowest = viewport.getOffsetToReveal(row, 1).offset + room.bottom;
-    if (position.pixels > highest) {
-      position.jumpTo(highest);
-    } else if (position.pixels < lowest) {
-      position.jumpTo(lowest.clamp(0, position.maxScrollExtent));
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      revealPaletteRow(
+        _scroll,
+        _activeRow,
+        first: isFirst,
+        room: MenuLook.of(context, widget.menuStyle).padding,
+      );
+    });
   }
 
   @override
@@ -343,6 +519,10 @@ class _CommandPaletteState extends State<CommandPalette> {
     final look = MenuLook.of(context, widget.menuStyle);
     final style = RefractionComponentStyle.resolve(context, widget.style);
     final groups = _matches();
+    // A popover has an edge and a shadow of its own.
+    final bare =
+        !widget.lifted ||
+        context.findAncestorWidgetOfExactType<RefractionPopover>() != null;
 
     return MenuStyleScope(
       style: widget.menuStyle,
@@ -359,8 +539,8 @@ class _CommandPaletteState extends State<CommandPalette> {
             ),
             clipBehavior: Clip.antiAlias,
             decoration: look.surface(
-              lifted: widget.lifted,
-              edge: style?.borderWidth,
+              lifted: !bare,
+              edge: style?.borderWidth ?? (bare ? 0 : null),
               shade: style?.shadow,
             ),
             child: Column(
@@ -372,7 +552,11 @@ class _CommandPaletteState extends State<CommandPalette> {
                   focusNode: _field,
                   placeholder: widget.placeholder,
                   label: widget.semanticLabel,
+                  lineAddsHeight: true,
                   style: style,
+                  enabled: widget.enabled,
+                  autofocus: widget.autofocus,
+                  onChanged: _onTyped,
                   // The keyboard's own action key on a phone.
                   onEditingComplete: _chooseActive,
                 ),
@@ -385,21 +569,24 @@ class _CommandPaletteState extends State<CommandPalette> {
                         whole: widget.maxHeight,
                       ),
                     ),
-                    child: SingleChildScrollView(
-                      controller: _scroll,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: groups.isEmpty
-                            ? [
-                                Semantics(
-                                  liveRegion: true,
-                                  child: MenuEmpty(
-                                    widget.emptyLabel,
-                                    color: style?.emptyForeground,
+                    child: PaletteList(
+                      label: paletteListLabel,
+                      child: SingleChildScrollView(
+                        controller: _scroll,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: groups.isEmpty
+                              ? [
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: MenuEmpty(
+                                      widget.emptyLabel,
+                                      color: style?.emptyForeground,
+                                    ),
                                   ),
-                                ),
-                              ]
-                            : _rows(look, groups),
+                                ]
+                              : _rows(look, groups),
+                        ),
                       ),
                     ),
                   ),
@@ -421,44 +608,38 @@ class _CommandPaletteState extends State<CommandPalette> {
       for (final (place, group) in groups.indexed) ...[
         if (widget.showSeparators && place > 0 && _query.isEmpty)
           Divider(height: 1, thickness: 1, color: look.separatorColor),
-        Padding(
+        PaletteGroup(
+          heading: group.heading,
           padding: look.padding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (group.heading.isNotEmpty) MenuHeading(group.heading),
-              for (final item in group.items)
-                _row(item, index, active: index++ == highlighted),
-            ],
-          ),
+          children: [
+            for (final item in group.items)
+              _row(item, index, active: index++ == highlighted),
+          ],
         ),
       ],
     ];
   }
 
   Widget _row(RefractionCommandItem item, int index, {required bool active}) {
-    return MergeSemantics(
+    return PaletteOption(
       key: active ? _activeRow : null,
-      child: Semantics(
-        button: true,
-        selected: active,
-        enabled: !item.disabled,
-        child: MouseRegion(
-          // Not when it enters: a list that scrolls by the keys passes under a
-          // pointer that lies still.
-          onHover: active || item.disabled
-              ? null
-              : (_) => setState(() => _active = index),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: item.disabled ? null : item.onSelected,
-            child: MenuRow(
-              icon: item.icon,
-              shortcut: item.shortcut,
-              active: active,
-              disabled: item.disabled,
-              child: Text(item.label),
-            ),
+      selected: active,
+      enabled: !item.disabled,
+      child: MouseRegion(
+        // Not when it enters: a list that scrolls by the keys passes under a
+        // pointer that lies still.
+        onHover: active || item.disabled
+            ? null
+            : (_) => setState(() => _active = index),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: item.disabled ? null : item.onSelected,
+          child: MenuRow(
+            icon: item.icon,
+            shortcut: item.shortcut,
+            active: active,
+            disabled: item.disabled,
+            child: Text(item.label),
           ),
         ),
       ),

@@ -20,7 +20,11 @@ class App extends StatelessWidget {
       title: '{{name}}',
       debugShowCheckedModeBanner: false,
       themeMode: RefractionThemeProvider.of(context).mode,
-      darkTheme: ThemeData.dark(),
+      theme: ThemeData(fontFamily: RefractionFonts.sans),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        fontFamily: RefractionFonts.sans,
+      ),
       home: Scaffold(
         backgroundColor: context.refractionColors.background,
         body: const Center(child: Counter()),

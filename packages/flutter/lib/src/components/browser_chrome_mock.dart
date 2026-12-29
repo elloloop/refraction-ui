@@ -275,54 +275,69 @@ class RefractionBrowserChromeMock extends StatelessWidget {
     // The address is in the middle of the window, with a status and without.
     return SizedBox(
       height: line + theme.spacingSm + 2 * lineWidth,
-      child: NavigationToolbar(
-        middleSpacing: theme.spacingMd,
-        leading: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            for (final color in dotColors)
-              Container(
-                width: dotSize,
-                height: dotSize,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-          ],
+      child: CustomMultiChildLayout(
+        delegate: _BarLayout(
+          gap: theme.spacingMd,
+          addressWidth: look?.urlWidth ?? 384,
+          direction: Directionality.of(context),
         ),
-        middle: Container(
-          width: look?.urlWidth ?? 384,
-          alignment: Alignment.center,
-          padding: EdgeInsets.symmetric(horizontal: theme.spacingMd),
-          decoration: BoxDecoration(
-            color: look?.urlBackground ?? colors.background,
-            borderRadius: BorderRadius.circular(
-              look?.urlRadius ?? theme.radiusSm,
-            ),
-            border: lineWidth > 0
-                ? Border.all(
-                    color: look?.urlBorderColor ?? colors.border,
-                    width: lineWidth,
-                  )
-                : null,
-          ),
-          child: RichText(
-            textAlign: TextAlign.center,
-            textScaler: scaler,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            text: TextSpan(
-              style: addressStyle,
+        children: [
+          LayoutId(
+            id: _BarPart.dots,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
               children: [
-                TextSpan(text: domain, style: domainStyle),
-                if (path.isNotEmpty) TextSpan(text: path),
+                for (final color in dotColors)
+                  Container(
+                    width: dotSize,
+                    height: dotSize,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
               ],
             ),
           ),
-        ),
-        trailing: switch (status) {
-          null => null,
-          final status => _status(context, look, status),
-        },
+          LayoutId(
+            id: _BarPart.address,
+            child: Container(
+              alignment: Alignment.center,
+              padding: EdgeInsets.symmetric(horizontal: theme.spacingMd),
+              decoration: BoxDecoration(
+                color: look?.urlBackground ?? colors.background,
+                borderRadius: BorderRadius.circular(
+                  look?.urlRadius ?? theme.radiusSm,
+                ),
+                border: lineWidth > 0
+                    ? Border.all(
+                        color: look?.urlBorderColor ?? colors.border,
+                        width: lineWidth,
+                      )
+                    : null,
+              ),
+              child: RichText(
+                textAlign: TextAlign.center,
+                textScaler: scaler,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                text: TextSpan(
+                  style: addressStyle,
+                  children: [
+                    TextSpan(text: domain, style: domainStyle),
+                    if (path.isNotEmpty) TextSpan(text: path),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (status case final status?)
+            LayoutId(
+              id: _BarPart.status,
+              child: _status(context, look, status),
+            ),
+        ],
       ),
     );
   }
@@ -372,9 +387,63 @@ class RefractionBrowserChromeMock extends StatelessWidget {
                 ),
               ),
             ),
-          Text(status.name.toUpperCase()),
+          Text(status.name.toUpperCase(), semanticsLabel: status.name),
         ],
       ),
     );
   }
+}
+
+enum _BarPart { dots, address, status }
+
+/// The dots, the address and the status in a row, as a grid of three columns
+/// lays them: the two ends are as wide as each other while there is room, so
+/// that the address is in the middle of the window.
+class _BarLayout extends MultiChildLayoutDelegate {
+  _BarLayout({
+    required this.gap,
+    required this.addressWidth,
+    required this.direction,
+  });
+
+  final double gap;
+  final double addressWidth;
+  final TextDirection direction;
+
+  @override
+  void performLayout(Size size) {
+    Size end(_BarPart part) => hasChild(part)
+        ? layoutChild(part, BoxConstraints.loose(size))
+        : Size.zero;
+    final dots = end(_BarPart.dots);
+    final status = end(_BarPart.status);
+    final width = math.max(
+      0.0,
+      math.min(addressWidth, size.width - 2 * gap - dots.width - status.width),
+    );
+    final address = layoutChild(
+      _BarPart.address,
+      BoxConstraints.tightFor(width: width).copyWith(maxHeight: size.height),
+    );
+    final rest = size.width - 2 * gap - width;
+    final first = math.max(dots.width, math.min(rest / 2, rest - status.width));
+
+    void place(_BarPart part, double start, Size child) {
+      if (!hasChild(part)) return;
+      final left = direction == TextDirection.ltr
+          ? start
+          : size.width - start - child.width;
+      positionChild(part, Offset(left, (size.height - child.height) / 2));
+    }
+
+    place(_BarPart.dots, 0, dots);
+    place(_BarPart.address, first + gap, address);
+    place(_BarPart.status, size.width - status.width, status);
+  }
+
+  @override
+  bool shouldRelayout(_BarLayout old) =>
+      gap != old.gap ||
+      addressWidth != old.addressWidth ||
+      direction != old.direction;
 }

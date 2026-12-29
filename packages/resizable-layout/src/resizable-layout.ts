@@ -37,6 +37,11 @@ export interface ResizableLayoutProps {
    * order. What an entry sets goes before the three lists of percentages.
    */
   panes?: ResizablePaneOptions[]
+  /**
+   * How many panes there are, where that is known. Without sizes for that many
+   * they share the room equally.
+   */
+  paneCount?: number
   /** The panes that are closed at first, one entry for each pane */
   defaultCollapsed?: boolean[]
   /** localStorage key for persisting sizes, and which panes are closed */
@@ -165,9 +170,11 @@ const toLength = (size: ResizablePaneSize): Length => ({
 
 const toCSS = ({ value, px }: Length): string => `${value}${px ? 'px' : '%'}`
 
-function readPanes({ defaultSizes, minSizes = [], maxSizes = [], panes = [] }: ResizableLayoutProps): Pane[] {
-  const listed = defaultSizes ?? (panes.length > 0 ? [] : [50, 50])
-  const sizes = Array.from({ length: Math.max(listed.length, panes.length) }, (_, index) => {
+function readPanes({ defaultSizes, minSizes = [], maxSizes = [], panes = [], paneCount }: ResizableLayoutProps): Pane[] {
+  // A list of sizes for another number of panes says nothing about these.
+  const fits = !paneCount || defaultSizes?.length === paneCount
+  const listed = (fits ? defaultSizes : undefined) ?? (panes.length > 0 || paneCount ? [] : [50, 50])
+  const sizes = Array.from({ length: Math.max(listed.length, panes.length, paneCount ?? 0) }, (_, index) => {
     const size = panes[index]?.defaultSize ?? listed[index]
     return size === undefined ? undefined : toLength(size)
   })

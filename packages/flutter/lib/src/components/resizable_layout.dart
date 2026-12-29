@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/focus_ring.dart';
@@ -91,6 +92,10 @@ class RefractionResizableLayoutStyle
 /// ```
 ///
 /// Sizes in pixels and panels that collapse are said in [panes].
+///
+/// Panels side by side in a place with no end below, such as a page that
+/// scrolls, are as high as the highest of them. Each then has to be able to say
+/// how high it would be, which a [LayoutBuilder] in it cannot.
 ///
 /// A panel may come and go: the others share its room while it is away, and it
 /// has its former size when it returns. Give such children a [Key], so that they
@@ -294,9 +299,12 @@ class _RefractionResizableLayoutState extends State<RefractionResizableLayout> {
         assert(
           whole.isFinite,
           'A RefractionResizableLayout shares the room that it is given, so it '
-          'cannot stand where there is no end to it. Give it a width and a '
-          'height.',
+          'cannot stand where there is no end to it along its panes.',
         );
+        // Side by side with no end below, they are as high as the highest.
+        final asHighAsContent =
+            widget.orientation == Axis.horizontal &&
+            !constraints.hasBoundedHeight;
         final count = _ids.length;
         _sizes = _sizes.inRoom(math.max(0, whole - (count - 1) * extent));
         final lengths = _sizes.place();
@@ -305,23 +313,44 @@ class _RefractionResizableLayoutState extends State<RefractionResizableLayout> {
           starts.add(starts.last + length + extent);
         }
 
+        Widget pane(int index) => _inReadingOrder(
+          2 * index,
+          Visibility(
+            // Nobody tabs into what has no room.
+            visible:
+                !_sizes.collapsed[index] || _sizes.panes[index].rail.value > 0,
+            maintainState: true,
+            // What is too large for its pane stays out of the next.
+            child: ClipRect(child: widget.children[index]),
+          ),
+        );
+
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            for (final (index, id) in _ids.indexed)
-              _at(
-                start: starts[index],
-                length: lengths[index],
-                key: ValueKey(id),
-                child: Visibility(
-                  // Nobody tabs into what has no room.
-                  visible:
-                      !_sizes.collapsed[index] ||
-                      _sizes.panes[index].rail.value > 0,
-                  maintainState: true,
-                  child: widget.children[index],
+            if (asHighAsContent)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: extent,
+                  children: [
+                    for (final (index, id) in _ids.indexed)
+                      SizedBox(
+                        key: ValueKey(id),
+                        width: lengths[index],
+                        child: pane(index),
+                      ),
+                  ],
                 ),
-              ),
+              )
+            else
+              for (final (index, id) in _ids.indexed)
+                _at(
+                  start: starts[index],
+                  length: lengths[index],
+                  key: ValueKey(id),
+                  child: pane(index),
+                ),
             // Over the panels, so that a line is easy to grab.
             for (var index = 0; index < count - 1; index++)
               _buildDivider(
@@ -379,24 +408,37 @@ class _RefractionResizableLayoutState extends State<RefractionResizableLayout> {
       start: start,
       length: grabbed,
       key: ValueKey(('divider', index)),
-      child: _ResizableDivider(
-        index: index,
-        sizes: _sizes,
-        onChanged: _change,
-        orientation: widget.orientation,
-        label:
-            widget.dividerLabels?.elementAtOrNull(index) ?? widget.dividerLabel,
-        width: line,
-        around: widget.orientation == Axis.horizontal
-            ? EdgeInsetsDirectional.only(
-                start: before - around,
-                end: after - around,
-              )
-            : EdgeInsets.only(top: before - around, bottom: after - around),
-        style: style,
+      child: _inReadingOrder(
+        2 * index + 1,
+        _ResizableDivider(
+          index: index,
+          sizes: _sizes,
+          onChanged: _change,
+          orientation: widget.orientation,
+          label:
+              widget.dividerLabels?.elementAtOrNull(index) ??
+              widget.dividerLabel,
+          width: line,
+          around: widget.orientation == Axis.horizontal
+              ? EdgeInsetsDirectional.only(
+                  start: before - around,
+                  end: after - around,
+                )
+              : EdgeInsets.only(top: before - around, bottom: after - around),
+          style: style,
+        ),
       ),
     );
   }
+
+  /// [child] read as the [place]th part from the start of the layout: the
+  /// dividers lie over the panes, but each is read between its two.
+  Widget _inReadingOrder(int place, Widget child) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    sortKey: OrdinalSortKey(place.toDouble()),
+    child: child,
+  );
 }
 
 /// The line between two panels with the part around it that can be grabbed.

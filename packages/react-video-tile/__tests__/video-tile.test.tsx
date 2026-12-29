@@ -13,6 +13,10 @@ describe('VideoTile (SSR)', () => {
     expect(html).toContain('aria-label="Maya Goldberg"')
   })
 
+  it('lets a name set the direction it reads in', () => {
+    expect(render({ name: 'Alice Chen' })).toMatch(/dir="auto"[^>]*>Alice Chen</)
+  })
+
   it('renders the participant name in the name chip', () => {
     const html = render({ name: 'Alice Chen' })
     expect(html).toContain('Alice Chen')

@@ -14,7 +14,8 @@ typedef FunnelFigures = ({
   num? dropped,
 });
 
-double _percentOf(num part, num whole) => whole == 0 ? 0 : part / whole * 100;
+double _percentOf(num part, num whole) =>
+    whole == 0 || !part.isFinite || !whole.isFinite ? 0 : part / whole * 100;
 
 /// The figures of every step, from their [values] with the top step first.
 List<FunnelFigures> funnelFigures(List<num> values, double minBarPercent) => [

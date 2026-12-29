@@ -278,9 +278,9 @@ class RefractionCalendar extends StatefulWidget {
   /// last weeks.
   final bool showOutsideDays;
 
-  /// Draws the place of a day, a square as wide as its column. With a callback
-  /// for the [selectionMode] the day can still be chosen, by a press or by the
-  /// keyboard; a button of its own inside it is pressed first.
+  /// Draws the place of a day, a square as wide as its column. The day can
+  /// still be chosen, by a press or by the keyboard; where it has a button or a
+  /// link of its own, set [selectionMode] to none.
   final Widget Function(
     BuildContext context,
     DateTime date,
@@ -299,6 +299,14 @@ class RefractionCalendar extends StatefulWidget {
   /// The names of the months, from January to December. By default those of the
   /// app's language.
   final List<String>? monthLabels;
+
+  /// What a screen reader calls the arrow to the month before. By default the
+  /// words of the app's language.
+  final String? previousMonthLabel;
+
+  /// What a screen reader calls the arrow to the month after. By default the
+  /// words of the app's language.
+  final String? nextMonthLabel;
 
   /// The look of this one calendar, before the theme's own calendar style.
   final RefractionCalendarStyle? style;
@@ -329,6 +337,8 @@ class RefractionCalendar extends StatefulWidget {
     this.eventMarkersBuilder,
     this.weekdayLabels,
     this.monthLabels,
+    this.previousMonthLabel,
+    this.nextMonthLabel,
     this.style,
   }) : assert(weekStartsOn >= 1 && weekStartsOn <= 7, 'weekStartsOn is 1 to 7');
 
@@ -367,10 +377,6 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
   @override
   void didUpdateWidget(RefractionCalendar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialMonth != null &&
-        widget.initialMonth != oldWidget.initialMonth) {
-      _ownMonth = widget.initialMonth!;
-    }
     // What was given and is then taken away leaves nothing behind.
     if (oldWidget.selectedDate != null && widget.selectedDate == null) {
       _ownDate = null;
@@ -443,28 +449,12 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
   }
 
   /// What a press on a day does, if anything.
-  ValueChanged<DateTime>? get _onDayPressed {
-    final (
-      ValueChanged<DateTime>? select,
-      Object? callback,
-    ) = switch (widget.selectionMode) {
-      RefractionCalendarSelectionMode.none => (null, null),
-      RefractionCalendarSelectionMode.single => (
-        _selectDate,
-        widget.onDateSelected,
-      ),
-      RefractionCalendarSelectionMode.multiple => (
-        _toggleDate,
-        widget.onDatesSelected,
-      ),
-      RefractionCalendarSelectionMode.range => (
-        _selectInRange,
-        widget.onRangeSelected,
-      ),
-    };
-    // Days that the app draws are only to be looked at until it says otherwise.
-    return widget.dayBuilder != null && callback == null ? null : select;
-  }
+  ValueChanged<DateTime>? get _onDayPressed => switch (widget.selectionMode) {
+    RefractionCalendarSelectionMode.none => null,
+    RefractionCalendarSelectionMode.single => _selectDate,
+    RefractionCalendarSelectionMode.multiple => _toggleDate,
+    RefractionCalendarSelectionMode.range => _selectInRange,
+  };
 
   void _showMonth(DateTime month) {
     if (widget.month == null) setState(() => _ownMonth = month);
@@ -507,7 +497,12 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
-    final own = RefractionCalendarStyle(foreground: data.colors.cardForeground);
+    final own = RefractionCalendarStyle(
+      foreground: data.colors.cardForeground,
+      // Not the text of the card: a day or an arrow under the pointer is
+      // filled with the accent.
+      hoverForeground: data.colors.accentForeground,
+    );
     final look =
         RefractionComponentStyle.resolve(context, widget.style)?.merge(own) ??
         own;
@@ -547,6 +542,8 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
           weekStartsOn: widget.weekStartsOn,
           weekdayLabels: widget.weekdayLabels,
           monthLabels: widget.monthLabels,
+          previousMonthLabel: widget.previousMonthLabel,
+          nextMonthLabel: widget.nextMonthLabel,
           style: look,
         ),
       ),

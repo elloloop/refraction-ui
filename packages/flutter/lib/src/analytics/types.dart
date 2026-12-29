@@ -293,8 +293,8 @@ class ConsentConfig {
   /// Categories granted at boot.
   final List<String>? granted;
 
-  /// If true, an event is dropped entirely when NO sink can receive it.
-  /// If false (default), events are still buffered until consent is granted.
+  /// Delivery does not read it. A sink gets a batch only if it has consent when
+  /// the batch goes out, and a batch it did not get is not sent again.
   final bool? strict;
 }
 
@@ -349,6 +349,7 @@ class HttpSinkOptions {
     this.maxBatchBytes = 500000,
     this.maxEventBytes = 32000,
     this.sleep,
+    this.now,
   });
 
   /// Base endpoint; events POST to `{endpoint}/v{schemaVersion}/batch`.
@@ -377,6 +378,9 @@ class HttpSinkOptions {
 
   /// Injected sleep (for deterministic backoff tests).
   final Future<void> Function(Duration)? sleep;
+
+  /// Injected clock (epoch ms) that stamps `sentAt`.
+  final int Function()? now;
 }
 
 /// `createAnalytics` configuration.
@@ -449,7 +453,7 @@ class AnalyticsConfig {
   /// Injected RNG for deterministic sampling tests (0..1).
   final double Function()? random;
 
-  /// Injected clock (epoch ms) for deterministic session tests.
+  /// Injected clock (epoch ms) for timestamps and sessions.
   final int Function()? now;
 }
 

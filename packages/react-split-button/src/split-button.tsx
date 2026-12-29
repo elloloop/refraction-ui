@@ -284,6 +284,7 @@ export const SplitButtonTrigger = React.forwardRef<HTMLButtonElement, SplitButto
             className={cn(
               buttonVariants({ variant: ctx.api.variant, size: ctx.api.size }),
               splitButtonTriggerVariants({
+                size: ctx.api.size,
                 divider: ctx.api.divider,
                 filled: ctx.api.filled ? 'true' : 'false',
               }),

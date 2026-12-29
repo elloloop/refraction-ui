@@ -51,6 +51,19 @@ export const callControlsCollapseClass = '@max-[600px]/call-controls:hidden'
 /** Holds "More controls" and its panel; shown only on a narrow dock. */
 export const callControlsMoreClass = 'hidden @max-[600px]/call-controls:inline-flex'
 
+/**
+ * The name of a dock button, over it: under a mouse after a moment, and while
+ * the keyboard's focus is on it. The button's `data-tooltip` holds the words;
+ * the button has its name already, so nothing reads them twice. None stands
+ * over an open panel's button.
+ */
+export const callControlsTooltipClass = [
+  'after:pointer-events-none after:invisible after:absolute after:bottom-[calc(100%+0.375rem)] after:left-1/2 after:z-50 after:w-max after:max-w-[var(--rfr-tooltip-width,20rem)] after:-translate-x-1/2 after:content-[attr(data-tooltip)]',
+  'after:rounded-[var(--rfr-tooltip-radius,min(0.5rem,calc(var(--radius)_-_2px)))] after:bg-[var(--rfr-tooltip-bg,hsl(var(--primary)))] after:px-[var(--rfr-tooltip-padding-x,0.625rem)] after:py-[var(--rfr-tooltip-padding-y,0.375rem)]',
+  'after:text-[length:var(--rfr-tooltip-font-size,var(--font-size-xs,0.75rem))] after:leading-4 after:[font-weight:var(--rfr-tooltip-font-weight,500)] after:text-[color:var(--rfr-tooltip-fg,hsl(var(--primary-foreground)))] after:[box-shadow:var(--rfr-tooltip-shadow,var(--shadow-md))]',
+  'hover:after:visible hover:after:delay-300 focus-visible:after:visible aria-expanded:after:hidden',
+].join(' ')
+
 /** Added to a round dock button: room for a badge, and a visible unavailable state. */
 export const callControlsDockButtonClass = `relative ${unavailable}`
 

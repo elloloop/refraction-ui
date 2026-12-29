@@ -34,11 +34,11 @@ describe('createAuthShell — containerClasses', () => {
     expect(api.containerClasses).toContain('flex')
   })
 
-  it('left layout has justify-start and padding', () => {
+  it('left layout starts its parts at the start, with room before them', () => {
     const api = createAuthShell({ position: 'left' })
-    expect(api.containerClasses).toContain('justify-start')
+    expect(api.containerClasses).toContain('items-start')
     expect(api.containerClasses).toContain('sm:ps-16')
-    expect(api.containerClasses).not.toContain('justify-center')
+    expect(api.containerClasses).not.toContain('items-center')
   })
 
   it('showBackground adds bg-muted', () => {

@@ -11,23 +11,21 @@ import {
   reactionTooltipContentStyles,
   reactionEmojiStyles,
   reactionCountStyles,
-  getReactorsTooltipAlign,
+  getReactorsTooltipOffset,
   type Reaction,
   type ReactionBarStrings,
-  type ReactorsTooltipAlign,
 } from '@refraction-ui/reaction-bar'
 import { cn } from '@refraction-ui/shared'
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect
 
-/** Which edge of its pill an open tooltip should line up with to stay on screen. */
-function measureTooltipAlign(tooltip: HTMLElement): ReactorsTooltipAlign {
+/** Where an open tooltip begins, to stand over its pill and stay on screen. */
+function measureTooltipOffset(tooltip: HTMLElement): number {
   const chip = tooltip.parentElement ?? tooltip
-  return getReactorsTooltipAlign({
+  return getReactorsTooltipOffset({
     anchor: chip.getBoundingClientRect(),
     tooltipWidth: tooltip.getBoundingClientRect().width,
     viewportWidth: document.documentElement.clientWidth,
-    direction: getComputedStyle(chip).direction === 'rtl' ? 'rtl' : 'ltr',
   })
 }
 
@@ -97,7 +95,7 @@ export const ReactionBar = React.forwardRef<HTMLDivElement, ReactionBarProps>(
     const [expanded, setExpanded] = React.useState(false)
     // The emoji whose who-reacted tooltip is showing.
     const [tooltipFor, setTooltipFor] = React.useState<string | null>(null)
-    const [tooltipAlign, setTooltipAlign] = React.useState<ReactorsTooltipAlign>('start')
+    const [tooltipOffset, setTooltipOffset] = React.useState(0)
     // Focus that follows a pointer press is not keyboard focus: it should not
     // open a tooltip on touch, where there is no hover to close it again.
     const pointerPressed = React.useRef(false)
@@ -113,7 +111,7 @@ export const ReactionBar = React.forwardRef<HTMLDivElement, ReactionBarProps>(
     // Measured before paint, so a flipped tooltip never shows in the wrong place.
     useIsomorphicLayoutEffect(() => {
       const tooltip = openTooltipId ? document.getElementById(openTooltipId) : null
-      if (tooltip) setTooltipAlign(measureTooltipAlign(tooltip))
+      if (tooltip) setTooltipOffset(measureTooltipOffset(tooltip))
     }, [openTooltipId])
 
     React.useEffect(() => {
@@ -190,7 +188,7 @@ export const ReactionBar = React.forwardRef<HTMLDivElement, ReactionBarProps>(
             role: tooltip.role,
             className: reactionTooltipStyles,
             hidden: tooltipFor !== reaction.emoji,
-            'data-align': tooltipFor === reaction.emoji ? tooltipAlign : undefined,
+            style: tooltipFor === reaction.emoji ? { left: tooltipOffset, right: 'auto' } : undefined,
           },
           React.createElement('span', { className: reactionTooltipContentStyles }, tooltip.text),
         ),

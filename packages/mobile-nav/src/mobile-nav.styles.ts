@@ -15,7 +15,7 @@ export const mobileNavTokens: TokenContract = {
     border: { variable: '--rfr-mobile-nav-border', fallback: 'hsl(var(--border))', description: 'Line below the panel' },
     'border-width': { variable: '--rfr-mobile-nav-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Width of that line' },
     padding: { variable: '--rfr-mobile-nav-padding', fallback: '0.5rem', description: 'Room around the links' },
-    duration: { variable: '--rfr-mobile-nav-duration', fallback: 'var(--transition-duration,200ms)', description: 'Time the panel takes to open and to close' },
+    duration: { variable: '--rfr-mobile-nav-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time the panel takes to open and to close' },
     'link-height': { variable: '--rfr-mobile-nav-link-height', fallback: '2.75rem', description: 'Least height of a link' },
     'link-padding-x': { variable: '--rfr-mobile-nav-link-padding-x', fallback: '0.75rem', description: 'Room left and right in a link' },
     'link-gap': { variable: '--rfr-mobile-nav-link-gap', fallback: '0.75rem', description: 'Room between the icon and the text of a link' },
@@ -37,7 +37,7 @@ export const mobileNavVariants = cva({
  * content opens it at once.
  */
 export const mobileNavContentVariants = cva({
-  base: 'w-full overflow-hidden border-solid border-[color:var(--rfr-mobile-nav-border,hsl(var(--border)))] border-b-[length:var(--rfr-mobile-nav-border-width,max(1px,var(--border-width,1px)))] bg-[var(--rfr-mobile-nav-bg,hsl(var(--background)))] text-[color:var(--rfr-mobile-nav-fg,hsl(var(--foreground)))] [:where(&)]:p-[var(--rfr-mobile-nav-padding,0.5rem)] [interpolate-size:allow-keywords] transition-[height,padding,opacity,display] [transition-behavior:allow-discrete] duration-[var(--rfr-mobile-nav-duration,var(--transition-duration,200ms))] ease-out motion-reduce:transition-none',
+  base: 'w-full overflow-hidden border-solid border-[color:var(--rfr-mobile-nav-border,hsl(var(--border)))] border-b-[length:var(--rfr-mobile-nav-border-width,max(1px,var(--border-width,1px)))] bg-[var(--rfr-mobile-nav-bg,hsl(var(--background)))] text-[color:var(--rfr-mobile-nav-fg,hsl(var(--foreground)))] [:where(&)]:p-[var(--rfr-mobile-nav-padding,0.5rem)] [interpolate-size:allow-keywords] transition-[height,padding,opacity,display] [transition-behavior:allow-discrete] duration-[var(--rfr-mobile-nav-duration,var(--transition-duration,150ms))] ease-out motion-reduce:transition-none',
   variants: {
     state: {
       open: 'h-auto opacity-100 starting:h-0 starting:opacity-0',

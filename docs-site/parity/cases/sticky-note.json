@@ -1,0 +1,15 @@
+{
+  "colors": {},
+  "content": {},
+  "editable": {
+    "hover": [["hover", "textbox", "Note"]],
+    "focus": [["key", "Tab"]],
+    "typed": [["key", "Tab"], ["type", " Today."]]
+  },
+  "empty": {},
+  "board": {
+    "drag": [["drag", "text", "Drag me", 80, 40]],
+    "hover": [["hover", "text", "Drag me"]]
+  },
+  "rtl": {}
+}

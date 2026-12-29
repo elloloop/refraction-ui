@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 
 import '../components/dropdown_menu.dart';
 import '../theme/hsl_color.dart';
@@ -8,6 +11,12 @@ import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'theme_measures.dart';
+import 'line_icons.dart';
+
+// The lines of a menu, as multiples of the text size: 20 pixels for the 14 of a
+// row, 16 for the 12 of a heading or of the keys.
+const double _rowLine = 20 / 14;
+const double _smallLine = 16 / 12;
 
 /// What every menu of the package is drawn with: dropdown and context menu,
 /// command palettes, and the lists of a select. One place, so that they cannot
@@ -70,8 +79,9 @@ class MenuLook {
   BorderRadius get itemBorderRadius =>
       style?.itemBorderRadius ??
       borderRadius - BorderRadius.circular(padding.left);
-  TextStyle get itemTextStyle =>
-      theme.resolvedTypography.body.merge(style?.itemTextStyle);
+  TextStyle get itemTextStyle => theme.resolvedTypography.body
+      .copyWith(height: _rowLine)
+      .merge(style?.itemTextStyle);
 
   Color get activeBackground => style?.activeBackground ?? theme.colors.accent;
   Color get activeForeground =>
@@ -115,10 +125,11 @@ class MenuLook {
       .copyWith(
         color: theme.colors.mutedForeground,
         fontWeight: FontWeight.w500,
+        height: _smallLine,
       )
       .merge(style?.labelStyle);
   TextStyle get shortcutStyle => theme.resolvedTypography.caption
-      .copyWith(color: theme.colors.mutedForeground)
+      .copyWith(color: theme.colors.mutedForeground, height: _smallLine)
       .merge(style?.shortcutStyle);
   Color get separatorColor => style?.separatorColor ?? theme.colors.border;
 
@@ -326,10 +337,8 @@ class MenuHeading extends StatelessWidget {
               start: indented ? look.iconSize + look.itemGap : 0,
             ),
           ),
-      child: Semantics(
-        header: true,
-        child: Text(label, style: look.labelStyle),
-      ),
+      // Not a header: a menu has none, and its rows are what is walked.
+      child: Text(label, style: look.labelStyle),
     );
   }
 }
@@ -338,13 +347,13 @@ class MenuHeading extends StatelessWidget {
 class MenuIndicator extends StatelessWidget {
   const MenuIndicator(this.icon, {super.key, this.size});
 
-  final IconData icon;
+  final RefractionIconShape icon;
 
   /// The size. By default it is that of the icons.
   final double? size;
 
   @override
-  Widget build(BuildContext context) => Icon(
+  Widget build(BuildContext context) => RefractionIcon(
     icon,
     size: size,
     color:
@@ -353,7 +362,8 @@ class MenuIndicator extends StatelessWidget {
   );
 }
 
-/// The line between groups.
+/// The line between groups, from one edge of the menu to the other, between its
+/// borders.
 class MenuSeparator extends StatelessWidget {
   const MenuSeparator({super.key});
 
@@ -361,9 +371,11 @@ class MenuSeparator extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = MenuLook.of(context);
     return Padding(
-      padding: EdgeInsets.only(
-        top: look.padding.top,
-        bottom: look.padding.bottom,
+      padding: EdgeInsets.fromLTRB(
+        look.borderWidth,
+        look.padding.top,
+        look.borderWidth,
+        look.padding.bottom,
       ),
       child: Divider(height: 1, thickness: 1, color: look.separatorColor),
     );
@@ -426,6 +438,14 @@ class MenuEmpty extends StatelessWidget {
 
 /// A [MenuRow] that works inside a [MenuAnchor]: an action, or with [submenu]
 /// the way into another menu.
+///
+/// A screen reader hears it as a menu item, so it belongs under a node with the
+/// role of a menu. A row that is on or off says so with a [MergeSemantics] and
+/// a [Semantics] with its `checked` around it, and is then heard as a checkbox
+/// item, or in a mutually exclusive group as a radio item.
+///
+/// A submenu opens for the pointer, a press, Enter, Space and the arrow towards
+/// it, not for the focus passing over its row.
 class MenuButtonRow extends StatefulWidget {
   const MenuButtonRow({
     super.key,
@@ -464,6 +484,69 @@ class _MenuButtonRowState extends State<MenuButtonRow> {
   /// Whether the pointer brought the focus here. The keyboard's has a ring.
   bool _pointed = false;
 
+  final _submenuController = _SubmenuController();
+
+  /// The focus of a row with a submenu, made when there is one.
+  FocusNode? _submenuFocus;
+
+  /// Ends the hold on a submenu that the keyboard's focus passed over.
+  Timer? _release;
+
+  FocusNode get _focusOfSubmenu =>
+      _submenuFocus ??= FocusNode()..addListener(_holdWhileFocusArrives);
+
+  /// [SubmenuButton] opens as its node gets the focus. This listener is added
+  /// before that of the button, so it is told first, and lets opening through
+  /// again once every listener has been.
+  void _holdWhileFocusArrives() {
+    if (!_submenuFocus!.hasPrimaryFocus || _pointed) return;
+    _submenuController.held = true;
+    _release?.cancel();
+    // The button asks to open after its own delay, so the hold outlasts it.
+    _release = Timer(
+      _submenuOpenDelay * 2,
+      () => _submenuController.held = false,
+    );
+  }
+
+  /// Enter and Space go into the submenu, as the arrow towards it does.
+  KeyEventResult _onSubmenuKey(FocusNode node, KeyEvent event) {
+    final focus = _focusOfSubmenu;
+    if (event is! KeyDownEvent || !focus.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
+    // A key asks for the submenu, however soon after the focus came.
+    final enters = _enterKeys.contains(event.logicalKey);
+    if (enters ||
+        event.logicalKey == LogicalKeyboardKey.arrowLeft ||
+        event.logicalKey == LogicalKeyboardKey.arrowRight) {
+      _submenuController.held = false;
+    }
+    if (!enters) return KeyEventResult.ignored;
+    Actions.maybeInvoke(
+      focus.context!,
+      DirectionalFocusIntent(
+        Directionality.of(context) == TextDirection.rtl
+            ? TraversalDirection.left
+            : TraversalDirection.right,
+      ),
+    );
+    return KeyEventResult.handled;
+  }
+
+  static final _enterKeys = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+  };
+
+  @override
+  void dispose() {
+    _release?.cancel();
+    _submenuFocus?.dispose();
+    super.dispose();
+  }
+
   void _onFocusChange(bool focused) {
     if (!focused && _pointed) setState(() => _pointed = false);
   }
@@ -472,7 +555,23 @@ class _MenuButtonRowState extends State<MenuButtonRow> {
     if (mounted) setState(() => _open = open);
   }
 
-  ButtonStyle _style(MenuLook look, {required bool enabled}) => ButtonStyle(
+  /// What a screen reader takes the row for, by what the [Semantics] around
+  /// it says of its state.
+  SemanticsRole _role(BuildContext context) {
+    final state = context
+        .findAncestorWidgetOfExactType<Semantics>()
+        ?.properties;
+    if (state?.checked == null) return SemanticsRole.menuItem;
+    return state!.inMutuallyExclusiveGroup ?? false
+        ? SemanticsRole.menuItemRadio
+        : SemanticsRole.menuItemCheckbox;
+  }
+
+  ButtonStyle _style(
+    MenuLook look, {
+    required bool enabled,
+    required SemanticsRole role,
+  }) => ButtonStyle(
     backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
     overlayColor: const WidgetStatePropertyAll(Colors.transparent),
     splashFactory: NoSplash.splashFactory,
@@ -487,7 +586,7 @@ class _MenuButtonRowState extends State<MenuButtonRow> {
     // cannot be set.
     backgroundBuilder: (context, states, _) {
       final focused = states.contains(WidgetState.focused);
-      return MenuRow(
+      final row = MenuRow(
         icon: widget.icon,
         shortcut: widget.shortcut,
         destructive: widget.destructive,
@@ -501,9 +600,14 @@ class _MenuButtonRowState extends State<MenuButtonRow> {
         inset: look.rowInset,
         trailing: widget.submenu == null
             ? widget.trailing
-            : const Icon(Icons.chevron_right),
+            : const RefractionIcon(
+                RefractionIcons.chevronRight,
+                mirrorsInRtl: true,
+              ),
         child: Text(widget.label),
       );
+      // Inside the button, so that it is part of the button's own node.
+      return Semantics(role: role, child: row);
     },
   );
 
@@ -511,6 +615,7 @@ class _MenuButtonRowState extends State<MenuButtonRow> {
   Widget build(BuildContext context) {
     final look = MenuLook.of(context);
     final submenu = widget.submenu;
+    final role = _role(context);
     return MouseRegion(
       opaque: false,
       onEnter: (_) => setState(() => _pointed = true),
@@ -518,26 +623,55 @@ class _MenuButtonRowState extends State<MenuButtonRow> {
           ? MenuItemButton(
               onPressed: widget.onPressed,
               onFocusChange: _onFocusChange,
-              style: _style(look, enabled: widget.onPressed != null),
+              style: _style(
+                look,
+                enabled: widget.onPressed != null,
+                role: role,
+              ),
               child: null,
             )
-          : SubmenuButton(
-              onFocusChange: _onFocusChange,
-              onOpen: () => _onOpenChanged(true),
-              onClose: () => _onOpenChanged(false),
-              style: _style(look, enabled: submenu.isNotEmpty),
-              menuStyle: look.menuStyle(look.width),
-              clipBehavior: Clip.none,
-              menuChildren: [
-                if (submenu.isNotEmpty) ...[
-                  // The button's own anchor ignores the least width.
-                  SizedBox(width: look.width),
-                  ...submenu,
+          : Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              includeSemantics: false,
+              onKeyEvent: _onSubmenuKey,
+              child: SubmenuButton(
+                controller: _submenuController,
+                hoverOpenDelay: _submenuOpenDelay,
+                // It opens beside the row, not beside the edge of the menu,
+                // and as far above it as the menu's room, without its edge.
+                alignmentOffset: Offset(-look.rowInset, look.borderWidth),
+                focusNode: _focusOfSubmenu,
+                onFocusChange: _onFocusChange,
+                onOpen: () => _onOpenChanged(true),
+                onClose: () => _onOpenChanged(false),
+                style: _style(look, enabled: submenu.isNotEmpty, role: role),
+                menuStyle: look.menuStyle(look.width),
+                clipBehavior: Clip.none,
+                menuChildren: [
+                  if (submenu.isNotEmpty) ...[
+                    // The button's own anchor ignores the least width.
+                    SizedBox(width: look.width),
+                    ...submenu,
+                  ],
                 ],
-              ],
-              child: null,
+                child: null,
+              ),
             ),
     );
+  }
+}
+
+/// How long the pointer rests on a row before its submenu opens.
+const _submenuOpenDelay = Duration(milliseconds: 100);
+
+/// The controller of a submenu, which can be told not to open for a moment.
+class _SubmenuController extends MenuController {
+  bool held = false;
+
+  @override
+  void open({Offset? position}) {
+    if (!held) super.open(position: position);
   }
 }
 

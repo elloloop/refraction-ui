@@ -340,8 +340,8 @@ describe('tabs look', () => {
 describe('the panel', () => {
   it('stands a gap away from the tabs, below them or beside them', () => {
     const classes = tabsContentVariants().split(' ')
-    expect(classes).toContain('[:where([data-orientation=horizontal]>&)]:mt-[var(--rfr-tabs-content-gap,0px)]')
-    expect(classes).toContain('[:where([data-orientation=vertical]>&)]:ms-[var(--rfr-tabs-content-gap,0px)]')
+    expect(classes).toContain('[:where([data-orientation=horizontal]>&)]:mt-[var(--rfr-tabs-content-gap,1rem)]')
+    expect(classes).toContain('[:where([data-orientation=vertical]>&)]:ms-[var(--rfr-tabs-content-gap,1rem)]')
   })
 })
 

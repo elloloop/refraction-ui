@@ -44,9 +44,13 @@ const colors = assignCursorColors(cursors)
           >
             <path d={CURSOR_ARROW_PATH} stroke-width="3" stroke-linejoin="round" />
           </svg>
-          <span class={cursorLabelClass} dir="auto" style={getCursorLabelStyle(color)}>
-            {cursor.name}
-          </span>
+          {
+            cursor.name && (
+              <span class={cursorLabelClass} dir="auto" style={getCursorLabelStyle(color)}>
+                {cursor.name}
+              </span>
+            )
+          }
         </div>
       )
     })

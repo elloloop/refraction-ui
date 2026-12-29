@@ -1,4 +1,5 @@
 import 'key_display.dart';
+import 'natural_order.dart';
 
 /// Modifiers in the order that they are printed.
 const List<String> _modifiers = ['Ctrl', 'Alt', 'Shift', 'Meta'];
@@ -67,7 +68,8 @@ class ShortcutRow {
 
 /// The rows that [query] finds, under their headings. A combination that is
 /// listed twice keeps the first; headings in [groupOrder] come first, the rest
-/// by the alphabet, and so do the rows under each.
+/// by the alphabet, and so do the rows under each. Capitals and accents do not
+/// count, and numbers go by their amount.
 List<(String, List<ShortcutRow>)> shortcutSections(
   Iterable<({List<String> keys, String description, String? group})>
   shortcuts, {
@@ -113,7 +115,7 @@ List<(String, List<ShortcutRow>)> shortcutSections(
     return at < 0 ? groupOrder.length : at;
   }
 
-  int byName(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
+  int byName(String a, String b) => NaturalText(a).compareTo(NaturalText(b));
   final groups = sections.keys.toList()
     ..sort((a, b) {
       final order = rank(a) - rank(b);

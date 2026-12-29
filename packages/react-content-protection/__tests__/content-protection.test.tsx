@@ -87,3 +87,10 @@ describe('ContentProtection (React)', () => {
     expect(html).not.toContain('rotate(-45deg)')
   })
 })
+
+describe('ContentProtection watermark', () => {
+  it('is written left to right on a right-to-left page too', () => {
+    const html = renderToString(React.createElement(ContentProtection, { watermarkText: 'Mine' }, 'Content'))
+    expect(html).toContain('direction="ltr"')
+  })
+})

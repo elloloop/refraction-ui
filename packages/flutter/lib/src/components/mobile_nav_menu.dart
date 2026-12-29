@@ -1,12 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/focus_ring.dart';
+import '../internal/link_address.dart';
 import '../internal/nav_look.dart';
 import '../internal/pressable.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import 'mobile_nav.dart';
+import '../internal/line_icons.dart';
+
+/// The ease-out of the web.
+/// The line of a link's name, as on the web, where it also shows on a second
+/// line of a long one.
+const double _labelLineHeight = 20;
+
+const _easeOut = Cubic(0, 0, 0.2, 1);
 
 /// The navigation of a page on a phone: a button, and the panel of links that
 /// it opens in the page.
@@ -139,6 +149,7 @@ class _RefractionMobileNavMenuState extends State<RefractionMobileNavMenu> {
       style: style,
       look: NavLook.of(context, own: style?.entry),
       child: Semantics(
+        role: SemanticsRole.navigation,
         container: true,
         explicitChildNodes: true,
         label: widget.semanticLabel,
@@ -248,7 +259,11 @@ class RefractionMobileNavTrigger extends StatelessWidget {
                     style: look
                         .textStyle(selected: false)
                         .copyWith(color: foreground),
-                    child: child ?? Icon(open ? Icons.close : Icons.menu),
+                    child:
+                        child ??
+                        RefractionIcon(
+                          open ? RefractionIcons.close : RefractionIcons.menu,
+                        ),
                   ),
                 ),
               ),
@@ -309,7 +324,7 @@ class RefractionMobileNavContent extends StatelessWidget {
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: open ? 1 : 0),
           duration: motionOf(context, style?.duration),
-          curve: Curves.easeOut,
+          curve: _easeOut,
           builder: (context, shown, child) => Visibility(
             visible: open || shown > 0,
             maintainState: true,
@@ -317,11 +332,22 @@ class RefractionMobileNavContent extends StatelessWidget {
               child: Align(
                 alignment: Alignment.topCenter,
                 heightFactor: shown,
-                child: Opacity(opacity: shown, child: child),
+                child: Opacity(
+                  opacity: shown,
+                  // A menu has its links from the first frame on.
+                  alwaysIncludeSemantics: true,
+                  child: child,
+                ),
               ),
             ),
           ),
-          child: panel,
+          child: Semantics(
+            // A menu without anything in it is an error.
+            role: open && children.isNotEmpty ? SemanticsRole.menu : null,
+            container: true,
+            explicitChildNodes: true,
+            child: panel,
+          ),
         ),
       ),
     );
@@ -340,8 +366,12 @@ class RefractionMobileNavLink extends StatefulWidget {
   final bool selected;
 
   /// Opens the page. The menu closes itself. Without it the link answers
-  /// nothing.
+  /// nothing, unless it has an [href] and the app runs in a browser.
   final VoidCallback? onPressed;
+
+  /// The address of the page: in a browser the link can then be opened in a new
+  /// tab.
+  final String? href;
 
   /// Creates a link.
   const RefractionMobileNavLink({
@@ -350,6 +380,7 @@ class RefractionMobileNavLink extends StatefulWidget {
     this.icon,
     this.selected = false,
     this.onPressed,
+    this.href,
   });
 
   @override
@@ -381,10 +412,19 @@ class _RefractionMobileNavLinkState extends State<RefractionMobileNavLink> {
   Widget build(BuildContext context) {
     final _MenuScope(:state, :style, :look) = _MenuScope.of(context);
     final theme = look.theme;
-    final onPressed = widget.onPressed;
-    return NavEntry(
+    final address = linkAddress(widget.href);
+    final browser = linkBrowser;
+    // In a browser an address alone is enough, and choosing it closes the menu
+    // as well.
+    final onPressed =
+        widget.onPressed ??
+        (browser == null || address == null
+            ? null
+            : () => browser.follow(address, newTab: opensElsewhere));
+    final entry = NavEntry(
       look: look,
       link: true,
+      linkUrl: address,
       focusNode: _focus,
       selected: widget.selected,
       label: widget.label,
@@ -409,11 +449,26 @@ class _RefractionMobileNavLinkState extends State<RefractionMobileNavLink> {
             spacing: style?.linkGap ?? theme.spacingMd,
             children: [
               ?widget.icon,
-              Expanded(child: Text(widget.label, style: text)),
+              Expanded(
+                child: Text(
+                  widget.label,
+                  // A theme that gives the links a line of its own keeps it.
+                  style: look.style?.textStyle?.height != null
+                      ? text
+                      : text.copyWith(
+                          height:
+                              _labelLineHeight /
+                              (text.fontSize ?? kDefaultFontSize),
+                        ),
+                ),
+              ),
             ],
           ),
         ),
       ),
+    );
+    return MergeSemantics(
+      child: Semantics(role: SemanticsRole.menuItem, child: entry),
     );
   }
 }

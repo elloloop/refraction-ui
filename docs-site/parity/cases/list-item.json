@@ -1,0 +1,19 @@
+{
+  "inbox": {
+    "hover": [["hover", "text", "Release notes"]],
+    "selected-hover": [["hover", "text", "Design review"]],
+    "pressed": [["down", "text", "Release notes"]],
+    "action-hover": [["hover", "button", "Archive Release notes"]],
+    "action-pressed": [["down", "button", "Archive Release notes"]],
+    "focus": [["key", "Tab"]],
+    "focus-action": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "compact": {},
+  "choice": {
+    "focus": [["key", "Tab"]],
+    "arrow-down": [["key", "Tab"], ["key", "ArrowDown"]],
+    "chosen": [["click", "text", "Grace Hopper"]]
+  },
+  "long": {},
+  "rtl": {}
+}

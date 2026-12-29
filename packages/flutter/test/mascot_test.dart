@@ -265,7 +265,7 @@ void main() {
         .having((size) => size.width, 'width', width)
         .having((size) => size.height, 'height', closeTo(width / 3.4 * 3, 0.1));
 
-    expect(await sizeOf(const RefractionMascot()), const Size.square(200));
+    expect(await sizeOf(const RefractionMascot()), drawing(144));
     for (final (name, width) in [
       (RefractionMascotSize.sm, 96.0),
       (RefractionMascotSize.md, 144.0),
@@ -405,4 +405,24 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('is as wide as the middle named size when given none', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(const Center(child: RefractionMascot())),
+    );
+    expect(
+      tester
+          .getSize(
+            find.descendant(
+              of: find.byType(RefractionMascot),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .width,
+      RefractionMascotSize.md.width,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
 }

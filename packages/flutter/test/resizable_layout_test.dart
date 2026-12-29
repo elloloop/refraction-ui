@@ -59,6 +59,35 @@ void main() {
     );
   }
 
+  testWidgets('keeps what is too large inside its pane', (tester) async {
+    await tester.pumpWidget(buildTestWidget());
+    expect(
+      find.ancestor(
+        of: find.byKey(const Key('pane_0')),
+        matching: find.byType(ClipRect),
+      ),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('reads each divider between its two panes', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestWidget(
+        textDirection: TextDirection.rtl,
+        dividerLabels: const ['First line', 'Second line'],
+        children: const [Text('one'), Text('two'), Text('three')],
+      ),
+    );
+    final read = tester.semantics
+        .simulatedAccessibilityTraversal()
+        .map((node) => node.label)
+        .where((label) => label.isNotEmpty)
+        .toList();
+    expect(read, ['one', 'First line', 'two', 'Second line', 'three']);
+    handle.dispose();
+  });
+
   testWidgets('renders children correctly', (WidgetTester tester) async {
     await tester.pumpWidget(buildTestWidget());
     expect(find.byKey(const Key('pane_0')), findsOneWidget);
@@ -697,6 +726,31 @@ void main() {
         }
       });
     }
+  });
+
+  testWidgets('without a set height it is as high as its highest pane', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: const Scaffold(
+            body: SingleChildScrollView(
+              child: RefractionResizableLayout(
+                children: [
+                  SizedBox(key: Key('low'), height: 40),
+                  SizedBox(key: Key('high'), height: 120),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(RefractionResizableLayout)).height, 120);
+    expect(tester.getSize(find.byKey(const Key('low'))).height, 120);
   });
 }
 

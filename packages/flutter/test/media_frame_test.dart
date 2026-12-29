@@ -47,6 +47,18 @@ void main() {
     );
   });
 
+  testWidgets('is a square where the ratio cannot be used', (tester) async {
+    for (final ratio in [0.0, -1.0, double.nan, double.infinity]) {
+      await tester.pumpWidget(app(RefractionMediaFrame(aspectRatio: ratio)));
+      expect(
+        tester.getSize(find.byType(RefractionMediaFrame)),
+        const Size(320, 320),
+        reason: '$ratio',
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('keeps its shape without any media', (tester) async {
     await tester.pumpWidget(app(const RefractionMediaFrame()));
     expect(

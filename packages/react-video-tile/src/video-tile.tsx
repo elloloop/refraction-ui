@@ -250,7 +250,9 @@ export const VideoTile = React.forwardRef<HTMLDivElement, VideoTileProps>(
               <Icon name="screen" />
             </span>
           )}
-          <span className={videoTileNameClass}>{label}</span>
+          <span className={videoTileNameClass} dir="auto">
+            {label}
+          </span>
           {isMuted && (
             <span className={videoTileMicIconClass} role="img" aria-label={labels.muted}>
               <Icon name="muted" />

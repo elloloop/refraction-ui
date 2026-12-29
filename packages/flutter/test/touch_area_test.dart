@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/touch_area.dart';
 
 import 'widget_test_helper.dart';
 
@@ -128,5 +129,63 @@ void main() {
     await tester.tapAt(label.topCenter - const Offset(0, 8));
     await tester.tapAt(label.bottomCenter + const Offset(0, 8));
     expect(presses, 2);
+  });
+
+  testWidgets('one for a mouse too takes its press beside the control', (
+    tester,
+  ) async {
+    var presses = 0;
+    await tester.pumpWidget(
+      themed(
+        TouchArea(
+          mouse: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => presses++,
+            child: const SizedBox.square(dimension: 20),
+          ),
+        ),
+      ),
+    );
+    final middle = tester.getCenter(find.byType(TouchArea));
+    expect(tester.getSize(find.byType(TouchArea)), const Size(20, 20));
+    await tester.tapAt(middle + const Offset(20, 0));
+    expect(presses, 1);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('it extends beyond the sides it is told, at the end', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      var presses = 0;
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: direction,
+          child: Center(
+            child: SizedBox(
+              width: 100,
+              height: 40,
+              child: Center(
+                child: TouchArea(
+                  least: 0,
+                  mouse: true,
+                  extend: const EdgeInsetsDirectional.only(end: 20),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => presses++,
+                    child: const SizedBox(width: 20, height: 20),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final middle = tester.getCenter(find.byType(TouchArea));
+      final end = direction == TextDirection.ltr ? 1.0 : -1.0;
+      await tester.tapAt(middle + Offset(25 * end, 0));
+      await tester.tapAt(middle - Offset(25 * end, 0));
+      expect(presses, 1, reason: '$direction');
+    }
   });
 }

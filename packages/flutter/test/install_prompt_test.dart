@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -13,6 +14,83 @@ void main() {
       ),
     );
   }
+
+  Widget bar(RefractionInstallPrompt prompt) => MaterialApp(
+    home: RefractionTheme(
+      data: RefractionThemeData.light(),
+      child: Scaffold(
+        body: Align(alignment: Alignment.bottomCenter, child: prompt),
+      ),
+    ),
+  );
+
+  Future<void> show(WidgetTester tester, RefractionInstallPrompt prompt) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(bar(prompt));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('long labels go below the message', (tester) async {
+    await show(
+      tester,
+      const RefractionInstallPrompt(
+        delay: Duration.zero,
+        message: 'Short',
+        installLabel: 'Add to home screen',
+        dismissLabel: 'Not now',
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getTopLeft(find.byType(Wrap)).dy,
+      greaterThan(tester.getBottomLeft(find.text('Short')).dy),
+    );
+    // The message has the whole line, and the buttons stand at its end.
+    expect(tester.getSize(find.text('Short')).width, 390 - 32);
+  });
+
+  testWidgets('waits for something to install', (tester) async {
+    await show(
+      tester,
+      const RefractionInstallPrompt(delay: Duration.zero, canInstall: false),
+    );
+    expect(find.text('Install'), findsNothing);
+    await tester.pumpWidget(
+      bar(const RefractionInstallPrompt(delay: Duration.zero)),
+    );
+    expect(find.text('Install'), findsOneWidget);
+  });
+
+  testWidgets('slides in from below the screen', (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      bar(const RefractionInstallPrompt(delay: Duration.zero)),
+    );
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(tester.getTopLeft(find.text('Install')).dy, greaterThan(800));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.text('Install')).dy, lessThan(800));
+  });
+
+  testWidgets('is a region with its name, and its message is read by itself', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await show(tester, const RefractionInstallPrompt(delay: Duration.zero));
+    final region = tester.getSemantics(
+      find.bySemanticsLabel('Install application'),
+    );
+    expect(region, isSemantics(role: SemanticsRole.region));
+    expect(
+      find.bySemanticsLabel('Install this app for a better experience'),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
 
   group('RefractionInstallPrompt Exhaustive', () {
     testWidgets('Basic behavior test #1', (WidgetTester tester) async {
@@ -1119,8 +1197,9 @@ void main() {
 
       expect(
         tester.getSemantics(find.byType(RefractionInstallPrompt)),
-        matchesSemantics(label: 'Install application\nInstall me'),
+        isSemantics(label: 'Install application'),
       );
+      expect(find.bySemanticsLabel('Install me'), findsOneWidget);
       handle.dispose();
     });
 
@@ -1179,11 +1258,9 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 1));
-    final fade = find.ancestor(
-      of: find.text('Install'),
-      matching: find.byType(FadeTransition),
-    );
-    expect(tester.widget<FadeTransition>(fade.first).opacity.value, 1);
+    final at = tester.getTopLeft(find.text('Install'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.getTopLeft(find.text('Install')), at);
   });
 
   testWidgets('a style beats the theme style, which beats the tokens', (
@@ -1235,8 +1312,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.getSemantics(find.byType(RefractionInstallPrompt)),
-      matchesSemantics(label: 'Get the app\nRead offline'),
+      isSemantics(label: 'Get the app'),
     );
+    expect(find.bySemanticsLabel('Read offline'), findsOneWidget);
     handle.dispose();
   });
 
@@ -1252,21 +1330,16 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 1));
-    double opacity() => tester
-        .widget<FadeTransition>(
-          find
-              .ancestor(
-                of: find.text('Install'),
-                matching: find.byType(FadeTransition),
-              )
-              .first,
-        )
-        .opacity
-        .value;
+    // It is still on its way after two thirds of that.
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Install'), findsOneWidget);
+    final early = tester.getTopLeft(find.text('Install')).dy;
+    await tester.pump(const Duration(milliseconds: 200));
+    final late = tester.getTopLeft(find.text('Install')).dy;
     await tester.pump(const Duration(milliseconds: 400));
-    expect(opacity(), lessThan(1));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(opacity(), 1);
+    final settled = tester.getTopLeft(find.text('Install')).dy;
+    expect(early, greaterThan(late));
+    expect(late, greaterThan(settled));
   });
 
   testWidgets('keeps the larger of its padding and the room for a home bar', (
@@ -1295,7 +1368,8 @@ void main() {
   testWidgets('puts its buttons below the message for large text on a phone', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(320, 700);
+    // The test font is wider than a real one.
+    tester.view.physicalSize = const Size(480, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     for (final (scale, below) in [(1.0, false), (2.0, true)]) {

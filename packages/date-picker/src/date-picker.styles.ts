@@ -92,7 +92,7 @@ export const datePickerTriggerStyles = `inline-grid items-center ${fieldWidth} p
 export const datePickerRootStyles = `relative inline-flex flex-col ${fieldWidth}`
 
 /** The field a date is typed into. It has room for the button at its end, and has the focus ring while its calendar is open. */
-export const datePickerFieldStyles = `w-full text-ellipsis ps-[var(--rfr-date-picker-padding-x,0.75rem)] pe-[calc(var(--rfr-date-picker-padding-x,0.75rem)+1.5rem)] ${fieldLook} placeholder:text-[color:var(--rfr-date-picker-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] data-[readonly]:placeholder:text-[color:var(--rfr-date-picker-placeholder-readonly,hsl(var(--muted-foreground)))] aria-expanded:[outline:2px_solid_var(--rfr-date-picker-ring,hsl(var(--ring)))] aria-expanded:[outline-offset:-1px]`
+export const datePickerFieldStyles = `w-full text-ellipsis selection:bg-[hsl(var(--primary)/0.2)] ps-[var(--rfr-date-picker-padding-x,0.75rem)] pe-[calc(var(--rfr-date-picker-padding-x,0.75rem)+1.5rem)] ${fieldLook} placeholder:text-[color:var(--rfr-date-picker-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] data-[readonly]:placeholder:text-[color:var(--rfr-date-picker-placeholder-readonly,hsl(var(--muted-foreground)))] aria-expanded:[outline:2px_solid_var(--rfr-date-picker-ring,hsl(var(--ring)))] aria-expanded:[outline-offset:-1px]`
 
 /** The calendar at the end of the field. The place to press is larger than the icon. */
 export const datePickerButtonStyles =

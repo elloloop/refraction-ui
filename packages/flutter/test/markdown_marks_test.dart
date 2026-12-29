@@ -86,4 +86,40 @@ void main() {
       MarkdownMark.strikethrough,
     });
   });
+
+  group('as the React editor', () {
+    toggles(MarkdownMark.bold, 'lo|aves', '**lo|aves**');
+    toggles(MarkdownMark.bold, '|one\ntwo|', '|**one**\n**two**|');
+    toggles(MarkdownMark.code, 'Two |', '```\nTwo |\n```');
+    toggles(MarkdownMark.code, '```\nTw|o\n```', 'Tw|o');
+
+    test('counts the words as they read', () {
+      expect(
+        markdownPlainText('## A **bold** [link](/a)\n- _it_'),
+        'A bold link\nit',
+      );
+    });
+
+    test('Enter goes on with a list, and ends it on an empty item', () {
+      String enter(String before) {
+        final old = _read(before);
+        final at = old.selection.start;
+        return _write(
+          continueMarkdownLines(
+            old,
+            TextEditingValue(
+              text: old.text.replaceRange(at, at, '\n'),
+              selection: TextSelection.collapsed(offset: at + 1),
+            ),
+          ),
+        );
+      }
+
+      expect(enter('- one|'), '- one\n- |');
+      expect(enter('9. one|'), '9. one\n10. |');
+      expect(enter('> one|'), '> one\n> |');
+      expect(enter('- one\n- |'), '- one\n|');
+      expect(enter('one|'), 'one\n|');
+    });
+  });
 }

@@ -278,4 +278,31 @@ void main() {
     expect(StickyNoteColor.yellow.next, StickyNoteColor.pink);
     expect(StickyNoteColor.values.last.next, StickyNoteColor.values.first);
   });
+
+  testWidgets('a note on a board stays inside its right edge', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const SizedBox(
+          width: 300,
+          height: 300,
+          child: Stack(
+            children: [
+              RefractionStickyNote(
+                x: 140,
+                y: 10,
+                text: 'A long line of words that would run off the board',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final words = find.textContaining('A long line');
+    final board = tester.getRect(find.byType(Stack).last);
+    expect(tester.getRect(words).right, lessThanOrEqualTo(board.right));
+    expect(
+      find.ancestor(of: words, matching: find.byType(SelectionArea)),
+      findsOneWidget,
+    );
+  });
 }

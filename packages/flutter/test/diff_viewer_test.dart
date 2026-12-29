@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,10 +135,10 @@ void main() {
       expect(top('B2'), greaterThan(top('B')));
     });
 
-    testWidgets('draws no line for a final line break', (tester) async {
+    testWidgets('counts the line a final line break starts', (tester) async {
       await pump(tester, original: 'a\n', modified: 'a');
       expect(find.text('a'), findsOneWidget);
-      expect(find.text('−'), findsNothing);
+      expect(find.text('−'), findsOneWidget);
       expect(find.text('+'), findsNothing);
     });
 
@@ -452,10 +453,8 @@ void main() {
         ),
       );
       expect(find.byType(RefractionDiffViewer), findsOneWidget);
-      expect(
-        find.text(''),
-        findsNothing,
-      ); // Empty strings yield empty UI or just container
+      // No text is one empty line, numbered on both sides.
+      expect(find.text('1'), findsNWidgets(2));
     });
 
     testWidgets('Renders single insertion inline', (tester) async {
@@ -565,5 +564,88 @@ void main() {
         expect(find.text('Line 0'), findsWidgets);
       });
     }
+  });
+
+  testWidgets('Narrow code keeps its lines and scrolls sideways', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final long = 'final ${'word ' * 30};';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: Center(
+            child: SizedBox(
+              width: 390,
+              height: 300,
+              child: RefractionDiffViewer(
+                showSidebar: false,
+                original: 'a\tb\n',
+                modified: 'a\tb\n$long\n',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final line = find.textContaining('final word');
+    expect(tester.getSize(line).height, 20);
+    final from = tester.getTopLeft(line).dx;
+    await tester.drag(line, const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(line).dx, lessThan(from));
+    // Tabs stand on columns of four.
+    expect(find.textContaining('a   b'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Diff viewer')).role,
+      SemanticsRole.region,
+    );
+    handle.dispose();
+  });
+
+  Future<void> pumpDiff(WidgetTester tester, {double scale = 1}) =>
+      tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight(),
+            child: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: const Center(
+                child: SizedBox(
+                  width: 900,
+                  height: 300,
+                  child: RefractionDiffViewer(
+                    original: 'same',
+                    modified: 'same\nadded',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  testWidgets('A line added as a whole is tinted more than its side', (
+    tester,
+  ) async {
+    await pumpDiff(tester);
+    Color tintBehind(String text) => tester
+        .widget<ColoredBox>(
+          find
+              .ancestor(of: find.text(text), matching: find.byType(ColoredBox))
+              .first,
+        )
+        .color;
+    // An unchanged line has no fill; an added one a fill of both tints, which
+    // is more opaque than the light tint of the side alone.
+    expect(tintBehind('same').a, 0);
+    expect(tintBehind('added').a, greaterThan(0.15));
+  });
+
+  testWidgets('Large text is drawn whole in a diff', (tester) async {
+    await pumpDiff(tester, scale: 2);
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.text('added')).height, greaterThan(30));
   });
 }

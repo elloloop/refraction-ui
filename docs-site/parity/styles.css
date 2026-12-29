@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@config "./tailwind.config.cjs";
+
+body {
+  margin: 0;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  caret-color: transparent;
+}
+
+#root {
+  padding: 24px;
+}

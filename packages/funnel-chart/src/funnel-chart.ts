@@ -29,7 +29,9 @@ export interface FunnelChartRow {
 /** Smallest bar width in percent, so a tiny step stays visible. */
 export const DEFAULT_FUNNEL_MIN_BAR_PERCENT = 6
 
-const percentOf = (part: number, whole: number) => (whole ? (part / whole) * 100 : 0)
+// A value that is no number gives no share rather than a bar of no width.
+const percentOf = (part: number, whole: number) =>
+  whole && Number.isFinite(part) && Number.isFinite(whole) ? (part / whole) * 100 : 0
 
 /**
  * Derive every row of a stepped conversion funnel: each step's share of the top

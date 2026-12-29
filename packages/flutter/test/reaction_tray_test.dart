@@ -6,6 +6,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 final _options = [
   for (var i = 0; i < 10; i++)
     RefractionReactionOption(
@@ -140,7 +142,7 @@ void main() {
       return (
         tester.getSize(box).width,
         DefaultTextStyle.of(tester.element(find.text('g0'))).style.fontSize!,
-        tester.getSize(find.byIcon(Icons.keyboard_arrow_down)).width,
+        tester.getSize(findLineIcon(RefractionIcons.chevronDown)).width,
       );
     }
 
@@ -179,8 +181,9 @@ void main() {
       isSemantics(
         label: 'Reaction 1',
         isButton: true,
-        hasToggledState: true,
-        isToggled: true,
+        hasSelectedState: true,
+        isSelected: true,
+        hasToggledState: false,
       ),
     );
   });
@@ -370,5 +373,54 @@ void main() {
       ),
       (own, own),
     );
+  });
+
+  testWidgets('a stretched tray hugs its columns, and grows with the text', (
+    tester,
+  ) async {
+    Finder surface() => find
+        .ancestor(of: find.text('g0'), matching: find.byType(Container))
+        .last;
+    Future<double> width(double scale) async {
+      await tester.pumpWidget(
+        themed(
+          MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: SizedBox(
+              width: 600,
+              child: RefractionReactionTray(options: _options.sublist(0, 3)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.getSize(surface()).width;
+    }
+
+    final plain = await width(1);
+    expect(plain, lessThan(200));
+    expect(await width(1.5), greaterThan(plain + 60));
+  });
+
+  testWidgets('fits a narrow place, right to left, with large text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        direction: TextDirection.rtl,
+        width: 320,
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: SingleChildScrollView(
+            child: RefractionReactionTray(
+              options: _options,
+              initiallyExpanded: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

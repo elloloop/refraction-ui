@@ -5,10 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/field_frame.dart';
+
 import 'choice_helper.dart';
 import 'open_sweep.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 void main() {
   Widget buildTestApp({required Widget child}) {
@@ -66,7 +69,7 @@ void main() {
       expect(find.text('Su'), findsNothing);
 
       // Tap trigger
-      await tester.tap(find.byIcon(Icons.calendar_today));
+      await tester.tap(findLineIcon(RefractionIcons.calendar));
       await tester.pumpAndSettle();
 
       // Dropdown should be visible
@@ -79,11 +82,11 @@ void main() {
       await tester.pumpWidget(
         buildTestApp(child: RefractionDatePicker(value: DateTime(2026, 9, 15))),
       );
-      await tester.tap(find.byIcon(Icons.calendar_today));
+      await tester.tap(findLineIcon(RefractionIcons.calendar));
       await tester.pumpAndSettle();
       expect(find.text('September 2026'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.tap(findLineIcon(RefractionIcons.chevronRight));
       await tester.pumpAndSettle();
       expect(find.text('October 2026'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -168,7 +171,7 @@ void main() {
   });
 
   final june18 = DateTime(2026, 6, 18, 9, 30);
-  final trigger = find.byIcon(Icons.calendar_today);
+  final trigger = findLineIcon(RefractionIcons.calendar);
   final open = find.text('Su');
 
   AnimatedContainer field(WidgetTester tester) => drawnBox(tester, trigger);
@@ -300,11 +303,39 @@ void main() {
 
     final theme = RefractionThemeData.refractionLight();
     await tester.pumpWidget(themed(picker(), theme: theme));
-    await hover(tester, trigger);
+    await hover(tester, find.byType(TextField));
     expect(
       outline(field(tester)).color,
       theme.colors.foreground.withValues(alpha: 0.25),
     );
+  });
+
+  testWidgets('its month arrows take the names they are given', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionDatePicker(
+          previousMonthLabel: 'Earlier',
+          nextMonthLabel: 'Later',
+        ),
+      ),
+    );
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Earlier'), findsOneWidget);
+    expect(find.bySemanticsLabel('Later'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('a press on the label of its field opens it', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionField(label: 'Due', child: RefractionDatePicker()),
+      ),
+    );
+    await tester.tap(find.text('Due'));
+    await tester.pumpAndSettle();
+    expect(open, findsOneWidget);
   });
 
   testWidgets('works with the keyboard alone', (tester) async {
@@ -528,6 +559,44 @@ void main() {
       themed(RefractionDatePicker(formatDate: (date) => 'never')),
     );
     expect(find.text('MM/DD/YYYY'), findsOneWidget);
+  });
+
+  testWidgets('its calendar is a dialog with a table of days', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(themed(picker(value: june18)));
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    Finder role(SemanticsRole role) => find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.role == role,
+    );
+    expect(role(SemanticsRole.dialog), findsOneWidget);
+    expect(role(SemanticsRole.table), findsOneWidget);
+    expect(role(SemanticsRole.columnHeader), findsNWidgets(7));
+    expect(role(SemanticsRole.cell), findsNWidgets(42));
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
+
+  testWidgets('shows a moment given as UTC as the day it is here', (
+    tester,
+  ) async {
+    final moment = DateTime(2026, 6, 18, 0, 30);
+    await tester.pumpWidget(themed(picker(value: moment.toUtc())));
+    expect(find.text('06/18/2026'), findsOneWidget);
+  });
+
+  testWidgets('takes the focus at once when asked, with the calendar shut', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(const RefractionDatePicker(autofocus: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    expect(open, findsNothing);
   });
 
   testWidgets('opens on the day given as today, in weeks from Monday', (

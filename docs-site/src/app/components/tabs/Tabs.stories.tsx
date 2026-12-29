@@ -20,7 +20,6 @@ function Views({ value, vertical = false }: { value: string; vertical?: boolean 
     <Tabs
       defaultValue={value}
       orientation={vertical ? 'vertical' : 'horizontal'}
-      className={vertical ? 'flex items-start gap-6' : undefined}
     >
       <TabsList>
         {views.map(([id, name]) => (

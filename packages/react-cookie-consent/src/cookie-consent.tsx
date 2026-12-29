@@ -104,7 +104,7 @@ export const CookieConsent = React.forwardRef<HTMLDivElement, CookieConsentProps
   const words = { ...COOKIE_CONSENT_DEFAULT_LABELS, ...labels }
   const id = React.useId()
   const customizeRef = React.useRef<HTMLButtonElement>(null)
-  const settingsTitleRef = React.useRef<HTMLParagraphElement>(null)
+  const settingsTitleRef = React.useRef<HTMLHeadingElement>(null)
 
   // The button that was pressed goes away with its view, so the focus moves
   // into the other one instead of falling back to the page.
@@ -133,7 +133,7 @@ export const CookieConsent = React.forwardRef<HTMLDivElement, CookieConsentProps
     h(
       'div',
       { className: cookieConsentTextClass },
-      h('p', { className: cookieConsentTitleClass }, title),
+      h('h2', { className: cookieConsentTitleClass }, title),
       h(
         'p',
         { className: cookieConsentDescriptionClass },
@@ -161,7 +161,7 @@ export const CookieConsent = React.forwardRef<HTMLDivElement, CookieConsentProps
       h(
         'div',
         { className: cookieConsentTextClass },
-        h('p', { ref: settingsTitleRef, tabIndex: -1, className: cookieConsentTitleClass }, words.settingsTitle),
+        h('h2', { ref: settingsTitleRef, tabIndex: -1, className: cookieConsentTitleClass }, words.settingsTitle),
         h('p', { className: cookieConsentDetailClass }, words.settingsDescription),
       ),
     ),

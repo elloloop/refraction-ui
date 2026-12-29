@@ -1,0 +1,12 @@
+{
+  "variants": {},
+  "small": {},
+  "content": {},
+  "links": {
+    "hover": [["hover", "link", "primary notes"]],
+    "hover-outline": [["hover", "link", "outline notes"]],
+    "hover-secondary": [["hover", "link", "secondary notes"]],
+    "focus": [["key", "Tab"]]
+  },
+  "rtl": {}
+}

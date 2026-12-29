@@ -24,7 +24,7 @@ const sortableListProps = [
     name: 'onReorder',
     type: '(items: T[]) => void',
     description:
-      'Called with the new items array after a drag or keyboard reorder.',
+      'Called with the new items array once a drag ends, and at each keyboard move.',
   },
   {
     name: 'disabled',

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/locations.dart';
@@ -222,13 +223,38 @@ void main() {
     await tester.pumpWidget(buildTestApp(const RefractionLocationSelector()));
     expect(
       tester.getSemantics(find.text('United States')),
-      isSemantics(label: 'Country\nUnited States', isButton: true),
+      isSemantics(label: 'Country', value: 'United States', isButton: true),
     );
     expect(
       tester.getSemantics(find.text('English')),
-      isSemantics(label: 'Language\nEnglish', isButton: true),
+      isSemantics(label: 'Language', value: 'English', isButton: true),
     );
     handle.dispose();
+  });
+
+  testWidgets('typing goes to the country of that name', (tester) async {
+    String? country;
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionLocationSelector(onCountryChange: (code) => country = code),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    for (final key in [
+      LogicalKeyboardKey.keyI,
+      LogicalKeyboardKey.keyN,
+      LogicalKeyboardKey.keyD,
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(country, 'IN');
+    // The pause after which typing starts over.
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets("its style goes before the theme's, which goes before tokens", (

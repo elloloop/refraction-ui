@@ -205,7 +205,8 @@ export function createDiffViewer(props: DiffViewerProps = {}): DiffViewerAPI {
 
   const dataAttributes: Record<string, string> = {
     'data-view-mode': currentViewMode,
-    'data-theme': theme,
+    // `data-theme="light"` would reset the palette of a dark page.
+    ...(theme === 'dark' && { 'data-theme': theme }),
     'data-file-count': String(files.length),
   }
 

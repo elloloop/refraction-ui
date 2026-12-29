@@ -1,0 +1,16 @@
+{
+  "popover": {
+    "open": [["click", "button", "Open menu"], ["wait", 400]],
+    "arrows": [["click", "button", "Open menu"], ["wait", 400], ["key", "ArrowDown"], ["key", "ArrowDown"]],
+    "typed": [["click", "button", "Open menu"], ["wait", 400], ["type", "set"]],
+    "no-match": [["click", "button", "Open menu"], ["wait", 400], ["type", "zzz"]],
+    "chosen": [["click", "button", "Open menu"], ["wait", 400], ["key", "Enter"], ["wait", 400]],
+    "escaped": [["click", "button", "Open menu"], ["wait", 400], ["key", "Escape"], ["wait", 400]],
+    "outside": [["click", "button", "Open menu"], ["wait", 400], ["click", "text", "Nothing chosen"], ["wait", 400]],
+    "reopened": [["click", "button", "Open menu"], ["wait", 400], ["type", "set"], ["key", "Escape"], ["wait", 400], ["click", "button", "Open menu"], ["wait", 400]],
+    "tabbed": [["click", "button", "Open menu"], ["wait", 400], ["key", "Tab"]]
+  },
+  "rtl": {
+    "open": [["click", "button", "Open menu"], ["wait", 400]]
+  }
+}

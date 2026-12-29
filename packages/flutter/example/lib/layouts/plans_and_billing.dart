@@ -1290,6 +1290,7 @@ class _Meter extends StatelessWidget {
           ExcludeSemantics(
             child: RefractionProgressDisplay(
               value: used / limit,
+              max: 1,
               color: near ? colors.warning : null,
               style: const RefractionProgressDisplayStyle(height: 6),
             ),

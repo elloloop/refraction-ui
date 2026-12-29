@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { HighlightText, type HighlightTextProps } from '@refraction-ui/react-highlight-text'
-import { cn, devWarn, FOCUSABLE_SELECTOR } from '@refraction-ui/shared'
+import { cn, devWarn, directionOf, FOCUSABLE_SELECTOR } from '@refraction-ui/shared'
 import {
   comboboxCheckClass,
   comboboxContentVariants,
@@ -10,6 +10,7 @@ import {
   comboboxFieldVariants,
   comboboxIconClass,
   comboboxInputVariants,
+  comboboxItemTextClass,
   comboboxItemVariants,
   comboboxListVariants,
   comboboxTriggerVariants,
@@ -689,6 +690,13 @@ const ComboboxPopup = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
       [forwardedRef, contentRef],
     )
 
+    // In <body> the list no longer takes the direction of the text around it.
+    const [dir, setDir] = React.useState<'rtl'>()
+    useIsomorphicLayoutEffect(() => {
+      const anchor = anchorRef.current
+      setDir(anchor && directionOf(anchor) === 'rtl' ? 'rtl' : undefined)
+    }, [anchorRef])
+
     useIsomorphicLayoutEffect(() => {
       // The pointer may have moved since the list was last open.
       pointerPositionRef.current = null
@@ -723,6 +731,7 @@ const ComboboxPopup = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
       <>
         {hydrated && <div ref={frameRef} aria-hidden="true" style={FRAME_STYLE} />}
         <div
+          dir={dir}
           {...props}
           ref={ref}
           id={ids.content}
@@ -1003,7 +1012,7 @@ export const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(
         onClick={handleClick}
         onPointerMove={handlePointerMove}
       >
-        {children}
+        {typeof children === 'string' ? <span className={comboboxItemTextClass}>{children}</span> : children}
         {isSelected && (
           <svg
             className={comboboxCheckClass}

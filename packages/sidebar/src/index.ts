@@ -18,6 +18,7 @@ export {
   sidebarToggleVariants,
   sidebarToggleIconClass,
   sidebarSublistClass,
+  sidebarTooltipTriggerVariants,
   sidebarIconClass,
   sidebarLabelClass,
   getSidebarInitial,

@@ -1,0 +1,25 @@
+{
+  "basic": {
+    "hover": [["hover", "slider", ""]],
+    "down": [["down", "slider", ""]],
+    "focus": [["key", "Tab"]],
+    "arrow": [["key", "Tab"], ["key", "ArrowRight"]],
+    "page-up": [["key", "Tab"], ["key", "PageUp"]],
+    "arrow-up": [["key", "Tab"], ["key", "ArrowUp"]],
+    "end": [["key", "Tab"], ["key", "End"]],
+    "dragged": [["drag", "slider", "", 60, 0]]
+  },
+  "ends": {
+    "focus": [["key", "Tab"]]
+  },
+  "stepped": {
+    "arrow": [["key", "Tab"], ["key", "ArrowRight"]]
+  },
+  "disabled": {
+    "hover": [["hover", "slider", "Locked"]]
+  },
+  "field": {},
+  "rtl": {
+    "arrow": [["key", "Tab"], ["key", "ArrowLeft"]]
+  }
+}

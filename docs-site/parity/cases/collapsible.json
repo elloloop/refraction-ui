@@ -1,0 +1,17 @@
+{
+  "closed": {
+    "hover": [["hover", "button", "Delivery instructions"]],
+    "pressed": [["down", "button", "Delivery instructions"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "button", "Delivery instructions"]],
+    "open-by-space": [["key", "Tab"], ["key", " "]],
+    "closed-again": [["click", "button", "Delivery instructions"], ["click", "button", "Delivery instructions"]]
+  },
+  "open": { "closed": [["click", "button", "Shipping address"]] },
+  "disabled": {
+    "hover": [["hover", "button", "Shipping address"]],
+    "click": [["click", "button", "Shipping address"]]
+  },
+  "long": {},
+  "rtl": {}
+}

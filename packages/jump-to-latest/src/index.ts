@@ -38,5 +38,6 @@ export {
   jumpToLatestTokens,
   jumpToLatestVariants,
   jumpToLatestIconClass,
+  jumpToLatestLabelClass,
   jumpToLatestLiveRegionClass,
 } from './jump-to-latest.styles.js'

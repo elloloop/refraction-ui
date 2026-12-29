@@ -1,0 +1,10 @@
+{
+  "basic": { "hover": [["hover", "text", "Started to sign up"]], "focus": [["key", "Tab"]] },
+  "described": {},
+  "formatted": {},
+  "gained": {},
+  "tiny": {},
+  "long": {},
+  "empty": {},
+  "rtl": {}
+}

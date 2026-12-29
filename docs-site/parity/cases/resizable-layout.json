@@ -1,0 +1,25 @@
+{
+  "two": {
+    "hover": [["hover", "separator", "Resize"]],
+    "focus": [["key", "Tab"]],
+    "right": [["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowRight"]],
+    "end": [["key", "Tab"], ["key", "End"]],
+    "home": [["key", "Tab"], ["key", "Home"]],
+    "dragged": [["drag", "separator", "Resize", 100, 0]],
+    "drag-past-end": [["drag", "separator", "Resize", 2000, 0]]
+  },
+  "limits": { "end": [["key", "Tab"], ["key", "End"]], "home": [["key", "Tab"], ["key", "Home"]] },
+  "collapsible": {
+    "closed": [["key", "Tab"], ["key", "Enter"]],
+    "reopened": [["key", "Tab"], ["key", "Enter"], ["key", "Enter"]],
+    "arrow-opens": [["key", "Tab"], ["key", "Enter"], ["key", "ArrowRight"]],
+    "dragged-shut": [["drag", "separator", "Resize", -2000, 0]]
+  },
+  "vertical": {
+    "focus": [["key", "Tab"]],
+    "down": [["key", "Tab"], ["key", "ArrowDown"], ["key", "ArrowDown"]]
+  },
+  "three": { "second-end": [["key", "Tab"], ["key", "Tab"], ["key", "End"]] },
+  "pixels": { "right": [["key", "Tab"], ["key", "ArrowRight"]] },
+  "rtl": { "right": [["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowRight"]], "dragged": [["drag", "separator", "Resize", 100, 0]] }
+}

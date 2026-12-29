@@ -1,0 +1,28 @@
+{
+  "states": {
+    "hover": [["hover", "searchbox", "Search guides"]],
+    "focus": [["key", "Tab"]],
+    "hover-clear": [["hover", "button", "Clear search"]],
+    "cleared": [["click", "button", "Clear search"]]
+  },
+  "sizes": {},
+  "results": {
+    "typed": [["click", "combobox", "Search help"], ["type", "re"]],
+    "highlighted": [["click", "combobox", "Search help"], ["type", "re"], ["key", "ArrowDown"]],
+    "wrapped-up": [["click", "combobox", "Search help"], ["type", "re"], ["key", "ArrowUp"]],
+    "option-hover": [["click", "combobox", "Search help"], ["type", "re"], ["hover", "option", "Delivery times"]],
+    "escape": [["click", "combobox", "Search help"], ["type", "re"], ["key", "Escape"]],
+    "outside": [["click", "combobox", "Search help"], ["type", "re"], ["click", "text", "Below the bar"]]
+  },
+  "recent": {
+    "open": [["click", "combobox", "Search orders"]],
+    "focus": [["key", "Tab"]],
+    "highlighted": [["click", "combobox", "Search orders"], ["key", "ArrowDown"]],
+    "chosen": [["click", "combobox", "Search orders"], ["click", "option", "Opening hours"]],
+    "escape": [["click", "combobox", "Search orders"], ["key", "Escape"]]
+  },
+  "searching": {
+    "typed": [["click", "searchbox", "Search parcels"], ["wait", 300], ["type", "boxes"]]
+  },
+  "rtl": { "focus": [["key", "Tab"]] }
+}

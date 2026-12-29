@@ -1,0 +1,23 @@
+{
+  "states": {
+    "hover": [["hover", "checkbox", "Invite your team"]],
+    "hover-checked": [["hover", "checkbox", "Create a project"]],
+    "down": [["down", "checkbox", "Invite your team"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]],
+    "clicked": [["click", "checkbox", "Invite your team"]],
+    "space": [["key", "Tab"], ["key", "Space"]]
+  },
+  "progress": {
+    "clicked": [["click", "checkbox", "Draft"]]
+  },
+  "disabled": {
+    "hover": [["hover", "checkbox", "Sign the form"]],
+    "focus": [["key", "Tab"]]
+  },
+  "long": {},
+  "empty": {},
+  "rtl": {
+    "focus": [["key", "Tab"]]
+  }
+}

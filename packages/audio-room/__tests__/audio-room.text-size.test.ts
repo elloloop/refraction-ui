@@ -24,7 +24,7 @@ describe('AudioRoom text size', () => {
   })
 
   it('sizes the initials and the name in rem', () => {
-    expect(speakingOrbVariants()).toContain('text-[length:var(--rfr-audio-room-orb-font-size,1.5rem)]')
+    expect(speakingOrbVariants()).toContain('text-[length:var(--rfr-audio-room-orb-font-size,calc(var(--rfr-audio-room-orb-size,5rem)*0.3))]')
     expect(audioRoomNameLabelClass).toContain(
       'text-[length:var(--rfr-audio-room-name-font-size,var(--font-size-sm,0.875rem))]',
     )

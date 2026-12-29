@@ -206,7 +206,7 @@ const micIcon = micOn ? icons.mic : icons.micOff
       <span class={preCallDeviceLabelClass}>{label}</span>
       <span class={preCallDeviceFieldClass}>
         <select class={preCallDeviceSelectClass}>
-          {selected === undefined && <option value="" disabled hidden selected>{getDevicePrompt(kind)}</option>}
+          {!devices.some((d) => d.id === selected) && <option value="" disabled hidden selected>{getDevicePrompt(kind)}</option>}
           {devices.map((d) => (
             <option value={d.id} selected={d.id === selected}>{d.label}</option>
           ))}

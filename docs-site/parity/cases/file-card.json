@@ -1,0 +1,19 @@
+{
+  "kinds": {},
+  "kindsMore": {},
+  "states": {
+    "cancel-hover": [["hover", "button", "Cancel upload"]],
+    "retry-focus": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"]]
+  },
+  "open": {
+    "hover": [["hover", "text", "notes.pdf"]],
+    "pressed": [["down", "text", "notes.pdf"]],
+    "focus": [["key", "Tab"]],
+    "focus-download": [["key", "Tab"], ["key", "Tab"]],
+    "download-hover": [["hover", "button", "Download"]]
+  },
+  "long": {},
+  "rtl": {
+    "focus": [["key", "Tab"]]
+  }
+}

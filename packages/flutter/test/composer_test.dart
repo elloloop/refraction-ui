@@ -1,10 +1,13 @@
 // Widget tests for RefractionComposer — section J of the composer test
 // plan (J1–J23) plus the validator seam (B12).
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'line_icon_find.dart';
 
 Widget buildApp(
   Widget child, {
@@ -85,10 +88,9 @@ void main() {
     );
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
-    expect(
-      tester.getSemantics(find.byType(TextField)).label,
-      'Message\nWrite to Ada',
-    );
+    final described = tester.getSemantics(find.byType(TextField));
+    expect(described.label, 'Message');
+    expect(described.hint, 'Write to Ada');
     handle.dispose();
   });
 
@@ -148,7 +150,7 @@ void main() {
     await focusField(tester);
     await tester.enterText(find.byType(TextField), 'tap send');
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.tap(findLineIcon(RefractionIcons.arrowUp));
     await tester.pump();
     expect(submissions.single.plainText, 'tap send');
     final field = tester.widget<TextField>(find.byType(TextField));
@@ -187,6 +189,18 @@ void main() {
     expect(controller.state.suggestion.isOpen, isFalse);
     expect(find.text('Jordan Lee'), findsNothing, reason: 'overlay closed');
     expect(submissions, isEmpty, reason: 'Enter committed, never submitted');
+  });
+
+  testWidgets('a query that nothing matches is said back', (tester) async {
+    final controller = mentionController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildApp(RefractionComposer(controller: controller, onSubmit: (_) {})),
+    );
+    await focusField(tester);
+    await tester.enterText(find.byType(TextField), '@zz');
+    await tester.pumpAndSettle();
+    expect(find.text('No matches for "zz"'), findsOneWidget);
   });
 
   testWidgets('J5 committed token renders a styled span; backspace removes '
@@ -334,8 +348,9 @@ void main() {
       final fieldBottom = tester.getBottomLeft(find.byType(TextField)).dy;
       return [
         fieldBottom -
-            tester.getCenter(find.byIcon(Icons.arrow_upward_rounded)).dy,
-        fieldBottom - tester.getCenter(find.byIcon(Icons.attach_file)).dy,
+            tester.getCenter(findLineIcon(RefractionIcons.arrowUp)).dy,
+        fieldBottom -
+            tester.getCenter(findLineIcon(RefractionIcons.paperclip)).dy,
       ];
     }
 
@@ -360,7 +375,9 @@ void main() {
         ),
       ),
     );
-    final slotCenter = tester.getCenter(find.byIcon(Icons.attach_file));
+    final slotCenter = tester.getCenter(
+      findLineIcon(RefractionIcons.paperclip),
+    );
     // 16dp from center is outside the 28dp visual slot (radius 14) but
     // inside the 44dp hit target (radius 22), in the gutter gap where no
     // sibling overlaps.
@@ -370,7 +387,7 @@ void main() {
 
     final button = tester.widget<IconButton>(
       find.ancestor(
-        of: find.byIcon(Icons.attach_file),
+        of: findLineIcon(RefractionIcons.paperclip),
         matching: find.byType(IconButton),
       ),
     );
@@ -501,8 +518,8 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.stop_rounded));
+    expect(findLineIcon(RefractionIcons.stop), findsOneWidget);
+    await tester.tap(findLineIcon(RefractionIcons.stop));
     expect(stops, 1);
   });
 
@@ -519,7 +536,7 @@ void main() {
     await tester.pump();
     final sendButton = tester.widget<IconButton>(
       find.ancestor(
-        of: find.byIcon(Icons.arrow_upward_rounded),
+        of: findLineIcon(RefractionIcons.arrowUp),
         matching: find.byType(IconButton),
       ),
     );
@@ -569,7 +586,7 @@ void main() {
 
     // Attachments-only send.
     expect(controller.state.canSend, isTrue);
-    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.tap(findLineIcon(RefractionIcons.arrowUp));
     await tester.pump();
     expect(submissions.single.plainText, '');
     expect(submissions.single.attachments.single.name, 'notes.txt');
@@ -583,18 +600,20 @@ void main() {
         textDirection: TextDirection.rtl,
       ),
     );
-    final attachX = tester.getCenter(find.byIcon(Icons.attach_file)).dx;
-    final sendX = tester.getCenter(find.byIcon(Icons.arrow_upward_rounded)).dx;
+    final attachX = tester
+        .getCenter(findLineIcon(RefractionIcons.paperclip))
+        .dx;
+    final sendX = tester.getCenter(findLineIcon(RefractionIcons.arrowUp)).dx;
     expect(
       attachX,
       greaterThan(sendX),
       reason: 'leading slot relocates to the visual right under RTL',
     );
 
-    for (final icon in [Icons.arrow_upward_rounded, Icons.attach_file]) {
+    for (final icon in [RefractionIcons.arrowUp, RefractionIcons.paperclip]) {
       expect(
         find.descendant(
-          of: find.byIcon(icon),
+          of: findLineIcon(icon),
           matching: find.byType(Transform),
         ),
         findsNothing,
@@ -714,13 +733,9 @@ void main() {
     await tester.pump();
 
     expect(find.bySemanticsLabel('Jordan Lee'), findsOneWidget);
-    final active = tester.getSemantics(
-      find.bySemanticsLabel('Jordan Lee'),
-    );
+    final active = tester.getSemantics(find.bySemanticsLabel('Jordan Lee'));
     expect(active, isSemantics(isSelected: true, isButton: true));
-    final other = tester.getSemantics(
-      find.bySemanticsLabel('Alex Kim'),
-    );
+    final other = tester.getSemantics(find.bySemanticsLabel('Alex Kim'));
     expect(other, isSemantics(isSelected: false));
 
     final panel = tester.getSemantics(
@@ -782,7 +797,7 @@ void main() {
     );
     expect(find.text('restored draft'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.tap(findLineIcon(RefractionIcons.arrowUp));
     await tester.pump();
     expect(submissions.single.plainText, 'restored draft');
     expect(store.read('c1'), isNull, reason: 'draft cleared after send');
@@ -1072,9 +1087,11 @@ void main() {
     );
   });
 
-  // -- #432 Gap 1: filled surface, calm focus -----------------------------
+  // -- #432 Gap 1: filled surface ------------------------------------------
 
-  testWidgets('filled surface draws no saturated focus ring', (tester) async {
+  testWidgets('focus leaves the outline of the filled surface as it was', (
+    tester,
+  ) async {
     final colors = RefractionThemeData.light().colors;
     final focus = FocusNode();
     addTearDown(focus.dispose);
@@ -1095,13 +1112,92 @@ void main() {
     }
 
     final resting = pillBorderColor();
-    expect(resting, colors.border);
+    expect(resting, colors.input);
     expect(resting, isNot(colors.ring));
 
     focus.requestFocus();
     await tester.pump();
     final focused = pillBorderColor();
-    expect(focused, colors.border, reason: 'focus stays calm — no ring');
+    expect(focused, colors.input, reason: 'the ring lies over the outline');
     expect(focused, isNot(colors.ring));
+  });
+
+  test('a browser on a phone breaks the line on Enter', () {
+    expect(
+      resolveSubmitOnEnter(platform: TargetPlatform.android, isWeb: true),
+      isFalse,
+    );
+    expect(
+      resolveSubmitOnEnter(platform: TargetPlatform.macOS, isWeb: true),
+      isTrue,
+    );
+  });
+
+  testWidgets('a refusal without a reason still says so', (tester) async {
+    final controller = RefractionComposerController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildApp(RefractionComposer(controller: controller)),
+    );
+    controller.core.setValue('Hello');
+    controller.trySubmit(
+      (text, tokens) => const ComposerValidationResult.invalid(null),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Message failed validation'), findsOneWidget);
+  });
+
+  testWidgets('Shift+Enter leaves the row of an open menu alone', (
+    tester,
+  ) async {
+    final controller = mentionController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildApp(RefractionComposer(controller: controller)),
+    );
+    await tester.enterText(find.byType(TextField), '@j');
+    await tester.pumpAndSettle();
+    expect(controller.state.suggestion.isOpen, isTrue);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(controller.state.value, '@j');
+  });
+
+  testWidgets('a failed attachment says why under the pointer', (tester) async {
+    final controller = RefractionComposerController();
+    addTearDown(controller.dispose);
+    controller.addAttachment(
+      const ComposerAttachment(
+        kind: ComposerAttachmentKind.file,
+        name: 'report.pdf',
+        status: ComposerAttachmentStatus.error,
+        errorMessage: 'Too large',
+      ),
+    );
+    await tester.pumpWidget(
+      buildApp(RefractionComposer(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('report.pdf')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('Too large'), findsOneWidget);
+  });
+
+  testWidgets('the counter says what remains, in words', (tester) async {
+    final controller = RefractionComposerController(maxLength: 10);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildApp(RefractionComposer(controller: controller)),
+    );
+    controller.core.setValue('Hello all');
+    await tester.pumpAndSettle();
+    expect(find.text('1 characters remaining'), findsOneWidget);
   });
 }

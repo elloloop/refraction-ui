@@ -1,0 +1,27 @@
+{
+  "states": {
+    "hover": [["hover", "radio", "Yearly"]],
+    "hover-chosen": [["hover", "radio", "Monthly"]],
+    "hover-words": [["hover", "text", "Yearly"]],
+    "down": [["down", "radio", "Yearly"]],
+    "focus": [["key", "Tab"]],
+    "arrow-down": [["key", "Tab"], ["key", "ArrowDown"]],
+    "arrow-wraps": [["key", "Tab"], ["key", "ArrowUp"]],
+    "end": [["key", "Tab"], ["key", "End"]],
+    "clicked-words": [["click", "text", "Yearly"]]
+  },
+  "horizontal": {
+    "focus": [["key", "Tab"]],
+    "arrow": [["key", "Tab"], ["key", "ArrowRight"]]
+  },
+  "disabled": {
+    "hover": [["hover", "radio", "Email"]]
+  },
+  "invalid": {
+    "focus": [["key", "Tab"]]
+  },
+  "long": {},
+  "rtl": {
+    "arrow": [["key", "Tab"], ["key", "ArrowLeft"]]
+  }
+}

@@ -89,8 +89,10 @@ class RefractionSeparator extends StatelessWidget {
   /// How strong the line is.
   final RefractionSeparatorTone tone;
 
-  /// Optional centered label rendered between two flanking lines. A long one
-  /// goes on to a second line. Ignored for vertical separators.
+  /// Optional centered label rendered between two flanking lines. The words of a
+  /// [Text] are drawn in capitals and read out as written; any other widget is
+  /// drawn as it is. A long one goes on to a second line. Ignored for vertical
+  /// separators.
   final Widget? label;
 
   /// The look of this one separator. What it leaves out comes from the
@@ -143,9 +145,10 @@ class RefractionSeparator extends StatelessWidget {
                     color: theme.colors.mutedForeground,
                     fontWeight: FontWeight.w500,
                     letterSpacing: 0.3,
+                    height: 4 / 3,
                   )
                   .merge(style?.labelStyle),
-              child: label!,
+              child: _capitals(label!),
             ),
           ),
         ),
@@ -154,4 +157,26 @@ class RefractionSeparator extends StatelessWidget {
 
     return SizedBox(height: thickness, width: double.infinity, child: line);
   }
+
+  /// [label] in capitals. A screen reader is told what was written.
+  static Widget _capitals(Widget label) => switch (label) {
+    Text(:final data?) => Text(
+      data.toUpperCase(),
+      key: label.key,
+      style: label.style,
+      strutStyle: label.strutStyle,
+      textAlign: label.textAlign,
+      textDirection: label.textDirection,
+      locale: label.locale,
+      softWrap: label.softWrap,
+      overflow: label.overflow,
+      textScaler: label.textScaler,
+      maxLines: label.maxLines,
+      semanticsLabel: label.semanticsLabel ?? data,
+      textWidthBasis: label.textWidthBasis,
+      textHeightBehavior: label.textHeightBehavior,
+      selectionColor: label.selectionColor,
+    ),
+    _ => label,
+  };
 }

@@ -1,0 +1,13 @@
+{
+  "default": {
+    "scrolled": [["hover", "text", "Ada Lovelace"], ["wheel", 200, 0]],
+    "focus": [["key", "Tab"]],
+    "keys": [["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowRight"], ["key", "ArrowDown"]]
+  },
+  "small": { "focus": [["key", "Tab"]] },
+  "horizontal": {},
+  "scaled": {},
+  "forest": {},
+  "empty": {},
+  "rtl": {}
+}

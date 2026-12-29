@@ -57,13 +57,15 @@ export function ChartSvg({ dimensions, minPlotHeight, className, children, role,
   const { margin } = dimensions
 
   const named = Boolean(rest['aria-label'] ?? rest['aria-labelledby'])
-  const seen = named && rest['aria-hidden'] !== true && rest['aria-hidden'] !== 'true'
+  const hidden = rest['aria-hidden'] === true || rest['aria-hidden'] === 'true'
 
   useIsomorphicLayoutEffect(() => (svgRef.current ? watchWidth(svgRef.current, setShown) : undefined), [])
 
   // The parts of a chart draw its marks, so what there is to say is read from the drawing.
   useIsomorphicLayoutEffect(() => {
     const marks = chartMarks(svgRef.current)
+    // A chart whose data have names says them without a name of its own.
+    const seen = !hidden && (named || marks.some((mark) => readMark(mark).label))
     setDescription(seen ? describeMarks(marks, readMark) : '')
     if (!active) return
     const mark = marks[active.index] && readMark(marks[active.index])
@@ -118,7 +120,7 @@ export function ChartSvg({ dimensions, minPlotHeight, className, children, role,
       height={fit.attributeHeight}
       viewBox={`0 0 ${fit.width} ${fit.height}`}
       className={cn(chartsClasses.svg, className)}
-      role={role ?? (named ? 'img' : undefined)}
+      role={role ?? (named || description ? 'img' : undefined)}
       data-rfr-chart-tight={margin.bottom < AXIS_LABEL_ROOM ? '' : undefined}
       {...rest}
       aria-describedby={[rest['aria-describedby'], description && descriptionId].filter(Boolean).join(' ') || undefined}

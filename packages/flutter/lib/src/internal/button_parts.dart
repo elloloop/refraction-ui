@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../components/keycap.dart';
 import '../components/shortcut_listener.dart';
@@ -127,5 +128,100 @@ class ButtonShortcut extends StatelessWidget {
         child: child,
       ),
     );
+  }
+}
+
+/// Draws the underline of a link button, [offset] under the baseline of each
+/// line of [child]'s text. A [TextDecoration] has no offset of its own.
+class LinkUnderline extends SingleChildRenderObjectWidget {
+  /// The colour of the line, or null for none.
+  final Color? color;
+
+  final double thickness;
+
+  /// From the baseline to the top of the line.
+  static const double offset = 4;
+
+  const LinkUnderline({
+    super.key,
+    required this.color,
+    required this.thickness,
+    required super.child,
+  });
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderLinkUnderline(color, thickness);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderLinkUnderline)
+      ..color = color
+      ..thickness = thickness;
+  }
+}
+
+class _RenderLinkUnderline extends RenderProxyBox {
+  _RenderLinkUnderline(this._color, this._thickness);
+
+  Color? _color;
+  set color(Color? value) {
+    if (value == _color) return;
+    _color = value;
+    markNeedsPaint();
+  }
+
+  double _thickness;
+  set thickness(double value) {
+    if (value == _thickness) return;
+    _thickness = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    final color = _color;
+    if (color != null) _underline(context.canvas, offset, this, color);
+  }
+
+  void _underline(
+    Canvas canvas,
+    Offset offset,
+    RenderObject object,
+    Color color,
+  ) {
+    // Words that are not seen, as under a spinner, have no line.
+    if (object is RenderOpacity && object.opacity == 0) return;
+    if (object is! RenderParagraph) {
+      object.visitChildren((child) => _underline(canvas, offset, child, color));
+      return;
+    }
+    final text = object.text.toPlainText(includeSemanticsLabels: false);
+    final boxes = object.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: text.length),
+    );
+    if (boxes.isEmpty) return;
+    final baseline = object.getDryBaseline(
+      object.constraints,
+      TextBaseline.alphabetic,
+    );
+    if (baseline == null) return;
+    final origin =
+        offset +
+        MatrixUtils.transformPoint(object.getTransformTo(this), Offset.zero);
+    final paint = Paint()..color = color;
+    for (final box in boxes) {
+      final top = baseline + box.top - boxes.first.top + LinkUnderline.offset;
+      canvas.drawRect(
+        Rect.fromLTWH(
+          origin.dx + box.left,
+          origin.dy + top,
+          box.right - box.left,
+          _thickness,
+        ),
+        paint,
+      );
+    }
   }
 }

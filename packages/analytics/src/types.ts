@@ -141,8 +141,8 @@ export interface ConsentConfig {
   /** Categories granted at boot. */
   granted?: string[]
   /**
-   * If true, an event is dropped entirely when NO sink can receive it.
-   * If false (default), events are still buffered until consent is granted.
+   * Delivery does not read it. A sink gets a batch only if it has consent when
+   * the batch goes out, and a batch it did not get is not sent again.
    */
   strict?: boolean
 }

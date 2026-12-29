@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
+import '../internal/selectable_words.dart';
 import '../internal/card_surface.dart';
 import '../internal/code_text.dart';
 import '../internal/even_grid.dart';
@@ -163,7 +164,9 @@ class RefractionNumberedSteps extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectableWords(child: _steps(context));
+
+  Widget _steps(BuildContext context) {
     final style = RefractionComponentStyle.resolve(context, this.style);
     final wanted = columns ?? items.length.clamp(2, 5);
     // ignore: deprecated_member_use_from_same_package
@@ -217,6 +220,7 @@ class RefractionNumberedSteps extends StatelessWidget {
 
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       role: SemanticsRole.listItem,
       child: Container(
         padding: style?.padding ?? EdgeInsets.all(data.cardPadding / 1.2),
@@ -235,14 +239,17 @@ class RefractionNumberedSteps extends StatelessWidget {
             Text(
               ordinal,
               style: codeText(data, body)
-                  .copyWith(fontWeight: type.label.fontWeight)
+                  .copyWith(
+                    height: 20 / body.fontSize!,
+                    fontWeight: type.label.fontWeight,
+                  )
                   .merge(style?.ordinalStyle)
                   .copyWith(color: style?.ordinalColor ?? colors.primaryText),
             ),
             SizedBox(height: data.spacingMd),
             DefaultTextStyle(
               style: body
-                  .copyWith(fontWeight: FontWeight.w600)
+                  .copyWith(height: 1.375, fontWeight: FontWeight.w600)
                   .merge(style?.titleStyle)
                   .copyWith(color: style?.titleColor ?? colors.cardForeground),
               child: headingLevel == null

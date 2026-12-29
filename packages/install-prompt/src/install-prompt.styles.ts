@@ -33,7 +33,7 @@ export const installPromptVariants = cva({
 
 /** The message takes the room the buttons leave. Where that is too little, they go below it. */
 export const installPromptMessageClass =
-  'min-w-[6rem] flex-1 text-pretty break-words [font-weight:var(--rfr-install-prompt-font-weight,500)]'
+  'min-w-[6rem] flex-1 break-words [font-weight:var(--rfr-install-prompt-font-weight,500)]'
 
 export const installPromptActionsClass = 'ms-auto flex max-w-full flex-wrap items-center justify-end gap-2'
 

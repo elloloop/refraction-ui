@@ -27,6 +27,12 @@ const commandInputProps = [
       'The characters to look for at the start of a word, such as `[{ char: "@" }]`. With a `pattern`, a RegExp, only words that match it count.',
   },
   {
+    name: 'popoverWidth',
+    type: 'number',
+    description:
+      'How wide your popover is, in pixels. With it, `position.left` keeps the popover inside the window, and right to left it ends at the caret.',
+  },
+  {
     name: 'renderPopover',
     type: '({ isOpen, trigger, search, position, replace, close }) => ReactNode',
     description: 'Draws the list. It is called with what the table below says, also while there is nothing to show.',
@@ -67,7 +73,8 @@ const popoverProps = [
   {
     name: 'position',
     type: '{ top: number; left: number }',
-    description: 'The place just below the caret in pixels, from the top left of the box around the field.',
+    description:
+      'The place just below the line of the caret in pixels, from the top left of the box around the field. With `popoverWidth`, `left` keeps a list of that width inside the window, and `top` puts it above the line where there is no room below.',
   },
   {
     name: 'replace',
@@ -93,6 +100,7 @@ export function CommentField() {
       value={comment}
       onChange={setComment}
       triggers={[{ char: '@' }]}
+      popoverWidth={224}
       renderPopover={({ isOpen, search, position, replace }) => {
         const names = people.filter((name) => name.toLowerCase().startsWith(search.toLowerCase()))
         if (!isOpen || names.length === 0) return null

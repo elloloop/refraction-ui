@@ -37,7 +37,7 @@ export const sortableListVariants = cva({
   base: 'flex w-full flex-col gap-[var(--rfr-sortable-list-gap,0.25rem)]',
   variants: {
     disabled: {
-      true: 'pointer-events-none opacity-[var(--disabled-opacity,0.5)]',
+      true: 'cursor-not-allowed opacity-[var(--disabled-opacity,0.5)] *:pointer-events-none',
       false: '',
     },
   },
@@ -82,4 +82,4 @@ export const sortableListGripClass = [
 ].join(' ')
 
 /** Wraps the caller-supplied row content (fills remaining space). */
-export const sortableListContentClass = 'min-w-0 flex-1'
+export const sortableListContentClass = 'min-w-0 flex-1 [overflow-wrap:anywhere]'

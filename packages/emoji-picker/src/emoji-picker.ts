@@ -61,7 +61,7 @@ const CATEGORY_ICONS: Record<EmojiCategory, string> = {
   food: '\u{1F34E}',
   travel: '\u{1F697}',
   activities: '\u26BD',
-  objects: '\u{1F4BB}',
+  objects: '\u{1F4A1}',
   symbols: '\u2764\uFE0F',
   flags: '\u{1F3C1}',
 }

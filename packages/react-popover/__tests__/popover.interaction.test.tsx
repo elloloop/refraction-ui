@@ -512,4 +512,16 @@ describe('Popover interaction — edge cases', () => {
     render(React.createElement(BasicPopover, { defaultOpen: true, placement: 'bottom' }))
     expect(dialog()).toBeTruthy()
   })
+
+  it('reads from right to left when the text around its trigger does', () => {
+    render(
+      React.createElement(
+        Popover,
+        { defaultOpen: true },
+        React.createElement(PopoverTrigger, { style: { direction: 'rtl' } }, 'Open'),
+        React.createElement(PopoverContent, null, 'Body'),
+      ),
+    )
+    expect(dialog()!.getAttribute('dir')).toBe('rtl')
+  })
 })

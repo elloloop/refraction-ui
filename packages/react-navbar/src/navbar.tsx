@@ -51,6 +51,23 @@ export interface NavbarProps extends React.HTMLAttributes<HTMLElement> {
   renderLink?: (props: React.ComponentPropsWithoutRef<'a'> & { href: string }) => React.ReactElement
 }
 
+const WIDE_QUERY = '(min-width: 768px)'
+
+function subscribeToWidth(changed: () => void) {
+  const query = window.matchMedia?.(WIDE_QUERY)
+  query?.addEventListener('change', changed)
+  return () => query?.removeEventListener('change', changed)
+}
+
+/** Whether the window is wide; a server, which has none, draws for a wide one. */
+function useWideWindow(): boolean {
+  return React.useSyncExternalStore(
+    subscribeToWidth,
+    () => window.matchMedia?.(WIDE_QUERY).matches ?? true,
+    () => true,
+  )
+}
+
 /**
  * Navbar component — renders a sticky header with navigation links.
  *
@@ -83,6 +100,14 @@ export const Navbar = React.forwardRef<HTMLElement, NavbarProps>(
     const menuButton = React.useRef<HTMLButtonElement>(null)
     const nav = React.useRef<HTMLElement>(null)
 
+    // A wide window has the links in the bar. A phone draws the actions before
+    // the button, and the Tab key has to take them in that order.
+    const wide = useWideWindow()
+    const phone = forceMobileLayout || !wide
+    React.useEffect(() => {
+      if (!phone) setMenuOpen(false)
+    }, [phone])
+
     React.useEffect(() => {
       if (!menuOpen) return
       const onPointerDown = (event: PointerEvent) => {
@@ -91,6 +116,85 @@ export const Navbar = React.forwardRef<HTMLElement, NavbarProps>(
       document.addEventListener('pointerdown', onPointerDown)
       return () => document.removeEventListener('pointerdown', onPointerDown)
     }, [menuOpen])
+
+    const button = hasMenu && (
+      <button
+        key="menu"
+        ref={menuButton}
+        type="button"
+        className={forceMobileLayout ? navbarMenuButtonCompactClass : navbarMenuButtonClass}
+        aria-label={menuLabel}
+        aria-expanded={menuOpen}
+        aria-controls={linksId}
+        onClick={() => setMenuOpen(!menuOpen)}
+      >
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          {menuOpen ? (
+            <>
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </>
+          ) : (
+            <>
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+            </>
+          )}
+        </svg>
+      </button>
+    )
+    const list = (
+      <ul
+        key="links"
+        id={hasMenu ? linksId : undefined}
+        className={
+          forceMobileLayout
+            ? navbarLinksCompactVariants({ open: hasMenu && menuOpen ? 'true' : 'false' })
+            : cn(navbarLinksClass, hasMenu && menuOpen && navbarLinksOpenClass)
+        }
+        // A router stays on the page, so a chosen link has to close the menu.
+        onClick={(event) => {
+          if ((event.target as Element).closest('a')) setMenuOpen(false)
+        }}
+      >
+        {links.map((link, index) => {
+          const linkProps = {
+            href: link.href,
+            className: navLinkVariants({ active: api.isActive(link.href) ? 'true' : 'false' }),
+            ...api.linkAriaProps(link.href),
+            children: (
+              <>
+                {link.icon && (
+                  <span aria-hidden="true" className={navLinkIconClass}>
+                    {link.icon}
+                  </span>
+                )}
+                <span className={navLinkLabelClass} data-label={link.label}>
+                  {link.label}
+                </span>
+              </>
+            ),
+          }
+          return <li key={`${index} ${link.href}`}>{renderLink ? renderLink(linkProps) : <a {...linkProps} />}</li>
+        })}
+      </ul>
+    )
+    const actionsSlot = actions && (
+      <div key="actions" className={navbarActionsClass}>
+        {actions}
+      </div>
+    )
 
     return (
       <header ref={ref} className={classes} {...props}>
@@ -107,76 +211,7 @@ export const Navbar = React.forwardRef<HTMLElement, NavbarProps>(
           }}
         >
           {logo && <div className={forceMobileLayout ? navbarLogoCompactClass : navbarLogoClass}>{logo}</div>}
-          {hasMenu && (
-            <button
-              ref={menuButton}
-              type="button"
-              className={forceMobileLayout ? navbarMenuButtonCompactClass : navbarMenuButtonClass}
-              aria-label={menuLabel}
-              aria-expanded={menuOpen}
-              aria-controls={linksId}
-              onClick={() => setMenuOpen(!menuOpen)}
-            >
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                {menuOpen ? (
-                  <>
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </>
-                ) : (
-                  <>
-                    <line x1="4" y1="6" x2="20" y2="6" />
-                    <line x1="4" y1="12" x2="20" y2="12" />
-                    <line x1="4" y1="18" x2="20" y2="18" />
-                  </>
-                )}
-              </svg>
-            </button>
-          )}
-          <ul
-            id={hasMenu ? linksId : undefined}
-            className={
-              forceMobileLayout
-                ? navbarLinksCompactVariants({ open: hasMenu && menuOpen ? 'true' : 'false' })
-                : cn(navbarLinksClass, hasMenu && menuOpen && navbarLinksOpenClass)
-            }
-            // A router stays on the page, so a chosen link has to close the menu.
-            onClick={(event) => {
-              if ((event.target as Element).closest('a')) setMenuOpen(false)
-            }}
-          >
-            {links.map((link) => {
-              const linkProps = {
-                href: link.href,
-                className: navLinkVariants({ active: api.isActive(link.href) ? 'true' : 'false' }),
-                ...api.linkAriaProps(link.href),
-                children: (
-                  <>
-                    {link.icon && (
-                      <span aria-hidden="true" className={navLinkIconClass}>
-                        {link.icon}
-                      </span>
-                    )}
-                    <span className={navLinkLabelClass} data-label={link.label}>
-                      {link.label}
-                    </span>
-                  </>
-                ),
-              }
-              return <li key={link.href}>{renderLink ? renderLink(linkProps) : <a {...linkProps} />}</li>
-            })}
-          </ul>
-          {actions && <div className={navbarActionsClass}>{actions}</div>}
+          {phone ? [actionsSlot, button, list] : [button, list, actionsSlot]}
         </nav>
       </header>
     )

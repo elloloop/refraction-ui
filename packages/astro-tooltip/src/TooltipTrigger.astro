@@ -4,6 +4,9 @@ import { cn } from '@refraction-ui/shared'
 interface Props extends astroHTML.JSX.HTMLAttributes {}
 
 const { class: className, ...props } = Astro.props
+// A caller that gives `aria-describedby`, also as undefined, decides it: a tip
+// that only repeats the control's name must not be said a second time.
+const decided = 'aria-describedby' in Astro.props
 const content = (await Astro.slots.render('default')) ?? ''
 // Around plain text the trigger takes the focus itself. Around a button it would be a second stop.
 const isStop = !/<(a|button|input|select|textarea|summary)\b|\stabindex="0"/.test(content)
@@ -16,6 +19,7 @@ const stop = {
 
 <span
   data-rfr-tooltip-trigger
+  data-rfr-tooltip-undescribed={decided && !props['aria-describedby'] ? '' : undefined}
   class={cn(isStop && stop.class, className) || undefined}
   {...{ tabindex: isStop ? stop.tabindex : undefined, ...props }}
 >

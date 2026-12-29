@@ -15,7 +15,7 @@ export interface LiveDotProps
   live?: boolean
   /** Semantic colour token (never a raw CSS colour). */
   color?: LiveDotColor
-  /** Named size (`xs`–`lg`) or a positive rem value. */
+  /** Named size (`xs`–`lg`) or a positive number of pixels. */
   size?: LiveDotSize
   /**
    * Accessible name for a dot that stands alone. Omit it when adjacent text

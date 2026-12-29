@@ -56,15 +56,31 @@ function mouseLeave(el: HTMLElement) {
 }
 
 // React delegates onFocus/onBlur through the bubbling focusin/focusout pair.
-function focus(el: HTMLElement) {
+// Whether focus shows the tooltip depends on whether the browser draws it. jsdom
+// has no such rule, so the test says which it is.
+function focus(el: HTMLElement, drawn = true) {
+  const matches = el.matches.bind(el)
+  vi.spyOn(el, 'matches').mockImplementation((selector: string) =>
+    selector === ':focus-visible' ? drawn : matches(selector),
+  )
   act(() => {
-    el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    el.tabIndex = 0
+    el.focus()
   })
 }
 
 function blur(el: HTMLElement) {
   act(() => {
-    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    el.blur()
+  })
+}
+
+/** The pointer leaves, and is given no time to reach the content. */
+function mouseAway(el: HTMLElement) {
+  vi.useFakeTimers()
+  mouseLeave(el)
+  act(() => {
+    vi.advanceTimersByTime(100)
   })
 }
 
@@ -107,18 +123,18 @@ describe('Tooltip interaction — hover with no delay', () => {
     expect(tooltip()!.textContent).toBe('Tip text')
   })
 
-  it('mouseleave closes the tooltip', () => {
+  it('mouseleave closes the tooltip a moment later', () => {
     render(React.createElement(BasicTooltip, { delayDuration: 0 }))
     mouseEnter(trigger())
     expect(tooltip()).toBeTruthy()
-    mouseLeave(trigger())
+    mouseAway(trigger())
     expect(tooltip()).toBeNull()
   })
 
   it('re-hovering reopens after close (open/close state transitions)', () => {
     render(React.createElement(BasicTooltip, { delayDuration: 0 }))
     mouseEnter(trigger())
-    mouseLeave(trigger())
+    mouseAway(trigger())
     mouseEnter(trigger())
     expect(tooltip()).toBeTruthy()
   })
@@ -135,6 +151,12 @@ describe('Tooltip interaction — focus with no delay', () => {
     render(React.createElement(BasicTooltip, { delayDuration: 0 }))
     focus(trigger())
     expect(tooltip()).toBeTruthy()
+  })
+
+  it('a focus that is not drawn, as after a press, opens nothing', () => {
+    render(React.createElement(BasicTooltip, { delayDuration: 0 }))
+    focus(trigger(), false)
+    expect(tooltip()).toBeNull()
   })
 
   it('blur closes the tooltip', () => {
@@ -229,7 +251,7 @@ describe('Tooltip interaction — controlled vs uncontrolled', () => {
     const onOpenChange = vi.fn()
     render(React.createElement(BasicTooltip, { delayDuration: 0, onOpenChange }))
     mouseEnter(trigger())
-    mouseLeave(trigger())
+    mouseAway(trigger())
     expect(onOpenChange.mock.calls).toEqual([[true], [false]])
   })
 
@@ -237,7 +259,7 @@ describe('Tooltip interaction — controlled vs uncontrolled', () => {
     const onOpenChange = vi.fn()
     render(React.createElement(BasicTooltip, { open: true, delayDuration: 0, onOpenChange }))
     expect(tooltip()).toBeTruthy()
-    mouseLeave(trigger())
+    mouseAway(trigger())
     // Intent is reported, but the parent owns the state.
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(tooltip()).toBeTruthy()
@@ -275,7 +297,7 @@ describe('Tooltip interaction — keyboard', () => {
     expect(tooltip()).toBeTruthy()
     keyDown(document.body, 'Escape')
     expect(tooltip()).toBeNull()
-    mouseLeave(trigger())
+    mouseAway(trigger())
     mouseEnter(trigger())
     expect(tooltip()).toBeTruthy()
   })
@@ -315,7 +337,7 @@ describe('Tooltip interaction — keyboard', () => {
     mouseEnter(trigger())
     keyDown(trigger(), 'Escape')
     expect(tooltip()).toBeTruthy()
-    mouseLeave(trigger())
+    mouseAway(trigger())
     expect(tooltip()).toBeNull()
   })
 
@@ -422,5 +444,85 @@ describe('Tooltip interaction — edge cases', () => {
   it('placement prop is accepted and content still renders', () => {
     render(React.createElement(BasicTooltip, { open: true, placement: 'bottom' }))
     expect(tooltip()).toBeTruthy()
+  })
+})
+
+describe('Tooltip with a press, a crossing pointer and right to left', () => {
+  function show(dir?: 'rtl') {
+    vi.useFakeTimers()
+    render(
+      <div style={dir ? { direction: dir } : undefined}>
+        <Tooltip delayDuration={0}>
+          <TooltipTrigger>
+            <button>Save</button>
+          </TooltipTrigger>
+          <TooltipContent>Hint</TooltipContent>
+        </Tooltip>
+      </div>,
+    )
+    return container.querySelector('span') as HTMLElement
+  }
+  const tip = () => document.querySelector<HTMLElement>('[role="tooltip"]')
+  const wait = () => act(() => void vi.advanceTimersByTime(150))
+
+  it('a press hides it, and it stays away until the pointer comes back', () => {
+    const trigger = show()
+    mouseEnter(trigger)
+    expect(tip()).not.toBeNull()
+    act(() => void trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })))
+    expect(tip()).toBeNull()
+    focus(trigger.querySelector('button') as HTMLElement)
+    expect(tip()).toBeNull()
+    mouseLeave(trigger)
+    wait()
+    mouseEnter(trigger)
+    expect(tip()).not.toBeNull()
+  })
+
+  it('stays while the pointer crosses to it and rests on it', () => {
+    const trigger = show()
+    mouseEnter(trigger)
+    mouseLeave(trigger)
+    mouseEnter(tip() as HTMLElement)
+    wait()
+    expect(tip()).not.toBeNull()
+    mouseLeave(tip() as HTMLElement)
+    wait()
+    expect(tip()).toBeNull()
+  })
+
+  it('stays while the pointer goes back from it to the trigger', () => {
+    const trigger = show()
+    mouseEnter(trigger)
+    mouseLeave(trigger)
+    mouseEnter(tip() as HTMLElement)
+    mouseLeave(tip() as HTMLElement)
+    expect(tip()).not.toBeNull()
+    mouseEnter(trigger)
+    wait()
+    expect(tip()).not.toBeNull()
+  })
+
+  it('reads as the words around its trigger do', () => {
+    mouseEnter(show('rtl'))
+    expect(tip()?.getAttribute('dir')).toBe('rtl')
+  })
+})
+
+
+describe('Tooltip trigger — what a screen reader hears', () => {
+  it('the button in the trigger is described by the tooltip', () => {
+    render(
+      React.createElement(
+        Tooltip,
+        { delayDuration: 0 },
+        React.createElement(TooltipTrigger, null, React.createElement('button', null, 'Copy')),
+        React.createElement(TooltipContent, null, 'Copy to clipboard'),
+      ),
+    )
+    const button = container.querySelector('button')!
+    focus(button.parentElement!)
+    mouseEnter(button.parentElement!)
+    expect(button.getAttribute('aria-describedby')).toBe(tooltip()!.id)
   })
 })

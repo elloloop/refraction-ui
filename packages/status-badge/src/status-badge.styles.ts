@@ -5,6 +5,7 @@ import {
   STATUS_BADGE_DEFAULT_VARIANT,
   type StatusBadgeVariant,
 } from './status-badge.js'
+import { isLiveDotColor, type LiveDotColor } from '@refraction-ui/live-dot'
 
 /**
  * What a status badge adds to a badge. Its fill, text, outline, corners and type
@@ -30,13 +31,16 @@ const statusBadgeLayoutClasses =
 
 /**
  * On a coloured fill the dot of a status still being worked out has the colour
- * of the words: its usual orange would be lost there.
+ * of the words: its usual orange would be lost there. A colour that was asked
+ * for stays, orange too.
  */
 const PLAIN_VARIANTS: readonly StatusBadgeVariant[] = ['outline', 'secondary']
 const filledDotClass = '[--rfr-live-dot-pending-bg:currentColor]'
 
 export interface StatusBadgeVariantProps {
   variant?: StatusBadgeVariant
+  /** The colour asked for the dot, if one was. */
+  dotColor?: LiveDotColor
   className?: string
 }
 
@@ -50,7 +54,7 @@ export function statusBadgeVariants(props: StatusBadgeVariantProps = {}): string
   return cn(
     badgeVariants({ variant, size: STATUS_BADGE_BADGE_SIZE }),
     statusBadgeLayoutClasses,
-    !PLAIN_VARIANTS.includes(variant) && filledDotClass,
+    !PLAIN_VARIANTS.includes(variant) && !isLiveDotColor(props.dotColor) && filledDotClass,
     props.className,
   )
 }

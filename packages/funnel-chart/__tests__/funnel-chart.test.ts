@@ -31,6 +31,13 @@ describe('computeFunnel', () => {
     expect(rows[1].barPercent).toBe(100)
   })
 
+  it('gives a value that is no number no share', () => {
+    const rows = computeFunnel([{ id: 'a', label: 'A', value: 10 }, { id: 'b', label: 'B', value: NaN }], 8)
+    expect(rows[1].shareOfTop).toBe(0)
+    expect(rows[1].barPercent).toBe(8)
+    expect(rows[0].next?.conversion).toBe(0)
+  })
+
   it('handles an empty funnel and a zero top step without dividing by zero', () => {
     expect(computeFunnel([])).toEqual([])
     const rows = computeFunnel([{ id: 'a', label: 'A', value: 0 }, { id: 'b', label: 'B', value: 0 }])

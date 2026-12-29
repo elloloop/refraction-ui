@@ -60,7 +60,7 @@ Widget linkListItems(BuildContext context) => SizedBox(
           title: Text(title),
           subtitle: Text(subtitle),
           selected: title == 'Profile',
-          isLink: true,
+          href: '/settings/${title.toLowerCase()}',
           onTap: () {},
         ),
     ],

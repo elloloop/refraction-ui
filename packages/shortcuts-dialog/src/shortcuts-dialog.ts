@@ -86,6 +86,8 @@ export interface ShortcutsDialogLabels {
   empty: string
   /** Accessible name of the close button. */
   close: string
+  /** Accessible name of the button that empties the search field. */
+  clearSearch: string
   /** Description listed for the dialog's own open shortcuts. */
   openShortcut: string
   /** Word between alternative combos of one row ("⌘ / or ?"). */
@@ -128,6 +130,7 @@ export const SHORTCUTS_DIALOG_DEFAULT_LABELS: Readonly<ShortcutsDialogLabels> = 
   searchPlaceholder: 'Search by action or key…',
   empty: 'No shortcuts match your search.',
   close: 'Close',
+  clearSearch: 'Clear search',
   openShortcut: 'Show keyboard shortcuts',
   alternative: 'or',
   generalGroup: SHORTCUTS_DIALOG_DEFAULT_GROUP,

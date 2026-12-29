@@ -33,7 +33,7 @@ describe('astro-input', () => {
     ])
     expect(body.querySelector('[data-slot="input-trailing-icon"] #calendar')).not.toBeNull()
     // Room for both.
-    expect(input.className).toContain('pr-[calc(var(--rfr-input-padding-x,0.75rem)+3rem)]')
+    expect(input.className).toContain('pe-[calc(var(--rfr-input-padding-x,0.75rem)+3rem)]')
   })
 
   it('is one element without an icon', async () => {
@@ -100,7 +100,7 @@ describe('astro-inline-editor', () => {
     const { part } = await render(InlineEditor, { value: 'Hallo', labels })
     expect(part('[data-rfr-inline-editor-view]').getAttribute('aria-label')).toBe('Bearbeiten')
     expect(part('[role="toolbar"] button').getAttribute('aria-label')).toBe('fett')
-    expect(part('[role="toolbar"] button').getAttribute('title')).toBe('Fett')
+    expect(part('[role="toolbar"] button').getAttribute('title')).toBe('fett')
     expect(part('[data-rfr-inline-editor-save]').textContent?.trim()).toBe('Sichern')
     expect(part('[data-rfr-inline-editor-cancel]').textContent?.trim()).toBe('Cancel')
   })

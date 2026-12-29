@@ -4,6 +4,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -141,14 +143,35 @@ void main() {
     await show(null);
     expect(
       tester.getSemantics(find.text('Arrays')),
-      isSemantics(label: 'Arrays', value: 'Mastered', isButton: false),
+      isSemantics(label: 'Arrays', hint: 'Mastered', isButton: false),
     );
     await show((_) {});
     expect(
       tester.getSemantics(find.text('Arrays')),
-      isSemantics(label: 'Arrays', value: 'Mastered', isButton: true),
+      isSemantics(label: 'Arrays', hint: 'Mastered', isButton: true),
     );
     semantics.dispose();
+  });
+
+  testWidgets('keeps a node with a long name inside the graph', (tester) async {
+    const name = 'A name of a node that is much longer than most names are';
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionGraphView(
+          nodes: [
+            GraphNode(id: '1', x: 0, y: 0, label: 'Short'),
+            GraphNode(id: '2', x: 600, y: 300, label: name),
+          ],
+          edges: [],
+        ),
+      ),
+    );
+    await tester.tap(findLineIcon(RefractionIcons.canvasFit));
+    await tester.pumpAndSettle();
+    final graph = tester.getRect(find.byType(RefractionGraphView));
+    final node = tester.getRect(find.text(name));
+    expect(graph.contains(node.topLeft), isTrue);
+    expect(graph.contains(node.bottomRight), isTrue);
   });
 
   testWidgets('a line has an arrowhead that ends above its target', (
@@ -217,7 +240,9 @@ void main() {
     await show(everyState);
     expect(
       tester.getRect(find.text('Mastered')).right,
-      lessThan(tester.getRect(find.byIcon(Icons.remove)).left),
+      lessThan(
+        tester.getRect(findLineIcon(RefractionIcons.canvasZoomOut)).left,
+      ),
     );
     await show(const []);
     expect(find.text('Mastered'), findsNothing);
@@ -259,7 +284,7 @@ void main() {
     }
     expect(
       tester.getSemantics(find.text('Node A')),
-      isSemantics(label: 'Node A', value: 'Gemeistert'),
+      isSemantics(label: 'Node A', hint: 'Gemeistert'),
     );
     semantics.dispose();
   });
@@ -360,5 +385,33 @@ void main() {
       ),
     );
     expect(fill(), own);
+  });
+
+  testWidgets('a node changes at once for one who asks for less motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: RefractionGraphView(nodes: nodes, edges: edges),
+        ),
+      ),
+    );
+    for (final box in tester.widgetList<AnimatedContainer>(
+      find.ancestor(
+        of: find.text('Node A'),
+        matching: find.byType(AnimatedContainer),
+      ),
+    )) {
+      expect(box.duration, Duration.zero);
+    }
+    expect(
+      find.ancestor(
+        of: find.text('Node A'),
+        matching: find.byType(AnimatedContainer),
+      ),
+      findsWidgets,
+    );
   });
 }

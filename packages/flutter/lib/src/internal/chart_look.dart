@@ -48,13 +48,32 @@ Color chartSliceColor(RefractionColors colors, int index) {
 /// never a small number as zero.
 String chartValueText(double value) {
   if (!value.isFinite) return '—';
-  final short = double.parse(
-    value.abs() < 1 ? value.toStringAsPrecision(3) : value.toStringAsFixed(2),
+  // Rounded on the digits as written, halves up: 1.005 is 1.01, though the
+  // nearest number in binary is a little less.
+  var text = value.abs().toString();
+  if (text.contains('e-')) {
+    text = value.abs().toStringAsFixed(20);
+  } else if (text.contains('e')) {
+    return value.toStringAsFixed(0);
+  }
+  final point = text.indexOf('.');
+  final whole = point < 0 ? text : text.substring(0, point);
+  final fraction = point < 0 ? '' : text.substring(point + 1);
+  // Two decimals, or three digits for a number below one.
+  final zeros =
+      fraction.length - fraction.replaceFirst(RegExp('^0+'), '').length;
+  final decimals = value.abs() < 1 ? zeros + 3 : 2;
+  var digits = BigInt.parse(
+    '$whole${fraction.padRight(decimals + 1, '0').substring(0, decimals)}',
   );
-  if (short == 0) return '0';
-  return short == short.truncateToDouble()
-      ? short.toStringAsFixed(0)
-      : '$short';
+  final next = fraction.length > decimals ? fraction[decimals] : '0';
+  if (int.parse(next) >= 5) digits += BigInt.one;
+  if (digits == BigInt.zero) return '0';
+  final written = digits.toString().padLeft(decimals + 1, '0');
+  final cut = written.length - decimals;
+  final rest = written.substring(cut).replaceFirst(RegExp(r'0+$'), '');
+  return '${value < 0 ? '-' : ''}${written.substring(0, cut)}'
+      '${rest.isEmpty ? '' : '.$rest'}';
 }
 
 /// The same with commas between the thousands.

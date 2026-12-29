@@ -1,0 +1,10 @@
+{
+  "full": {
+    "title-hover": [["hover", "text", "Ada Lovelace"]],
+    "title-down": [["down", "text", "Ada Lovelace"]],
+    "title-focus": [["key", "Tab"], ["key", "Tab"]],
+    "back-focus": [["key", "Tab"]],
+    "action-hover": [["hover", "button", "Call"]]
+  },
+  "title-only": {}, "with-subtitle": {}, "long": {}, "tall": {}, "button-without-leading": { "focus": [["key", "Tab"]] }, "rtl": {}
+}

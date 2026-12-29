@@ -1,8 +1,10 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/theme_measures.dart';
 
 import 'theme_sweep.dart';
 
@@ -72,6 +74,49 @@ void main() {
     tester.testTextInput.enterText('Ada');
     await tester.pump();
     expect(typed, 'Ada');
+  });
+
+  testWidgets('lines break where a browser breaks them: the caret takes no '
+      'width from the padding', (tester) async {
+    await _pump(tester, const RefractionTextarea());
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.cursorWidth, 1);
+
+    final area = tester.getRect(find.byType(RefractionTextarea));
+    final typed = tester.getRect(find.byType(EditableText));
+    final side = _light.spacingMd + _light.lineWidth;
+    expect(typed.left - area.left, side);
+    // The two pixels Flutter keeps for the caret come out of the padding.
+    expect(area.right - typed.right, side - 2);
+  });
+
+  testWidgets('a label of its own is its name, in place of the placeholder', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      const Column(
+        children: [
+          RefractionTextarea(semanticLabel: 'Notes', placeholder: 'Write'),
+          RefractionInput(semanticLabel: 'Email', placeholder: 'you@work'),
+        ],
+      ),
+    );
+    for (final (name, type) in [
+      ('Notes', RefractionTextarea),
+      ('Email', RefractionInput),
+    ]) {
+      final said = tester.getSemantics(
+        find.descendant(
+          of: find.byType(type),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(said.label, name);
+      expect(said.hint, isEmpty);
+    }
+    handle.dispose();
   });
 
   testWidgets('a disabled text area takes no focus', (tester) async {
@@ -150,11 +195,7 @@ void main() {
 
   testWidgets('its hint is darker while it is only read, and it casts no '
       'shadow', (tester) async {
-    Color? hint() => tester
-        .widget<TextField>(find.byType(TextField))
-        .decoration!
-        .hintStyle!
-        .color;
+    Color? hint() => tester.widget<Text>(find.text('Notes')).style!.color;
     await _pump(tester, const RefractionTextarea(placeholder: 'Notes'));
     expect(hint(), _light.colors.placeholder);
     expect(_box(tester).boxShadow, _light.elevationSm);
@@ -189,7 +230,6 @@ void main() {
       await tester.pumpAndSettle();
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.style!.fontSize, fontSize, reason: '$size');
-      expect(field.minLines, 2);
       expect(
         tester.getSize(find.byType(RefractionTextarea)).height,
         height,
@@ -217,15 +257,17 @@ void main() {
   testWidgets('it is as high as the lines it is told to show', (tester) async {
     double height() => tester.getSize(find.byType(RefractionTextarea)).height;
     await _pump(tester, const RefractionTextarea(minLines: 1));
-    // A line and its room are 39, and it is never less high than an input.
-    expect(height(), _light.controlHeightMd);
+    // Never less high than its size, as in a browser.
+    expect(height(), 60);
     await _pump(tester, const RefractionTextarea(minLines: 4));
     await tester.pumpAndSettle();
     expect(height(), 102);
-    // It shows no more lines than it may have.
-    await _pump(tester, const RefractionTextarea(maxLines: 1));
+    // It shows no more lines than it may have, and with both it is as high as
+    // they are.
+    await _pump(tester, const RefractionTextarea(minLines: 4, maxLines: 1));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(tester.widget<TextField>(find.byType(TextField)).minLines, 1);
+    expect(height(), 39);
   });
 
   testWidgets('a required one says so, and a disabled one is as pale as its '
@@ -278,5 +320,83 @@ void main() {
     expect(field().autofillHints, [AutofillHints.fullStreetAddress]);
     await tester.enterText(find.byType(TextField), '12345');
     expect(field().controller!.text, '1234');
+  });
+
+  testWidgets('without lines to grow to it stays as high and scrolls, and with '
+      'them it grows to them', (tester) async {
+    double height() => tester.getSize(find.byType(RefractionTextarea)).height;
+    final long = List.filled(9, 'A line').join('\n');
+    await _pump(tester, const RefractionTextarea());
+    await tester.enterText(find.byType(TextField), long);
+    await tester.pumpAndSettle();
+    expect(height(), 60);
+
+    await _pump(tester, const RefractionTextarea(maxLines: 4));
+    await tester.enterText(find.byType(TextField), 'One');
+    await tester.pumpAndSettle();
+    expect(height(), 60);
+    await tester.enterText(find.byType(TextField), long);
+    await tester.pumpAndSettle();
+    expect(height(), 4 * 21 + 18);
+  });
+
+  testWidgets('its corner drags it higher and lower on a computer', (
+    tester,
+  ) async {
+    double height() => tester.getSize(find.byType(RefractionTextarea)).height;
+    Offset corner() =>
+        tester.getBottomRight(find.byType(RefractionTextarea)) -
+        const Offset(6, 6);
+    await _pump(tester, const RefractionTextarea());
+    await tester.dragFrom(
+      corner(),
+      const Offset(0, 100),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(height(), 160);
+    // No lower than its size.
+    await tester.dragFrom(
+      corner(),
+      const Offset(0, -300),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(height(), 60);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('a finger has no corner to drag', (tester) async {
+    await _pump(tester, const RefractionTextarea());
+    final corner =
+        tester.getBottomRight(find.byType(RefractionTextarea)) -
+        const Offset(6, 6);
+    await tester.dragFrom(corner, const Offset(0, 100));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(RefractionTextarea)).height, 60);
+  });
+
+  testWidgets('its caret is the color of its text, its placeholder wraps and '
+      'is its hint, and it can take the focus at once', (tester) async {
+    final semantics = tester.ensureSemantics();
+    const long =
+        'A placeholder that is much too long for one line of this '
+        'field, so it wraps';
+    await _pump(
+      tester,
+      const RefractionTextarea(placeholder: long, autofocus: true),
+    );
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.cursorColor, _light.colors.foreground);
+    expect(tester.getSize(find.text(long)).height, greaterThan(30));
+    expect(_ring(tester), isNotNull);
+    expect(
+      tester.getSemantics(find.byType(TextField)),
+      isSemantics(hint: long),
+    );
+    await tester.enterText(find.byType(TextField), 'Ada');
+    await tester.pump();
+    expect(tester.getSemantics(find.byType(TextField)), isSemantics(hint: ''));
+    semantics.dispose();
   });
 }

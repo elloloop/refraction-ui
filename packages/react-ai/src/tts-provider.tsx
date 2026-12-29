@@ -47,17 +47,26 @@ export function TTSProvider({ children, providers: providerMap, ...config }: TTS
   const [isSpeaking, setIsSpeaking] = React.useState(false)
   const [providerNames] = React.useState<string[]>(() => ttsRef.current!.providers)
 
+  // Tells the end of the latest speech from that of one it replaced.
+  const latest = React.useRef(0)
+
   const value = React.useMemo<TTSContextValue>(
     () => ({
       speak: (text, opts) => {
+        const speech = ++latest.current
         setIsSpeaking(true)
-        ttsRef.current!.speak(text, {
-          ...opts,
-          onEnd: () => {
-            setIsSpeaking(false)
-            opts?.onEnd?.()
-          },
-        })
+        try {
+          ttsRef.current!.speak(text, {
+            ...opts,
+            onEnd: () => {
+              if (speech === latest.current) setIsSpeaking(false)
+              opts?.onEnd?.()
+            },
+          })
+        } catch (error) {
+          setIsSpeaking(false)
+          throw error
+        }
       },
       stop: () => {
         ttsRef.current!.stop()

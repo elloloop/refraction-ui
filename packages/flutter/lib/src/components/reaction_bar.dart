@@ -10,6 +10,7 @@ import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import '../internal/line_icons.dart';
 
 /// A single reaction item used in a [RefractionReactionBar].
 class RefractionReaction {
@@ -369,7 +370,9 @@ class _RefractionReactionBarState extends State<RefractionReactionBar> {
     final colors = theme.colors;
     final style = RefractionComponentStyle.resolve(context, widget.style);
     final strings = widget.strings;
-    final gap = widget.spacing ?? style?.gap ?? theme.spacingXs;
+    final set = widget.spacing ?? style?.gap ?? theme.spacingXs;
+    // Far enough apart for a finger to hit the one it means.
+    final gap = TouchArea.byFinger(context) ? math.max(set, _fingerGap) : set;
 
     final reactions = widget.reactions;
     final limit = math.max(0, widget.maxVisible ?? reactions.length);
@@ -426,7 +429,9 @@ class _RefractionReactionBarState extends State<RefractionReactionBar> {
                   style: style,
                   // A smiling face with a plus: a bare plus would read like one
                   // more "+2".
-                  children: const [Icon(Icons.add_reaction_outlined, size: 16)],
+                  children: const [
+                    RefractionIcon(RefractionIcons.addReaction, size: 16),
+                  ],
                 ),
               ),
           ],
@@ -457,7 +462,7 @@ class _RefractionReactionBarState extends State<RefractionReactionBar> {
               name,
               reaction.count,
             ),
-      toggled: onToggle == null ? null : mine,
+      pressed: onToggle == null ? null : mine,
       onPressed: onToggle == null ? null : () => onToggle(reaction.id),
       background: (hovered) => switch ((mine, hovered)) {
         (false, false) => style?.background ?? colors.background,
@@ -482,6 +487,9 @@ class _RefractionReactionBarState extends State<RefractionReactionBar> {
     );
   }
 }
+
+/// The least room between two reactions that fingers press.
+const double _fingerGap = 8;
 
 /// The emoji or icon of a reaction, in the size of the bar.
 class _Glyph extends StatelessWidget {
@@ -509,7 +517,9 @@ class _Glyph extends StatelessWidget {
 class _BarButton extends StatelessWidget {
   final String label;
   final String? tooltip;
-  final bool? toggled;
+
+  /// Whether the reader has it down, for a button that stays down.
+  final bool? pressed;
   final bool? expanded;
   final VoidCallback? onPressed;
   final Color? Function(bool hovered) background;
@@ -532,7 +542,7 @@ class _BarButton extends StatelessWidget {
     required this.style,
     required this.children,
     this.tooltip,
-    this.toggled,
+    this.pressed,
     this.expanded,
     this.padded = true,
   });
@@ -558,9 +568,10 @@ class _BarButton extends StatelessWidget {
         style?.borderRadius ?? BorderRadius.circular(theme.radiusPill);
     return Semantics(
       label: label,
-      tooltip: tooltip,
+      // Said after the name, not as a part of it.
+      hint: tooltip,
       image: onPressed == null,
-      toggled: toggled,
+      selected: pressed,
       expanded: expanded,
       child: AnimatedContainer(
         duration: motionOf(context),

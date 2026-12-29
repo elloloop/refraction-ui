@@ -101,10 +101,11 @@ export function FeedbackDialog({
 
     setIsSubmitting(true)
     setIsFailed(false)
+    const address = email.trim()
     const data: FeedbackData = {
-      comment,
+      comment: comment.trim(),
       type,
-      ...(email ? { email } : {}),
+      ...(address ? { email: address } : {}),
     }
 
     try {

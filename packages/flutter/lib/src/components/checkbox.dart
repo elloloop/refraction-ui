@@ -213,30 +213,38 @@ class RefractionCheckbox extends StatelessWidget {
     return TouchArea(
       child: RefractionFieldControl(
         invalid: invalid,
+        disabled: disabled,
         child: Semantics(
           checked: value && !indeterminate,
           mixed: indeterminate ? true : null,
           enabled: !disabled,
-          child: ChoiceLook(
-            disabled: disabled,
-            onPressed: onChanged == null
-                ? null
-                : () => onChanged(indeterminate || !value),
-            builder: (context, hovered, focused, pressed) => Opacity(
-              opacity: disabled
-                  ? look?.disabledOpacity ?? data.disabledOpacity
-                  : 1,
-              child: CheckMark(
-                dimension: size.dimension,
-                checked: value,
-                mixed: indeterminate,
-                stateColor: wrong
-                    ? look?.invalidColor ?? data.colors.destructiveText
-                    : null,
-                hovered: hovered,
-                focused: focused,
-                pressed: pressed,
-                style: look,
+          child: SpaceOnce(
+            child: ChoiceLook(
+              disabled: disabled,
+              onPressed: onChanged == null
+                  ? null
+                  : () => onChanged(indeterminate || !value),
+              builder: (context, hovered, focused, pressed) => Opacity(
+                opacity: disabled
+                    ? look?.disabledOpacity ?? data.disabledOpacity
+                    : 1,
+                child: CheckMark(
+                  dimension: size.dimension,
+                  checked: value,
+                  mixed: indeterminate,
+                  stateColor: wrong
+                      ? look?.invalidColor ?? data.colors.destructiveText
+                      : null,
+                  // Also with the pointer on the label of its field.
+                  hovered:
+                      hovered ||
+                      (!disabled &&
+                          onChanged != null &&
+                          RefractionFieldControl.labelHoveredOf(context)),
+                  focused: focused,
+                  pressed: pressed,
+                  style: look,
+                ),
               ),
             ),
           ),

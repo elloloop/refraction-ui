@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../internal/card_surface.dart';
 import '../internal/focus_ring.dart';
+import '../internal/link_address.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -125,7 +126,7 @@ class RefractionBrandNetworkCellStyle
 /// it, and Enter or Space opens it.
 ///
 /// Mirrors the react-brand-network-cell / astro-brand-network-cell equivalents.
-class RefractionBrandNetworkCell extends StatelessWidget {
+class RefractionBrandNetworkCell extends StatefulWidget {
   /// Single character or short string used as the brand monogram.
   final String glyph;
 
@@ -148,9 +149,13 @@ class RefractionBrandNetworkCell extends StatelessWidget {
   /// Text of the link at the bottom of the cell. Defaults to "Visit →".
   final String? linkLabel;
 
-  /// Opens the product. The whole cell leads there; without it the cell leads
-  /// nowhere, and shows no link.
+  /// Opens the product. The whole cell leads there; without it and [href] the
+  /// cell leads nowhere, and shows no link.
   final VoidCallback? onTap;
+
+  /// Where the product is. The whole cell is then a link there, which a browser
+  /// shows the address of; [onTap], where given, is what a press does instead.
+  final String? href;
 
   /// The look of this one cell, before the theme's own style for these cells.
   final RefractionBrandNetworkCellStyle? style;
@@ -166,13 +171,59 @@ class RefractionBrandNetworkCell extends StatelessWidget {
     this.current = false,
     this.linkLabel,
     this.onTap,
+    this.href,
     this.style,
   });
 
   @override
-  Widget build(BuildContext context) => onTap == null
-      ? _cell(context, false, false)
-      : Pressable(link: true, onPressed: onTap, builder: _cell);
+  State<RefractionBrandNetworkCell> createState() =>
+      _RefractionBrandNetworkCellState();
+}
+
+class _RefractionBrandNetworkCellState
+    extends State<RefractionBrandNetworkCell> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  bool get _leads => widget.onTap != null || widget.href != null;
+
+  String get _linkLabel => widget.linkLabel ?? 'Visit →';
+
+  @override
+  Widget build(BuildContext context) {
+    // A group named after the product, with its words and, over all of them,
+    // one link.
+    final cell = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: widget.domain,
+      // What was under the pointer or had the focus may have lost its link.
+      child: _cell(context, _leads && _hovered, _leads && _focused),
+    );
+    if (!_leads) return cell;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          cell,
+          Positioned.fill(
+            child: Pressable(
+              link: true,
+              linkUrl: linkAddress(widget.href),
+              onPressed: widget.onTap,
+              onFocusShown: (shown) => setState(() => _focused = shown),
+              builder: (context, hovered, focused) => Semantics(
+                label: '$_linkLabel ${widget.domain}',
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _cell(BuildContext context, bool hovered, bool focused) {
     final theme = RefractionTheme.of(context).data;
@@ -181,7 +232,7 @@ class RefractionBrandNetworkCell extends StatelessWidget {
     final look =
         RefractionComponentStyle.resolve<RefractionBrandNetworkCellStyle>(
           context,
-          style,
+          widget.style,
         );
     final background = look?.background ?? colors.card;
     final lineWidth = look?.borderWidth ?? theme.borderWidth;
@@ -194,7 +245,7 @@ class RefractionBrandNetworkCell extends StatelessWidget {
         height: glyphSize,
         padding: EdgeInsets.all(theme.spacingXs),
         decoration: BoxDecoration(
-          color: glyphBg ?? look?.glyphBackground ?? colors.primarySoft,
+          color: widget.glyphBg ?? look?.glyphBackground ?? colors.primarySoft,
           borderRadius:
               look?.glyphBorderRadius ?? BorderRadius.circular(theme.radiusSm),
         ),
@@ -202,11 +253,11 @@ class RefractionBrandNetworkCell extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            glyph,
+            widget.glyph,
             style: type.body.copyWith(
               fontWeight: FontWeight.w700,
               color:
-                  glyphColor ??
+                  widget.glyphColor ??
                   look?.glyphForeground ??
                   colors.primarySoftForeground,
             ),
@@ -215,101 +266,104 @@ class RefractionBrandNetworkCell extends StatelessWidget {
       ),
     );
 
-    return Semantics(
-      container: true,
-      child: AnimatedContainer(
-        duration: motionOf(context, look?.duration),
-        curve: theme.motionCurve,
-        padding: look?.padding ?? EdgeInsets.all(theme.cardPadding / 1.5),
-        decoration:
-            cardSurface(
-              theme,
-              background: hovered
-                  ? look?.hoverBackground ?? cardHover(theme, background)
-                  : background,
-              borderColor: look?.borderColor,
-              borderWidth: lineWidth,
-              borderRadius: look?.borderRadius,
-              shadow: look?.shadow,
-            ).copyWith(
-              // One pixel more than its neighbours have, and that one lies outside
-              // the box: the content stays where theirs is.
-              border: current
-                  ? Border.all(
-                      color: look?.currentBorderColor ?? colors.primary,
-                      width: lineWidth + 1,
-                      strokeAlign: 2 / (lineWidth + 1) - 1,
-                    )
-                  : null,
-            ),
-        foregroundDecoration: cardFocusRing(
-          theme,
-          shown: focused,
-          color: look?.focusRingColor,
-          borderRadius: look?.borderRadius,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                glyphBox,
-                SizedBox(height: theme.spacingMd),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: theme.spacingSm,
-                  runSpacing: theme.spacingXs,
-                  children: [
-                    Text(
-                      domain,
+    return AnimatedContainer(
+      duration: motionOf(context, look?.duration),
+      curve: theme.motionCurve,
+      padding: look?.padding ?? EdgeInsets.all(theme.cardPadding / 1.5),
+      decoration:
+          cardSurface(
+            theme,
+            background: hovered
+                ? look?.hoverBackground ?? cardHover(theme, background)
+                : background,
+            borderColor: look?.borderColor,
+            borderWidth: lineWidth,
+            borderRadius: look?.borderRadius,
+            shadow: look?.shadow,
+          ).copyWith(
+            // One pixel more than its neighbours have, and that one lies outside
+            // the box: the content stays where theirs is.
+            border: widget.current
+                ? Border.all(
+                    color: look?.currentBorderColor ?? colors.primary,
+                    width: lineWidth + 1,
+                    strokeAlign: 2 / (lineWidth + 1) - 1,
+                  )
+                : null,
+          ),
+      foregroundDecoration: cardFocusRing(
+        theme,
+        shown: focused,
+        color: look?.focusRingColor,
+        borderRadius: look?.borderRadius,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              glyphBox,
+              SizedBox(height: theme.spacingMd),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: theme.spacingSm,
+                runSpacing: theme.spacingXs,
+                children: [
+                  // The cell's group is named by it.
+                  ExcludeSemantics(
+                    child: Text(
+                      widget.domain,
                       style: type.title
                           .apply(fontSizeFactor: 0.8)
-                          .copyWith(color: colors.cardForeground, height: 1.375)
+                          .copyWith(
+                            color: colors.cardForeground,
+                            height: 1.375,
+                            letterSpacing: 0,
+                          )
                           .merge(look?.domainStyle),
                     ),
-                    if (current)
-                      RefractionBadge(
-                        style:
-                            (look?.badgeStyle ?? const RefractionBadgeStyle())
-                                .merge(
-                                  RefractionBadgeStyle(
-                                    background: colors.primarySoft,
-                                    foreground: colors.primarySoftForeground,
-                                  ),
-                                ),
-                        child: const Text('You are here'),
-                      ),
-                  ],
-                ),
-                SizedBox(height: theme.spacingXs),
-                Text(
-                  body,
-                  style: type.body
-                      .copyWith(color: colors.mutedForeground)
-                      .merge(look?.bodyStyle),
-                ),
-              ],
-            ),
-            if (onTap != null)
-              Padding(
-                padding: EdgeInsets.only(top: theme.spacingMd),
-                child: Text(
-                  linkLabel ?? 'Visit →',
-                  style: type.body
-                      .copyWith(
-                        fontWeight: type.label.fontWeight,
-                        color: colors.primaryText,
-                        decoration: hovered ? TextDecoration.underline : null,
-                      )
-                      .merge(look?.linkStyle),
-                ),
+                  ),
+                  if (widget.current)
+                    RefractionBadge(
+                      style: (look?.badgeStyle ?? const RefractionBadgeStyle())
+                          .merge(
+                            RefractionBadgeStyle(
+                              background: colors.primarySoft,
+                              foreground: colors.primarySoftForeground,
+                            ),
+                          ),
+                      child: const Text('You are here'),
+                    ),
+                ],
               ),
-          ],
-        ),
+              SizedBox(height: theme.spacingXs),
+              Text(
+                widget.body,
+                style: type.body
+                    .copyWith(color: colors.mutedForeground)
+                    .merge(look?.bodyStyle),
+              ),
+            ],
+          ),
+          if (_leads)
+            Padding(
+              padding: EdgeInsets.only(top: theme.spacingMd),
+              child: Text(
+                _linkLabel,
+                style: type.body
+                    .copyWith(
+                      fontWeight: type.label.fontWeight,
+                      color: colors.primaryText,
+                      decoration: hovered ? TextDecoration.underline : null,
+                    )
+                    .merge(look?.linkStyle),
+              ),
+            ),
+        ],
       ),
     );
   }

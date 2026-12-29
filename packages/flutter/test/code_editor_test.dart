@@ -300,7 +300,8 @@ void main() {
     final code = tester.widget<EditableText>(find.byType(EditableText)).style;
     expect(code.color, dark.colors.foreground);
     expect(code.fontSize, 16);
-    expect(code.height, 1.6);
+    // Lines are whole pixels high: 1.6 of 16 is drawn as 26.
+    expect(code.height! * 16, 26);
   });
 
   testWidgets(
@@ -405,10 +406,8 @@ void main() {
         ),
       },
     );
-    double fontSize() => tester
-        .widget<EditableText>(find.byType(EditableText))
-        .style
-        .fontSize!;
+    double fontSize() =>
+        tester.widget<EditableText>(find.byType(EditableText)).style.fontSize!;
     await tester.pumpWidget(
       buildTestWidget(const RefractionCodeEditor(style: style)),
     );
@@ -422,5 +421,93 @@ void main() {
       ),
     );
     expect(fontSize(), 10);
+  });
+
+  Future<void> pumpEditor(WidgetTester tester, Widget child) =>
+      tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight(),
+            child: Scaffold(
+              body: Align(alignment: Alignment.topLeft, child: child),
+            ),
+          ),
+        ),
+      );
+
+  testWidgets('Long code scrolls inside and the editor stays as high', (
+    tester,
+  ) async {
+    Future<double> heightOf(String code) async {
+      await pumpEditor(
+        tester,
+        RefractionCodeEditor(key: ValueKey(code), initialValue: code),
+      );
+      return tester.getSize(find.byType(RefractionCodeEditor)).height;
+    }
+
+    final short = await heightOf('a');
+    expect(await heightOf(List.filled(40, 'a').join('\n')), short);
+  });
+
+  testWidgets('The placeholder is a hint, no part of the name', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpEditor(
+      tester,
+      const RefractionCodeEditor(language: 'sql', placeholder: 'Write a query'),
+    );
+    final field = tester.getSemantics(find.byType(TextField));
+    expect(field.label, 'Code editor - SQL');
+    expect(field.hint, 'Write a query');
+    expect(find.text('Write a query'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'SELECT');
+    await tester.pump();
+    expect(find.text('Write a query'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('A tab reaches the next stop and stays a tab', (tester) async {
+    await pumpEditor(
+      tester,
+      const RefractionCodeEditor(initialValue: '\ta\nab\nb\tc'),
+    );
+    final field = tester.state<EditableTextState>(find.byType(EditableText));
+    expect(field.textEditingValue.text, '\ta\nab\nb\tc');
+    double leftOf(int offset) => field.renderEditable
+        .getLocalRectForCaret(TextPosition(offset: offset))
+        .left;
+    // Two columns, whether the tab starts the line or follows a letter.
+    final two = leftOf(5) - leftOf(3);
+    expect(leftOf(1) - leftOf(0), moreOrLessEquals(two, epsilon: 0.5));
+    expect(leftOf(8) - leftOf(6), moreOrLessEquals(two, epsilon: 0.5));
+  });
+
+  testWidgets('The field keeps its state as the placeholder goes and comes', (
+    tester,
+  ) async {
+    await pumpEditor(
+      tester,
+      const RefractionCodeEditor(placeholder: 'Write a query'),
+    );
+    final field = tester.state(find.byType(EditableText));
+    await tester.enterText(find.byType(TextField), 'SELECT');
+    await tester.pump();
+    expect(tester.state(find.byType(EditableText)), same(field));
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    expect(tester.state(find.byType(EditableText)), same(field));
+  });
+
+  testWidgets('The ring of an action lies inside the frame', (tester) async {
+    await pumpEditor(
+      tester,
+      RefractionCodeEditor(
+        actions: [RefractionCodeEditorAction(label: 'Run', onClick: () {})],
+      ),
+    );
+    final action = tester.widget<RefractionButton>(
+      find.byType(RefractionButton),
+    );
+    expect(action.style!.focusRingInside, isTrue);
   });
 }

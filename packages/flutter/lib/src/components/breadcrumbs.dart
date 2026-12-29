@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../internal/focus_ring.dart';
+import '../internal/link_address.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -11,8 +12,9 @@ import '../theme/refraction_theme.dart';
 /// A single segment of a [RefractionBreadcrumbs] trail.
 ///
 /// Items with a non-null [href] (and that are not the final segment) are
-/// rendered as tappable links that emit [href] through
-/// [RefractionBreadcrumbs.onNavigate]. The last item is always rendered as
+/// links to it: a press emits [href] through
+/// [RefractionBreadcrumbs.onNavigate], or without one the browser goes there.
+/// The last item is always rendered as
 /// non-interactive emphasized text representing the current location.
 class BreadcrumbItem {
   /// Visible text for this segment.
@@ -97,8 +99,10 @@ class RefractionBreadcrumbsStyle
 ///
 /// Renders each [BreadcrumbItem] in [items] separated by [separator], or makes
 /// them from a [pathname]. The final item represents the current page and is
-/// emphasized. Earlier items with an [BreadcrumbItem.href] are tappable and emit
-/// through [onNavigate]; without it the trail can only be read. A trail that is
+/// emphasized. Earlier items with an [BreadcrumbItem.href] are links: in a web
+/// page each has its address, and a press emits through [onNavigate] or, without
+/// it, follows the address. Outside of a browser only [onNavigate] opens one;
+/// without it the trail can only be read. A trail that is
 /// too long goes on in the next line or is shortened with [maxItems], and a name
 /// wider than the trail ends in an ellipsis.
 ///
@@ -153,7 +157,8 @@ class RefractionBreadcrumbs extends StatelessWidget {
   final String separator;
 
   /// Called with [BreadcrumbItem.href] when a non-final, linkable segment
-  /// is tapped.
+  /// is tapped. In a browser a press that asks for a new tab goes there
+  /// instead.
   final ValueChanged<String>? onNavigate;
 
   /// What a screen reader calls the trail.
@@ -249,49 +254,60 @@ class RefractionBreadcrumbs extends StatelessWidget {
       children: [
         for (final (index, item) in items.indexed)
           // A separator stays with the step after it when the trail wraps.
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: gap,
-            children: [
-              if (index > 0)
-                ExcludeSemantics(
-                  child: Text(
-                    separator,
-                    style: text.copyWith(
-                      color:
-                          style?.separatorColor ??
-                          colors.mutedForeground.withValues(alpha: 0.5),
-                      fontWeight: FontWeight.w400,
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            role: SemanticsRole.listItem,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: gap,
+              children: [
+                if (index > 0)
+                  ExcludeSemantics(
+                    child: Text(
+                      separator,
+                      style: text.copyWith(
+                        color:
+                            style?.separatorColor ??
+                            colors.mutedForeground.withValues(alpha: 0.5),
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                   ),
-                ),
-              Flexible(
-                child: index == items.length - 1
-                    ? Semantics(
-                        // The page the reader is on.
-                        selected: true,
-                        child: _Step(
+                Flexible(
+                  child: index == items.length - 1
+                      ? Semantics(
+                          // The page the reader is on.
+                          selected: true,
+                          child: _Step(
+                            item.label,
+                            style: text
+                                .copyWith(
+                                  color:
+                                      style?.currentForeground ??
+                                      colors.foreground,
+                                  fontWeight: FontWeight.w500,
+                                )
+                                .merge(style?.currentTextStyle),
+                          ),
+                        )
+                      : item.href == null ||
+                            (onNavigate == null &&
+                                (linkBrowser == null ||
+                                    linkAddress(item.href) == null))
+                      ? _Step(item.label, style: text)
+                      : _StepLink(
                           item.label,
-                          style: text
-                              .copyWith(
-                                color:
-                                    style?.currentForeground ??
-                                    colors.foreground,
-                                fontWeight: FontWeight.w500,
-                              )
-                              .merge(style?.currentTextStyle),
+                          style: style,
+                          textStyle: text,
+                          linkUrl: linkAddress(item.href),
+                          onPressed: onNavigate == null
+                              ? null
+                              : () => onNavigate(item.href!),
                         ),
-                      )
-                    : item.href == null || onNavigate == null
-                    ? _Step(item.label, style: text)
-                    : _StepLink(
-                        item.label,
-                        style: style,
-                        textStyle: text,
-                        onPressed: () => onNavigate(item.href!),
-                      ),
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
       ],
     );
@@ -300,7 +316,12 @@ class RefractionBreadcrumbs extends StatelessWidget {
       explicitChildNodes: true,
       role: SemanticsRole.navigation,
       label: semanticLabel,
-      child: trail,
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        role: SemanticsRole.list,
+        child: trail,
+      ),
     );
   }
 }
@@ -316,12 +337,12 @@ class _Step extends StatelessWidget {
   const _Step(this.label, {this.style, this.ring});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    // Room for the ring; it moves nothing, as every step has it.
-    padding: const EdgeInsets.symmetric(vertical: 2),
-    child: DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: ring ?? const BoxDecoration(),
+  Widget build(BuildContext context) => DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: ring ?? const BoxDecoration(),
+    child: Padding(
+      // The ring goes round this room too; every step has it.
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Text(
         label,
         maxLines: 1,
@@ -336,12 +357,14 @@ class _StepLink extends StatelessWidget {
   final String label;
   final RefractionBreadcrumbsStyle? style;
   final TextStyle textStyle;
-  final VoidCallback onPressed;
+  final Uri? linkUrl;
+  final VoidCallback? onPressed;
 
   const _StepLink(
     this.label, {
     required this.style,
     required this.textStyle,
+    required this.linkUrl,
     required this.onPressed,
   });
 
@@ -351,6 +374,7 @@ class _StepLink extends StatelessWidget {
     final colors = theme.colors;
     return Pressable(
       link: true,
+      linkUrl: linkUrl,
       onPressed: onPressed,
       builder: (context, hovered, focused) => AnimatedDefaultTextStyle(
         duration: motionOf(context, style?.duration),

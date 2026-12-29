@@ -51,11 +51,11 @@ const inner =
 
 /** The row inside the bar. On a phone, what follows the logo stands together at the end. */
 export const navbarInnerClass = `${inner} justify-between max-md:justify-end`
-export const navbarLogoClass = 'flex-shrink-0 max-md:me-auto'
+export const navbarLogoClass = 'min-w-0 truncate max-md:me-auto'
 
 /** The same two for a bar that is drawn as on a phone in every window. */
 export const navbarInnerCompactClass = `${inner} justify-end`
-export const navbarLogoCompactClass = 'flex-shrink-0 me-auto'
+export const navbarLogoCompactClass = 'min-w-0 truncate me-auto'
 
 /**
  * The links. A list at the end of the row reaches out by the room inside its

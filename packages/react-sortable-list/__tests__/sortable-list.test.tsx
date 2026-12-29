@@ -81,6 +81,11 @@ describe('SortableList (SSR)', () => {
     expect(html).toContain('my-custom-list')
   })
 
+  it('breaks a long word, and shows that a disabled list takes no press', () => {
+    expect(render()).toContain('[overflow-wrap:anywhere]')
+    expect(render({ disabled: true })).toContain('cursor-not-allowed')
+  })
+
   it('applies data-component attribute', () => {
     const html = render()
     expect(html).toContain('data-component="sortable-list"')

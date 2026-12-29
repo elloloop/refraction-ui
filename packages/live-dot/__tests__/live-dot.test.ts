@@ -56,8 +56,8 @@ describe('createLiveDot', () => {
     expect(blank.ariaProps).toEqual({ 'aria-hidden': 'true' })
   })
 
-  it('returns an inline rem width/height for a numeric size', () => {
-    const api = createLiveDot({ size: 0.875 })
+  it('returns an inline rem width/height for a number of pixels', () => {
+    const api = createLiveDot({ size: 14 })
     expect(api.size).toEqual({ variant: 'custom', dimension: '0.875rem' })
     expect(api.style).toEqual({ width: '0.875rem', height: '0.875rem' })
     expect(api.dataAttributes['data-size']).toBe('custom')

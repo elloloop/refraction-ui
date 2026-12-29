@@ -4,6 +4,7 @@ import '../data/emoji_renderers.dart';
 import '../data/emoji_entry_lookup.dart';
 import '../data/emoji_types.dart';
 import '../data/unicode_emoji.dart';
+import '../internal/selectable_words.dart';
 
 /// Display-only spans using the same complete-grapheme matching and renderer
 /// as the composer and picker. Hosts keep canonical text for copying; never
@@ -26,8 +27,23 @@ List<InlineSpan> refractionEmojiTextSpans(
           label: run.emoji,
           child: ExcludeSemantics(
             child: Builder(
-              builder: (context) =>
+              // The picture lies over the emoji of the font, which is not
+              // seen and keeps its place on the line.
+              builder: (context) => Stack(
+                alignment: Alignment.center,
+                children: [
+                  Opacity(
+                    opacity: 0,
+                    child: Text(
+                      run.emoji,
+                      style: TextStyle(fontSize: size),
+                      // The line scales what it holds.
+                      textScaler: TextScaler.noScaling,
+                    ),
+                  ),
                   renderer(context, emojiEntryForGrapheme(run.emoji), size),
+                ],
+              ),
             ),
           ),
         ),
@@ -39,15 +55,15 @@ List<InlineSpan> refractionEmojiTextSpans(
   return spans;
 }
 
-/// Text whose emoji are drawn as [RefractionEmojiPicker] draws them, so that
-/// what people typed looks the same everywhere. A screen reader reads the text
-/// as it was typed.
+/// What people typed, with its emoji: those of the platform's font, or with
+/// [emojiArtwork] drawn as [RefractionEmojiPicker] draws them, so that they
+/// look the same everywhere. A screen reader reads the text as it was typed.
 ///
 /// ```dart
-/// RefractionEmojiText('We won 🎉 thank you ❤️')
+/// RefractionEmojiText('We won 🎉 thank you ❤️', emojiArtwork: true)
 /// ```
 ///
-/// A selection leaves the pictures out: copy [text] where people can copy it.
+/// A selection leaves pictures out: copy [text] where people can copy it.
 class RefractionEmojiText extends StatelessWidget {
   /// The text, with its emoji.
   final String text;
@@ -56,9 +72,13 @@ class RefractionEmojiText extends StatelessWidget {
   /// An emoji is as large as the text.
   final TextStyle? style;
 
-  /// Draws the emoji. By default the Twemoji pictures that come with the
-  /// package.
-  final EmojiRenderer emojiRenderer;
+  /// Whether the emoji are drawn as pictures. Off, the text stays plain text,
+  /// which keeps its order in either direction and can be selected whole.
+  final bool emojiArtwork;
+
+  /// Draws the emoji as pictures. By default the Twemoji pictures that come
+  /// with the package. Giving one turns [emojiArtwork] on.
+  final EmojiRenderer? emojiRenderer;
 
   /// How the lines stand.
   final TextAlign? textAlign;
@@ -74,25 +94,41 @@ class RefractionEmojiText extends StatelessWidget {
     this.text, {
     super.key,
     this.style,
-    this.emojiRenderer = twemojiEmojiRenderer,
+    this.emojiArtwork = false,
+    this.emojiRenderer,
     this.textAlign,
     this.maxLines,
     this.overflow,
   });
 
   @override
-  Widget build(BuildContext context) => Text.rich(
-    TextSpan(
-      children: refractionEmojiTextSpans(
+  // Selected and copied as the words of a web page are.
+  Widget build(BuildContext context) =>
+      SelectableWords(child: Builder(builder: _words));
+
+  Widget _words(BuildContext context) {
+    if (!emojiArtwork && emojiRenderer == null) {
+      return Text(
         text,
-        size: DefaultTextStyle.of(context).style.merge(style).fontSize ?? 14,
-        renderer: emojiRenderer,
+        style: style,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: overflow,
+      );
+    }
+    return Text.rich(
+      TextSpan(
+        children: refractionEmojiTextSpans(
+          text,
+          size: DefaultTextStyle.of(context).style.merge(style).fontSize ?? 14,
+          renderer: emojiRenderer ?? twemojiEmojiRenderer,
+        ),
       ),
-    ),
-    style: style,
-    semanticsLabel: text,
-    textAlign: textAlign,
-    maxLines: maxLines,
-    overflow: overflow,
-  );
+      style: style,
+      semanticsLabel: text,
+      textAlign: textAlign,
+      maxLines: maxLines,
+      overflow: overflow,
+    );
+  }
 }

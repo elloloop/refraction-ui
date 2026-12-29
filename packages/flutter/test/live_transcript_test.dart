@@ -37,25 +37,24 @@ void main() {
     ),
   ];
 
-  testWidgets(
-    'RefractionLiveTranscript groups consecutive entries by speaker',
-    (WidgetTester tester) async {
-      await tester.pumpWidget(
-        buildTestApp(RefractionLiveTranscript(entries: testEntries)),
-      );
+  testWidgets('RefractionLiveTranscript groups consecutive entries by speaker', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(RefractionLiveTranscript(entries: testEntries)),
+    );
 
-      // Sarah Connor's name should only be rendered once (as the header of the merged block)
-      expect(find.text('Sarah Connor'), findsOneWidget);
+    // Sarah Connor's name should only be rendered once (as the header of the merged block)
+    expect(find.text('Sarah Connor'), findsOneWidget);
 
-      // Both lines from Sarah should be displayed
-      expect(find.text('First line from Sarah'), findsOneWidget);
-      expect(find.text('Second line from Sarah'), findsOneWidget);
+    // Both lines from Sarah should be displayed
+    expect(find.text('First line from Sarah'), findsOneWidget);
+    expect(find.text('Second line from Sarah'), findsOneWidget);
 
-      // John's name and message should be displayed
-      expect(find.text('John Doe'), findsOneWidget);
-      expect(find.text('Response from John'), findsOneWidget);
-    },
-  );
+    // John's name and message should be displayed
+    expect(find.text('John Doe'), findsOneWidget);
+    expect(find.text('Response from John'), findsOneWidget);
+  });
 
   const plain = [
     RefractionTranscriptEntry(
@@ -475,10 +474,11 @@ void main() {
         await show(tester, 24, still: still);
         await tester.pumpAndSettle();
         expect(position(tester).pixels, before);
-        // It stands over the lines, 8 from the lower edge.
+        // It stands over the lines, above the 16 of room at their end and 8
+        // more.
         expect(
           tester.getRect(find.byType(RefractionButton)).bottom,
-          tester.getRect(find.byType(RefractionLiveTranscript)).bottom - 8,
+          tester.getRect(find.byType(RefractionLiveTranscript)).bottom - 24,
         );
 
         await tester.tap(jump);
@@ -637,6 +637,87 @@ void main() {
           .top
           .color,
       style.focusRingColor,
+    );
+  });
+
+  testWidgets('each name and each line is a node of its own', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        const SizedBox(
+          height: 300,
+          child: RefractionLiveTranscript(
+            entries: [
+              RefractionTranscriptEntry(
+                id: '1',
+                speaker: 'Ada',
+                text: 'Hello there',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Hello there'), findsOneWidget);
+    expect(find.byType(SelectionArea), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('a corrected line is read again', (tester) async {
+    final said = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+      SystemChannels.accessibility,
+      (message) async {
+        final event = message! as Map<Object?, Object?>;
+        if (event['type'] == 'announce') {
+          said.add(
+            (event['data']! as Map<Object?, Object?>)['message']! as String,
+          );
+        }
+        return null;
+      },
+    );
+    Future<void> show(String text) => tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(supportsAnnounce: true),
+          child: RefractionTheme(
+            data: RefractionThemeData.minimalLight(),
+            child: Scaffold(
+              body: SizedBox(
+                height: 300,
+                child: RefractionLiveTranscript(
+                  entries: [
+                    RefractionTranscriptEntry(
+                      id: '1',
+                      speaker: 'Ada',
+                      text: text,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await show('Their');
+    await show('There');
+    expect(said, ['Ada: There']);
+  });
+
+  testWidgets('the panel is a Tab stop also while nothing scrolls', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(RefractionLiveTranscript(entries: testEntries)),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'KeyboardScrollRegion',
     );
   });
 }

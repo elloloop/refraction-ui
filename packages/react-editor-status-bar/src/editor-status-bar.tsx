@@ -6,6 +6,7 @@ import {
   editorStatusBarVariants,
   statusBarGroupClass,
   statusBarGroupEndClass,
+  statusBarGroupStartClass,
   statusBarSegmentVariants,
   type EditorStatusBarConvenienceProps,
   type StatusSegment,
@@ -78,7 +79,7 @@ export const EditorStatusBar = React.forwardRef<
         {...api.dataAttributes}
         {...props}
       >
-        <div className={statusBarGroupClass}>
+        <div className={cn(statusBarGroupClass, statusBarGroupStartClass)}>
           {left.map((seg) => (
             <span
               key={seg.id}

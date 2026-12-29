@@ -160,3 +160,9 @@ describe('createDiffViewer — helpers', () => {
     expect(api.totalDeletions()).toBe(0)
   })
 })
+
+describe('the light theme', () => {
+  it('leaves the palette to the page', () => {
+    expect(createDiffViewer({ theme: 'light' }).dataAttributes).not.toHaveProperty('data-theme')
+  })
+})

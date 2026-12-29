@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../internal/card_surface.dart';
+import '../internal/shell_look.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -191,6 +192,7 @@ class RefractionAuthShell extends StatelessWidget {
         child: _AuthScope(
           maxWidth: maxWidth.width,
           style: style,
+          text: shellText(context, theme, theme.colors.cardForeground),
           child: SafeArea(child: page),
         ),
       ),
@@ -203,15 +205,21 @@ class _AuthScope extends InheritedWidget {
   final double maxWidth;
   final RefractionAuthShellStyle? style;
 
+  /// The text of the page, as it is around the shell.
+  final TextStyle text;
+
   const _AuthScope({
     required this.maxWidth,
     required this.style,
+    required this.text,
     required super.child,
   });
 
   @override
   bool updateShouldNotify(_AuthScope oldWidget) =>
-      maxWidth != oldWidget.maxWidth || style != oldWidget.style;
+      maxWidth != oldWidget.maxWidth ||
+      style != oldWidget.style ||
+      text != oldWidget.text;
 }
 
 /// The card on a [RefractionAuthShell], which holds the form.
@@ -227,7 +235,7 @@ class RefractionAuthShellCard extends StatelessWidget {
     final theme = context.refractionTheme;
     final scope = context.dependOnInheritedWidgetOfExactType<_AuthScope>();
     assert(scope != null, 'The card goes in a RefractionAuthShell.');
-    final _AuthScope(:maxWidth, :style) = scope!;
+    final _AuthScope(:maxWidth, :style, :text) = scope!;
     return Container(
       width: double.infinity,
       constraints: BoxConstraints(maxWidth: maxWidth),
@@ -241,7 +249,7 @@ class RefractionAuthShellCard extends StatelessWidget {
       ),
       child: Material(
         type: MaterialType.transparency,
-        textStyle: theme.resolvedTypography.body.copyWith(
+        textStyle: text.copyWith(
           color: style?.cardForeground ?? theme.colors.cardForeground,
         ),
         child: Padding(

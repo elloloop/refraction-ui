@@ -330,4 +330,18 @@ void main() {
       expect(painted, bar(50));
     });
   });
+
+  testWidgets('has a width in a row that sets none', (tester) async {
+    await tester.pumpWidget(
+      RefractionTheme(
+        data: RefractionThemeData.light(),
+        child: const MaterialApp(
+          home: Scaffold(body: Row(children: [RefractionWaveform()])),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(RefractionWaveform)).width, 300);
+  });
 }

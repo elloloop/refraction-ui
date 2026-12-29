@@ -11,9 +11,11 @@ import '../internal/picker_field.dart';
 import '../internal/picker_surface.dart';
 import '../internal/time_text.dart';
 import '../theme/refraction_component_style.dart';
+import '../internal/announce.dart';
 import '../theme/refraction_theme.dart';
 import 'dropdown_menu.dart';
 import 'field.dart';
+import '../internal/line_icons.dart';
 
 /// The look of a [RefractionTimePicker], down to the pixel. What a field leaves
 /// out comes from the theme's tokens.
@@ -183,7 +185,7 @@ class RefractionTimePicker extends StatefulWidget {
   final TimeOfDay? initialValue;
 
   /// Called with each newly chosen time, and null when the field is cleared.
-  /// Without it the time can only be read, as with [readOnly].
+  /// Without it the field still works and keeps what is chosen.
   final ValueChanged<TimeOfDay?>? onChanged;
 
   /// Called with the reason when an entry is refused, while [value] stays as it
@@ -248,6 +250,10 @@ class RefractionTimePicker extends StatefulWidget {
   /// The look of this one picker, before the theme's own time picker style.
   final RefractionTimePickerStyle? style;
 
+  /// Whether the field takes the focus when it first shows. The list stays
+  /// shut until it is asked for.
+  final bool autofocus;
+
   /// Creates a time picker.
   const RefractionTimePicker({
     super.key,
@@ -273,6 +279,7 @@ class RefractionTimePicker extends StatefulWidget {
     this.readOnly = false,
     this.invalid = false,
     this.focusNode,
+    this.autofocus = false,
     this.style,
   }) : assert(step > 0, 'step must be more than 0'),
        formatDuration = formatDuration ?? durationFormatter ?? _inWords;
@@ -338,10 +345,8 @@ class _RefractionTimePickerState extends State<RefractionTimePicker>
   @override
   TimeOfDay? get initialValue => widget.initialValue;
 
-  bool get _readOnly => widget.readOnly || widget.onChanged == null;
-
   @override
-  bool get canChange => widget.enabled && !_readOnly;
+  bool get canChange => widget.enabled && !widget.readOnly;
 
   @override
   void readForm() =>
@@ -481,6 +486,11 @@ class _RefractionTimePickerState extends State<RefractionTimePicker>
             : (_active + (down ? 1 : -1)).clamp(0, last);
         setState(() => _active = next);
         revealRow(_scroll, next, _rowExtent, padding: _room);
+        // The focus stays in the field, so the row is not said by itself.
+        announce(
+          context,
+          [_format(_times[next]), ?_duration(_times[next])].join(' '),
+        );
       } else {
         // Down is earlier and Up later, as in a number field.
         _step(down ? -1 : 1);
@@ -500,6 +510,13 @@ class _RefractionTimePickerState extends State<RefractionTimePicker>
       return KeyEventResult.ignored;
     }
     return KeyEventResult.handled;
+  }
+
+  /// How long after [RefractionTimePicker.start] that is, as a row says it.
+  String? _duration(int time) {
+    final start = _minutes(widget.start);
+    if (start == null) return null;
+    return '(${widget.formatDuration(Duration(minutes: time - start))})';
   }
 
   String _message(RefractionTimeInvalidReason reason) {
@@ -523,10 +540,7 @@ class _RefractionTimePickerState extends State<RefractionTimePicker>
     final time = times[index];
     final selected = time == _minutes(value);
     final active = index == _active;
-    final start = _minutes(widget.start);
-    final duration = start == null
-        ? null
-        : widget.formatDuration(Duration(minutes: time - start));
+    final duration = _duration(time);
 
     return MouseRegion(
       onHover: (_) {
@@ -546,21 +560,35 @@ class _RefractionTimePickerState extends State<RefractionTimePicker>
             child: MenuRow(
               active: active,
               trailing: selected
-                  ? const ExcludeSemantics(child: Icon(Icons.check))
+                  ? const ExcludeSemantics(
+                      child: RefractionIcon(RefractionIcons.check),
+                    )
                   : null,
-              child: Text.rich(
-                TextSpan(
-                  text: _format(time),
-                  style: TextStyle(
-                    fontWeight: selected ? FontWeight.w500 : null,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              // Each is a run of its own, so that right-to-left text does not
+              // mix the two.
+              child: Row(
+                spacing: context.refractionTheme.spacingXs,
+                children: [
+                  Flexible(
+                    child: Text(
+                      _format(time),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: selected ? FontWeight.w500 : null,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
                   ),
-                  children: [
-                    if (duration != null)
-                      TextSpan(
-                        text: ' ($duration)',
+                  if (duration != null)
+                    Flexible(
+                      child: Text(
+                        duration,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontWeight: FontWeight.w400,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                           color: active
                               ? null
                               : durationColor ??
@@ -570,10 +598,8 @@ class _RefractionTimePickerState extends State<RefractionTimePicker>
                                         .mutedForeground,
                         ),
                       ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                    ),
+                ],
               ),
             ),
           ),
@@ -640,13 +666,14 @@ class _RefractionTimePickerState extends State<RefractionTimePicker>
       onLeave: _commitAndClose,
       onPressOutside: _commitAndClose,
       enabled: widget.enabled,
-      readOnly: _readOnly,
+      readOnly: widget.readOnly,
+      autofocus: widget.autofocus,
       invalid: widget.invalid || reason != null,
       label: widget.semanticLabel,
       placeholder: widget.placeholder,
       message: reason == null ? '' : _message(reason),
-      trailing: Icon(
-        Icons.schedule,
+      trailing: RefractionIcon(
+        RefractionIcons.clock,
         size: 16,
         color: style?.iconColor ?? colors.mutedForeground,
       ),

@@ -93,12 +93,20 @@ class RefractionRadioItem<T> {
   /// selected state.
   final T value;
 
-  /// Primary text shown next to the radio circle.
+  /// Primary text shown next to the radio circle. Empty where [child] is
+  /// given.
   final String label;
 
   /// Optional secondary text shown beneath [label] in
   /// [RefractionColors.mutedForeground].
   final String? description;
+
+  /// What is shown in the place of [label], such as words with a picture or a
+  /// link. It takes the label's text style, and a screen reader reads it.
+  final Widget? child;
+
+  /// What is shown in the place of [description], in its text style.
+  final Widget? descriptionChild;
 
   /// When `true`, the option cannot be selected and is rendered with
   /// reduced opacity.
@@ -107,10 +115,12 @@ class RefractionRadioItem<T> {
   /// Creates an immutable description of a radio option.
   const RefractionRadioItem({
     required this.value,
-    required this.label,
+    this.label = '',
     this.description,
+    this.child,
+    this.descriptionChild,
     this.disabled = false,
-  });
+  }) : assert(label != '' || child != null, 'An option needs words.');
 }
 
 /// A few options, all in sight, of which a person chooses one. A
@@ -120,8 +130,8 @@ class RefractionRadioItem<T> {
 /// `RefractionRadioGroup` component from the React and Astro
 /// Refraction UI packages (a shadcn-equivalent pattern). Selection is
 /// driven by [groupValue] — the item whose [RefractionRadioItem.value]
-/// equals this is rendered as selected. With an [initialValue] the group keeps
-/// the choice by itself.
+/// equals this is rendered as selected. While there is no [groupValue] the
+/// group keeps the choice by itself, from [initialValue] on.
 ///
 /// Tab stops at the group once, at the selected option; the arrow keys, Home
 /// and End select another. A finger between two options presses the nearer one,
@@ -160,7 +170,8 @@ class RefractionRadioGroup<T> extends StatefulWidget {
 
   /// The currently selected value.
   ///
-  /// May be `null` to indicate that no option is selected.
+  /// `null` leaves the choice to the group. A group that goes back from a
+  /// value to `null` has none selected.
   final T? groupValue;
 
   /// The option that is chosen at first, in a group that keeps the choice by
@@ -169,7 +180,7 @@ class RefractionRadioGroup<T> extends StatefulWidget {
 
   /// Called with the new value when the user picks a different option.
   ///
-  /// A group without it is disabled, unless it keeps the choice by itself.
+  /// A group with a [groupValue] and without this can only be read.
   final ValueChanged<T?>? onChanged;
 
   /// Turns every option off.
@@ -217,9 +228,14 @@ class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
   final _keys = ChoiceKeys();
   late T? _own = widget.initialValue;
 
-  bool get _keepsChoice => widget.initialValue != null;
+  T? get _chosen => widget.groupValue ?? _own;
 
-  T? get _chosen => _keepsChoice ? _own : widget.groupValue;
+  @override
+  void didUpdateWidget(RefractionRadioGroup<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The owner took its choice back.
+    if (oldWidget.groupValue != null && widget.groupValue == null) _own = null;
+  }
 
   @override
   void dispose() {
@@ -228,13 +244,16 @@ class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
   }
 
   bool _isEnabled(int index) =>
-      !widget.disabled &&
-      !widget.items[index].disabled &&
-      (widget.onChanged != null || _keepsChoice);
+      !widget.disabled && !widget.items[index].disabled;
+
+  /// Whether a press changes anything: an owner's choice without a callback
+  /// can only be read.
+  bool get _canChange => widget.groupValue == null || widget.onChanged != null;
 
   void _choose(int index) {
+    if (!_canChange) return;
     final value = widget.items[index].value;
-    if (_keepsChoice) setState(() => _own = value);
+    if (widget.groupValue == null) setState(() => _own = value);
     widget.onChanged?.call(value);
   }
 
@@ -256,9 +275,11 @@ class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
     );
 
     final labelStyle = type.body
+        .copyWith(height: _line)
         .merge(style?.textStyle)
         .copyWith(color: style?.foreground ?? colors.foreground);
     final descriptionStyle = type.body
+        .copyWith(height: _line)
         .merge(style?.descriptionStyle)
         .copyWith(color: style?.descriptionColor ?? colors.mutedForeground);
 
@@ -309,8 +330,19 @@ class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(item.label, style: labelStyle),
-                            if (item.description case final description?)
+                            if (item.child case final child?)
+                              DefaultTextStyle.merge(
+                                style: labelStyle,
+                                child: child,
+                              )
+                            else
+                              Text(item.label, style: labelStyle),
+                            if (item.descriptionChild case final child?)
+                              DefaultTextStyle.merge(
+                                style: descriptionStyle,
+                                child: child,
+                              )
+                            else if (item.description case final description?)
                               Text(description, style: descriptionStyle),
                           ],
                         ),
@@ -330,6 +362,7 @@ class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
       child: RefractionFieldControl.group(
         role: SemanticsRole.radioGroup,
         label: widget.semanticLabel,
+        enabled: widget.disabled ? false : null,
         invalid: widget.invalid,
         child: ChoiceKeyListener(
           onKeyEvent: (_, event) => _keys.onKey(
@@ -354,6 +387,9 @@ class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
     );
   }
 }
+
+/// The line of a label and a description of 14, as the web has it.
+const double _line = 20 / 14;
 
 /// How high an option is to a finger, where another one is not nearer.
 const double _touchHeight = 44;

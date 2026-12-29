@@ -102,7 +102,7 @@ class RefractionMediaFrameStyle
 /// )
 /// ```
 class RefractionMediaFrame extends StatelessWidget {
-  /// Width divided by height.
+  /// Width divided by height. One that is not above 0 gives a square.
   final double aspectRatio;
 
   /// The media.
@@ -130,7 +130,7 @@ class RefractionMediaFrame extends StatelessWidget {
     this.labelAlignment = AlignmentDirectional.topStart,
     this.tone = RefractionMediaFrameTone.neutral,
     this.style,
-  }) : assert(aspectRatio > 0, 'aspectRatio must be more than 0');
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +152,9 @@ class RefractionMediaFrame extends StatelessWidget {
         .merge(look?.labelStyle);
 
     return AspectRatio(
-      aspectRatio: aspectRatio,
+      // A ratio worked out from a size that is not known yet must not break
+      // the page.
+      aspectRatio: aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : 1,
       child: Container(
         decoration: BoxDecoration(
           color:

@@ -376,6 +376,7 @@ Widget unicodeEmojiComposerUseCase(BuildContext context) => _ControllerScope(
   builder: (controller) => RefractionComposer(
     controller: controller,
     emojiRenderer: refractionAnimatedEmojiRenderer,
+    emojiArtwork: true,
     onSubmit: (_) {},
   ),
 );

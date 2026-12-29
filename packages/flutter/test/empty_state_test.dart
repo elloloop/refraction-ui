@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -222,4 +223,64 @@ void main() {
     ),
     size: const Size(900, 2400),
   );
+
+  testWidgets('a screen reader takes the buttons from the right in a '
+      'right-to-left part of a page', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      page(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: RefractionEmptyState(
+            title: const Text('No messages'),
+            actions: [
+              RefractionButton(onPressed: () {}, child: const Text('Write')),
+              RefractionButton(onPressed: () {}, child: const Text('Refresh')),
+            ],
+          ),
+        ),
+      ),
+    );
+    final read = tester.semantics
+        .simulatedAccessibilityTraversal()
+        .map((node) => node.label)
+        .toList();
+    expect(read.indexOf('Write'), lessThan(read.indexOf('Refresh')));
+    semantics.dispose();
+  });
+
+  testWidgets('fills the width there is, and shares a title between its lines', (
+    tester,
+  ) async {
+    const title =
+        'There are no results that match every one of the filters you have chosen';
+    Widget at(Widget child) => MaterialApp(
+      home: RefractionTheme(
+        data: RefractionThemeData.minimalLight(),
+        child: Scaffold(body: child),
+      ),
+    );
+    await tester.pumpWidget(
+      at(
+        const Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 390,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: RefractionEmptyState(title: Text(title)),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(RefractionEmptyState)).width, 390);
+    final words = tester.renderObject<RenderParagraph>(find.text(title));
+    expect(words.size.width, lessThan(342));
+    // In a row it has no width to fill.
+    await tester.pumpWidget(
+      at(const Row(children: [RefractionEmptyState(title: Text('None'))])),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

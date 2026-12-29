@@ -164,7 +164,7 @@ describe('Button (React) - loading behavior', () => {
     expect(html).not.toContain('Save the plan')
     expect(html).not.toContain('[-webkit-text-fill-color:transparent]')
     expect(html).toMatch(/class="[^"]*invisible"[^>]*>Save<\/span>/)
-    expect(html).toMatch(/<\/svg>Saving…/)
+    expect(html).toMatch(/<\/svg><span class="truncate">Saving…<\/span>/)
   })
 
   it('its loading words are not there before', () => {

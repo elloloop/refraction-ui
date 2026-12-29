@@ -4,6 +4,7 @@ export {
   defaultReactionBarStrings,
   DEFAULT_NAMED_REACTORS,
   getReactorsTooltipAlign,
+  getReactorsTooltipOffset,
   REACTORS_TOOLTIP_VIEWPORT_MARGIN,
   type Reaction,
   type ReactionBarProps,

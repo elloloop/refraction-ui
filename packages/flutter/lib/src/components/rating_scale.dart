@@ -310,6 +310,7 @@ class _RefractionRatingScaleState extends State<RefractionRatingScale> {
 
     Widget end(Widget label) => DefaultTextStyle(
       style: data.resolvedTypography.caption
+          .copyWith(height: _labelLine)
           .merge(style?.labelStyle)
           .copyWith(color: style?.labelColor ?? data.colors.mutedForeground),
       child: label,
@@ -317,7 +318,8 @@ class _RefractionRatingScaleState extends State<RefractionRatingScale> {
 
     return RefractionFieldControl.group(
       role: SemanticsRole.radioGroup,
-      label: widget.semanticLabel ?? 'Rating Scale',
+      label: widget.semanticLabel,
+      enabled: widget.disabled ? false : null,
       child: ChoiceKeyListener(
         onKeyEvent: (_, event) => _keys.onKey(
           event,
@@ -373,6 +375,10 @@ class _RefractionRatingScaleState extends State<RefractionRatingScale> {
     );
   }
 }
+
+/// The line height of the words on a point and at the ends, as on the web.
+const _pointLine = 1.25;
+const _labelLine = 1.5;
 
 /// How one point looks.
 class _Point extends StatelessWidget {
@@ -462,7 +468,12 @@ class _Point extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             style: (isSm ? type.caption : type.body)
-                .copyWith(fontWeight: type.label.fontWeight)
+                .copyWith(
+                  fontWeight: type.label.fontWeight,
+                  height: _pointLine,
+                  // Each number as wide as the next, so points line up.
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                )
                 .merge(style?.textStyle)
                 .copyWith(color: ink),
           ),

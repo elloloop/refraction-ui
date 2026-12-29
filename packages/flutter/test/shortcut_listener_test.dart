@@ -207,6 +207,38 @@ void main() {
       expect((triggered, newer), (1, 0));
     });
 
+    testWidgets('leaves what moves in a text to the field', (tester) async {
+      await tester.pumpWidget(
+        themed(listener(['Enter'], child: const Material(child: TextField()))),
+      );
+      await _press(tester, LogicalKeyboardKey.enter);
+      expect(triggered, 1);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await _press(tester, LogicalKeyboardKey.enter);
+      expect(triggered, 1);
+    });
+
+    testWidgets('hears an arrow while no control has the focus', (
+      tester,
+    ) async {
+      final control = FocusNode();
+      addTearDown(control.dispose);
+      await tester.pumpWidget(
+        themed(
+          listener([
+            'ArrowRight',
+          ], child: Focus(focusNode: control, child: const SizedBox())),
+        ),
+      );
+      await _press(tester, LogicalKeyboardKey.arrowRight);
+      expect(triggered, 1);
+      control.requestFocus();
+      await tester.pump();
+      await _press(tester, LogicalKeyboardKey.arrowRight);
+      expect(triggered, 1);
+    });
+
     testWidgets('is silent while a dialog is on top', (tester) async {
       await tester.pumpWidget(themed(listener(['S'])));
       final context = tester.element(find.byType(RefractionShortcutListener));
@@ -339,6 +371,37 @@ void main() {
       expect(badge, findsNothing);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.sendKeyUpEvent(alt);
+    });
+
+    testWidgets('can say its keys, and an empty shortcut names none', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        themed(
+          const RefractionShortcutProvider(
+            child: Column(
+              children: [
+                RefractionShortcutHint(
+                  shortcut: 'Alt+N',
+                  semanticLabel: 'Option N',
+                  child: SizedBox(width: 200, height: 36),
+                ),
+                RefractionShortcutHint(
+                  shortcut: '',
+                  child: SizedBox(width: 200, height: 36),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.sendKeyDownEvent(alt);
+      await tester.pump();
+      expect(badge, findsOneWidget);
+      expect(find.bySemanticsLabel('Option N'), findsOneWidget);
+      await tester.sendKeyUpEvent(alt);
+      semantics.dispose();
     });
 
     testWidgets('shows the usual keys of an action, and only in a provider', (

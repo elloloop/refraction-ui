@@ -12,12 +12,14 @@ import '../internal/menu_host.dart';
 import '../internal/menu_look.dart';
 import '../internal/pressable.dart';
 import '../internal/theme_measures.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
 import 'dropdown_menu.dart';
 import 'placement.dart';
 import 'shortcut_listener.dart';
+import '../internal/line_icons.dart';
 
 /// Where the menu of a [RefractionSplitButton] lines up with the button.
 enum RefractionSplitButtonMenuAlign {
@@ -334,14 +336,7 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
     return _button?.height ?? widget.size.heightIn(theme);
   }
 
-  /// The caret's painted width. [_caretRoom] is what it takes with the extra
-  /// room for a finger.
   double get _caretWidth => _look?.caretWidth ?? _height;
-
-  double get _caretRoom => math.max(_caretWidth, widget.minTapTarget);
-
-  /// The room for a finger above the button, and below it.
-  double get _roomAround => math.max(0, (widget.minTapTarget - _height) / 2);
 
   Widget _part({
     required bool isCaret,
@@ -361,7 +356,8 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
       widget.variant,
       theme,
       hovered: hovered,
-      enabled: enabled,
+      // A part fades as one piece below, not colour by colour.
+      enabled: true,
       style: button,
     );
     final open = isCaret && _menu.controller.isOpen;
@@ -373,8 +369,7 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
 
     final borderWidth = button?.borderWidth ?? theme.lineWidth;
     final outlined = colors.border != null && borderWidth > 0;
-    final shadow =
-        button?.shadow ?? widget.variant.shadowIn(theme, enabled: enabled);
+    final shadow = button?.shadow ?? widget.variant.shadowIn(theme);
     final line = outlined
         ? BorderSide(color: colors.border!, width: borderWidth)
         : BorderSide.none;
@@ -405,6 +400,8 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
 
     Widget content = DefaultTextStyle.merge(
       style: textStyle,
+      // Words that need more than one line are centred, as a button's are.
+      textAlign: TextAlign.center,
       child: IconTheme.merge(
         data: IconThemeData(size: iconSize, color: colors.foreground),
         child: ButtonContent(
@@ -451,10 +448,8 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
       content = Center(widthFactor: 1, heightFactor: 1, child: content);
     }
 
-    Widget part = Padding(
-      // Room for a finger above and below. The parts stay equally high when a
-      // label takes more than one line.
-      padding: EdgeInsets.symmetric(vertical: _roomAround),
+    Widget part = Opacity(
+      opacity: enabled ? 1 : button?.disabledOpacity ?? theme.disabledOpacity,
       child: ButtonBox(
         focusRing: focused ? button?.focusRingColor ?? theme.colors.ring : null,
         // The ring lies over the other part, often in the colour of its fill.
@@ -496,19 +491,7 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
         child: part,
       );
     }
-    return ConstrainedBox(
-      constraints: BoxConstraints(minWidth: widget.minTapTarget),
-      child: Align(
-        // Any extra room for a finger is on the outer side, never between the
-        // two parts.
-        alignment: isCaret
-            ? AlignmentDirectional.centerStart
-            : AlignmentDirectional.centerEnd,
-        widthFactor: 1,
-        heightFactor: 1,
-        child: part,
-      ),
-    );
+    return part;
   }
 
   @override
@@ -522,7 +505,7 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
 
     final action = Padding(
       key: const ValueKey('action'),
-      padding: EdgeInsetsDirectional.only(end: _caretRoom),
+      padding: EdgeInsetsDirectional.only(end: _caretWidth),
       child: ButtonShortcut(
         shortcut: widget.shortcut,
         action: widget.action,
@@ -555,7 +538,7 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
       top: 0,
       bottom: 0,
       end: 0,
-      width: _caretRoom,
+      width: _caretWidth,
       child: LabelTooltip(
         label: label,
         enabled: onCaret != null && !open,
@@ -576,7 +559,9 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
                 hovered: hovered,
                 focused: focused,
                 child: ExcludeSemantics(
-                  child: widget.caret ?? const Icon(Icons.keyboard_arrow_down),
+                  child:
+                      widget.caret ??
+                      const RefractionIcon(RefractionIcons.chevronDown),
                 ),
               ),
             ),
@@ -586,7 +571,7 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
     );
     final look = MenuLook.of(context);
 
-    return MenuAnchor(
+    final button = MenuAnchor(
       controller: _menu.controller,
       childFocusNode: _caretFocus,
       // Without this a menu ignores its width.
@@ -603,11 +588,14 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
       ),
       // The surface draws its own shadow, outside of its box.
       clipBehavior: Clip.none,
-      // As far from the button one sees as every menu is from its trigger.
-      alignmentOffset: Offset(0, look.theme.spacingXs - _roomAround),
+      // As far from the button as every menu is from its trigger.
+      alignmentOffset: Offset(0, look.theme.spacingXs),
       onOpen: () => _onOpenChanged(true),
       onClose: () => _onOpenChanged(false),
-      menuChildren: [_align.probe, ..._menu.rows(context, widget.items)],
+      menuChildren: [
+        _align.probe,
+        ..._menu.rows(context, widget.items, label: label),
+      ],
       child: Semantics(
         container: true,
         explicitChildNodes: true,
@@ -622,6 +610,20 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
           ),
         ),
       ),
+    );
+    // Presses around the button count, with a mouse too, without it taking
+    // more room than it is drawn with. Each part's area is pinned to the edge
+    // where the two meet, so what it lacks in width it gets on its outer side.
+    double short(double width) => math.max(0, widget.minTapTarget - width);
+    return TouchArea(
+      least: widget.minTapTarget,
+      extend: EdgeInsetsDirectional.only(
+        // Only a square action is known to be as narrow as it is high.
+        start: widget.size.isSquare ? short(_height) : 0,
+        end: short(_caretWidth),
+      ),
+      mouse: true,
+      child: button,
     );
   }
 }

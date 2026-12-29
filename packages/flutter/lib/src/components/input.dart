@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,6 +13,8 @@ import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'field.dart';
+import 'form.dart';
+import '../internal/line_icons.dart';
 
 /// High-level validation affordance for a [RefractionInput].
 ///
@@ -168,9 +171,9 @@ class RefractionInputStyle
     RefractionInputStyle? own,
     RefractionInputSize size,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionInputStyle>()
-        ?.of(size);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionInputStyle>()?.of(size);
     return own?.of(size).merge(themed) ?? themed;
   }
 }
@@ -260,7 +263,13 @@ class RefractionInput extends StatefulWidget {
   /// Optional externally-managed focus node.
   final FocusNode? focusNode;
 
-  /// Called when the user indicates that they are done editing the text in the field.
+  /// Whether the field takes the focus as it appears.
+  final bool autofocus;
+
+  /// Called when the user indicates that they are done editing the text in the
+  /// field. Enter in a field of one line then submits the [RefractionForm]
+  /// around it, unless [textInputAction] goes to another field. Without a [textInputAction] the field keeps the focus after Enter in
+  /// a browser and on a computer, and closes the keyboard on a phone.
   final ValueChanged<String>? onSubmitted;
 
   /// The keyboard a phone shows, such as the one for an email address. Null fits
@@ -285,6 +294,10 @@ class RefractionInput extends StatefulWidget {
   /// name, an address or a code. Null leaves it to the platform.
   final bool? autocorrect;
 
+  /// The name a screen reader says, in place of the [placeholder], as
+  /// `aria-label` is on the web. A [RefractionField] around it names it instead.
+  final String? semanticLabel;
+
   /// The look of this one field, before the theme's own input style.
   final RefractionInputStyle? style;
 
@@ -293,7 +306,9 @@ class RefractionInput extends StatefulWidget {
     super.key,
     this.controller,
     this.focusNode,
+    this.autofocus = false,
     this.placeholder,
+    this.semanticLabel,
     this.obscureText = false,
     this.disabled = false,
     this.readOnly = false,
@@ -357,6 +372,25 @@ class _RefractionInputState extends State<RefractionInput> with FieldTextState {
       ),
     );
 
+    // As a form in a browser is sent off by Enter in one of its inputs.
+    final submitsForm =
+        !multiline &&
+        widget.textInputAction != TextInputAction.next &&
+        widget.textInputAction != TextInputAction.previous;
+
+    // As an input in a browser does, where no key moves on to another field.
+    final keepsFocus =
+        widget.textInputAction == null &&
+        (kIsWeb ||
+            switch (defaultTargetPlatform) {
+              TargetPlatform.macOS ||
+              TargetPlatform.windows ||
+              TargetPlatform.linux => true,
+              TargetPlatform.android ||
+              TargetPlatform.iOS ||
+              TargetPlatform.fuchsia => false,
+            });
+
     return FieldFrame(
       focused: focusNode.hasFocus,
       disabled: widget.disabled,
@@ -400,52 +434,74 @@ class _RefractionInputState extends State<RefractionInput> with FieldTextState {
           Expanded(
             child: TextSelectionTheme(
               data: TextSelectionThemeData(
-                cursorColor: colors.primary,
+                cursorColor: style?.foreground ?? colors.foreground,
                 selectionColor: colors.primary.withValues(alpha: 0.2),
                 selectionHandleColor: colors.primary,
               ),
               child: RefractionFieldControl(
+                label: widget.semanticLabel,
                 invalid:
                     validationState == RefractionInputValidationState.invalid,
                 required: widget.required,
-                child: TextField(
-                  controller: controller,
-                  focusNode: focusNode,
-                  style: text.copyWith(
-                    color: style?.foreground ?? colors.foreground,
-                  ),
-                  cursorColor: colors.primary,
-                  obscureText: widget.obscureText,
-                  enabled: !widget.disabled,
-                  readOnly: widget.disabled || widget.readOnly,
-                  keyboardType: widget.keyboardType,
-                  textInputAction: widget.textInputAction,
-                  textCapitalization: widget.textCapitalization,
-                  autofillHints: widget.autofillHints,
-                  inputFormatters: widget.inputFormatters,
-                  autocorrect: widget.autocorrect,
-                  enableSuggestions: widget.autocorrect ?? true,
-                  onChanged: widget.onChanged,
-                  onSubmitted: widget.onSubmitted,
-                  maxLines: widget.maxLines,
-                  decoration: InputDecoration.collapsed(
-                    hintText: widget.placeholder,
-                    hintStyle: text.copyWith(
-                      color: widget.readOnly
-                          ? style?.readOnlyPlaceholderColor ??
-                                style?.placeholderColor ??
-                                colors.mutedForeground
-                          : style?.placeholderColor ?? colors.placeholder,
+                child: Semantics(
+                  hint: widget.semanticLabel == null && controller.text.isEmpty
+                      ? widget.placeholder
+                      : null,
+                  child: TextField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    autofocus: widget.autofocus,
+                    onEditingComplete: keepsFocus
+                        ? controller.clearComposing
+                        : null,
+                    style: text.copyWith(
+                      color: style?.foreground ?? colors.foreground,
                     ),
-                    // Or it says it is 48 high to who asks before the layout.
-                  ).copyWith(isDense: true),
+                    // The caret of a browser has the colour of the text.
+                    cursorColor: style?.foreground ?? colors.foreground,
+                    obscureText: widget.obscureText,
+                    enabled: !widget.disabled,
+                    readOnly: widget.disabled || widget.readOnly,
+                    keyboardType: widget.keyboardType,
+                    textInputAction: widget.textInputAction,
+                    textCapitalization: widget.textCapitalization,
+                    autofillHints: widget.autofillHints,
+                    inputFormatters: widget.inputFormatters,
+                    autocorrect: widget.autocorrect,
+                    enableSuggestions: widget.autocorrect ?? true,
+                    onChanged: widget.onChanged,
+                    onSubmitted: (text) {
+                      widget.onSubmitted?.call(text);
+                      if (!submitsForm) return;
+                      context
+                          .getInheritedWidgetOfExactType<RefractionFormScope>()
+                          ?.formState
+                          .submit();
+                    },
+                    maxLines: widget.maxLines,
+                    decoration: fieldPlaceholder(
+                      widget.placeholder,
+                      text.copyWith(
+                        color: widget.readOnly
+                            ? style?.readOnlyPlaceholderColor ??
+                                  style?.placeholderColor ??
+                                  colors.mutedForeground
+                            : style?.placeholderColor ?? colors.placeholder,
+                      ),
+                      maxLines: widget.maxLines,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
           if (valid) ...[
             gap,
-            Icon(Icons.check, size: _iconSize, color: validColor),
+            RefractionIcon(
+              RefractionIcons.check,
+              size: _iconSize,
+              color: validColor,
+            ),
           ],
           if (widget.trailingIcon != null) ...[
             gap,

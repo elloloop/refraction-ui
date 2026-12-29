@@ -626,3 +626,10 @@ describe('what the field is to a screen reader', () => {
     expect(said()).toEqual(['combobox', 'false', 'places', null])
   })
 })
+
+describe('SearchBar without a placeholder', () => {
+  it('has one, which names it', () => {
+    render(<SearchBar />)
+    expect(input().placeholder).toBe('Search...')
+  })
+})

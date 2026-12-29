@@ -1,0 +1,14 @@
+{
+  "thread": {
+    "hover": [["hover", "text", "Thank you. I will look this afternoon."]],
+    "hover-reply": [["hover", "button", "Reply to Grace Hopper"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]],
+    "replies": [["click", "text", "2 replies"]]
+  },
+  "attachments": { "focus": [["key", "Tab"], ["key", "Tab"]] },
+  "long": {},
+  "single": { "hover": [["hover", "text", "Just one message."]] },
+  "empty": {},
+  "rtl": { "hover": [["hover", "text", "Thank you. I will look this afternoon."]] }
+}

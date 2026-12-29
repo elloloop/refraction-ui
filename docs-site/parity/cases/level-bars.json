@@ -1,0 +1,9 @@
+{
+  "given": {},
+  "colors": {},
+  "sizes": {},
+  "edges": {},
+  "live": { "filled": [["wait", 2500]] },
+  "live-first": {},
+  "rtl": {}
+}

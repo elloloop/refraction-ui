@@ -186,7 +186,7 @@ describe('selection change callback', () => {
   })
 
   it('moves the aria-selected marking to the newly chosen option', () => {
-    render(React.createElement(VersionSelector, { versions, value: '2.1.0' }))
+    render(React.createElement(VersionSelector, { versions, defaultValue: '2.1.0' }))
     click(trigger())
     click(option('1.0.0'))
     click(trigger())
@@ -262,5 +262,18 @@ describe('open/close behaviour', () => {
       )
     })
     expect(listbox()).not.toBeNull()
+  })
+})
+
+describe('a given version', () => {
+  it('stays the choice until the owner gives another, and then none', () => {
+    const onValueChange = vi.fn()
+    render(<VersionSelector versions={versions} value="2.1.0" onValueChange={onValueChange} />)
+    click(trigger())
+    click(option('1.0.0'))
+    expect(onValueChange).toHaveBeenCalledWith('1.0.0')
+    expect(trigger().textContent).toContain('v2.1.0')
+    render(<VersionSelector versions={versions} onValueChange={onValueChange} />)
+    expect(trigger().textContent).not.toContain('v2.1.0')
   })
 })

@@ -118,7 +118,7 @@ describe('StepCard controls (jsdom)', () => {
     render({ troubleshooting: ['Restart the app.', 'Remove and re-add **Refraction**.'] })
     const trigger = button('Having trouble?')
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
-    expect(container.textContent).not.toContain('Restart the app.')
+    expect(container.querySelector<HTMLElement>('[role="region"]')?.hidden).toBe(true)
 
     click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
@@ -130,7 +130,7 @@ describe('StepCard controls (jsdom)', () => {
 
     click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
-    expect(container.querySelector('[role="region"]')).toBeNull()
+    expect(container.querySelector<HTMLElement>('[role="region"]')?.hidden).toBe(true)
   })
 
   it('expanded follows the parent', () => {
@@ -142,5 +142,15 @@ describe('StepCard controls (jsdom)', () => {
     expect(container.querySelector('button')).toBeNull()
     render({ ...props, expanded: true })
     expect(container.querySelector('ol')).not.toBeNull()
+  })
+})
+
+describe('StepCard action (jsdom)', () => {
+  it('lets a long label wrap inside the card', () => {
+    render({ actionLabel: 'Open the privacy and security settings of this computer', onAction: () => {} })
+    const action = button('Open the privacy')
+    expect(action.className).toContain('whitespace-normal!')
+    expect(action.className).toContain('h-auto!')
+    expect(action.className).toContain('max-w-full')
   })
 })

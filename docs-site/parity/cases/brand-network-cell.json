@@ -1,0 +1,8 @@
+{
+  "single": {"hover": [["hover", "text", "Visit \u2192"]], "focus": [["key", "Tab"]], "hover-body": [["hover", "text", "Notes that keep themselves in order."]]},
+  "current": {},
+  "pair": {},
+  "long": {},
+  "plain": {"hover": [["hover", "text", "A cell that leads nowhere."]]},
+  "rtl": {}
+}

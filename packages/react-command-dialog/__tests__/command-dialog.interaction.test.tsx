@@ -142,6 +142,16 @@ describe('opening by shortcut', () => {
     expect(dialog()).toBeNull()
   })
 
+  it('does not open over another modal dialog', () => {
+    render(<Harness />)
+    // Opened after the palette's key was set up, as a dialog over the page is.
+    const over = document.body.appendChild(document.createElement('div'))
+    over.setAttribute('role', 'dialog')
+    over.setAttribute('aria-modal', 'true')
+    focusOpenerAndPress({ key: 'k', ctrlKey: true })
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+  })
+
   it('honours a custom shortcut and can be disabled', () => {
     render(<Harness shortcut="Ctrl+/" />)
     focusOpenerAndPress({ key: 'k', ctrlKey: true })
@@ -481,4 +491,12 @@ describe('filter chips', () => {
     expect(onActiveFilterChange).toHaveBeenCalledWith('people')
     expect(radios()[2].getAttribute('aria-checked')).toBe('true')
   })
+})
+
+it('names the list of results, with words of your own if you give them', () => {
+  const list = () => document.querySelector('[role="listbox"]')?.getAttribute('aria-label')
+  render(<Harness defaultOpen />)
+  expect(list()).toBe('Command suggestions')
+  render(<Harness defaultOpen listLabel="Résultats" />)
+  expect(list()).toBe('Résultats')
 })

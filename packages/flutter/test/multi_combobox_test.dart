@@ -12,6 +12,8 @@ import 'open_sweep.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart' show themed;
 
+import 'line_icon_find.dart';
+
 const ada = RefractionMultiComboboxOption(
   value: 'ada',
   label: 'Ada Lovelace',
@@ -45,8 +47,9 @@ void main() {
     Alignment alignment = Alignment.topCenter,
   }) => MaterialApp(
     builder: (context, app) => MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(textScaler: TextScaler.linear(scale)),
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(scale)),
       child: Directionality(
         textDirection: direction,
         child: RefractionTheme(
@@ -146,16 +149,37 @@ void main() {
       'Ada Lovelace added. 2 selected.',
     ]);
     // Chosen rows keep their place, checked, and choosing again drops them.
-    expect(find.byIcon(Icons.check), findsNWidgets(2));
+    expect(findLineIcon(RefractionIcons.check), findsNWidgets(2));
     await tester.tap(row('Alan Turing'));
     await tester.pumpAndSettle();
     expect(changes.last, ['ada']);
     expect(said(tester), ['Alan Turing removed. 1 selected.']);
   });
 
+  testWidgets('is as wide as its room, however little is chosen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(box()));
+    expect(tester.getSize(find.byType(RefractionMultiCombobox)).width, 320);
+  });
+
+  testWidgets('a chosen row is not bolder, and only it keeps a check place', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(box(initial: [alan])));
+    await open(tester);
+    FontWeight? weight(String label) =>
+        tester.widget<Text>(row(label)).style?.fontWeight;
+    expect(weight('Alan Turing'), weight('Grace Hopper'));
+    expect(
+      tester.getSize(row('Grace Hopper')).width,
+      greaterThan(tester.getSize(row('Alan Turing')).width),
+    );
+  });
+
   testWidgets('a chip is removed by its button', (tester) async {
     await tester.pumpWidget(app(box(initial: [ada, alan])));
-    await tester.tap(find.byIcon(Icons.close).first);
+    await tester.tap(findLineIcon(RefractionIcons.close).first);
     await tester.pumpAndSettle();
     expect(changes.single, ['alan']);
     expect(find.text('Ada Lovelace'), findsNothing);
@@ -170,7 +194,7 @@ void main() {
                     .widget<Container>(
                       find
                           .ancestor(
-                            of: find.byIcon(Icons.close),
+                            of: findLineIcon(RefractionIcons.close),
                             matching: find.byType(Container),
                           )
                           .first,
@@ -180,7 +204,7 @@ void main() {
             .color;
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(find.byIcon(Icons.close)));
+    await mouse.moveTo(tester.getCenter(findLineIcon(RefractionIcons.close)));
     await tester.pumpAndSettle();
     expect(fill(), isNotNull);
     await mouse.removePointer();
@@ -382,12 +406,12 @@ void main() {
     await tester.tap(row('Alan Turing'));
     await tester.pumpAndSettle();
     // Nothing shows until the caller says so.
-    expect(find.byIcon(Icons.close), findsNothing);
+    expect(findLineIcon(RefractionIcons.close), findsNothing);
     expect(said(tester), isEmpty);
 
     await tester.pumpWidget(app(box(value: const [alan], query: 'gr')));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.close), findsOneWidget);
     expect(row('Grace Hopper'), findsOneWidget);
     expect(said(tester), ['Alan Turing added. 1 selected.']);
     await tester.pumpWidget(app(box(value: const [], query: 'gr')));
@@ -418,7 +442,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ListView), findsNothing);
     await tester.tap(find.byType(TextField), warnIfMissed: false);
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(findLineIcon(RefractionIcons.close));
     await tester.pumpAndSettle();
     expect(find.byType(ListView), findsNothing);
     expect(changes, isEmpty);
@@ -438,7 +462,8 @@ void main() {
     expect(isActive(tester, 'Item 499'), isTrue);
     await key(tester, LogicalKeyboardKey.home);
     expect(isActive(tester, 'Item 0'), isTrue);
-    expect(tester.getSize(find.byType(ListView)).height, 384);
+    // 384 with the edge around it.
+    expect(tester.getSize(find.byType(ListView)).height, 382);
   });
 
   for (final direction in TextDirection.values) {
@@ -719,7 +744,8 @@ void main() {
       app(Align(child: SizedBox(width: 90, child: box()))),
     );
     await open(tester);
-    expect(tester.getSize(find.byType(ListView)).width, 160);
+    // 160 with the edge around it.
+    expect(tester.getSize(find.byType(ListView)).width, 158);
   });
 
   testWidgets('a line about the list stands close to its rows', (tester) async {

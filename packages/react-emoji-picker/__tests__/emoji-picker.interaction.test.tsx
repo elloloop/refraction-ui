@@ -166,3 +166,22 @@ describe('the emoji of EmojiPicker', () => {
     expect(stickerStops()).toEqual([stickers()[1]])
   }, 20_000)
 })
+
+describe('the search field of EmojiPicker', () => {
+  const field = () => host.querySelector<HTMLInputElement>('input')!
+  const clear = () => host.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')
+
+  it('is emptied by its own button and by Escape', () => {
+    act(() => root.render(<EmojiPicker search="pizza" />))
+    act(() => clear()!.click())
+    expect(field().value).toBe('')
+    expect(clear()).toBeNull()
+    expect(document.activeElement).toBe(field())
+
+    act(() => root.render(<EmojiPicker search="heart" />))
+    field().focus()
+    expect(press('Escape')).toBe(true)
+    expect(field().value).toBe('')
+    expect(press('Escape')).toBe(false)
+  })
+})

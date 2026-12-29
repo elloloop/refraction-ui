@@ -137,3 +137,10 @@ describe('MarkupText interaction', () => {
     expect(container.querySelector('a')?.textContent).toBe('https://example.com (opens in a new tab)')
   })
 })
+
+describe('MarkupText message mode', () => {
+  it('keeps the new lines of a message', () => {
+    render(<MarkupText text={'Two\nloaves'} mode="message" />)
+    expect(container.querySelector('.whitespace-pre-wrap')).not.toBeNull()
+  })
+})

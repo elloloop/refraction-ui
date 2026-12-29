@@ -300,7 +300,8 @@ describe('astro-reaction-bar (client script, jsdom)', () => {
     })
 
     chip.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    expect(tooltipOf(pill).dataset.align).toBe('end')
+    // Centred it would cross the edge at 400px, so it ends 8px short of it, 108px left of the pill.
+    expect(tooltipOf(pill).style.left).toBe('-108px')
   })
 
   it('wires a bar once however often the script runs', async () => {

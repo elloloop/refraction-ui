@@ -51,6 +51,8 @@ void expectReadableOnAnyPicture(
         final color = switch (widget) {
           Icon(:final color) =>
             color ?? IconTheme.of(tester.element(mark)).color!,
+          RefractionIcon(:final color) =>
+            color ?? IconTheme.of(tester.element(mark)).color!,
           Text(:final style) =>
             style?.color ??
                 DefaultTextStyle.of(tester.element(mark)).style.color!,

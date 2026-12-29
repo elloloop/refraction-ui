@@ -39,7 +39,9 @@ The areas come from the screen map (`product-structure`). Navigation only shows 
 - `app-shell` does not narrow the rail by itself. Between 768 and 1023px call `collapseSidebar()` from `useAppShell().api`
   and give each `nav-item` the prop `collapsed`. `collapsible-rail` remembers the width a person chose.
 - Mark the area: `sidebar`, `navbar` and `bottom-nav` take the page's address as `currentPath` and mark the area it is in. In
-  Flutter they compare the whole address, so pass the area's one. `nav-item` takes `selected`, `adaptive-tab-nav` `active`.
+  Flutter they compare the whole address, so pass the area's one. Without `currentPath` nothing is marked.
+- In Flutter, `RefractionSidebar` is not drawn in a window under 768 wide unless a shell, a sheet, a dialog or a drawer
+  holds it. `nav-item` takes `selected`, `adaptive-tab-nav` `active`.
 
 **2. What goes where.**
 

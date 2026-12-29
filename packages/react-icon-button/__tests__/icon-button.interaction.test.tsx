@@ -62,7 +62,13 @@ function click(el: HTMLElement) {
   })
 }
 
+// Whether a focus is drawn (`:focus-visible`), as after a key. jsdom has no
+// such rule, so the test says that it is.
 function focus(el: HTMLElement) {
+  const matches = el.matches.bind(el)
+  vi.spyOn(el, 'matches').mockImplementation((selector: string) =>
+    selector === ':focus-visible' ? true : matches(selector),
+  )
   act(() => {
     el.focus()
   })
@@ -193,11 +199,9 @@ describe('IconButton — keyboard', () => {
 })
 
 describe('IconButton — tooltip', () => {
-  it('shows the label on keyboard focus after the delay and hides on blur', () => {
+  it('shows the label on keyboard focus at once and hides on blur', () => {
     render(<IconButton icon={<Glyph />} label="Settings" />)
     focus(button())
-    expect(tooltip()).toBeNull()
-    waitForTooltipDelay()
     expect(tooltip()?.textContent).toBe('Settings')
     blur(button())
     expect(tooltip()).toBeNull()
@@ -209,6 +213,11 @@ describe('IconButton — tooltip', () => {
     waitForTooltipDelay()
     expect(tooltip()?.textContent).toBe('Settings')
     mouseLeave(button())
+    // It waits for the pointer to come onto it, and then goes.
+    expect(tooltip()).not.toBeNull()
+    act(() => {
+      vi.runOnlyPendingTimers()
+    })
     expect(tooltip()).toBeNull()
   })
 
@@ -351,5 +360,23 @@ describe('IconButton — shortcutHint', () => {
     mouseEnter(button())
     waitForTooltipDelay()
     expect(tooltip()!.innerHTML).toBe('Search')
+  })
+
+  it('reads the keys left to right in a right-to-left language too', () => {
+    render(<IconButton icon={<svg />} label="Search" shortcutHint="Ctrl+K" />)
+    focus(document.querySelector('button')!)
+    const keys = document.querySelector('[role="tooltip"] kbd')!
+    expect(keys.closest('[class*="[direction:ltr]"]')).not.toBeNull()
+  })
+})
+
+describe('IconButton — tooltip words', () => {
+  it('wrap where there is no room, and can be pointed at', () => {
+    render(<IconButton icon={<Glyph />} label="Remove every recording of this meeting" />)
+    focus(button())
+    waitForTooltipDelay()
+    const classes = tooltip()!.className.split(' ')
+    expect(classes).not.toContain('whitespace-nowrap')
+    expect(classes).not.toContain('pointer-events-none')
   })
 })

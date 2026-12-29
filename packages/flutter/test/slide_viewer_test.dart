@@ -638,4 +638,75 @@ void main() {
     expect(find.bySemanticsLabel('Complete'), findsOneWidget);
     handle.dispose();
   });
+
+  group('as the React one', () {
+    const slides = [
+      SlideData(id: '1', type: SlideType.intro, content: 'Slide 1 Content'),
+      SlideData(id: '2', type: SlideType.lesson, content: 'Slide 2 Content'),
+    ];
+
+    testWidgets('a button turns to the next slide at once', (tester) async {
+      await tester.pumpWidget(buildTestApp(slides: slides));
+      await tester.tap(find.bySemanticsLabel(RegExp('Next')));
+      await tester.pump();
+      expect(find.text('Slide 2 Content'), findsOneWidget);
+      expect(find.text('Slide 1 Content'), findsNothing);
+    });
+
+    testWidgets('the words of a slide can be selected', (tester) async {
+      await tester.pumpWidget(buildTestApp(slides: slides));
+      expect(
+        find.ancestor(
+          of: find.text('Slide 1 Content'),
+          matching: find.byType(SelectionArea),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  testWidgets('a slide given as HTML shows its words, not its tags', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        slides: const [
+          SlideData(
+            id: '1',
+            type: SlideType.lesson,
+            content:
+                '<h2>Tides</h2><p>High &amp; <strong>low</strong></p>'
+                '<ol><li>one</li><li>two</li></ol>',
+          ),
+        ],
+      ),
+    );
+    for (final words in ['Tides', 'High & low', 'one', 'two']) {
+      expect(find.text(words, findRichText: true), findsOneWidget);
+    }
+    expect(find.text('2.'), findsOneWidget);
+    expect(find.textContaining('<', findRichText: true), findsNothing);
+  });
+
+  testWidgets('a line break starts a line, and odd input draws nothing wrong', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        slides: const [
+          SlideData(
+            id: '1',
+            type: SlideType.lesson,
+            content:
+                '<p>one<br> two &#xD800;</p>'
+                '</script><script>hidden()</script><p>after</p>',
+          ),
+        ],
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('one\ntwo &#xD800;', findRichText: true), findsOneWidget);
+    expect(find.text('after', findRichText: true), findsOneWidget);
+    expect(find.textContaining('hidden', findRichText: true), findsNothing);
+  });
 }

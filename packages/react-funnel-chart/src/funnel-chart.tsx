@@ -52,7 +52,7 @@ export const FunnelChart = React.forwardRef<HTMLOListElement, FunnelChartProps>(
   const rows = React.useMemo(() => computeFunnel(steps, minBarPercent), [steps, minBarPercent])
   return (
     // The role is for Safari, to which a list without markers is none.
-    <ol ref={ref} role="list" className={cn(c.root, className)} data-slot="funnel-chart" {...rest}>
+    <ol ref={ref} role="list" aria-label="Funnel" className={cn(c.root, className)} data-slot="funnel-chart" {...rest}>
       {rows.map((row, index) => (
         <li key={row.step.id}>
           <div className={c.bar}>

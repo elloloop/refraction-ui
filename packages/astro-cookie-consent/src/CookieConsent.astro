@@ -72,7 +72,7 @@ const id = generateId('rfr-cookie-consent')
     <div data-rfr-cc-prompt class={cookieConsentPromptClass}>
       <div class={cookieConsentIconClass} aria-hidden="true">🍪</div>
       <div class={cookieConsentTextClass}>
-        <p class={cookieConsentTitleClass}>{title}</p>
+        <h2 class={cookieConsentTitleClass}>{title}</h2>
         <p class={cookieConsentDescriptionClass}>
           {description}
           {policyUrl && (
@@ -91,7 +91,7 @@ const id = generateId('rfr-cookie-consent')
       <div class={cookieConsentHeaderClass}>
         <div class={cookieConsentIconClass} aria-hidden="true">🍪</div>
         <div class={cookieConsentTextClass}>
-          <p data-rfr-cc-settings-title tabindex="-1" class={cookieConsentTitleClass}>{words.settingsTitle}</p>
+          <h2 data-rfr-cc-settings-title tabindex="-1" class={cookieConsentTitleClass}>{words.settingsTitle}</h2>
           <p class={cookieConsentDetailClass}>{words.settingsDescription}</p>
         </div>
       </div>

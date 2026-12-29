@@ -153,7 +153,15 @@ export function EventCalendarMonthGrid({
                       'self-start',
                     )}
                   >
-                    {showMonth ? day.monthDay : day.dayOfMonth}
+                    {showMonth ? (
+                      <>
+                        {/* A narrow day has no room for the month: the title names it. */}
+                        <span className="[@container_(max-width:3.49rem)]:hidden">{day.monthDay}</span>
+                        <span className="hidden [@container_(max-width:3.49rem)]:inline">{day.dayOfMonth}</span>
+                      </>
+                    ) : (
+                      day.dayOfMonth
+                    )}
                   </span>
                   {placeholders?.map(({ startMinutes }) => (
                     <div

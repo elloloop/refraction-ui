@@ -186,7 +186,8 @@ export const Waveform = React.forwardRef<HTMLDivElement, WaveformProps>(
 
         if (!context) return
 
-        const nextSamples = readSamples(time / 1000)
+        // Standing still, it is the same picture every time.
+        const nextSamples = readSamples(still ? 0 : time / 1000)
         // Given samples drawn once are drawn as they are: with no next frame,
         // smoothing would leave most of the previous picture on screen.
         const renderedSamples = still && given

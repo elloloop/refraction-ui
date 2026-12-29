@@ -1,0 +1,20 @@
+{
+  "full": {
+    "hover": [["hover", "button", "Zoom in"]],
+    "down": [["down", "button", "Zoom in"]],
+    "focus": [["key", "Tab"]],
+    "focus-button": [["key", "Tab"], ["key", "Tab"]],
+    "zoomed": [["click", "button", "Zoom in"], ["click", "button", "Zoom in"]],
+    "out": [["click", "button", "Zoom out"], ["click", "button", "Zoom out"], ["click", "button", "Zoom out"]],
+    "fit": [["click", "button", "Fit to content"]],
+    "arrows": [["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowDown"]],
+    "dragged": [["drag", "group", "Canvas", 80, 50]]
+  },
+  "plain": {},
+  "limits": {
+    "at-most": [["click", "button", "Zoom in"], ["click", "button", "Zoom in"]],
+    "hover-disabled": [["hover", "button", "Zoom out"]]
+  },
+  "held": { "zoom-clicked": [["click", "button", "Zoom in"]] },
+  "rtl": {}
+}

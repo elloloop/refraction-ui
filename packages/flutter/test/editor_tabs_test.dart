@@ -7,6 +7,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 /// Three open files that can be opened and closed, the first with unsaved
 /// changes.
 class _Files extends StatefulWidget {
@@ -93,7 +95,7 @@ void main() {
     expect(selectedTab, equals('t2'));
 
     // Trigger close on t2
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(findLineIcon(RefractionIcons.close));
     await tester.pumpAndSettle();
 
     expect(closedTab, equals('t2'));
@@ -343,5 +345,93 @@ void main() {
       tester.getSize(find.byType(RefractionEditorTabs)).width,
       lessThan(700),
     );
+  });
+
+  Future<void> pumpTabs(WidgetTester tester, Widget child) => tester.pumpWidget(
+    MaterialApp(
+      home: RefractionTheme(
+        data: RefractionThemeData.minimalLight(),
+        child: Scaffold(
+          body: Align(alignment: Alignment.topLeft, child: child),
+        ),
+      ),
+    ),
+  );
+
+  testWidgets('An empty bar is as high as one with tabs', (tester) async {
+    await pumpTabs(
+      tester,
+      RefractionEditorTabs(tabs: const [], activeId: '', onSelect: (_) {}),
+    );
+    expect(tester.getSize(find.byType(RefractionEditorTabs)).height, 36);
+  });
+
+  testWidgets('Two tabs of one id are both drawn', (tester) async {
+    await pumpTabs(
+      tester,
+      RefractionEditorTabs(
+        tabs: const [
+          EditorTabData(id: 'a', label: 'first'),
+          EditorTabData(id: 'a', label: 'second'),
+        ],
+        activeId: 'a',
+        onSelect: (_) {},
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('second'), findsOneWidget);
+  });
+
+  testWidgets('Up and down leave a row of tabs alone', (tester) async {
+    await pumpTabs(tester, const _Files());
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(_colorOf(tester, 'two'), isNot(_colorOf(tester, 'one')));
+  });
+
+  testWidgets('A tab closed with Delete leaves a ring on the open one', (
+    tester,
+  ) async {
+    await pumpTabs(tester, const _Files());
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus!.context, isNotNull);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).border != null &&
+            (widget.decoration as BoxDecoration).color == null &&
+            ((widget.decoration as BoxDecoration).border! as Border)
+                    .top
+                    .width ==
+                RefractionThemeData.minimalLight().focusRingWidth,
+      ),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('Large text and a long name fit a narrow bar', (tester) async {
+    await pumpTabs(
+      tester,
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: SizedBox(
+          width: 320,
+          child: RefractionEditorTabs(
+            tabs: [
+              EditorTabData(id: 'a', label: 'a_very_long_file_name_' * 4),
+              const EditorTabData(id: 'b', label: 'b'),
+            ],
+            activeId: 'a',
+            onSelect: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
   });
 }

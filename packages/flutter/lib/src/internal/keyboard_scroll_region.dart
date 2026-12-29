@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/refraction_theme.dart';
+import 'focus_ring.dart';
+import 'selectable_words.dart';
 
-/// Lets the arrow keys move scroll views that may hold nothing that takes
-/// focus. While one of them can scroll, the region is a tab stop with a ring.
+/// Lets the keys a browser scrolls with move scroll views that may hold nothing
+/// that takes focus: the arrows, Page Up and Down, Space and Shift+Space, and
+/// Home and End. While one of them can scroll, the region is a tab stop with a ring.
 ///
 /// For the package's own widgets. [horizontal] and [vertical] are the
 /// controllers of the scroll views inside [child].
@@ -23,8 +26,20 @@ class KeyboardScrollRegion extends StatefulWidget {
   /// The corners of that outline, where the region has some.
   final BorderRadius? borderRadius;
 
+  /// How far outside the region the outline stands. It lies inside the edge by
+  /// default.
+  final double? ringGap;
+
+  /// Whether Home and End go to the top and the bottom. Off for an owner that
+  /// has its own way there.
+  final bool homeAndEnd;
+
   /// The region's focus, for an owner that moves focus to it and disposes it.
   final FocusNode? focusNode;
+
+  /// Whether the region is a Tab stop also while nothing in it scrolls, for a
+  /// region that a reader goes to for what it holds.
+  final bool keepsTabStop;
 
   const KeyboardScrollRegion({
     super.key,
@@ -34,6 +49,9 @@ class KeyboardScrollRegion extends StatefulWidget {
     this.semanticLabel,
     this.ringColor,
     this.borderRadius,
+    this.ringGap,
+    this.homeAndEnd = true,
+    this.keepsTabStop = false,
     required this.child,
   });
 
@@ -42,10 +60,16 @@ class KeyboardScrollRegion extends StatefulWidget {
 }
 
 class _KeyboardScrollRegionState extends State<KeyboardScrollRegion> {
-  static const double _step = 48;
+  /// What a browser scrolls for an arrow key.
+  static const double _step = 40;
+
+  /// How much of what is in view a browser scrolls for a page.
+  static const double _page = 0.875;
 
   late final FocusNode _focusNode;
   bool _scrolls = false;
+
+  bool get _stops => _scrolls || widget.keepsTabStop;
 
   @override
   void initState() {
@@ -77,29 +101,65 @@ class _KeyboardScrollRegionState extends State<KeyboardScrollRegion> {
   }
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
-    // A control inside keeps its own arrow keys.
-    if (event is KeyUpEvent || !node.hasPrimaryFocus) {
+    final keys = HardwareKeyboard.instance;
+    // A control inside keeps its own keys. Selected words do not use these.
+    if (event is KeyUpEvent ||
+        !(node.hasPrimaryFocus ||
+            FocusManager.instance.primaryFocus is SelectionFocusNode) ||
+        keys.isControlPressed ||
+        keys.isMetaPressed ||
+        keys.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    // Shift with any key but Space widens a selection.
+    if (keys.isShiftPressed && key != LogicalKeyboardKey.space) {
       return KeyEventResult.ignored;
     }
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final (controller, sign) = switch (event.logicalKey) {
-      LogicalKeyboardKey.arrowRight => (widget.horizontal, rtl ? -1 : 1),
-      LogicalKeyboardKey.arrowLeft => (widget.horizontal, rtl ? 1 : -1),
-      LogicalKeyboardKey.arrowDown ||
-      LogicalKeyboardKey.pageDown => (widget.vertical, 1),
-      LogicalKeyboardKey.arrowUp ||
-      LogicalKeyboardKey.pageUp => (widget.vertical, -1),
-      _ => (null, 0),
+    final vertical = widget.vertical;
+    final (
+      ScrollController? controller,
+      double? Function(ScrollPosition) to,
+    ) = switch (key) {
+      LogicalKeyboardKey.arrowRight => (
+        widget.horizontal,
+        (p) => p.pixels + (rtl ? -_step : _step),
+      ),
+      LogicalKeyboardKey.arrowLeft => (
+        widget.horizontal,
+        (p) => p.pixels + (rtl ? _step : -_step),
+      ),
+      LogicalKeyboardKey.arrowDown => (vertical, (p) => p.pixels + _step),
+      LogicalKeyboardKey.arrowUp => (vertical, (p) => p.pixels - _step),
+      LogicalKeyboardKey.pageDown => (
+        vertical,
+        (p) => p.pixels + p.viewportDimension * _page,
+      ),
+      LogicalKeyboardKey.pageUp => (
+        vertical,
+        (p) => p.pixels - p.viewportDimension * _page,
+      ),
+      LogicalKeyboardKey.space => (
+        vertical,
+        (p) =>
+            p.pixels +
+            (keys.isShiftPressed ? -_page : _page) * p.viewportDimension,
+      ),
+      LogicalKeyboardKey.home when widget.homeAndEnd => (
+        vertical,
+        (p) => p.minScrollExtent,
+      ),
+      LogicalKeyboardKey.end when widget.homeAndEnd => (
+        vertical,
+        (p) => p.maxScrollExtent,
+      ),
+      _ => (null, (p) => null),
     };
     if (!_canScroll(controller)) return KeyEventResult.ignored;
     final position = controller!.position;
-    final page =
-        event.logicalKey == LogicalKeyboardKey.pageDown ||
-        event.logicalKey == LogicalKeyboardKey.pageUp;
     controller.jumpTo(
-      (position.pixels +
-              sign * (page ? position.viewportDimension * 0.9 : _step))
-          .clamp(position.minScrollExtent, position.maxScrollExtent),
+      to(position)!.clamp(position.minScrollExtent, position.maxScrollExtent),
     );
     return KeyEventResult.handled;
   }
@@ -114,8 +174,8 @@ class _KeyboardScrollRegionState extends State<KeyboardScrollRegion> {
       container: true,
       explicitChildNodes: true,
       label: label,
-      focusable: _scrolls ? true : null,
-      focused: _scrolls ? _focusNode.hasPrimaryFocus : null,
+      focusable: _stops ? true : null,
+      focused: _stops ? _focusNode.hasPrimaryFocus : null,
       child: region,
     );
   }
@@ -125,21 +185,22 @@ class _KeyboardScrollRegionState extends State<KeyboardScrollRegion> {
         onNotification: _onMetrics,
         child: Focus(
           focusNode: _focusNode,
-          canRequestFocus: _scrolls,
-          skipTraversal: !_scrolls,
+          canRequestFocus: _stops,
+          skipTraversal: !_stops,
           includeSemantics: !named,
           onKeyEvent: _onKeyEvent,
           child: DecoratedBox(
             position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: widget.borderRadius,
-              border: _focusNode.hasPrimaryFocus
-                  ? Border.all(
-                      color: widget.ringColor ?? context.refractionColors.ring,
-                      width: context.refractionTheme.focusRingWidth,
-                    )
-                  : null,
-            ),
+            decoration:
+                focusRing(
+                  shown: _focusNode.hasPrimaryFocus,
+                  color: widget.ringColor ?? context.refractionColors.ring,
+                  width: context.refractionTheme.focusRingWidth,
+                  borderRadius: widget.borderRadius,
+                  gap:
+                      widget.ringGap ?? -context.refractionTheme.focusRingWidth,
+                ) ??
+                const BoxDecoration(),
             child: widget.child,
           ),
         ),

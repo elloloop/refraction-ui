@@ -20,6 +20,25 @@ const ITEM_SELECTOR = CONTEXT_MENU_ITEM_ROLES.map((role) => `[role="${role}"]`).
 const FIELD_SELECTOR = 'input,textarea,select,[contenteditable]:not([contenteditable="false"])'
 export const NO_SCROLL: FocusOptions = { preventScroll: true }
 
+/**
+ * The focus the pointer brings to a row: it fills the row, and shows no ring,
+ * which is for the keyboard. The mark stays until the focus leaves the row.
+ */
+export function focusByPointer(row: HTMLElement): void {
+  if (document.activeElement === row) return
+  row.dataset.pointer = ''
+  row.addEventListener('blur', () => delete row.dataset.pointer, { once: true })
+  row.focus(NO_SCROLL)
+}
+
+/**
+ * A menu in <body> no longer takes the direction of the text it was opened from,
+ * so it is told. Before it is measured, as its submenus open toward that side.
+ */
+export function takeDirection(menu: HTMLElement, from: Element | null | undefined): void {
+  if (from && !menu.hasAttribute('dir') && directionOf(from) === 'rtl') menu.setAttribute('dir', 'rtl')
+}
+
 function isDisabledItem(el: Element): boolean {
   return el.getAttribute('aria-disabled') === 'true'
 }

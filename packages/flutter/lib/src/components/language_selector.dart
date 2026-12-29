@@ -285,6 +285,7 @@ class _RefractionLanguageSelectorState
         SelectChoice(
           heading: own.isNotEmpty && own != group ? own : null,
           chosen: chosen,
+          label: option.label,
           onChosen: () => _choose(option.value),
           build: (_) => ChoiceLabel(option.label, chosen: chosen),
         ),
@@ -300,6 +301,7 @@ class _RefractionLanguageSelectorState
     return SelectField(
       style: look,
       semanticLabel: widget.semanticLabel,
+      semanticValue: names.isEmpty ? widget.placeholder : names.join(', '),
       height: height,
       textStyle: text,
       fills: false,

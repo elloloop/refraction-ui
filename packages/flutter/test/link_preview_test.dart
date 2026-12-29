@@ -1,3 +1,4 @@
+import 'package:refraction_ui/src/internal/link_address.dart';
 import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
@@ -227,11 +228,11 @@ void main() {
 
     final hovered = await show(RefractionLinkPreviewVariant.full);
     expect(hovered.boxShadow, const [BoxShadow(blurRadius: 7)]);
-    expect((title(), start()), (21, 20));
+    expect((title(), start()), (21, 21));
     expect(tester.getSize(find.byType(ClipRRect)), const Size(11, 11));
     expect(find.byIcon(Icons.delete), findsOneWidget);
     await show(RefractionLinkPreviewVariant.compact);
-    expect((title(), start()), (9, 5));
+    expect((title(), start()), (9, 6));
   });
 
   testWidgets('is removed without being opened', (tester) async {
@@ -382,4 +383,85 @@ void main() {
     expect(title().color, own);
     expect(title().fontSize, 21);
   });
+
+  testWidgets('in a web page its link is written as a browser writes it, and '
+      'says that it opens a new tab', (tester) async {
+    final handle = tester.ensureSemantics();
+    final browser = _Followed();
+    debugLinkBrowser = browser;
+    addTearDown(() => debugLinkBrowser = null);
+    final opened = <Uri>[];
+    await tester.pumpWidget(
+      app(
+        RefractionLinkPreview(
+          onOpen: opened.add,
+          metadata: const RefractionLinkMetadata(
+            url: 'https://münchen.example/brief',
+            title: 'Brief',
+          ),
+        ),
+      ),
+    );
+    final node = tester.getSemantics(find.bySemanticsLabel(RegExp('^Brief')));
+    expect(
+      node.getSemanticsData().label,
+      'Brief, xn--mnchen-3ya.example, opens in a new tab',
+    );
+    expect(
+      node.getSemanticsData().linkUrl,
+      Uri.parse('https://xn--mnchen-3ya.example/brief'),
+    );
+    await tester.tap(find.text('Brief'));
+    expect(opened, hasLength(1));
+    expect(browser.followed, isEmpty);
+    handle.dispose();
+  });
+
+  testWidgets('takes the width up to its most, and a broken icon no room', (
+    tester,
+  ) async {
+    Future<double> siteStart(ImageProvider? icon) async {
+      await tester.pumpWidget(
+        app(
+          Align(
+            child: RefractionLinkPreview(
+              metadata: RefractionLinkMetadata(
+                url: 'https://example.com',
+                siteName: 'Journal',
+                title: 'Notes',
+                siteIcon: icon,
+              ),
+            ),
+          ),
+          width: 600,
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      return tester.getTopLeft(find.text('Journal')).dx;
+    }
+
+    final without = await siteStart(null);
+    expect(await siteStart(_broken), without);
+    final card = find.descendant(
+      of: find.byType(RefractionLinkPreview),
+      matching: find.byType(AnimatedContainer),
+    );
+    expect(tester.getSize(card).width, 448);
+  });
+}
+
+class _Followed implements LinkBrowser {
+  final followed = <String>[];
+
+  @override
+  void follow(Uri address, {required bool newTab}) => followed.add('$address');
+
+  @override
+  void holdClicks() {}
+
+  @override
+  void pressedByKey() {}
 }

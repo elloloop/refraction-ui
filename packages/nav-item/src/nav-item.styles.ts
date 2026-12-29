@@ -64,12 +64,15 @@ export const navItemVariants = cva({
   base: [
     'group relative flex cursor-pointer items-center rounded-[var(--rfr-nav-radius,calc(var(--radius)-2px))] text-[length:var(--rfr-nav-font-size,var(--font-size-sm,0.875rem))] leading-5',
     navEntryClass,
-    'disabled:pointer-events-none disabled:opacity-[var(--rfr-nav-item-disabled-opacity,var(--disabled-opacity,0.5))]',
+    // A button centres its words; the label takes its side from here.
+    'text-start',
+    'disabled:cursor-not-allowed disabled:opacity-[var(--rfr-nav-item-disabled-opacity,var(--disabled-opacity,0.5))]',
   ].join(' '),
   variants: {
     selected: {
       true: navEntryCurrentClass,
-      false: navEntryIdleClass,
+      // A turned-off item does not answer the pointer.
+      false: `${navEntryIdleClass} disabled:hover:bg-transparent disabled:hover:text-[color:var(--rfr-nav-fg,hsl(var(--muted-foreground)))] disabled:active:bg-transparent`,
     },
     collapsed: {
       true: 'size-[var(--rfr-nav-item-height,2.75rem)] shrink-0 justify-center',
@@ -95,8 +98,13 @@ export const navItemIconClass =
 export const navItemGlyphClass =
   'inline-flex items-center justify-center [&>svg]:size-[var(--rfr-nav-item-icon-size,var(--rfr-nav-icon-size,1.25rem))] [&>svg]:shrink-0'
 
-/** Visible label (expanded only). */
-export const navItemLabelClass = 'min-w-0 flex-1 truncate text-start'
+/**
+ * Visible label (expanded only). It reads in the direction of its own words, so
+ * that a long one is cut at its end, and lines up with the start of the row.
+ */
+// Chrome and Safari know the value only by its prefixed name.
+export const navItemLabelClass =
+  'min-w-0 flex-1 truncate [text-align:match-parent] [&]:[text-align:-webkit-match-parent]'
 
 /** Trailing cluster (count + live dot) in the expanded row. */
 export const navItemTrailingClass = 'ms-auto inline-flex shrink-0 items-center gap-2'

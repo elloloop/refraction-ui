@@ -1,0 +1,9 @@
+{
+  "basic": { "hover": [["hover", "button", "Copy"]], "hover-code": [["hover", "text", "JavaScript"]], "focus-action": [["key", "Tab"]], "focus": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"]], "pressed": [["down", "button", "Run"]] },
+  "empty": { "focus": [["key", "Tab"]], "typed": [["key", "Tab"], ["type", "select 1;"], ["key", "Tab"], ["type", "x"]], "escaped": [["key", "Tab"], ["key", "Escape"], ["key", "Tab"]] },
+  "readonly": { "focus": [["key", "Tab"]] },
+  "sizes": {},
+  "long": {},
+  "dark": {},
+  "rtl": {}
+}

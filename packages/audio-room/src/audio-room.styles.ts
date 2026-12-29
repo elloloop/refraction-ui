@@ -15,7 +15,7 @@ export const audioRoomTokens: TokenContract = {
     'row-gap': { variable: '--rfr-audio-room-row-gap', fallback: '1.5rem', description: 'Room between two rows' },
     'item-width': { variable: '--rfr-audio-room-item-width', fallback: '6.5rem', description: 'Width a person takes, name included' },
     'orb-size': { variable: '--rfr-audio-room-orb-size', fallback: '5rem', description: 'Width and height of an orb' },
-    'orb-font-size': { variable: '--rfr-audio-room-orb-font-size', fallback: '1.5rem', description: 'Text size of the initials' },
+    'orb-font-size': { variable: '--rfr-audio-room-orb-font-size', fallback: 'calc(var(--rfr-audio-room-orb-size,5rem)*0.3)', description: 'Text size of the initials' },
     'speaking-border': { variable: '--rfr-audio-room-speaking-border', fallback: 'hsl(var(--primary))', description: 'Ring around whoever speaks' },
     'speaking-border-width': { variable: '--rfr-audio-room-speaking-border-width', fallback: '3px', description: 'Width of that ring' },
     'speaking-bg': { variable: '--rfr-audio-room-speaking-bg', fallback: 'hsl(var(--primary)/0.2)', description: 'Glow outside that ring' },
@@ -70,7 +70,7 @@ export const audioRoomOrbCellVariants = cva({
  *   readable as the others.
  */
 export const speakingOrbVariants = cva({
-  base: "relative isolate inline-flex size-[var(--rfr-audio-room-orb-size,5rem)] shrink-0 select-none items-center justify-center rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))] bg-[var(--rfr-avatar-bg,hsl(var(--muted)))] text-[length:var(--rfr-audio-room-orb-font-size,1.5rem)] leading-none text-[color:var(--rfr-avatar-fg,hsl(var(--muted-foreground)))] [font-weight:var(--rfr-avatar-font-weight,500)] after:pointer-events-none after:absolute after:inset-[calc(-2px-var(--rfr-audio-room-speaking-border-width,3px))] after:rounded-[calc(var(--rfr-avatar-radius,var(--avatar-radius,9999px))+2px+var(--rfr-audio-room-speaking-border-width,3px))] after:border-solid after:border-[length:var(--rfr-audio-room-speaking-border-width,3px)] after:border-[color:var(--rfr-audio-room-speaking-border,hsl(var(--primary)))] after:[box-shadow:0_0_0_4px_var(--rfr-audio-room-speaking-bg,hsl(var(--primary)/0.2))] after:transition-[opacity,scale] after:duration-[var(--rfr-audio-room-duration,300ms)] after:ease-out after:content-[''] motion-reduce:after:transition-none",
+  base: "relative isolate inline-flex size-[var(--rfr-audio-room-orb-size,5rem)] shrink-0 select-none items-center justify-center rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))] bg-[var(--rfr-avatar-bg,hsl(var(--muted)))] text-[length:var(--rfr-audio-room-orb-font-size,calc(var(--rfr-audio-room-orb-size,5rem)*0.3))] leading-none text-[color:var(--rfr-avatar-fg,hsl(var(--muted-foreground)))] [font-weight:var(--rfr-avatar-font-weight,500)] after:pointer-events-none after:absolute after:inset-[calc(-2px-var(--rfr-audio-room-speaking-border-width,3px))] after:rounded-[calc(var(--rfr-avatar-radius,var(--avatar-radius,9999px))+2px+var(--rfr-audio-room-speaking-border-width,3px))] after:border-solid after:border-[length:var(--rfr-audio-room-speaking-border-width,3px)] after:border-[color:var(--rfr-audio-room-speaking-border,hsl(var(--primary)))] after:[box-shadow:0_0_0_4px_var(--rfr-audio-room-speaking-bg,hsl(var(--primary)/0.2))] after:transition-[opacity,scale] after:duration-[var(--rfr-audio-room-duration,300ms)] after:ease-out after:content-[''] motion-reduce:after:transition-none",
   variants: {
     speaking: {
       true: 'after:scale-100 after:opacity-100',

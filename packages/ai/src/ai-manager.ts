@@ -59,27 +59,18 @@ export function createAI(config?: AIConfig): AIAPI {
     try {
       return await fn(primary)
     } catch (error) {
-      // Try fallback chain
+      // The caller is told of the last failure.
+      let lastError = error
       for (const name of fallbackChain) {
         const fallback = providers.get(name)
         if (!fallback || fallback === primary) continue
         try {
           return await fn(fallback)
-        } catch {
-          // continue to next fallback
+        } catch (failure) {
+          lastError = failure
         }
       }
-      // All fallbacks exhausted or no fallbacks — throw
-      // If there were fallbacks, throw the last error from the chain
-      if (fallbackChain.length > 0) {
-        // Try the last fallback one more time to get its error
-        const lastFallbackName = fallbackChain[fallbackChain.length - 1]
-        const lastFallback = providers.get(lastFallbackName)
-        if (lastFallback && lastFallback !== primary) {
-          return await fn(lastFallback)
-        }
-      }
-      throw error
+      throw lastError
     }
   }
 

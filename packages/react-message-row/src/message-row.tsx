@@ -121,6 +121,7 @@ export interface MessageRowProps
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const ENTER_KEY = 'Enter'
+const SPACE_KEY = ' '
 const PRIMARY_BUTTON = 0
 const TOUCH_POINTER = 'touch'
 
@@ -170,9 +171,8 @@ function selectionIntersects(node: Node | null): boolean {
 
 /**
  * The toolbar must not cover a selection: true when a non-collapsed selection
- * touches the body, or any of its line boxes lies under the toolbar (the
- * toolbar floats into the gap above the row, which can hold the previous
- * row's last line).
+ * touches the body, or any of its line boxes lies under the toolbar, which
+ * lies over the end of the row's first line.
  */
 function isSelectionBlockingToolbar(body: HTMLElement | null, toolbar: HTMLElement | null): boolean {
   if (selectionIntersects(body)) return true
@@ -261,7 +261,10 @@ function useMessageRowPress(options: {
     }, delayMs)
   }
 
-  return { pressing, dragging, longPressFiredRef, onPointerDown }
+  /** Whether the pointer that went down on the row is still down. */
+  const isDown = () => startRef.current !== null
+
+  return { pressing, dragging, longPressFiredRef, onPointerDown, isDown }
 }
 
 /** Re-evaluates the selection on `selectionchange` while the toolbar could be shown. */
@@ -565,7 +568,9 @@ export const MessageRow = React.forwardRef<HTMLDivElement, MessageRowProps>(func
 
   const handleFocus = (event: React.FocusEvent<HTMLDivElement>) => {
     onFocus?.(event)
-    if (isInsideRowDom(rowRef.current, event.target)) setFocusWithin(true)
+    // A finger or a mouse that puts the focus into the row is no reason to
+    // hold the toolbar open.
+    if (!press.isDown() && isInsideRowDom(rowRef.current, event.target)) setFocusWithin(true)
   }
 
   const handleBlur = (event: React.FocusEvent<HTMLDivElement>) => {
@@ -587,7 +592,8 @@ export const MessageRow = React.forwardRef<HTMLDivElement, MessageRowProps>(func
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(event)
-    if (event.defaultPrevented || !onTap || event.target !== rowRef.current || event.key !== ENTER_KEY) return
+    if (event.defaultPrevented || !onTap || event.target !== rowRef.current) return
+    if (event.key !== ENTER_KEY && event.key !== SPACE_KEY) return
     event.preventDefault()
     onTap()
   }

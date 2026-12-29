@@ -125,6 +125,11 @@ describe('tooltipBox', () => {
     expect(right).toMatchObject({ before: true, x: 0, width: 232 })
   })
 
+  it('is in the middle of the mark at the height it has', () => {
+    const box = tooltipBox(mark(30, 100), size, margin, 40)
+    expect([box.y, box.height]).toEqual([90, 40])
+  })
+
   it('never goes over the top or the bottom', () => {
     expect(tooltipBox(mark(30, 0), size, margin).y).toBe(0)
     const low = tooltipBox(mark(30, 190), size, margin)

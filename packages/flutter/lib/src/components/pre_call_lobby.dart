@@ -9,6 +9,7 @@ import '../theme/refraction_theme_data.dart';
 import 'button.dart';
 import 'call_controls.dart';
 import 'select.dart';
+import '../internal/line_icons.dart';
 
 /// Media device option model.
 class RefractionMediaDeviceOption {
@@ -171,7 +172,7 @@ class RefractionPreCallLobbyStyle
 ///   onJoin: _join,
 /// )
 /// ```
-class RefractionPreCallLobby extends StatelessWidget {
+class RefractionPreCallLobby extends StatefulWidget {
   /// Whether the camera is currently enabled.
   final bool cameraOn;
 
@@ -243,6 +244,24 @@ class RefractionPreCallLobby extends StatelessWidget {
     this.style,
   });
 
+  @override
+  State<RefractionPreCallLobby> createState() => _RefractionPreCallLobbyState();
+}
+
+class _RefractionPreCallLobbyState extends State<RefractionPreCallLobby> {
+  /// Where the focus of each device list is, so that its name can give it.
+  final _lists = {
+    for (final kind in RefractionDeviceKind.values) kind: FocusNode(),
+  };
+
+  @override
+  void dispose() {
+    for (final node in _lists.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
   Widget _buildCameraPreview(
     RefractionThemeData theme,
     RefractionPreCallLobbyStyle? look,
@@ -257,8 +276,8 @@ class RefractionPreCallLobby extends StatelessWidget {
           borderRadius:
               look?.previewRadius ?? BorderRadius.circular(theme.radiusSm),
         ),
-        child: cameraOn && previewSlot != null
-            ? previewSlot!
+        child: widget.cameraOn && widget.previewSlot != null
+            ? widget.previewSlot!
             : Center(
                 // Large text shrinks to fit the picture's place.
                 child: FittedBox(
@@ -267,15 +286,15 @@ class RefractionPreCallLobby extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     spacing: theme.spacingSm,
                     children: [
-                      Icon(
-                        cameraOn
-                            ? Icons.videocam_outlined
-                            : Icons.videocam_off_outlined,
+                      RefractionIcon(
+                        widget.cameraOn
+                            ? RefractionIcons.lobbyCamera
+                            : RefractionIcons.lobbyCameraOff,
                         size: 32,
                         color: color,
                       ),
                       Text(
-                        cameraOn ? 'No preview' : 'Camera is off',
+                        widget.cameraOn ? 'No preview' : 'Camera is off',
                         style: theme.resolvedTypography.body.copyWith(
                           color: color,
                         ),
@@ -295,9 +314,8 @@ class RefractionPreCallLobby extends StatelessWidget {
     TextStyle labelStyle,
   ) {
     const bars = 8;
-    final litBars = micLevel.isNaN
-        ? 0
-        : (micLevel * bars).round().clamp(0, bars);
+    final level = widget.micLevel;
+    final litBars = level.isNaN ? 0 : (level.clamp(0, 1) * bars).round();
     final lit = look?.levelColor ?? theme.colors.primary;
     final rest =
         look?.levelTrackColor ??
@@ -305,6 +323,7 @@ class RefractionPreCallLobby extends StatelessWidget {
 
     return Semantics(
       container: true,
+      image: true,
       label: 'Mic level: $litBars of $bars',
       child: ExcludeSemantics(
         child: Row(
@@ -344,15 +363,23 @@ class RefractionPreCallLobby extends StatelessWidget {
     required List<RefractionMediaDeviceOption> options,
     required String? value,
   }) {
-    final onChange = onDeviceChange;
+    final onChange = widget.onDeviceChange;
+    final node = _lists[kind]!;
     // One node, so that a screen reader says which list it is on.
     return MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 6,
         children: [
-          Text(label, style: labelStyle),
+          // As a web page's label does, its name gives the list the focus.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: node.requestFocus,
+            child: Text(label, style: labelStyle),
+          ),
           RefractionSelect<String>(
+            focusNode: node,
             value: value,
             placeholder: 'Choose a ${label.toLowerCase()}',
             style: look?.select,
@@ -379,11 +406,12 @@ class RefractionPreCallLobby extends StatelessWidget {
     final theme = RefractionTheme.of(context).data;
     final colors = theme.colors;
     final type = theme.resolvedTypography;
-    final look = RefractionComponentStyle.resolve(context, style);
+    final look = RefractionComponentStyle.resolve(context, widget.style);
     final gap = look?.gap ?? 20;
     final foreground = look?.foreground ?? colors.cardForeground;
     final labelStyle = type.caption
         .copyWith(
+          height: 16 / 12,
           fontWeight: type.label.fontWeight,
           color: colors.mutedForeground,
         )
@@ -392,8 +420,8 @@ class RefractionPreCallLobby extends StatelessWidget {
     Widget toggle(
       String label,
       bool on,
-      IconData icon,
-      IconData iconOff,
+      RefractionIconShape icon,
+      RefractionIconShape iconOff,
       VoidCallback? onPressed,
     ) => RefractionCallControlButton(
       label: label,
@@ -402,12 +430,14 @@ class RefractionPreCallLobby extends StatelessWidget {
       tone: on
           ? RefractionCallControlTone.defaultTone
           : RefractionCallControlTone.destructive,
-      icon: Icon(on ? icon : iconOff),
-      onPressed: onPressed,
+      icon: RefractionIcon(on ? icon : iconOff),
+      // The app says what is on; without a callback a press does nothing, and
+      // the button is not dimmed for it.
+      onPressed: onPressed ?? () {},
       style: look?.toggle,
     );
 
-    return Semantics(
+    final panel = Semantics(
       container: true,
       explicitChildNodes: true,
       label: 'Device setup',
@@ -445,18 +475,22 @@ class RefractionPreCallLobby extends StatelessWidget {
                         spacing: theme.spacingSm,
                         children: [
                           toggle(
-                            cameraOn ? 'Turn camera off' : 'Turn camera on',
-                            cameraOn,
-                            Icons.videocam,
-                            Icons.videocam_off,
-                            onToggleCamera,
+                            widget.cameraOn
+                                ? 'Turn camera off'
+                                : 'Turn camera on',
+                            widget.cameraOn,
+                            RefractionIcons.lobbyCamera,
+                            RefractionIcons.lobbyCameraOff,
+                            widget.onToggleCamera,
                           ),
                           toggle(
-                            micOn ? 'Mute microphone' : 'Unmute microphone',
-                            micOn,
-                            Icons.mic,
-                            Icons.mic_off,
-                            onToggleMic,
+                            widget.micOn
+                                ? 'Mute microphone'
+                                : 'Unmute microphone',
+                            widget.micOn,
+                            RefractionIcons.mic,
+                            RefractionIcons.micOff,
+                            widget.onToggleMic,
                           ),
                         ],
                       ),
@@ -467,20 +501,20 @@ class RefractionPreCallLobby extends StatelessWidget {
                     (
                       RefractionDeviceKind.camera,
                       'Camera',
-                      cameras,
-                      selectedCamera,
+                      widget.cameras,
+                      widget.selectedCamera,
                     ),
                     (
                       RefractionDeviceKind.microphone,
                       'Microphone',
-                      microphones,
-                      selectedMicrophone,
+                      widget.microphones,
+                      widget.selectedMicrophone,
                     ),
                     (
                       RefractionDeviceKind.speaker,
                       'Speaker',
-                      speakers,
-                      selectedSpeaker,
+                      widget.speakers,
+                      widget.selectedSpeaker,
                     ),
                   ])
                     if (options.isNotEmpty)
@@ -495,9 +529,9 @@ class RefractionPreCallLobby extends StatelessWidget {
                       ),
                   RefractionButton(
                     size: RefractionButtonSize.lg,
-                    onPressed: onJoin,
+                    onPressed: widget.onJoin ?? () {},
                     style: look?.joinButton,
-                    child: Text(joinLabel, textAlign: TextAlign.center),
+                    child: Text(widget.joinLabel, textAlign: TextAlign.center),
                   ),
                 ],
               ),
@@ -506,5 +540,7 @@ class RefractionPreCallLobby extends StatelessWidget {
         ),
       ),
     );
+    // In the middle of a wider place.
+    return Align(alignment: Alignment.topCenter, heightFactor: 1, child: panel);
   }
 }

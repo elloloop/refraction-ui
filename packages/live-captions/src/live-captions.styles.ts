@@ -34,11 +34,11 @@ export const liveCaptionsVariants = cva({
       /** Sits in normal document flow (default). */
       static: 'relative w-full',
       /**
-       * Over a positioned ancestor, from side to side of it. A class such as
-       * `inset-x-4 bottom-4` places it; it has no width of its own, which would
+       * Over a positioned ancestor, at its foot and 1rem in from it. Any class
+       * that places it wins over these. It has no width of its own, which would
        * push it out on the right.
        */
-      absolute: 'absolute inset-x-0',
+      absolute: 'absolute [:where(&)]:inset-x-4 [:where(&)]:bottom-4',
     },
     /**
      * Before the first caption the log stays in the page, so a screen reader

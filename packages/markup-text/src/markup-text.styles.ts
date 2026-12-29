@@ -64,6 +64,9 @@ export const markupTextVariants = cva({
   },
 })
 
+/** A chat message keeps the lines it was typed in. */
+export const markupTextMessageClass = 'whitespace-pre-wrap'
+
 /** A `**bold**` run (Flutter `strongStyle`'s default). */
 export const markupTextStrongClass =
   'text-[color:var(--rfr-markup-text-strong-fg,inherit)] [font-weight:var(--rfr-markup-text-strong-font-weight,600)]'

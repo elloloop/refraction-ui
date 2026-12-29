@@ -38,17 +38,26 @@ String? campaignFingerprint(String? search) {
   final q = qs.indexOf('?');
   if (q != -1) qs = qs.substring(q + 1);
 
+  // A broken escape is kept as written, and the first of a repeated name
+  // counts, as a browser reads a query.
+  String decode(String part) {
+    try {
+      return Uri.decodeQueryComponent(part);
+    } on ArgumentError {
+      return part;
+    } on FormatException {
+      return part;
+    }
+  }
+
   final params = <String, String>{};
   for (final pair in qs.split('&')) {
     if (pair.isEmpty) continue;
     final eq = pair.indexOf('=');
-    if (eq == -1) {
-      params[Uri.decodeQueryComponent(pair)] = '';
-    } else {
-      final k = Uri.decodeQueryComponent(pair.substring(0, eq));
-      final v = Uri.decodeQueryComponent(pair.substring(eq + 1));
-      params[k] = v;
-    }
+    params.putIfAbsent(
+      decode(eq == -1 ? pair : pair.substring(0, eq)),
+      () => eq == -1 ? '' : decode(pair.substring(eq + 1)),
+    );
   }
 
   final pairs = <String>[];

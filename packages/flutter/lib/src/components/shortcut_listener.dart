@@ -104,12 +104,12 @@ class RefractionShortcutRegistry extends FrameSafeNotifier {
 
 /// Calls [onTrigger] when [keys] are pressed together, wherever the focus is.
 ///
-/// A letter or a sign on its own is left to the field that somebody types
-/// into. A key that a menu, a field or a dialog has already acted on is left
+/// What writes or moves in a text, such as a letter or an arrow on its own, is
+/// left to the field that somebody types into. A key that a menu, a field or a dialog has already acted on is left
 /// alone too, and so is every key while another page or a dialog is on top.
 /// Of two listeners for the same keys the older one acts. An arrow or Tab
-/// without a modifier moves the focus of every Flutter app, so it does not come
-/// here.
+/// without a modifier comes here while no control has the focus; on one that
+/// has, it moves in the control or to the next one.
 ///
 /// With a [description], a [RefractionShortcutsDialog] can list it: see
 /// [RefractionShortcutRegistry]. The usual keys of a common action, and the
@@ -298,8 +298,8 @@ class _ShowHints extends InheritedWidget {
 /// Lays the keys of a shortcut over the end of [child], inside a
 /// [RefractionShortcutProvider] while Alt is held down.
 ///
-/// The keys take no room and no press, and a screen reader does not say them.
-/// It only shows them: a [RefractionShortcutListener] listens for them.
+/// The keys take no room and no press, and a screen reader does not say them
+/// unless they have a [semanticLabel]. It only shows them: a [RefractionShortcutListener] listens for them.
 ///
 /// ```dart
 /// RefractionShortcutHint(
@@ -320,6 +320,9 @@ class RefractionShortcutHint extends StatelessWidget {
   /// The room between the keys and the end edge of [child].
   final double inset;
 
+  /// What a screen reader says for the keys, where nothing else says them.
+  final String? semanticLabel;
+
   /// The look of the keys, before the theme's own shortcut style.
   final RefractionKeyboardShortcutStyle? style;
 
@@ -333,13 +336,16 @@ class RefractionShortcutHint extends StatelessWidget {
     this.action,
     this.platform,
     this.inset = 8,
+    this.semanticLabel,
     this.style,
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
-    final shortcut = this.shortcut ?? action?.shortcut;
+    final own = this.shortcut;
+    // An empty one names no keys, as none does.
+    final shortcut = own == null || own.isEmpty ? action?.shortcut : own;
     final shown =
         shortcut != null && RefractionShortcutProvider.showHintsOf(context);
     return Stack(
@@ -357,6 +363,7 @@ class RefractionShortcutHint extends StatelessWidget {
                 child: RefractionShortcutBadge(
                   keys: keysOfShortcut(shortcut),
                   platform: platform,
+                  semanticLabel: semanticLabel,
                   style: style,
                 ),
               ),

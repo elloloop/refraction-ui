@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../internal/selectable_words.dart';
 import '../internal/announce.dart';
 import '../internal/code_text.dart';
 import '../internal/focus_ring.dart';
@@ -16,12 +17,18 @@ import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
 import 'icon_button.dart';
+import '../internal/line_icons.dart';
 
 /// How grave an entry is.
 enum RefractionLogLevel { debug, info, warning, error }
 
 /// One entry of a log, for a [RefractionLogViewer].
 class RefractionLogEntry {
+  /// Tells entries apart. Give each one if entries are ever taken away at the
+  /// start, so that what an [RefractionLogViewer.itemBuilder] keeps stays with
+  /// its entry.
+  final String? id;
+
   final RefractionLogLevel level;
   final String message;
 
@@ -32,6 +39,7 @@ class RefractionLogEntry {
   final Map<String, dynamic>? data;
 
   const RefractionLogEntry({
+    this.id,
     required this.level,
     required this.message,
     required this.timestamp,
@@ -217,8 +225,7 @@ class RefractionLogViewer extends StatefulWidget {
   /// Whether a button copies the entries that are shown.
   final bool showCopy;
 
-  /// The height. Without it, all that the parent allows, and 320 where that is
-  /// without end.
+  /// The height. 320 without it.
   final double? height;
 
   /// Draws an entry yourself. The filters and the copy button work as before.
@@ -274,9 +281,22 @@ class _RefractionLogViewerState extends State<RefractionLogViewer> {
     final text = StringBuffer();
     for (final log in logs) {
       text.writeln('${_time(log)} [${_name(log.level)}] ${log.message}');
-      if (log.data != null) text.writeln('  Data: ${log.data}');
+      if (log.data != null) text.writeln('  Data: ${_data(log.data!)}');
     }
-    await Clipboard.setData(ClipboardData(text: text.toString()));
+    try {
+      await Clipboard.setData(ClipboardData(text: text.toString()));
+    } on PlatformException catch (error, stack) {
+      // Refused by the browser: nothing was copied, so nothing says it was.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'refraction_ui',
+          context: ErrorDescription('while copying a log'),
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     announce(context, _copiedWords);
     _reset?.cancel();
@@ -301,19 +321,20 @@ class _RefractionLogViewerState extends State<RefractionLogViewer> {
       width: style?.borderWidth ?? data.lineWidth,
     );
 
-    return LimitedBox(
-      maxHeight: 320,
-      child: Container(
-        height: widget.height,
-        decoration: BoxDecoration(
-          color: style?.background ?? colors.card,
-          borderRadius: radius,
-          border: Border.fromBorderSide(line),
-          boxShadow: style?.shadow,
-        ),
-        child: ClipRRect(
-          // Inside the outline, so that entries scroll away under its edge.
-          borderRadius: radius - BorderRadius.circular(line.width),
+    return Container(
+      height: widget.height ?? _height,
+      decoration: BoxDecoration(
+        color: style?.background ?? colors.card,
+        borderRadius: radius,
+        border: Border.fromBorderSide(line),
+        boxShadow: style?.shadow,
+      ),
+      child: ClipRRect(
+        // Inside the outline, so that entries scroll away under its edge.
+        borderRadius: radius - BorderRadius.circular(line.width),
+        // The filters come before the copy button, also where they wrap.
+        child: FocusTraversalGroup(
+          policy: WidgetOrderTraversalPolicy(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -333,7 +354,7 @@ class _RefractionLogViewerState extends State<RefractionLogViewer> {
                           ),
                         ),
                       )
-                    : _list(context, style, logs),
+                    : SelectableWords(child: _list(context, style, logs)),
               ),
             ],
           ),
@@ -341,6 +362,8 @@ class _RefractionLogViewerState extends State<RefractionLogViewer> {
       ),
     );
   }
+
+  static const double _height = 320;
 
   Widget _toolbar(
     BuildContext context,
@@ -402,8 +425,11 @@ class _RefractionLogViewerState extends State<RefractionLogViewer> {
     final own = style?.copyButtonStyle?.merge(quiet) ?? quiet;
     final copied = style?.copiedColor ?? colors.successText;
     return RefractionIconButton(
-      icon: Icon(_copied ? Icons.check : Icons.copy),
+      icon: RefractionIcon(
+        _copied ? RefractionIcons.check : RefractionIcons.copy,
+      ),
       label: 'Copy logs',
+      showTooltip: false,
       size: RefractionIconButtonSize.sm,
       // As tall as the filters beside it.
       minTapTarget: 0,
@@ -453,20 +479,48 @@ class _RefractionLogViewerState extends State<RefractionLogViewer> {
     );
     final padding = style?.padding ?? EdgeInsets.all(data.spacingMd);
 
+    // By id, and by which one it is where two entries share an id: a key that
+    // stood for two rows would break the list.
+    final seen = <String, int>{};
+    final keys = [
+      for (final log in logs)
+        if (log.id case final id?)
+          ValueKey((id, seen.update(id, (n) => n + 1, ifAbsent: () => 0)))
+        else
+          null,
+    ];
+    final places = <Key, int>{
+      for (final (index, key) in keys.indexed) ?key: index,
+    };
+
     return KeyboardScrollRegion(
       vertical: _scrollController,
       semanticLabel: widget.semanticLabel,
       child: Directionality(
         textDirection: TextDirection.ltr,
-        child: ListView.separated(
+        child: ListView.builder(
           controller: _scrollController,
           padding: padding,
           itemCount: logs.length,
-          separatorBuilder: (context, _) =>
-              SizedBox(height: style?.rowSpacing ?? data.spacingXs),
-          itemBuilder: (context, index) =>
-              widget.itemBuilder?.call(context, logs[index]) ??
-              _Entry(log: logs[index], look: look),
+          // What a row keeps stays with its entry when others are hidden.
+          findChildIndexCallback: (key) => places[key],
+          itemBuilder: (context, index) {
+            final log = logs[index];
+            return Padding(
+              key: keys[index],
+              padding: EdgeInsets.only(
+                top: index == 0 ? 0 : style?.rowSpacing ?? data.spacingXs,
+              ),
+              child: SelectableLine(
+                child: Semantics(
+                  container: true,
+                  child:
+                      widget.itemBuilder?.call(context, log) ??
+                      _Entry(log: log, look: look),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -498,9 +552,29 @@ const _copiedWords = 'Logs copied to clipboard';
 
 String _name(RefractionLogLevel level) => level.name.toUpperCase();
 
+/// Data on one line, as `{user: 12, tags: [a, b]}`, with times in ISO 8601 and
+/// whole numbers without a fraction, as they are written everywhere else.
+String _data(Object? value, [Set<Object> around = const {}]) {
+  if (value is DateTime) {
+    return DateTime.fromMillisecondsSinceEpoch(
+      value.millisecondsSinceEpoch,
+      isUtc: true,
+    ).toIso8601String();
+  }
+  if (value is double && value.isFinite && value == value.roundToDouble()) {
+    return value.toStringAsFixed(0);
+  }
+  if (value is! Map && value is! List) return '$value';
+  if (around.contains(value)) return '…';
+  final inside = {...around, value!};
+  return value is Map
+      ? '{${[for (final entry in value.entries) '${entry.key}: ${_data(entry.value, inside)}'].join(', ')}}'
+      : '[${[for (final item in value as List) _data(item, inside)].join(', ')}]';
+}
+
 String _time(RefractionLogEntry log) {
   String two(int number) => number.toString().padLeft(2, '0');
-  final time = log.timestamp;
+  final time = log.timestamp.toLocal();
   return '[${two(time.hour)}:${two(time.minute)}:${two(time.second)}]';
 }
 
@@ -575,6 +649,8 @@ class _LevelFilter extends StatelessWidget {
             color: style?.focusRingColor ?? colors.ring,
             width: data.focusRingWidth,
             borderRadius: radius,
+            // Flush against the button, as an outline of the web is.
+            gap: 0,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -587,7 +663,7 @@ class _LevelFilter extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: shown ? color : null,
-                  border: Border.all(color: color, width: 1.5),
+                  border: Border.all(color: color, width: _dotEdge(context)),
                 ),
               ),
               Text(switch (level) {
@@ -602,6 +678,12 @@ class _LevelFilter extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A line of 1.5, in whole pixels of the screen, as a browser draws it.
+double _dotEdge(BuildContext context) {
+  final ratio = MediaQuery.devicePixelRatioOf(context);
+  return (1.5 * ratio).floor() / ratio;
 }
 
 /// The text styles and column widths that all entries share.
@@ -633,7 +715,9 @@ class _Entry extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final gap = data.spacingSm;
-    final columns = look.timeWidth + look.levelWidth + 2 * gap;
+    // As the web's container query: below 29 letters' heights of the entries.
+    final narrowest =
+        29 * MediaQuery.textScalerOf(context).scale(look.text.fontSize!);
 
     final origin = [
       SizedBox(
@@ -654,14 +738,14 @@ class _Entry extends StatelessWidget {
       spacing: 2,
       children: [
         Text(log.message, style: look.text),
-        if (log.data != null) Text(log.data.toString(), style: look.data),
+        if (log.data != null) Text(_data(log.data!), style: look.data),
       ],
     );
 
     return LayoutBuilder(
-      // Beside its time and level a message needs as much room as they take;
-      // on a phone, or with large text, it goes below them.
-      builder: (context, constraints) => constraints.maxWidth >= 2.5 * columns
+      // On a phone, or with large text, a message goes below its time and
+      // level.
+      builder: (context, constraints) => constraints.maxWidth >= narrowest
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: gap,

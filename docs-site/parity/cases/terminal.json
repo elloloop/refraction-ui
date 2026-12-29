@@ -1,0 +1,9 @@
+{
+  "kinds": { "focus": [["key", "Tab"]] },
+  "prompt": {},
+  "scrolls": { "focus": [["key", "Tab"]], "scrolled": [["key", "Tab"], ["key", "ArrowDown"], ["key", "ArrowDown"], ["key", "ArrowDown"]], "wheel": [["hover", "text", "Built the table of Cork"], ["wheel", 0, 1000]] },
+  "long": {},
+  "empty": { "focus": [["key", "Tab"]] },
+  "large": {},
+  "rtl": {}
+}

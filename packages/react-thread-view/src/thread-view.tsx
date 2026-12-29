@@ -138,6 +138,7 @@ function MessageComponent({
   onAttachmentClick: ThreadViewProps['onAttachmentClick']
 }): React.ReactElement {
   const [open, setOpen] = React.useState(false)
+  const [brokenAvatar, setBrokenAvatar] = React.useState<string>()
   const repliesId = `rfr-thread-replies-${React.useId()}`
   const replies = message.replies ?? []
 
@@ -148,13 +149,15 @@ function MessageComponent({
     React.createElement(
       'div',
       { className: threadAvatarStyles },
-      message.author.avatarUrl
+      message.author.avatarUrl && message.author.avatarUrl !== brokenAvatar
         ? React.createElement('img', {
             src: message.author.avatarUrl,
             alt: message.author.name,
             className: threadAvatarImageStyles,
+            // The initial stands in for a picture that does not load.
+            onError: () => setBrokenAvatar(message.author.avatarUrl),
           })
-        : React.createElement('span', { className: threadAvatarInitialStyles }, message.author.name.charAt(0).toUpperCase()),
+        : React.createElement('span', { className: threadAvatarInitialStyles }, Array.from(message.author.name)[0]?.toUpperCase()),
     ),
     // Content
     React.createElement(
@@ -163,7 +166,8 @@ function MessageComponent({
       React.createElement(
         'div',
         { className: threadHeaderStyles },
-        React.createElement('span', { className: threadAuthorStyles }, message.author.name),
+        // A name reads in its own direction, whichever way the thread does.
+        React.createElement('span', { className: threadAuthorStyles, dir: 'auto' }, message.author.name),
         React.createElement(
           'span',
           { className: threadTimestampStyles },
@@ -203,7 +207,7 @@ function MessageComponent({
                   onClick: () => api.react(message.id, reaction.emoji),
                 }),
               },
-              `${reaction.emoji} ${reaction.count}`,
+              reaction.count > 0 ? `${reaction.emoji} ${reaction.count}` : reaction.emoji,
             ),
           ),
         ),

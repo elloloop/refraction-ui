@@ -196,7 +196,7 @@ export const dataTableSkeletonRowClass = 'pointer-events-none'
 
 /** The bar in a cell of such a row. It sits on a line of text, so that the row is as high as one with text. */
 export const dataTableSkeletonClass =
-  'inline-block h-[0.75em] w-2/3 min-w-6 max-w-40 rounded-[var(--rfr-skeleton-text-radius,calc(var(--radius)/2))] bg-[var(--rfr-skeleton-bg,hsl(var(--muted-foreground)/0.14))] align-middle motion-safe:animate-pulse'
+  'inline-block h-[0.75em] w-2/3 min-w-6 max-w-40 rounded-[var(--rfr-skeleton-text-radius,calc(var(--radius)/2))] bg-[var(--rfr-skeleton-bg,hsl(var(--muted-foreground)/0.14))] my-[calc((1lh-0.75em)/2)] align-top motion-safe:animate-pulse'
 
 /** Body with rows that are about to be replaced. */
 export const dataTableBusyBodyClass =
@@ -214,7 +214,7 @@ export const dataTableSelectHeadClass = `${selectCell} [@media(pointer:coarse)]:
 export const dataTableSelectCellClass = `${selectCell} [@media(pointer:coarse)]:h-11`
 
 /** On either box: a press anywhere in its cell ticks it. */
-export const dataTableSelectBoxClass = "align-middle after:absolute after:inset-0 after:content-['']"
+export const dataTableSelectBoxClass = "mx-auto [display:flex] after:absolute after:inset-0 after:content-['']"
 
 /** Holds the pagination under the rows, and does not scroll with them. */
 export const dataTablePagerClass =

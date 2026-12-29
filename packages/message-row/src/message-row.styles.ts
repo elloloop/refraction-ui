@@ -161,15 +161,15 @@ export const messageRowFooterClass = 'mt-1.5'
 export const messageRowHeldAnchorClass = 'pointer-events-none fixed size-0'
 
 /**
- * Floating toolbar: above the row at the trailing edge, so it sits in the gap
- * between rows rather than over this row's text; at the other edge of a row of
- * the reader's own. Hidden with opacity +
+ * Floating toolbar: at the top of the row, inside it, at the trailing edge, so
+ * that it never covers what stands above the row, such as a header the rows
+ * scroll under; at the other edge of a row of the reader's own. Hidden with opacity +
  * `pointer-events-none` (not `display`) so its buttons stay in the Tab order
  * and focusing one reveals it.
  */
 export const messageRowToolbarVariants = cva({
   base: [
-    'absolute -top-4 end-[var(--rfr-message-row-padding-x,1rem)] z-10 flex items-center gap-0.5 p-0.5',
+    'absolute top-0 end-[var(--rfr-message-row-padding-x,1rem)] z-10 flex items-center gap-0.5 p-0.5',
     'group-data-[outgoing]:end-auto group-data-[outgoing]:start-[var(--rfr-message-row-padding-x,1rem)]',
     'rounded-[var(--rfr-message-row-toolbar-radius,calc(var(--button-radius,calc(var(--radius)_-_2px))_+_2px))]',
     'border-solid border-[length:var(--rfr-message-row-toolbar-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-message-row-toolbar-border,hsl(var(--border)))]',

@@ -1,8 +1,12 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+
+import 'line_icon_find.dart';
 
 void main() {
   Widget buildTestWidget(Widget child) {
@@ -29,7 +33,7 @@ void main() {
         expect(find.text('3'), findsOneWidget);
         expect(find.text('4'), findsOneWidget);
         expect(find.text('5'), findsOneWidget);
-        expect(find.byIcon(Icons.more_horiz), findsNothing);
+        expect(find.text('\u2026'), findsNothing);
         expect(find.text('Previous'), findsOneWidget);
         expect(find.text('Next'), findsOneWidget);
       },
@@ -47,7 +51,7 @@ void main() {
       expect(find.text('1'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
-      expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+      expect(find.text('\u2026'), findsOneWidget);
       expect(find.text('10'), findsOneWidget);
     });
 
@@ -61,7 +65,7 @@ void main() {
       );
 
       expect(find.text('1'), findsOneWidget);
-      expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+      expect(find.text('\u2026'), findsOneWidget);
       expect(find.text('8'), findsOneWidget);
       expect(find.text('9'), findsOneWidget);
       expect(find.text('10'), findsOneWidget);
@@ -77,7 +81,7 @@ void main() {
       );
 
       expect(find.text('1'), findsOneWidget);
-      expect(find.byIcon(Icons.more_horiz), findsNWidgets(2));
+      expect(find.text('\u2026'), findsNWidgets(2));
       expect(find.text('9'), findsOneWidget);
       expect(find.text('10'), findsOneWidget);
       expect(find.text('11'), findsOneWidget);
@@ -98,7 +102,7 @@ void main() {
 
       expect(find.text('1'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
-      expect(find.byIcon(Icons.more_horiz), findsNWidgets(2));
+      expect(find.text('\u2026'), findsNWidgets(2));
       expect(find.text('19'), findsOneWidget);
       expect(find.text('20'), findsOneWidget);
     });
@@ -234,8 +238,8 @@ void main() {
 
       expect(find.text('Previous'), findsNothing);
       expect(find.text('Next'), findsNothing);
-      expect(find.byIcon(Icons.chevron_left), findsNothing);
-      expect(find.byIcon(Icons.chevron_right), findsNothing);
+      expect(findLineIcon(RefractionIcons.chevronLeft), findsNothing);
+      expect(findLineIcon(RefractionIcons.chevronRight), findsNothing);
     });
 
     testWidgets('custom labels for controls', (WidgetTester tester) async {
@@ -272,8 +276,8 @@ void main() {
 
       expect(find.text('Previous'), findsNothing);
       expect(find.text('Next'), findsNothing);
-      expect(find.byIcon(Icons.chevron_left), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.chevronLeft), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.chevronRight), findsOneWidget);
     });
 
     testWidgets('active page button uses outline variant', (
@@ -297,7 +301,9 @@ void main() {
         matching: find.byType(RefractionButton),
       );
       final RefractionButton inactiveButton = tester.widget(inactiveFinder);
-      expect(inactiveButton.variant, RefractionButtonVariant.ghost);
+      expect(inactiveButton.variant, RefractionButtonVariant.outline);
+      expect(activeButton.style!.background, isNotNull);
+      expect(inactiveButton.style!.background, isNull);
     });
 
     testWidgets('totalPages = 0 returns SizedBox.shrink()', (
@@ -336,11 +342,11 @@ void main() {
               for (int i = 1; i <= totalPages; i++) {
                 expect(find.text('$i'), findsOneWidget);
               }
-              expect(find.byIcon(Icons.more_horiz), findsNothing);
+              expect(find.text('\u2026'), findsNothing);
             } else {
               // Because totalPages is max 8 in this loop, it only ever has one ellipsis
               // If totalPages is 8
-              expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+              expect(find.text('\u2026'), findsOneWidget);
             }
           },
         );
@@ -580,7 +586,7 @@ void main() {
       await tester.pumpWidget(
         styled(RefractionPagination(page: page, totalPages: 10)),
       );
-      return tester.widgetList(find.byIcon(Icons.more_horiz)).length;
+      return tester.widgetList(find.text('\u2026')).length;
     }
 
     expect(await dots(4), 1);
@@ -653,7 +659,7 @@ void main() {
   testWidgets('a screen reader hears what each control is', (tester) async {
     final semantics = tester.ensureSemantics();
     Future<void> pump({
-      String? previous = 'Previous',
+      String? previous = 'Back',
       String Function(int)? page,
       String label = 'Pagination',
     }) => tester.pumpWidget(
@@ -668,7 +674,9 @@ void main() {
       ),
     );
 
-    await pump();
+    await tester.pumpWidget(
+      styled(const RefractionPagination(page: 10, totalPages: 20)),
+    );
     expect(find.bySemanticsLabel('Pagination'), findsOneWidget);
     expect(find.bySemanticsLabel('Previous page'), findsOneWidget);
     expect(find.bySemanticsLabel('Next page'), findsOneWidget);
@@ -684,5 +692,83 @@ void main() {
     expect(find.bySemanticsLabel('Previous page'), findsNothing);
     expect(find.bySemanticsLabel('Seite 11'), findsOneWidget);
     semantics.dispose();
+  });
+
+  testWidgets('no hand over the current page, a hand over another', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestWidget(const RefractionPagination(totalPages: 3)),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    MouseCursor cursor() =>
+        RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1)!;
+    await mouse.moveTo(tester.getCenter(find.text('1')));
+    await tester.pump();
+    expect(cursor(), SystemMouseCursors.basic);
+    await mouse.moveTo(tester.getCenter(find.text('2')));
+    await tester.pump();
+    expect(cursor(), SystemMouseCursors.click);
+  });
+
+  testWidgets('a label given as the default names the button by it', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestWidget(
+        const RefractionPagination(totalPages: 3, previousLabel: 'Previous'),
+      ),
+    );
+    expect(find.bySemanticsLabel('Previous'), findsOneWidget);
+    expect(find.bySemanticsLabel('Previous page'), findsNothing);
+    expect(find.bySemanticsLabel('Next page'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('counts below none are none', (tester) async {
+    await tester.pumpWidget(
+      buildTestWidget(
+        const RefractionPagination(
+          totalPages: 10,
+          siblingCount: -1,
+          boundaryCount: -1,
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(
+      buildTestWidget(const RefractionPagination(totalPages: -3)),
+    );
+    expect(find.byType(Wrap), findsNothing);
+  });
+
+  testWidgets('the focus stays with its page as the pages move', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestWidget(
+        const RefractionPagination(totalPages: 24, initialPage: 10),
+      ),
+    );
+    final before = tester.state(
+      find.ancestor(
+        of: find.text('11'),
+        matching: find.byType(RefractionButton),
+      ),
+    );
+    await tester.tap(find.text('11'));
+    await tester.pump();
+    expect(
+      tester.state(
+        find.ancestor(
+          of: find.text('11'),
+          matching: find.byType(RefractionButton),
+        ),
+      ),
+      same(before),
+    );
   });
 }

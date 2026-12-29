@@ -1,0 +1,24 @@
+{
+  "basic": {
+    "hover-day": [["hover", "text", "17"]],
+    "hover-slot": [["hover", "text", "2:00 PM"]],
+    "hover-chosen": [["hover", "text", "11:00 AM"]],
+    "hover-taken": [["hover", "text", "10:00 AM"]],
+    "pressed-slot": [["down", "text", "2:00 PM"]],
+    "focus-day": [["key", "Tab"]],
+    "arrow-day": [["key", "Tab"], ["key", "ArrowRight"]],
+    "focus-slot": [["key", "Tab"], ["key", "Tab"]],
+    "arrow-slot": [["key", "Tab"], ["key", "Tab"], ["key", "ArrowRight"]],
+    "chosen-slot": [["click", "text", "2:00 PM"]],
+    "other-day": [["click", "text", "17"]]
+  },
+  "unchosen": {
+    "day-chosen": [["click", "text", "16"]],
+    "focus": [["key", "Tab"]]
+  },
+  "none": {},
+  "long": {},
+  "rtl": {
+    "arrow": [["key", "Tab"], ["key", "ArrowLeft"]]
+  }
+}

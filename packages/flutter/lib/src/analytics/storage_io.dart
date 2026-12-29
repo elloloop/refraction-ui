@@ -1,14 +1,13 @@
 /// Default persistent storage for dart:io targets (Android, iOS, macOS,
-/// Windows, Linux). A single JSON file under the OS temp/app dir holds the
-/// small set of analytics keys (anonymousId, session). This keeps the package
-/// dependency-free (no shared_preferences / path_provider) while still being
-/// durable across launches. The file path is namespaced so it does not
-/// collide with the consuming app's own data.
+/// Windows, Linux). One JSON file in the app's own data folder holds the
+/// analytics keys (anonymousId, session), without a plugin. Every user of the
+/// file shares one store, so no write undoes another's.
 library;
 
 import 'dart:convert';
 import 'dart:io';
 
+import '../telemetry/app_data_dir_io.dart';
 import 'types.dart';
 
 class _FileStorage implements AnalyticsStorage {
@@ -39,8 +38,7 @@ class _FileStorage implements AnalyticsStorage {
 
   void _persist() {
     try {
-      _file.parent.createSync(recursive: true);
-      _file.writeAsStringSync(jsonEncode(_cache), flush: true);
+      replaceFile(_file, jsonEncode(_cache));
     } catch (_) {
       // Read-only FS / quota — degrade silently (in-memory cache still works).
     }
@@ -62,11 +60,13 @@ class _FileStorage implements AnalyticsStorage {
   }
 }
 
+final Map<String, _FileStorage> _stores = {};
+
 AnalyticsStorage? createPlatformStorage() {
   try {
-    final base = Directory.systemTemp.path;
-    final file = File('$base/refraction_ui_analytics/store.json');
-    return _FileStorage(file);
+    final folder = appDataDirectory('refraction_ui_analytics');
+    final path = '${folder.path}/store.json';
+    return _stores.putIfAbsent(path, () => _FileStorage(File(path)));
   } catch (_) {
     return null;
   }

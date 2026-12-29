@@ -98,6 +98,10 @@ const listId = generateId('rfr-sortable-list')
         const from = rows().indexOf(row)
         if (to === from) return
         rows()[to][to > from ? 'after' : 'before'](row)
+      }
+
+      /** Told once a row has its new place, not at each one it is dragged over. */
+      function tell() {
         const ids = rows().map((one) => one.dataset.rfrSortableId)
         list.dispatchEvent(new CustomEvent('rfr-reorder', { detail: { ids }, bubbles: true }))
       }
@@ -120,7 +124,9 @@ const listId = generateId('rfr-sortable-list')
         dragged = undefined
         if (!row) return
         show(row, 'false')
-        if (rows().indexOf(row) !== start) sayPlace(row)
+        if (rows().indexOf(row) === start) return
+        tell()
+        sayPlace(row)
       }
 
       list.addEventListener('pointerdown', (event) => {
@@ -175,6 +181,7 @@ const listId = generateId('rfr-sortable-list')
         const to = getNextOrderIndex(from, event.key, rows().length)
         if (to === from) return
         move(row, to)
+        tell()
         // A row that is put elsewhere loses the focus.
         grip.focus()
         sayPlace(row)

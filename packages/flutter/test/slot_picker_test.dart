@@ -409,6 +409,100 @@ void main() {
     }
   });
 
+  testWidgets('makes the times of a row as high as its longest', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionSlotPicker(
+          days: [SlotDay(id: 'd1', weekday: 'Mon', dayNum: '1')],
+          slotsByDay: {
+            'd1': ['Nine', 'Right after the lunch break'],
+          },
+          initialSelectedDayId: 'd1',
+        ),
+        width: 200,
+      ),
+    );
+    final short = find.byWidget(drawnBox(tester, find.text('Nine')));
+    final long = find.byWidget(
+      drawnBox(tester, find.text('Right after the lunch break')),
+    );
+    expect(tester.getSize(short).height, tester.getSize(long).height);
+    expect(
+      tester.getSize(short).height,
+      greaterThan(RefractionThemeData.minimalLight().controlHeightMd),
+    );
+    expect(tester.getSize(short).width, tester.getSize(long).width);
+  });
+
+  testWidgets('keeps a time of your own height big enough for a finger', (
+    tester,
+  ) async {
+    for (final (platform, height) in [
+      (TargetPlatform.macOS, 36.0),
+      (TargetPlatform.android, 44.0),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        themed(
+          Builder(
+            builder: (context) => Theme(
+              data: Theme.of(context).copyWith(platform: platform),
+              child: picker(
+                style: const RefractionSlotPickerStyle(slotHeight: 36),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .getSize(find.byWidget(drawnBox(tester, find.text('Nine'))))
+            .height,
+        height,
+      );
+    }
+  });
+
+  testWidgets('shows a scrollbar under days that do not fit, for a mouse', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        Builder(
+          builder: (context) => Theme(
+            data: Theme.of(context).copyWith(platform: TargetPlatform.macOS),
+            child: picker(),
+          ),
+        ),
+        width: 100,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final bar = tester.widget<RawScrollbar>(find.byType(RawScrollbar));
+    expect(bar.thumbVisibility, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reads the heading and the time zone as one', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionSlotPicker(
+          days: [SlotDay(id: 'd1', weekday: 'Mon', dayNum: '1')],
+          slotsByDay: {},
+          initialSelectedDayId: 'd1',
+          timeLabel: 'Time',
+          timezoneLabel: 'Eastern',
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Time Eastern'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('takes its own style first, then the theme\'s, then the tokens', (
     tester,
   ) async {

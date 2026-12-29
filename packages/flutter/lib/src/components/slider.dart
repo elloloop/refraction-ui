@@ -128,16 +128,16 @@ class RefractionSliderStyle
 /// pattern). It has the gestures of the Material [Slider], and draws its own
 /// track and thumb from the theme.
 ///
-/// The arrow keys move it by a [step], Page up and Page down by ten, and Home
-/// and End go to the two ends. In a [RefractionField] it has the label of that
-/// for its name.
+/// The arrow keys move it by a [step], Page up and Page down by a tenth of the
+/// range or a step, whichever is more, and Home and End go to the two ends. In
+/// a [RefractionField] it has the label of that for its name.
 ///
 /// The track runs from edge to edge of the slider, so it lines up with what is
 /// above and below it. On a phone or a tablet the slider is as tall as a finger
 /// needs.
 ///
 /// ```dart
-/// double volume = 0.5;
+/// double volume = 40;
 /// RefractionSlider(
 ///   semanticLabel: 'Volume',
 ///   value: volume,
@@ -156,11 +156,12 @@ class RefractionSlider extends StatefulWidget {
   /// The minimum value the slider can take. Defaults to `0.0`.
   final double min;
 
-  /// The maximum value the slider can take. Defaults to `1.0`.
+  /// The maximum value the slider can take. Defaults to `100.0`.
   final double max;
 
-  /// How far apart the values are that it can take, counted from [min]. Left
-  /// out it takes any, and an arrow key moves it by a hundredth of the range.
+  /// How far apart the values are that it can take, counted from [min].
+  /// Defaults to `1.0`. With null it takes any, and an arrow key moves it by a
+  /// hundredth of the range.
   final double? step;
 
   /// Called with the new value as the user moves the thumb.
@@ -175,8 +176,8 @@ class RefractionSlider extends StatefulWidget {
   /// [RefractionField] it is the label of the field.
   final String? semanticLabel;
 
-  /// What a screen reader says for a value, such as "20 degrees". It says how
-  /// many percent of the range it is otherwise.
+  /// What a screen reader says for a value, such as "20 degrees". It says the
+  /// number otherwise.
   final String Function(double value)? semanticFormatterCallback;
 
   /// Holds the slider's focus.
@@ -204,8 +205,8 @@ class RefractionSlider extends StatefulWidget {
     this.value,
     this.initialValue,
     this.min = 0.0,
-    this.max = 1.0,
-    this.step,
+    this.max = 100.0,
+    this.step = 1.0,
     this.onChanged,
     this.disabled = false,
     this.semanticLabel,
@@ -246,16 +247,18 @@ class _RefractionSliderState extends State<RefractionSlider> {
   /// How far one press of an arrow key goes.
   double get _step => widget.step ?? _range / 100;
 
-  /// How far one swipe of a screen reader goes: as far as the platform's own
-  /// sliders, or it takes too many to get anywhere.
-  double get _swipe => math.max(
-    widget.step ?? 0,
-    _range *
-        switch (Theme.of(context).platform) {
-          TargetPlatform.iOS || TargetPlatform.macOS => 0.1,
-          _ => 0.05,
-        },
-  );
+  /// How far Page up and Page down go, as in a browser.
+  double get _page => math.max(_step, _range / 10);
+
+  /// How far one swipe of a screen reader goes: a step. Without steps, as far
+  /// as the platform's own sliders, or it takes too many to get anywhere.
+  double get _swipe =>
+      widget.step ??
+      _range *
+          switch (Theme.of(context).platform) {
+            TargetPlatform.iOS || TargetPlatform.macOS => 0.1,
+            _ => 0.05,
+          };
 
   @override
   void didUpdateWidget(RefractionSlider oldWidget) {
@@ -313,8 +316,8 @@ class _RefractionSliderState extends State<RefractionSlider> {
       LogicalKeyboardKey.arrowLeft => _value - right,
       LogicalKeyboardKey.arrowUp when upAndDown => _value + _step,
       LogicalKeyboardKey.arrowDown when upAndDown => _value - _step,
-      LogicalKeyboardKey.pageUp => _value + _step * 10,
-      LogicalKeyboardKey.pageDown => _value - _step * 10,
+      LogicalKeyboardKey.pageUp => _value + _page,
+      LogicalKeyboardKey.pageDown => _value - _page,
       LogicalKeyboardKey.home => widget.min,
       LogicalKeyboardKey.end => widget.max,
       _ => null,
@@ -326,7 +329,8 @@ class _RefractionSliderState extends State<RefractionSlider> {
 
   String _say(double value) =>
       widget.semanticFormatterCallback?.call(value) ??
-      '${_range == 0 ? 0 : ((value - widget.min) / _range * 100).round()}%';
+      // A whole number without its ".0".
+      (value == value.roundToDouble() ? '${value.round()}' : '$value');
 
   @override
   Widget build(BuildContext context) {
@@ -370,11 +374,13 @@ class _RefractionSliderState extends State<RefractionSlider> {
                       style?.height ?? 20,
                       TouchArea.byFinger(context) ? 40 : 0,
                     ),
-                    child: _track(
-                      context,
-                      style,
-                      value,
-                      focused: _focused && !pressed,
+                    child: Builder(
+                      builder: (context) => _track(
+                        context,
+                        style,
+                        value,
+                        focused: _focused && !pressed,
+                      ),
                     ),
                   ),
                 ),
@@ -411,7 +417,10 @@ class _RefractionSliderState extends State<RefractionSlider> {
         spreadRadius: reach,
       ),
     ];
-    final shadow = !_enabled || !(_hovered || _dragged)
+    // Also with the pointer on the label of its field. Asked here, below the
+    // field's control, which knows of it.
+    final hovered = _hovered || RefractionFieldControl.labelHoveredOf(context);
+    final shadow = !_enabled || !(hovered || _dragged)
         ? style?.thumbShadow ?? data.elevationSm ?? const []
         : _dragged
         ? own?.thumbShadowActive ?? halo(7, 0.2)
@@ -604,8 +613,10 @@ class _ThumbShape extends SliderComponentShape {
         layer.toPaint(),
       );
     }
+    // The fill ends under the outline: two soft edges in one place would let a
+    // pale fringe show around the thumb.
     canvas.drawRRect(
-      around(center, 0),
+      around(center, -borderWidth / 2),
       Paint()..color = sliderTheme.thumbColor!,
     );
     if (borderWidth > 0) {

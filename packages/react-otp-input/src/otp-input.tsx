@@ -8,6 +8,9 @@ import {
 } from '@refraction-ui/otp-input'
 import { cn } from '@refraction-ui/shared'
 
+/** A device whose main pointer is a finger, and which types on a keyboard on the screen. */
+const TOUCH_POINTER = '(pointer: coarse)'
+
 export interface OtpInputProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange'> {
   length?: number
   value?: string
@@ -129,6 +132,7 @@ export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
       const nextIndex = Math.min(lastFilledIndex + 1, length - 1)
       setFocusedIndex(nextIndex)
       inputRefs.current[nextIndex]?.focus()
+      if (!parsed.includes('')) finish(nextIndex)
     }
 
     const handleInput = (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
@@ -139,13 +143,22 @@ export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
       }
       // A letter typed over a digit is refused, and the digit stays.
       if (char && type === 'number' && !/[0-9]/.test(char) && values[index]) return
+      // A space is no part of a code, in either type.
+      if (/\s/.test(char)) return
       const result = updateValue(index, char)
 
       // Auto-advance to next input
       if (result && index < length - 1) {
         setFocusedIndex(index + 1)
         inputRefs.current[index + 1]?.focus()
+      } else if (result) {
+        finish(index)
       }
+    }
+
+    /** The last box is filled. The keyboard of a phone has no more to do there. */
+    const finish = (index: number) => {
+      if (window.matchMedia?.(TOUCH_POINTER).matches) inputRefs.current[index]?.blur()
     }
 
     const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {

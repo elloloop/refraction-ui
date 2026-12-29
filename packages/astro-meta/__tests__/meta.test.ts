@@ -136,4 +136,13 @@ describe('the refraction command', () => {
     const { exports } = JSON.parse(read('package.json'))
     expect(read(exports['./styles.css'])).toContain('--primary:')
   })
+
+  it('comes with every font that the theme asks for', () => {
+    const { exports, files } = JSON.parse(read('package.json'))
+    expect(read(exports['./styles.css'])).toContain("@import './fonts/fonts.css';")
+    const urls = [...read(exports['./fonts.css']).matchAll(/url\('\.\/([^']+)'\)/g)].map(([, url]) => url)
+    expect(urls.length).toBeGreaterThan(0)
+    for (const url of urls) expect(existsSync(join(packageDir, dirname(exports['./fonts.css']), url)), url).toBe(true)
+    expect(files).toContain('NOTICE')
+  })
 })

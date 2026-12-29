@@ -1,0 +1,17 @@
+{
+  "still": {
+    "zoomed": [["click", "button", "Zoom in"]],
+    "fit": [["click", "button", "Fit to content"]]
+  },
+  "editable": {
+    "hover": [["hover", "button", "Order placed"]],
+    "focus-node": [["key", "Tab"], ["key", "Tab"]],
+    "chosen": [["click", "button", "Take payment"]],
+    "moved-by-key": [["key", "Tab"], ["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowRight"], ["key", "ArrowDown"]],
+    "dragged": [["drag", "button", "Order placed", 60, 40]]
+  },
+  "clickable": {},
+  "bare": {},
+  "empty": {},
+  "rtl": {}
+}

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../theme/refraction_colors.dart';
 import '../theme/refraction_component_style.dart';
@@ -195,10 +196,17 @@ class RefractionPresenceIndicator extends StatelessWidget {
     );
 
     if (!showLabel) {
-      return Semantics(label: displayText, child: dot);
+      return Semantics(
+        container: true,
+        role: SemanticsRole.status,
+        label: displayText,
+        child: dot,
+      );
     }
 
     return Semantics(
+      container: true,
+      role: SemanticsRole.status,
       label: displayText,
       // The label above says it once.
       child: ExcludeSemantics(
@@ -210,6 +218,8 @@ class RefractionPresenceIndicator extends StatelessWidget {
             Flexible(
               child: Text(
                 displayText,
+                // As wide as its longest line, so that the dot stays by it.
+                textWidthBasis: TextWidthBasis.longestLine,
                 style: theme.resolvedTypography.body
                     .copyWith(
                       color: theme.colors.mutedForeground,

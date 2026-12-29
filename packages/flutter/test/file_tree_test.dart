@@ -6,6 +6,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildTestApp({required Widget child}) {
     return MaterialApp(
@@ -31,7 +33,7 @@ void main() {
 
       expect(find.text('File 1'), findsOneWidget);
       expect(find.text('File 2'), findsOneWidget);
-      expect(find.byIcon(Icons.insert_drive_file_outlined), findsNWidgets(2));
+      expect(findLineIcon(RefractionIcons.uploadFile), findsNWidgets(2));
     });
 
     testWidgets('renders folder nodes collapsed by default', (
@@ -56,7 +58,7 @@ void main() {
 
       expect(find.text('Folder 1'), findsOneWidget);
       expect(find.text('Nested File'), findsNothing);
-      expect(find.byIcon(Icons.folder_outlined), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.folder), findsOneWidget);
     });
 
     testWidgets('renders deeply nested files when expanded', (
@@ -101,7 +103,7 @@ void main() {
       expect(find.text('Folder 2'), findsOneWidget);
       expect(find.text('Folder 3'), findsOneWidget);
       expect(find.text('Deep File'), findsOneWidget);
-      expect(find.byIcon(Icons.folder_open), findsNWidgets(3));
+      expect(findLineIcon(RefractionIcons.folderOpen), findsNWidgets(3));
     });
   });
 
@@ -521,16 +523,16 @@ void main() {
       expect(fill(tester, 'page.dart'), isNot(accent));
       expect(fill(tester, 'empty'), accent);
       expect(heard, [
-        {'app', 'empty'},
         'empty',
+        {'app', 'empty'},
       ]);
 
       await tester.tap(find.text('app'));
       await tester.pumpAndSettle();
       expect(find.text('page.dart'), findsNothing);
       expect(heard.skip(2), [
-        {'empty'},
         'app',
+        {'empty'},
       ]);
     });
 
@@ -550,15 +552,15 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(themed(const RefractionFileTree(nodes: nodes)));
-      expect(find.byIcon(Icons.folder_outlined), findsNWidgets(3));
-      expect(find.byIcon(Icons.keyboard_arrow_right), findsNWidgets(3));
+      expect(findLineIcon(RefractionIcons.folder), findsNWidgets(3));
+      expect(findLineIcon(RefractionIcons.treeChevron), findsNWidgets(3));
       await tester.tap(find.text('empty'));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.folder_open), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.folderOpen), findsOneWidget);
       // There is nothing in it to go to.
       await press(tester, LogicalKeyboardKey.arrowRight);
       await press(tester, LogicalKeyboardKey.enter);
-      expect(find.byIcon(Icons.folder_open), findsNothing);
+      expect(findLineIcon(RefractionIcons.folderOpen), findsNothing);
     });
 
     testWidgets('a disabled node is greyed out and does nothing', (
@@ -787,5 +789,107 @@ void main() {
         expect(finder, findsOneWidget);
       });
     }
+  });
+
+  testWidgets('a choice is told once, before its folder opens', (tester) async {
+    final told = <String>[];
+    await tester.pumpWidget(
+      buildTestApp(
+        child: RefractionFileTree(
+          onSelectionChange: (id) => told.add('selected $id'),
+          onExpandedChange: (ids) => told.add('open ${ids.length}'),
+          nodes: const [
+            RefractionFileTreeNode(
+              id: 'f',
+              label: 'Folder',
+              isFolder: true,
+              children: [],
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.tap(find.text('Folder'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Folder'));
+    await tester.pumpAndSettle();
+    expect(told, ['selected f', 'open 1', 'open 0']);
+  });
+
+  testWidgets('a finger gets 44 of height though the style asks for less', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        child: const RefractionFileTree(
+          style: RefractionFileTreeStyle(rowHeight: 20),
+          nodes: [RefractionFileTreeNode(id: '1', label: 'File')],
+        ),
+      ),
+    );
+    final row = find.ancestor(
+      of: find.text('File'),
+      matching: find.byType(AnimatedContainer),
+    );
+    expect(tester.getSize(row.first).height, 44);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('says how deep a row lies, and mirrors its chevron', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        child: const Directionality(
+          textDirection: TextDirection.rtl,
+          child: RefractionFileTree(
+            initialExpandedIds: {'f'},
+            nodes: [
+              RefractionFileTreeNode(
+                id: 'f',
+                label: 'Folder',
+                isFolder: true,
+                children: [RefractionFileTreeNode(id: 'a', label: 'Inside')],
+              ),
+              RefractionFileTreeNode(id: 'g', label: 'Shut', isFolder: true),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSemantics(find.text('Inside')).hint, 'Level 2');
+    expect(tester.getSemantics(find.text('Folder')).hint, 'Level 1');
+    final turns = tester
+        .widgetList<AnimatedRotation>(find.byType(AnimatedRotation))
+        .map((rotation) => rotation.turns);
+    expect(turns, [0.25, 0.5]);
+    semantics.dispose();
+  });
+
+  testWidgets('with reduced motion, nothing takes time to change', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const MediaQuery(
+            data: MediaQueryData(disableAnimations: true),
+            child: Scaffold(
+              body: RefractionFileTree(
+                nodes: [
+                  RefractionFileTreeNode(id: 'f', label: 'F', isFolder: true),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final durations = tester
+        .widgetList<AnimatedRotation>(find.byType(AnimatedRotation))
+        .map((animated) => animated.duration);
+    expect(durations, isNotEmpty);
+    expect(durations, everyElement(Duration.zero));
   });
 }

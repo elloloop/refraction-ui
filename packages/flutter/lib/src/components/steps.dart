@@ -184,9 +184,9 @@ class RefractionStepsStyle
     RefractionStepsStyle? own,
     RefractionStepState state,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionStepsStyle>()
-        ?.of(state);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionStepsStyle>()?.of(state);
     return own?.of(state).merge(themed) ?? themed;
   }
 }
@@ -288,7 +288,7 @@ class RefractionSteps extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final (index, step) in steps.indexed)
+        for (var index = 0; index < steps.length; index++)
           _pressable(index, (hovered, focused) {
             final isLast = index == steps.length - 1;
             final insets = firstLineInsets(
@@ -304,7 +304,16 @@ class RefractionSteps extends StatelessWidget {
                   Column(
                     children: [
                       SizedBox(height: insets.mark),
-                      _indicator(context, index, size, hovered, focused),
+                      Semantics(
+                        container: true,
+                        child: _indicator(
+                          context,
+                          index,
+                          size,
+                          hovered,
+                          focused,
+                        ),
+                      ),
                       if (!isLast)
                         Expanded(
                           child: Padding(
@@ -324,7 +333,7 @@ class RefractionSteps extends StatelessWidget {
                             ? 0
                             : style?.stepGap ?? data.spacingXl + data.spacingSm,
                       ),
-                      child: _text(context, step, _stateOf(index)),
+                      child: _text(context, index),
                     ),
                   ),
                 ],
@@ -373,25 +382,29 @@ class RefractionSteps extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (index, step) in steps.indexed)
+            for (var index = 0; index < steps.length; index++)
               Expanded(
                 child: _pressable(
                   index,
                   (hovered, focused) => Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _indicator(context, index, size, hovered, focused),
+                      Semantics(
+                        container: true,
+                        child: _indicator(
+                          context,
+                          index,
+                          size,
+                          hovered,
+                          focused,
+                        ),
+                      ),
                       SizedBox(height: style?.indicatorGap ?? data.spacingMd),
                       Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: data.spacingSm,
                         ),
-                        child: _text(
-                          context,
-                          step,
-                          _stateOf(index),
-                          centered: true,
-                        ),
+                        child: _text(context, index, centered: true),
                       ),
                     ],
                   ),
@@ -406,28 +419,27 @@ class RefractionSteps extends StatelessWidget {
   static const double _indicatorSize = 32;
   static const double _connectorGap = 6;
 
-  /// One step: a single button for the keyboard and a screen reader, where the
-  /// steps can be tapped.
+  /// The lines of a title and a description are 20 high at a text size of 14.
+  static const double _lineHeight = 20 / 14;
+
+  /// Whether a press on the step at [index] does anything.
+  bool _pressed(int index) => onStepTap != null && steps[index].enabled;
+
+  /// One step: a single button for the keyboard and a screen reader, where it
+  /// can be tapped.
   Widget _pressable(
     int index,
     Widget Function(bool hovered, bool focused) build,
   ) {
-    final onTap = onStepTap;
+    if (!_pressed(index)) return build(false, false);
     final selected = _stateOf(index) == RefractionStepState.current
         ? true
         : null;
     final level = headingLevel;
-    if (onTap == null || !steps[index].enabled) {
-      return Semantics(
-        container: true,
-        selected: selected,
-        header: level == null ? null : true,
-        headingLevel: level,
-        child: build(false, false),
-      );
-    }
     final button = Pressable(
-      onPressed: () => onTap(index),
+      onPressed: () => onStepTap!(index),
+      // The number and the description are read by themselves.
+      merges: false,
       builder: (context, hovered, focused) =>
           Semantics(selected: selected, child: build(hovered, focused)),
     );
@@ -532,11 +544,15 @@ class RefractionSteps extends StatelessWidget {
       curve: data.motionCurve,
       width: orientation == Axis.vertical ? width : null,
       height: orientation == Axis.horizontal ? width : null,
-      color:
-          style?.connectorColor ??
-          (state == RefractionStepState.completed
-              ? data.colors.primary
-              : data.colors.border),
+      decoration: BoxDecoration(
+        color:
+            style?.connectorColor ??
+            (state == RefractionStepState.completed
+                ? data.colors.primary
+                : data.colors.border),
+        // Its ends are round.
+        borderRadius: BorderRadius.circular(width / 2),
+      ),
     );
   }
 
@@ -544,7 +560,7 @@ class RefractionSteps extends StatelessWidget {
     final data = RefractionTheme.of(context).data;
     final style = RefractionStepsStyle.resolve(context, this.style, state);
     return data.resolvedTypography.body
-        .copyWith(fontWeight: FontWeight.w600)
+        .copyWith(fontWeight: FontWeight.w600, height: _lineHeight)
         .merge(style?.titleStyle)
         .copyWith(
           color:
@@ -555,12 +571,23 @@ class RefractionSteps extends StatelessWidget {
         );
   }
 
-  Widget _text(
-    BuildContext context,
-    RefractionStepItem step,
-    RefractionStepState state, {
-    bool centered = false,
-  }) {
+  /// The title of the step where nothing presses it: the heading, and the one
+  /// that is current. A button and its heading are around the whole step.
+  Widget _named(int index, Widget title) {
+    if (_pressed(index)) return title;
+    final level = headingLevel;
+    return Semantics(
+      container: true,
+      selected: _stateOf(index) == RefractionStepState.current ? true : null,
+      header: level == null ? null : true,
+      headingLevel: level,
+      child: title,
+    );
+  }
+
+  Widget _text(BuildContext context, int index, {bool centered = false}) {
+    final step = steps[index];
+    final state = _stateOf(index);
     final data = RefractionTheme.of(context).data;
     final style = RefractionStepsStyle.resolve(context, this.style, state);
     final align = centered ? TextAlign.center : TextAlign.start;
@@ -570,23 +597,32 @@ class RefractionSteps extends StatelessWidget {
           : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        DefaultTextStyle(
-          style: _titleStyle(context, state),
-          textAlign: align,
-          child: step.title,
+        _named(
+          index,
+          DefaultTextStyle(
+            style: _titleStyle(context, state),
+            textAlign: align,
+            child: step.title,
+          ),
         ),
         if (step.description case final description?)
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: DefaultTextStyle(
-              style: data.resolvedTypography.body
-                  .merge(style?.descriptionStyle)
-                  .copyWith(
-                    color:
-                        style?.descriptionColor ?? data.colors.mutedForeground,
-                  ),
-              textAlign: align,
-              child: description,
+            // A paragraph of its own, not part of the heading.
+            child: Semantics(
+              container: true,
+              child: DefaultTextStyle(
+                style: data.resolvedTypography.body
+                    .copyWith(height: _lineHeight)
+                    .merge(style?.descriptionStyle)
+                    .copyWith(
+                      color:
+                          style?.descriptionColor ??
+                          data.colors.mutedForeground,
+                    ),
+                textAlign: align,
+                child: description,
+              ),
             ),
           ),
       ],

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../components/button.dart';
@@ -12,6 +14,7 @@ import 'focus_ring.dart';
 import 'pressable.dart';
 import 'roving_grid.dart';
 import 'theme_measures.dart';
+import 'line_icons.dart';
 
 /// The days that a month's grid shows: six weeks from the last [weekStartsOn],
 /// a weekday of [DateTime], on or before its first day.
@@ -46,7 +49,8 @@ const _weekdayPadding = 6.0;
 /// The days are one stop for the Tab key. The arrow keys move between them and
 /// on into the months before and after, Home and End within the week, or the
 /// month with Control or Command, Page Up and Page Down by a month, or a year
-/// with Shift.
+/// with Shift. Tab comes back to the day of this month that had the focus or
+/// was pressed last.
 class CalendarMonth extends StatefulWidget {
   /// Any day in the month that is shown.
   final DateTime month;
@@ -80,6 +84,11 @@ class CalendarMonth extends StatefulWidget {
   /// A resolved style.
   final RefractionCalendarStyle? style;
 
+  /// What a screen reader calls the two arrows. By default the words of the
+  /// app's language.
+  final String? previousMonthLabel;
+  final String? nextMonthLabel;
+
   const CalendarMonth({
     super.key,
     required this.month,
@@ -94,6 +103,8 @@ class CalendarMonth extends StatefulWidget {
     this.weekdayLabels,
     this.monthLabels,
     this.style,
+    this.previousMonthLabel,
+    this.nextMonthLabel,
   });
 
   /// The width of seven days and the room between them.
@@ -135,6 +146,17 @@ class CalendarMonth extends StatefulWidget {
     'Sa',
   ];
 
+  /// The full names a screen reader says over the columns, in English.
+  static const _weekdayNames = [
+    'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+  ];
+
   static const defaultMonthLabels = [
     'January',
     'February',
@@ -160,6 +182,28 @@ class CalendarMonthState extends State<CalendarMonth> {
 
   /// The day in another month that a key went to, until that month is shown.
   DateTime? _next;
+
+  /// The day that had the focus or was pressed last.
+  DateTime? _last;
+
+  /// The cell whose focus ring shows, which is painted over its neighbours.
+  int? _ringed;
+
+  /// A day can tell of its ring in the middle of a build, when it is turned
+  /// off with the focus on it.
+  void _ring(int index, bool shown) {
+    void change() {
+      if (!mounted || (!shown && _ringed != index)) return;
+      setState(() => _ringed = shown ? index : null);
+    }
+
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => change());
+    } else {
+      change();
+    }
+  }
 
   List<DateTime> _daysShown() =>
       daysAround(widget.month, weekStartsOn: widget.weekStartsOn);
@@ -193,6 +237,7 @@ class CalendarMonthState extends State<CalendarMonth> {
       final before = _focus;
       WidgetsBinding.instance.addPostFrameCallback((_) => before.dispose());
       _focus = RovingGridFocus()..resize(_days.length);
+      _ringed = null;
     }
     // The person is in the grid: the Tab key comes back to where they are.
     if (moved || !hadFocus) _aim();
@@ -209,8 +254,9 @@ class CalendarMonthState extends State<CalendarMonth> {
     super.dispose();
   }
 
-  /// Lets the Tab key go to the selected day, to today, or to the first one of
-  /// the month, and beside the month only where it has none to choose.
+  /// Lets the Tab key go to the day that had the focus last, to the selected
+  /// day, to today, or to the first one of the month, and beside the month only
+  /// where it has none to choose.
   void _aim() {
     final pressable = [
       for (var i = 0; i < _days.length; i++)
@@ -224,6 +270,7 @@ class CalendarMonthState extends State<CalendarMonth> {
     int? first(bool Function(RefractionCalendarDayState state) test) =>
         open.where((i) => test(widget.stateOf(_days[i]))).firstOrNull;
     _focus.current =
+        inMonth.where((i) => _days[i] == _last).firstOrNull ??
         first((state) => state.isSelected) ??
         first((state) => state.isToday) ??
         open.firstOrNull ??
@@ -327,7 +374,7 @@ class CalendarMonthState extends State<CalendarMonth> {
         (other == null ? CalendarMonth.defaultMonthLabels : null);
     final foreground = look?.foreground ?? data.colors.foreground;
 
-    Widget arrow(IconData icon, String label, int step) => Expanded(
+    Widget arrow(RefractionIconShape icon, String label, int step) => Expanded(
       child: Center(
         heightFactor: 1,
         child: RefractionButton(
@@ -339,13 +386,57 @@ class CalendarMonthState extends State<CalendarMonth> {
             borderRadius: look?.dayBorderRadius,
             foreground: look?.foreground,
             hoverBackground: look?.hoverBackground,
-            hoverForeground: look?.hoverForeground,
+            // Named here: a foreground of its own would otherwise stay
+            // under the pointer too.
+            hoverForeground:
+                look?.hoverForeground ?? data.colors.accentForeground,
             focusRingColor: look?.focusRingColor,
           ),
           onPressed: () => widget.onMonthChanged(
             DateTime(widget.month.year, widget.month.month + step),
           ),
-          child: Icon(icon),
+          child: RefractionIcon(icon, size: 16, mirrorsInRtl: true),
+        ),
+      ),
+    );
+
+    final weekdayRow = Padding(
+      padding: EdgeInsets.only(
+        top: data.spacingXs + _weekdayPadding,
+        bottom: _weekdayPadding,
+      ),
+      child: Semantics(
+        role: SemanticsRole.row,
+        explicitChildNodes: true,
+        child: Row(
+          spacing: gap,
+          children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(
+                child: Semantics(
+                  role: SemanticsRole.columnHeader,
+                  child: Text(
+                    weekdays[(widget.weekStartsOn + i) % 7],
+                    // A screen reader says the whole name, where it is known.
+                    semanticsLabel:
+                        widget.weekdayLabels == null && other == null
+                        ? CalendarMonth._weekdayNames[(widget.weekStartsOn +
+                                  i) %
+                              7]
+                        : null,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: type.caption
+                        .copyWith(
+                          color: data.colors.mutedForeground,
+                          fontWeight: FontWeight.w500,
+                          height: _weekdayLine / (type.caption.fontSize ?? 12),
+                        )
+                        .merge(look?.weekdayStyle),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -358,8 +449,10 @@ class CalendarMonthState extends State<CalendarMonth> {
           spacing: gap,
           children: [
             arrow(
-              Icons.chevron_left,
-              words?.previousMonthTooltip ?? 'Previous month',
+              RefractionIcons.chevronLeft,
+              widget.previousMonthLabel ??
+                  words?.previousMonthTooltip ??
+                  'Previous month',
               -1,
             ),
             Expanded(
@@ -380,61 +473,63 @@ class CalendarMonthState extends State<CalendarMonth> {
               ),
             ),
             arrow(
-              Icons.chevron_right,
-              words?.nextMonthTooltip ?? 'Next month',
+              RefractionIcons.chevronRight,
+              widget.nextMonthLabel ?? words?.nextMonthTooltip ?? 'Next month',
               1,
             ),
           ],
         ),
-        Padding(
-          padding: EdgeInsets.only(
-            top: data.spacingXs + _weekdayPadding,
-            bottom: _weekdayPadding,
-          ),
-          child: Row(
-            spacing: gap,
-            children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(
-                  child: Text(
-                    weekdays[(widget.weekStartsOn + i) % 7],
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    style: type.caption
-                        .copyWith(
-                          color: data.colors.mutedForeground,
-                          fontWeight: FontWeight.w500,
-                          height: _weekdayLine / (type.caption.fontSize ?? 12),
-                        )
-                        .merge(look?.weekdayStyle),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          onKeyEvent: _onKey,
+        // A table to a screen reader, as on a page.
+        Semantics(
+          role: SemanticsRole.table,
+          explicitChildNodes: true,
           child: Column(
-            // Another month is other days: none fades from what it was before.
-            key: ValueKey((
-              widget.month.year,
-              widget.month.month,
-              widget.weekStartsOn,
-            )),
-            spacing: gap,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              for (var week = 0; week < _days.length; week += 7)
-                Row(
+              weekdayRow,
+              Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onKeyEvent: _onKey,
+                // Nothing of its own between the table and its rows.
+                includeSemantics: false,
+                child: _RaisedFlex(
+                  // Another month is other days: none fades from what it was before.
+                  key: ValueKey((
+                    widget.month.year,
+                    widget.month.month,
+                    widget.weekStartsOn,
+                  )),
+                  direction: Axis.vertical,
+                  mainAxisSize: MainAxisSize.min,
                   spacing: gap,
+                  raised: _ringed == null ? null : _ringed! ~/ 7,
                   children: [
-                    for (var i = week; i < week + 7; i++)
-                      Expanded(
-                        child: _cell(i, size: size, gap: gap),
+                    for (var week = 0; week < _days.length; week += 7)
+                      Semantics(
+                        role: SemanticsRole.row,
+                        explicitChildNodes: true,
+                        child: _RaisedFlex(
+                          direction: Axis.horizontal,
+                          spacing: gap,
+                          raised: _ringed != null && _ringed! ~/ 7 == week ~/ 7
+                              ? _ringed! % 7
+                              : null,
+                          children: [
+                            for (var i = week; i < week + 7; i++)
+                              Expanded(
+                                child: Semantics(
+                                  role: SemanticsRole.cell,
+                                  explicitChildNodes: true,
+                                  child: _cell(i, size: size, gap: gap),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                   ],
                 ),
+              ),
             ],
           ),
         ),
@@ -448,18 +543,38 @@ class CalendarMonthState extends State<CalendarMonth> {
     if (state.isOutsideMonth && !widget.showOutsideDays) {
       return SizedBox(height: size);
     }
-    final press = _canPress(index) ? () => widget.onDayPressed!(date) : null;
+    final press = _canPress(index)
+        ? () {
+            _last = date;
+            _focus.current = index;
+            widget.onDayPressed!(date);
+          }
+        : null;
+    // Where no day can be chosen they are not buttons, only days.
+    final selectable = widget.onDayPressed != null;
+    Widget focusable(Widget child) => Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onFocusChange: (inside) {
+        if (inside) _last = date;
+      },
+      child: child,
+    );
     if (widget.dayBuilder case final build?) {
       final drawn = build(context, date, state);
       final day = widget.onDayPressed == null
           ? drawn
-          : _DrawnDay(
-              date: date,
-              state: state,
-              focusNode: _focus[index],
-              onPressed: press,
-              style: widget.style,
-              child: drawn,
+          : focusable(
+              _DrawnDay(
+                date: date,
+                state: state,
+                focusNode: _focus[index],
+                onPressed: press,
+                onFocusShown: (shown) => _ring(index, shown),
+                style: widget.style,
+                child: drawn,
+              ),
             );
       // A day drawn by the app gets a square, as wide as its column.
       return widget.style?.daySize == null
@@ -473,29 +588,116 @@ class CalendarMonthState extends State<CalendarMonth> {
       return near.isRangeStart || near.isRangeMiddle || near.isRangeEnd;
     }
 
-    return Pressable(
-      focusNode: _focus[index],
-      onPressed: press,
-      builder: (context, hovered, focused) => _Day(
-        date: date,
-        state: state,
-        column: index % 7,
-        // The first day alone, before the last one is picked, has no band.
-        bandBefore:
-            state.isRangeMiddle ||
-            (state.isRangeEnd && !state.isRangeStart && inRange(-1)),
-        bandAfter:
-            state.isRangeMiddle ||
-            (state.isRangeStart && !state.isRangeEnd && inRange(1)),
-        size: size,
-        gap: gap,
-        hovered: hovered,
-        focused: focused,
-        markers: widget.markersBuilder?.call(context, date) ?? const [],
-        style: widget.style,
+    Widget day(bool hovered, bool focused) => _Day(
+      date: date,
+      state: state,
+      selectable: selectable,
+      column: index % 7,
+      // The first day alone, before the last one is picked, has no band.
+      bandBefore:
+          state.isRangeMiddle ||
+          (state.isRangeEnd && !state.isRangeStart && inRange(-1)),
+      bandAfter:
+          state.isRangeMiddle ||
+          (state.isRangeStart && !state.isRangeEnd && inRange(1)),
+      size: size,
+      gap: gap,
+      hovered: hovered,
+      focused: focused,
+      markers: widget.markersBuilder?.call(context, date) ?? const [],
+      style: widget.style,
+    );
+
+    if (!selectable) {
+      return state.isDisabled
+          ? MouseRegion(
+              cursor: SystemMouseCursors.forbidden,
+              child: day(false, false),
+            )
+          : day(false, false);
+    }
+    return focusable(
+      Pressable(
+        focusNode: _focus[index],
+        onPressed: press,
+        onFocusShown: (shown) => _ring(index, shown),
+        builder: (context, hovered, focused) => day(hovered, focused),
       ),
     );
   }
+}
+
+/// A row or column that paints the child at [raised] over the others, so that
+/// its focus ring is not under the fill of the next one.
+class _RaisedFlex extends Flex {
+  const _RaisedFlex({
+    super.key,
+    required super.direction,
+    required this.raised,
+    super.mainAxisSize,
+    super.spacing,
+    super.children,
+  });
+
+  final int? raised;
+
+  @override
+  RenderFlex createRenderObject(BuildContext context) => _RenderRaisedFlex(
+    direction: direction,
+    mainAxisSize: mainAxisSize,
+    mainAxisAlignment: mainAxisAlignment,
+    crossAxisAlignment: crossAxisAlignment,
+    textDirection: getEffectiveTextDirection(context),
+    verticalDirection: verticalDirection,
+    spacing: spacing,
+  )..raised = raised;
+
+  @override
+  void updateRenderObject(BuildContext context, RenderFlex renderObject) {
+    super.updateRenderObject(context, renderObject);
+    (renderObject as _RenderRaisedFlex).raised = raised;
+  }
+}
+
+class _RenderRaisedFlex extends RenderFlex {
+  _RenderRaisedFlex({
+    super.direction,
+    super.mainAxisSize,
+    super.mainAxisAlignment,
+    super.crossAxisAlignment,
+    super.textDirection,
+    super.verticalDirection,
+    super.spacing,
+  });
+
+  int? _raised;
+
+  set raised(int? value) {
+    if (value == _raised) return;
+    _raised = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_raised == null) return super.paint(context, offset);
+    RenderBox? last;
+    var index = 0;
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      if (index++ == _raised) {
+        last = child;
+      } else {
+        _paintOne(context, offset, child);
+      }
+    }
+    if (last != null) _paintOne(context, offset, last);
+  }
+
+  void _paintOne(PaintingContext context, Offset offset, RenderBox child) =>
+      context.paintChild(
+        child,
+        (child.parentData! as FlexParentData).offset + offset,
+      );
 }
 
 /// What a screen reader says for [date]: its number alone does not say which
@@ -523,6 +725,7 @@ class _DrawnDay extends StatelessWidget {
   final RefractionCalendarDayState state;
   final FocusNode focusNode;
   final VoidCallback? onPressed;
+  final ValueChanged<bool> onFocusShown;
   final RefractionCalendarStyle? style;
   final Widget child;
 
@@ -531,6 +734,7 @@ class _DrawnDay extends StatelessWidget {
     required this.state,
     required this.focusNode,
     required this.onPressed,
+    required this.onFocusShown,
     required this.style,
     required this.child,
   });
@@ -544,6 +748,7 @@ class _DrawnDay extends StatelessWidget {
       child: Pressable(
         focusNode: focusNode,
         onPressed: onPressed,
+        onFocusShown: onFocusShown,
         builder: (context, hovered, focused) => Container(
           foregroundDecoration: focusRing(
             shown: focused,
@@ -564,6 +769,9 @@ class _Day extends StatelessWidget {
   final DateTime date;
   final RefractionCalendarDayState state;
 
+  /// Whether days can be chosen at all.
+  final bool selectable;
+
   /// Where the day is in its week, 0 to 6.
   final int column;
 
@@ -581,6 +789,7 @@ class _Day extends StatelessWidget {
   const _Day({
     required this.date,
     required this.state,
+    required this.selectable,
     required this.column,
     required this.bandBefore,
     required this.bandAfter,
@@ -694,7 +903,7 @@ class _Day extends StatelessWidget {
     }
 
     return Semantics(
-      selected: state.isSelected,
+      selected: selectable ? state.isSelected : null,
       child: SizedBox(
         height: size,
         child: Stack(

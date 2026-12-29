@@ -8,7 +8,7 @@ const swatchPickerProps = [
   {
     name: 'options',
     type: 'SwatchOption[]',
-    description: 'The colours on offer. Each has a `value`, a `label` that is read out and shown as a tooltip, and what paints it: a `swatchClassName`, such as `bg-category-5`, or a `color`, such as `#0d9488`.',
+    description: 'The colours on offer. Each has a `value`, a `label` that is read out and shown in a tooltip over the swatch, and what paints it: a `swatchClassName`, such as `bg-category-5`, or a `color`, such as `#0d9488`.',
   },
   { name: 'value', type: 'string', description: 'The chosen colour. When no option has it, the first is shown as chosen.' },
   { name: 'onChange', type: '(value: string) => void', description: 'Called with the value of the colour a person chose.' },

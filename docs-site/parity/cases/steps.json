@@ -1,0 +1,18 @@
+{
+  "vertical": {},
+  "horizontal": {},
+  "pressable": {
+    "hover": [["hover", "button", "Account"]],
+    "hover-active": [["hover", "button", "Payment"]],
+    "pressed": [["down", "button", "Account"]],
+    "focus": [["key", "Tab"]],
+    "chosen": [["click", "button", "Account"]]
+  },
+  "pressable-vertical": {
+    "hover": [["hover", "button", "Shipping"]],
+    "focus": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "icons": {},
+  "long": {},
+  "rtl": {}
+}

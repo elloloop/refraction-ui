@@ -271,6 +271,17 @@ export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
                     language={detectedLang}
                     theme={monacoTheme ?? editorTheme}
                     loading={editorLoading}
+                    // The library disposes the texts before the editor, which
+                    // logs an error. They are disposed after it instead.
+                    keepCurrentOriginalModel
+                    keepCurrentModifiedModel
+                    onMount={(editor) => {
+                      const models = editor.getModel()
+                      editor.onDidDispose(() => {
+                        models?.original.dispose()
+                        models?.modified.dispose()
+                      })
+                    }}
                     beforeMount={(monaco) => {
                       monacoRef.current = monaco
                       defineEditorTheme(monaco, editorTheme, look)

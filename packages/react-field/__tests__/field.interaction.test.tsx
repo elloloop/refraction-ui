@@ -159,3 +159,16 @@ describe('Field (DOM)', () => {
     expect(ref.current?.getAttribute('data-slot')).toBe('field')
   })
 })
+
+describe('Field, words that are only spaces', () => {
+  it('are no error and no hint', () => {
+    render(
+      <Field label="Email" error="   " hint="  ">
+        <input />
+      </Field>,
+    )
+    expect(container.querySelector('[data-slot="field-error"]')).toBeNull()
+    expect(container.querySelector('[data-slot="field-hint"]')).toBeNull()
+    expect(container.querySelector('input')?.hasAttribute('aria-invalid')).toBe(false)
+  })
+})

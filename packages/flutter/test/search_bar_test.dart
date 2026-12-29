@@ -1,6 +1,9 @@
+import 'dart:ui' show SemanticsInputType;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/src/components/search_bar/search_spinner.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/menu_look.dart';
 
@@ -8,6 +11,8 @@ import 'choice_helper.dart';
 import 'open_sweep.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 void main() {
   Widget buildApp(Widget child) {
@@ -26,7 +31,7 @@ void main() {
       );
 
       expect(find.text('Search docs...'), findsOneWidget);
-      expect(find.byIcon(Icons.search), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.search), findsOneWidget);
     });
 
     testWidgets('onChanged fires immediately per keystroke', (
@@ -75,11 +80,23 @@ void main() {
         RefractionSearchBar(isLoading: true, loadingLabel: 'Sucht'),
       ]) {
         await tester.pumpWidget(buildApp(bar));
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byType(SearchSpinner), findsOneWidget);
         expect(find.bySemanticsLabel('Sucht'), findsOneWidget);
       }
       handle.dispose();
     });
+  });
+
+  testWidgets('a screen reader is told it is a search field', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildApp(const RefractionSearchBar(placeholder: 'Search guides')),
+    );
+    expect(
+      tester.getSemantics(find.byType(TextField)),
+      isSemantics(isTextField: true, inputType: SemanticsInputType.search),
+    );
+    handle.dispose();
   });
 
   expectReadableInEveryTheme(
@@ -105,11 +122,7 @@ void main() {
           ),
         ),
       );
-      return tester
-          .widget<CircularProgressIndicator>(
-            find.byType(CircularProgressIndicator),
-          )
-          .color;
+      return tester.widget<SearchSpinner>(find.byType(SearchSpinner)).color;
     }
 
     expect(await spinnerIn(light), light.colors.mutedForeground);
@@ -126,6 +139,37 @@ void main() {
       Colors.pink,
     );
   });
+  testWidgets('keeps its name once it holds text, and says its list', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: const Scaffold(
+            body: RefractionSearchBar(
+              placeholder: 'Find a guide',
+              recentSearches: ['prisms'],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'len');
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.byType(TextField)),
+      isSemantics(
+        label: 'Find a guide',
+        isTextField: true,
+        hasExpandedState: true,
+        isExpanded: false,
+      ),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('a button empties it, and the typing goes on', (tester) async {
     final handle = tester.ensureSemantics();
     final text = TextEditingController();
@@ -145,7 +189,7 @@ void main() {
         width: 300,
       ),
     );
-    final clear = find.byIcon(Icons.close);
+    final clear = findLineIcon(RefractionIcons.close);
     expect(clear, findsNothing);
 
     await tester.enterText(find.byType(TextField), 'ref');
@@ -153,10 +197,10 @@ void main() {
     expect(text.text, 'ref');
     // The spinner has its place until the search has begun.
     expect(clear, findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(SearchSpinner), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 400));
     expect(searches, ['ref']);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(SearchSpinner), findsNothing);
     expect(find.bySemanticsLabel('Clear search'), findsOneWidget);
     await tester.tap(clear);
     await tester.pump(const Duration(seconds: 1));
@@ -180,8 +224,8 @@ void main() {
     );
     await tester.enterText(find.byType(TextField), 'ref');
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(find.byType(SearchSpinner), findsNothing);
+    expect(findLineIcon(RefractionIcons.close), findsOneWidget);
   });
 
   testWidgets('Escape empties it, and what was about to be searched for', (
@@ -254,7 +298,7 @@ void main() {
       tester.widget<RefractionInput>(find.byType(RefractionInput)).readOnly,
       isTrue,
     );
-    expect(find.byIcon(Icons.close), findsNothing);
+    expect(findLineIcon(RefractionIcons.close), findsNothing);
     await tester.tap(find.byType(TextField));
     await press(tester, LogicalKeyboardKey.escape);
     expect(text.text, 'refund');
@@ -273,7 +317,7 @@ void main() {
         width: 300,
       ),
     );
-    expect(find.byIcon(Icons.close), findsNothing);
+    expect(findLineIcon(RefractionIcons.close), findsNothing);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
     text.clear();
     await tester.tap(find.byType(TextField), warnIfMissed: false);
@@ -525,7 +569,7 @@ void main() {
       await tester.enterText(field, 'l');
       await tester.pumpAndSettle();
       expect(heading, findsNothing);
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(findLineIcon(RefractionIcons.close));
       await tester.pumpAndSettle();
       expect(heading, findsOneWidget);
 

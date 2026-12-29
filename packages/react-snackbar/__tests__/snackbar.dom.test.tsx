@@ -146,3 +146,38 @@ describe('Snackbar', () => {
     host.remove()
   })
 })
+
+describe('Snackbar held twice', () => {
+  const pointer = (type: 'mouseover' | 'mouseout') => act(() => bar()!.dispatchEvent(new MouseEvent(type, { bubbles: true })))
+
+  it('waits while focus is inside it, though the pointer leaves', () => {
+    const onClose = vi.fn()
+    draw({ onClose, duration: 1000 })
+    act(() => button('Dismiss').focus())
+    pointer('mouseover')
+    pointer('mouseout')
+    wait(5000)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('still waits under the pointer when its message changes', () => {
+    const onClose = vi.fn()
+    draw({ onClose, duration: 1000 })
+    pointer('mouseover')
+    draw({ onClose, duration: 1000, message: 'Sent again' })
+    wait(5000)
+    expect(onClose).not.toHaveBeenCalled()
+    pointer('mouseout')
+    wait(1000)
+    expect(onClose).toHaveBeenCalledWith('timeout')
+  })
+
+  it('runs on when the new message takes away the button that had the focus', () => {
+    const onClose = vi.fn()
+    draw({ onClose, duration: 1000, actionLabel: 'Undo', onAction: () => {} })
+    act(() => button('Undo').focus())
+    draw({ onClose, duration: 1000, message: 'Sent again' })
+    wait(1000)
+    expect(onClose).toHaveBeenCalledWith('timeout')
+  })
+})

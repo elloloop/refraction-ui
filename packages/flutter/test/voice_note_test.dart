@@ -5,6 +5,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 Widget app(
   Widget child, {
   TextDirection direction = TextDirection.ltr,
@@ -68,13 +70,13 @@ void main() {
   testWidgets('plays, pauses and shows the time', (tester) async {
     await tester.pumpWidget(app(note()));
     expect(find.text('0:12 / 0:40'), findsOneWidget);
-    await tester.tap(find.byTooltip('Play'));
+    await tester.tap(findLineIcon(RefractionIcons.voicePlay));
     await tester.pumpWidget(
       app(note(status: RefractionVoiceNoteStatus.playing)),
     );
-    await tester.tap(find.byTooltip('Pause'));
+    await tester.tap(findLineIcon(RefractionIcons.voicePause));
     await tester.pumpWidget(app(note(status: RefractionVoiceNoteStatus.ended)));
-    await tester.tap(find.byTooltip('Play'));
+    await tester.tap(findLineIcon(RefractionIcons.voicePlay));
     expect(calls, ['play', 'pause', 'play']);
   });
 
@@ -112,6 +114,31 @@ void main() {
     expect(seeks.map((s) => s.inSeconds), [17, 17, 7, 7, 0, 40]);
   });
 
+  testWidgets('leaves a key with a modifier to the browser', (tester) async {
+    await tester.pumpWidget(app(note()));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    expect(seeks, isEmpty);
+  });
+
+  testWidgets('stands the middle of the playhead on the place', (tester) async {
+    await tester.pumpWidget(app(note()));
+    final box = tester.getRect(wave());
+    final head = find.descendant(
+      of: find.ancestor(of: wave(), matching: find.byType(Stack)).first,
+      matching: find.byType(Positioned),
+    );
+    // 12 of 40 seconds.
+    expect(
+      tester.getCenter(head).dx,
+      moreOrLessEquals(box.left + box.width * 0.3, epsilon: 0.01),
+    );
+  });
+
   testWidgets('runs time the way the text does', (tester) async {
     await tester.pumpWidget(app(note(), direction: TextDirection.rtl));
     final box = tester.getRect(wave());
@@ -119,8 +146,7 @@ void main() {
     expect(seeks.single.inSeconds, 30);
 
     seeks.clear();
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    // The press gave the waveform the focus.
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -250,10 +276,47 @@ void main() {
     expect(seeks, isEmpty);
   });
 
+  testWidgets('is still a slider, turned off, when the audio fails', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(app(note(status: RefractionVoiceNoteStatus.error)));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Seek')),
+      isSemantics(isSlider: true, hasEnabledState: true, isEnabled: false),
+    );
+    tester.semantics.increase(find.semantics.byLabel('Seek'));
+    expect(seeks, isEmpty);
+    handle.dispose();
+  });
+
+  testWidgets('keeps the loading ring still for less motion', (tester) async {
+    await tester.pumpWidget(
+      app(note(status: RefractionVoiceNoteStatus.loading), still: true),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(find.text('Loading…'), findsOneWidget);
+  });
+
+  testWidgets('wraps long error words at large text on a narrow card', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        note(status: RefractionVoiceNoteStatus.error),
+        width: 280,
+        scale: 2,
+        direction: TextDirection.rtl,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('marks no place in a note that cannot be played', (tester) async {
     Finder playhead() => find.descendant(
       of: find.ancestor(of: wave().first, matching: find.byType(Stack)).first,
-      matching: find.byType(Align),
+      matching: find.byType(Positioned),
     );
     await tester.pumpWidget(app(note()));
     expect(playhead(), findsOneWidget);
@@ -279,7 +342,12 @@ void main() {
       ((box.decoration! as BoxDecoration).border! as Border).top.color,
       colors.destructiveText.withValues(alpha: 0.5),
     );
-    expect(tester.widget<Icon>(find.byIcon(Icons.error)).size, 12);
+    expect(
+      tester
+          .widget<RefractionIcon>(findLineIcon(RefractionIcons.voiceError))
+          .size,
+      12,
+    );
   });
 
   testWidgets('writes the times from left to right in every language', (
@@ -413,5 +481,30 @@ void main() {
       DefaultTextStyle.of(tester.element(find.text('1×'))).style.color,
       own,
     );
+  });
+
+  testWidgets('seeks at the press, with no ring round a pressed track', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(note()));
+    final box = tester.getRect(wave());
+    final press = await tester.startGesture(
+      Offset(box.left + box.width / 2, box.center.dy),
+    );
+    expect(seeks.single.inSeconds, 20);
+    await press.up();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('has one size of play button and no tooltips on a note', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(note()));
+    expect(
+      tester.getSize(find.byType(RefractionIconButton)),
+      const Size.square(40),
+    );
+    expect(find.byType(RefractionTooltip), findsNothing);
   });
 }

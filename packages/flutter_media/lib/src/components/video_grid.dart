@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import '../internal/centred_last_row.dart';
+import '../internal/index_by_id.dart';
 import 'video_tile.dart';
 
 /// Layout modes for a [RefractionVideoGrid].
@@ -186,6 +187,10 @@ class RefractionVideoGrid extends StatelessWidget {
     );
   }
 
+  /// Where the tile with [key] is now.
+  static int? _indexOf(List<RefractionVideoTileData> people, Key key) =>
+      indexById(people.map((p) => p.id), key);
+
   int _computeGridColumns(int count) {
     if (count <= 1) return 1;
     if (count <= 4) return 2;
@@ -212,6 +217,10 @@ class RefractionVideoGrid extends StatelessWidget {
       return LayoutBuilder(
         builder: (context, constraints) => GridView.builder(
           shrinkWrap: !constraints.hasBoundedHeight,
+          // The grid's edges are its own, not the screen's safe area.
+          padding: EdgeInsets.zero,
+          // A tile that moves keeps its state, and so its video.
+          findChildIndexCallback: (key) => _indexOf(participants, key),
           gridDelegate: CentredLastRow(
             count: count,
             crossAxisCount: _computeGridColumns(count),
@@ -260,17 +269,27 @@ class RefractionVideoGrid extends StatelessWidget {
             if (filmstrip.isNotEmpty)
               SizedBox(
                 height: width * 9 / 16,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: filmstrip.length,
-                  separatorBuilder: (context, index) => SizedBox(width: gap),
-                  itemBuilder: (context, index) => SizedBox(
-                    width: width,
-                    child: _tile(
-                      context,
-                      filmstrip[index],
-                      RefractionVideoGridRegion.filmstrip,
-                      style: look?.tile,
+                child: _Filmstrip(
+                  builder: (context, controller) => ListView.builder(
+                    controller: controller,
+                    padding: EdgeInsets.zero,
+                    scrollDirection: Axis.horizontal,
+                    itemCount: filmstrip.length,
+                    findChildIndexCallback: (key) => _indexOf(filmstrip, key),
+                    itemBuilder: (context, index) => Padding(
+                      key: ValueKey(filmstrip[index].id),
+                      padding: EdgeInsetsDirectional.only(
+                        end: index == filmstrip.length - 1 ? 0 : gap,
+                      ),
+                      child: SizedBox(
+                        width: width,
+                        child: _tile(
+                          context,
+                          filmstrip[index],
+                          RefractionVideoGridRegion.filmstrip,
+                          style: look?.tile,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -278,6 +297,43 @@ class RefractionVideoGrid extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// The row of small tiles, with a thin bar that a mouse can drag it by.
+class _Filmstrip extends StatefulWidget {
+  final Widget Function(BuildContext context, ScrollController controller)
+  builder;
+
+  const _Filmstrip({required this.builder});
+
+  @override
+  State<_Filmstrip> createState() => _FilmstripState();
+}
+
+class _FilmstripState extends State<_Filmstrip> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.refractionTheme.colors;
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: RawScrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        thickness: 4,
+        radius: const Radius.circular(2),
+        thumbColor: colors.border,
+        child: widget.builder(context, _controller),
+      ),
     );
   }
 }

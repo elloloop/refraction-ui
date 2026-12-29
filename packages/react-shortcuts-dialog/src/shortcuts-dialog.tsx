@@ -18,6 +18,8 @@ import {
   shortcutsDialogRowClass,
   shortcutsDialogRowsClass,
   shortcutsDialogSearchClass,
+  shortcutsDialogSearchFieldClass,
+  shortcutsDialogClearClass,
   shortcutsDialogSectionClass,
   SHORTCUTS_DIALOG_DEFAULT_LABELS,
   type ShortcutsDialogLabels,
@@ -25,7 +27,7 @@ import {
   type ShortcutsDialogRow,
   type ShortcutsDialogShortcut,
 } from '@refraction-ui/shortcuts-dialog'
-import { globalShortcutRegistry, type RegisteredShortcut } from '@refraction-ui/keyboard-shortcut'
+import { globalShortcutRegistry, openModalDialogs, type RegisteredShortcut } from '@refraction-ui/keyboard-shortcut'
 import {
   Dialog,
   DialogClose,
@@ -49,6 +51,7 @@ import { cn } from '@refraction-ui/shared'
 const SR_ONLY_CLASS = 'sr-only'
 const CLOSE_ICON_PATH = 'M18 6 6 18M6 6l12 12'
 const CLOSE_ICON_SIZE = 20
+const CLEAR_ICON_SIZE = 16
 const NO_REGISTERED_SHORTCUTS: readonly RegisteredShortcut[] = []
 /** Stable default, so the listing is not recomputed on every render. */
 const NO_EXTRA_SHORTCUTS: ShortcutsDialogShortcut[] = []
@@ -127,13 +130,13 @@ function useOpenState(
   return [isControlled ? controlledOpen : uncontrolledOpen, setOpen]
 }
 
-/** Opens on ⌘/ / Ctrl+/ and `?`, unless the key is being typed into a text field. */
+/** Opens on ⌘/ / Ctrl+/ and `?`, unless the key is being typed into a text field or a modal dialog is open. */
 function useOpenShortcut(enabled: boolean, platform: KeycapPlatform, onOpen: () => void): void {
   React.useEffect(() => {
     if (!enabled) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!isShortcutsDialogOpenEvent(event, platform)) return
-      if (isShortcutsDialogTypingTarget(event.target)) return
+      if (isShortcutsDialogTypingTarget(event.target) || openModalDialogs(document).length > 0) return
       event.preventDefault()
       onOpen()
     }
@@ -142,13 +145,13 @@ function useOpenShortcut(enabled: boolean, platform: KeycapPlatform, onOpen: () 
   }, [enabled, platform, onOpen])
 }
 
-function CloseGlyph() {
+function CloseGlyph({ size = CLOSE_ICON_SIZE }: { size?: number }) {
   return (
     <svg
       aria-hidden="true"
       focusable="false"
-      width={CLOSE_ICON_SIZE}
-      height={CLOSE_ICON_SIZE}
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -218,6 +221,7 @@ function ShortcutsDialogBody({
   const registered = useRegisteredShortcuts(registry)
   const baseId = React.useId()
   const listId = `${baseId}-list`
+  const searchRef = React.useRef<HTMLInputElement>(null)
 
   const api = React.useMemo(
     () =>
@@ -248,17 +252,33 @@ function ShortcutsDialogBody({
 
   return (
     <>
-      <input
-        type="search"
-        className={shortcutsDialogSearchClass}
-        aria-label={labels.searchLabel}
-        aria-controls={listId}
-        placeholder={labels.searchPlaceholder}
-        autoComplete="off"
-        spellCheck={false}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      <div className={shortcutsDialogSearchFieldClass}>
+        <input
+          ref={searchRef}
+          type="search"
+          className={shortcutsDialogSearchClass}
+          aria-label={labels.searchLabel}
+          aria-controls={listId}
+          placeholder={labels.searchPlaceholder}
+          autoComplete="off"
+          spellCheck={false}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {query !== '' && (
+          <button
+            type="button"
+            className={shortcutsDialogClearClass}
+            aria-label={labels.clearSearch}
+            onClick={() => {
+              setQuery('')
+              searchRef.current?.focus()
+            }}
+          >
+            <CloseGlyph size={CLEAR_ICON_SIZE} />
+          </button>
+        )}
+      </div>
       <p role="status" aria-live="polite" className={SR_ONLY_CLASS}>
         {labels.resultCount(api.matchCount)}
       </p>

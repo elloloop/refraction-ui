@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -75,6 +76,43 @@ void main() {
 
     Color colorOf(WidgetTester tester, String label) =>
         DefaultTextStyle.of(tester.element(find.text(label))).style.color!;
+
+    testWidgets('the name of an icon link stands by the icon', (tester) async {
+      await tester.pumpWidget(
+        buildApp(
+          Center(
+            child: RefractionFooter(
+              socialLinks: const [
+                SocialLink(
+                  label: 'Mail',
+                  href: 'mailto:a@example.com',
+                  icon: SizedBox.square(key: Key('icon'), dimension: 20),
+                ),
+              ],
+              onNavigate: (_) {},
+            ),
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byKey(const Key('icon'))));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+
+      final fill = RefractionThemeData.light().colors.primary;
+      final bubble = find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).color == fill,
+      );
+      expect(
+        tester.getTopLeft(find.byKey(const Key('icon'))).dy -
+            tester.getBottomLeft(bubble).dy,
+        moreOrLessEquals(6, epsilon: 0.5),
+      );
+    });
 
     testWidgets('a link lights up under the pointer', (tester) async {
       final colors = RefractionThemeData.light().colors;
@@ -218,6 +256,84 @@ void main() {
         tester.getRect(find.byType(RefractionFooter)).bottom - copyright.bottom,
         32,
       );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets('under a finger the links of a column are 24 apart', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildApp(const RefractionFooter(columns: footerColumns)),
+      );
+      expect(
+        tester.getRect(find.text('Docs')).top -
+            tester.getRect(find.text('Pricing')).bottom,
+        24,
+      );
+      expect(
+        tester.getRect(find.text('Pricing')).top -
+            tester.getRect(find.text('Product')).bottom,
+        12,
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('without columns the last row keeps the same room above and '
+        'below', (tester) async {
+      await tester.pumpWidget(
+        buildApp(
+          const Align(
+            alignment: Alignment.topCenter,
+            child: RefractionFooter(year: 2031),
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(RefractionFooter)).height, 86);
+    });
+
+    testWidgets(
+      'a screen reader gets the footer, its lists and the addresses',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          buildApp(
+            RefractionFooter(columns: footerColumns, onNavigate: (_) {}),
+          ),
+        );
+        final footer = tester.getSemantics(find.bySemanticsLabel('Footer'));
+        expect(footer.role, SemanticsRole.contentInfo);
+        expect(
+          tester
+              .getSemantics(find.text('Product'))
+              .getSemanticsData()
+              .headingLevel,
+          3,
+        );
+        final link = tester.getSemantics(find.text('Docs'));
+        expect(link.getSemanticsData().linkUrl, Uri.parse('/docs'));
+        expect(link.parent!.role, SemanticsRole.listItem);
+        expect(link.parent!.parent!.role, SemanticsRole.list);
+        handle.dispose();
+      },
+    );
+
+    testWidgets('in the footer of a page shell it is no second landmark', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildApp(
+          const SizedBox(
+            child: RefractionPageShell(
+              footer: RefractionPageShellFooter(
+                children: [RefractionFooter(columns: footerColumns)],
+              ),
+              children: [],
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.bySemanticsLabel('Footer'), findsNothing);
+      handle.dispose();
     });
 
     testWidgets('a style sets the time a change of color takes', (

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/src/internal/choice_mark.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'choice_helper.dart';
@@ -317,5 +319,117 @@ void main() {
         closeTo(2, 0.01),
       );
     });
+  });
+
+  testWidgets('a Space held down turns it once', (tester) async {
+    var turns = 0;
+    await tester.pumpWidget(
+      themed(
+        RefractionChecklist(
+          items: const [RefractionChecklistItemData(id: 'a', label: 'One')],
+          onItemToggle: (_) => turns++,
+        ),
+      ),
+    );
+    await press(tester, LogicalKeyboardKey.tab);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(turns, 1);
+  });
+
+  testWidgets('the pointer on a ticked row leaves its box as it is', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionChecklist(
+          items: [
+            RefractionChecklistItemData(id: 'a', label: 'Done', checked: true),
+          ],
+        ),
+      ),
+    );
+    final box = find.byType(CheckMark);
+    Color? fill() => look(
+      tester.widget(
+        find.descendant(of: box, matching: find.byType(AnimatedContainer)),
+      ),
+    ).color;
+    final before = fill();
+    await hover(tester, find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(fill(), before);
+  });
+
+  testWidgets('its lines are as high as the web has them', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionChecklist(
+          items: [
+            RefractionChecklistItemData(
+              id: 'a',
+              label: 'Title',
+              description: 'Words',
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('Title')).height, 20);
+    expect(tester.getSize(find.text('Words')).height, 16);
+  });
+
+  testWidgets('is a list, with no name it was not given', (tester) async {
+    final handle = tester.ensureSemantics();
+    Widget list({String? name}) => themed(
+      RefractionChecklist(
+        semanticLabel: name,
+        items: const [RefractionChecklistItemData(id: 'a', label: 'One')],
+      ),
+    );
+    SemanticsNode node() => tester.getSemantics(
+      find
+          .descendant(
+            of: find.byType(RefractionChecklist),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics &&
+                  widget.properties.role == SemanticsRole.list,
+            ),
+          )
+          .first,
+    );
+    await tester.pumpWidget(list());
+    expect(node().role, SemanticsRole.list);
+    expect(node().label, isEmpty);
+    await tester.pumpWidget(list(name: 'Setup'));
+    expect(node().label, 'Setup');
+    handle.dispose();
+  });
+
+  testWidgets('a row keeps the focus when the list changes around it', (
+    tester,
+  ) async {
+    final toggled = <String>[];
+    Widget list(List<String> ids) => themed(
+      RefractionChecklist(
+        items: [
+          for (final id in ids) RefractionChecklistItemData(id: id, label: id),
+        ],
+        onItemToggle: toggled.add,
+      ),
+    );
+    await tester.pumpWidget(list(['a', 'b']));
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.tab);
+    await tester.pumpWidget(list(['new', 'a', 'b']));
+    await press(tester, LogicalKeyboardKey.space);
+    expect(toggled, ['b']);
+    // Ids that repeat are a mistake of the owner, not a reason to fail.
+    await tester.pumpWidget(list(['a', 'a']));
+    expect(tester.takeException(), isNull);
   });
 }

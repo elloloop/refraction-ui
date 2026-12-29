@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../internal/notice_panel.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../internal/line_icons.dart';
 
 /// Visual tone for a [RefractionAlert].
 ///
@@ -141,16 +142,16 @@ class RefractionAlertStyle
     RefractionAlertStyle? own,
     RefractionAlertVariant variant,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionAlertStyle>()
-        ?.of(variant);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionAlertStyle>()?.of(variant);
     return own?.of(variant).merge(themed) ?? themed;
   }
 }
 
 /// A prominent banner for surfacing status, warnings, or errors.
 ///
-/// Displays a required [title], an optional [description], and an optional
+/// Displays a [title], a [description] or both, and an optional
 /// trailing [action] widget. The [variant] selects the color palette and, for a
 /// status, the icon that tells it without color; see [RefractionAlertVariant]
 /// for guidance.
@@ -179,13 +180,18 @@ class RefractionAlert extends StatelessWidget {
   final bool showIcon;
 
   /// Headline displayed in bold; the primary message.
-  final String title;
+  final String? title;
+
+  /// The level of the [title] as a heading for a screen reader, from 1 to 6.
+  /// Defaults to 5; pick the one that fits the outline of the page.
+  final int headingLevel;
 
   /// Optional secondary line of supporting text.
   final String? description;
 
   /// The supporting text as a widget, in place of [description]: words with a
-  /// link in them, or a list. Text in it has the look of a description.
+  /// link in them, or a list. Text in it is in the color of the [variant],
+  /// unless the style gives a description color.
   final Widget? child;
 
   /// Color palette applied to the banner. Defaults to
@@ -202,18 +208,28 @@ class RefractionAlert extends StatelessWidget {
 
   /// Creates a [RefractionAlert].
   ///
-  /// [title] is required. All other slots are optional.
+  /// It takes a [title], a [description] or a [child], or a title with one of
+  /// them.
   const RefractionAlert({
     super.key,
     this.icon,
     this.showIcon = true,
-    required this.title,
+    this.title,
+    this.headingLevel = 5,
     this.description,
     this.variant = RefractionAlertVariant.standard,
     this.action,
     this.style,
     this.child,
   }) : assert(
+         title != null || description != null || child != null,
+         'An alert needs a title, a description or a child',
+       ),
+       assert(
+         headingLevel >= 1 && headingLevel <= 6,
+         'headingLevel must be from 1 to 6',
+       ),
+       assert(
          description == null || child == null,
          'An alert has a description or a child, not both',
        );
@@ -226,20 +242,20 @@ class RefractionAlert extends StatelessWidget {
     final (look, defaultIcon) = switch (variant) {
       RefractionAlertVariant.standard => (plainNotice(data), null),
       RefractionAlertVariant.destructive => (
-        statusNotice(colors.destructive, colors.destructiveText),
-        const Icon(Icons.cancel_outlined),
+        statusNotice(colors.destructiveText, colors.destructiveText),
+        const RefractionIcon(RefractionIcons.errorCircle),
       ),
       RefractionAlertVariant.warning => (
         statusNotice(colors.warning, colors.warningText),
-        const Icon(Icons.warning_amber_rounded),
+        const RefractionIcon(RefractionIcons.warningTriangle),
       ),
       RefractionAlertVariant.success => (
         statusNotice(colors.success, colors.successText),
-        const Icon(Icons.check_circle_outline),
+        const RefractionIcon(RefractionIcons.successCircle),
       ),
       RefractionAlertVariant.info => (
         statusNotice(colors.info, colors.infoText),
-        const Icon(Icons.info_outline),
+        const RefractionIcon(RefractionIcons.infoCircle),
       ),
     };
 
@@ -259,6 +275,7 @@ class RefractionAlert extends StatelessWidget {
       titleStyle: style?.titleStyle,
       descriptionStyle: style?.descriptionStyle,
       announced: true,
+      headingLevel: headingLevel,
       icon: showIcon ? icon ?? defaultIcon : null,
       title: title,
       description: description,

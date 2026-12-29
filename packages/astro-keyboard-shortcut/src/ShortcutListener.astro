@@ -25,7 +25,7 @@ const {
 ></div>
 
 <script>
-  import { createKeyboardShortcut } from '@refraction-ui/keyboard-shortcut'
+  import { createKeyboardShortcut, isBehindDialog, openModalDialogs } from '@refraction-ui/keyboard-shortcut'
 
   function initKeyboardShortcuts() {
     document.querySelectorAll<HTMLElement>('[data-rfr-keyboard-shortcut]').forEach((el) => {
@@ -43,9 +43,13 @@ const {
         onTrigger: () => el.dispatchEvent(new CustomEvent('rfr-shortcut-trigger', { detail: { keys }, bubbles: true })),
       })
 
+      // While a modal dialog is open, only a listener that was there with it, or is in it, hears.
+      const around = new Set(openModalDialogs(document))
+
       function handleKeyDown(e: KeyboardEvent) {
         // The page was swapped for another one.
         if (!el.isConnected) return document.removeEventListener('keydown', handleKeyDown)
+        if (isBehindDialog(document, around, el)) return
         shortcut.handler(e)
       }
 

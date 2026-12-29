@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -258,6 +259,76 @@ void main() {
     expect(places(tester), hasLength(1), reason: 'none of it is on the map');
   });
 
+  testWidgets('a drag in a page that scrolls moves the view, not the page', (
+    tester,
+  ) async {
+    final centres = <Offset>[];
+    await tester.pumpWidget(
+      buildTestApp(
+        SingleChildScrollView(
+          child: Column(
+            children: [
+              map(onViewportChange: centres.add),
+              const SizedBox(height: 1000),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.dragFrom(const Offset(100, 60), const Offset(0, -40));
+    await tester.pump();
+    expect(tester.getTopLeft(find.byType(RefractionMiniMap)).dy, 0);
+    expect(centres.length, greaterThan(1));
+    expect(centres.last.dy, lessThan(centres.first.dy));
+  });
+
+  testWidgets('a click gives the map the keys, the right button nothing', (
+    tester,
+  ) async {
+    final centres = <Offset>[];
+    await tester.pumpWidget(
+      buildTestApp(
+        map(
+          viewport: const MiniMapRect(x: 20, y: 20, width: 40, height: 40),
+          onViewportChange: centres.add,
+        ),
+      ),
+    );
+    await tester.tapAt(
+      const Offset(100, 50),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryButton,
+    );
+    await tester.pump();
+    expect(centres, isEmpty);
+    await tester.tapAt(const Offset(100, 50), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    centres.clear();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(centres, hasLength(1));
+  });
+
+  testWidgets('keeps its width in a column that stretches', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const SizedBox(
+          width: 500,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [RefractionMiniMap(items: [], width: 200, height: 100)],
+          ),
+        ),
+      ),
+    );
+    final box = find
+        .descendant(
+          of: find.byType(RefractionMiniMap),
+          matching: find.byType(Container),
+        )
+        .first;
+    expect(tester.getSize(box), const Size(200, 100));
+  });
+
   testWidgets('the arrow keys move the view by a tenth', (tester) async {
     final semantics = tester.ensureSemantics();
     Offset? centre;
@@ -353,4 +424,19 @@ void main() {
       onViewportChange: (_) {},
     ),
   );
+
+  testWidgets('a map that moves is a group with its name', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionMiniMap(
+          items: const [],
+          semanticLabel: 'Overview',
+          onViewportChange: (_) {},
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Overview'), findsOneWidget);
+    semantics.dispose();
+  });
 }

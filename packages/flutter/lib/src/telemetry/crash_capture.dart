@@ -1,34 +1,35 @@
 /// Crash capture + crash-on-next-launch persistence.
 ///
-/// Installs the three Flutter/Dart error hooks and routes every captured
-/// error to a [Logger] (so it flows through the same redaction → sink →
-/// durable-queue pipeline as any other record):
+/// Reports every error nothing else caught through [Logger.exception], so it is
+/// scrubbed and sent like any other exception:
 ///
 ///  - `FlutterError.onError`            — framework/build/render errors
 ///  - `PlatformDispatcher.instance.onError` — uncaught async/zone errors
 ///  - `Isolate.current.addErrorListener` — errors on the current isolate
-///    (background isolates forward via the isolate-aware queue, see
-///    `isolate_queue.dart`)
 ///
-/// **Crash-on-next-launch**: an error classified *fatal* (the default for the
-/// platform-dispatcher hook, which only fires for otherwise-unhandled errors
-/// that typically terminate the app) is first written synchronously to the
-/// durable store. On the *next* [TelemetryCrashGuard.install] the persisted
-/// crash is re-emitted as a `fatal` record and cleared, so a crash that kills
-/// the process before flush still reaches the collector on the following run.
-///
-/// This is an internal detail behind the existing surface; the consumer only
-/// calls one method. Uniform across web / android / ios / desktop — the hooks
-/// that don't exist on a given platform are simply not installed.
+/// **Crash-on-next-launch**: an uncaught error outside the framework is first
+/// saved, scrubbed, to the durable store, and removed once the sinks have
+/// flushed it. If the app dies before that, the next
+/// [installCrashCapture] reports the saved one.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'durable_store.dart';
+import 'global_capture.dart';
+import 'policy.dart';
+import 'scrub.dart';
 import 'types.dart';
+
+/// Source named on an error from the current isolate's listener.
+const String _isolateSource = 'Isolate.onError';
+
+/// Source named on an error saved by an earlier run.
+const String _replaySource = 'crash-on-next-launch';
 
 /// Installed crash guard. [dispose] removes the hooks (mainly for tests).
 class TelemetryCrashGuard {
@@ -66,141 +67,103 @@ TelemetryCrashGuard installCrashCapture(
   final durable = resolveDurableStore(store);
   final clock = now ?? DateTime.now;
 
-  // 1. Replay a crash persisted by the *previous* run, then clear it.
+  // The crash saved by the previous run, if it never got away.
   _replayPersistedCrash(logger, durable);
 
-  void persistFatal(Object error, StackTrace? stack) {
-    try {
-      durable.write(
-        _crashKey,
-        jsonEncode(<String, Object?>{
-          'message': error.toString(),
-          'type': error.runtimeType.toString(),
-          'stack': stack?.toString(),
-          'timestamp': clock().millisecondsSinceEpoch,
-        }),
+  void report(Object error, StackTrace? stack, String source) {
+    final fatal = source != flutterErrorSource;
+    if (fatal) {
+      _save(
+        durable,
+        type: exceptionTypeOf(error),
+        message: scrubText(messageOf(error)),
+        stack: stack == null ? null : scrubText(stack.toString()),
+        timestamp: clock().millisecondsSinceEpoch,
       );
-    } catch (_) {
-      // Best-effort: if even persistence fails we still tried the live emit.
     }
-  }
-
-  void emit(
-    Object error,
-    StackTrace? stack, {
-    required bool fatal,
-    required String source,
-  }) {
-    if (fatal) {
-      // Persist BEFORE the live emit so a hard crash still has it on disk.
-      persistFatal(error, stack);
-    }
-    final ctx = <String, Object?>{
-      'error.type': error.runtimeType.toString(),
-      'error.source': source,
-      if (stack != null) 'error.stack': stack.toString(),
-    };
-    if (fatal) {
-      logger.fatal(error.toString(), ctx);
-    } else {
-      logger.error(error.toString(), ctx);
-    }
-  }
-
-  // 2. FlutterError.onError (framework errors — non-fatal by default; the
-  //    framework usually keeps running).
-  final prevFlutterOnError = FlutterError.onError;
-  FlutterError.onError = (FlutterErrorDetails details) {
-    emit(
-      details.exception,
-      details.stack,
-      fatal: false,
-      source: 'FlutterError.onError',
+    logger.exception(
+      error,
+      <String, Object?>{exceptionSourceField: source},
+      null,
+      stack,
     );
-    // Preserve any pre-existing handler (e.g. the consumer's, or the
-    // red-screen presenter) so we never swallow behavior.
-    if (prevFlutterOnError != null) {
-      prevFlutterOnError(details);
-    } else {
-      FlutterError.presentError(details);
+    if (fatal) {
+      unawaited(logger.flush().then((_) => durable.remove(_crashKey)));
     }
-  };
+  }
 
-  // 3. PlatformDispatcher.onError (uncaught async — these are fatal: they
-  //    would otherwise crash the app).
-  final prevPlatformOnError = PlatformDispatcher.instance.onError;
-  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
-    emit(error, stack, fatal: true, source: 'PlatformDispatcher.onError');
-    // Return the previous handler's decision when present; otherwise `true`
-    // = "handled" (we logged it). The consumer can still wrap us.
-    if (prevPlatformOnError != null) {
-      return prevPlatformOnError(error, stack);
-    }
-    return true;
-  };
+  final restore = captureErrors(report);
 
-  // 4. Current-isolate error listener. Errors arrive as a 2-element list
-  //    [error, stackTrace] (both String when crossing the port).
+  // Errors arrive as a 2-element list [error, stackTrace], both strings.
   RawReceivePort? isolatePort;
   if (installIsolateListener) {
     try {
       isolatePort = RawReceivePort((dynamic pair) {
         final list = pair as List<dynamic>;
-        final err = list.isNotEmpty ? list[0] : 'unknown isolate error';
-        final st = list.length > 1 && list[1] != null
-            ? StackTrace.fromString(list[1].toString())
-            : null;
-        emit(
-          err is Object ? err : '$err',
-          st,
-          fatal: true,
-          source: 'Isolate.onError',
+        report(
+          ReportedError(
+            'IsolateError',
+            '${list.first}',
+            list.length > 1 ? list[1]?.toString() : null,
+          ),
+          null,
+          _isolateSource,
         );
       });
       Isolate.current.addErrorListener(isolatePort.sendPort);
-    } catch (_) {
+    } on UnsupportedError {
+      // No isolate errors to listen to on this platform.
       isolatePort?.close();
       isolatePort = null;
     }
   }
 
-  void restore() {
-    FlutterError.onError = prevFlutterOnError;
-    PlatformDispatcher.instance.onError = prevPlatformOnError;
-    if (isolatePort != null) {
-      try {
-        Isolate.current.removeErrorListener(isolatePort.sendPort);
-      } catch (_) {
-        // ignore
-      }
-    }
-  }
-
-  return TelemetryCrashGuard._(restore, isolatePort);
+  return TelemetryCrashGuard._(() {
+    restore();
+    final port = isolatePort;
+    if (port != null) Isolate.current.removeErrorListener(port.sendPort);
+  }, isolatePort);
 }
 
+void _save(
+  DurableStore store, {
+  required String type,
+  required String message,
+  required String? stack,
+  required int timestamp,
+}) => store.write(
+  _crashKey,
+  jsonEncode(<String, Object?>{
+    'message': message,
+    'type': type,
+    'stack': stack,
+    'timestamp': timestamp,
+  }),
+);
+
 void _replayPersistedCrash(Logger logger, DurableStore store) {
+  final raw = store.read(_crashKey);
+  if (raw == null || raw.isEmpty) return;
+  // Removed first, so a crash that cannot be reported is not tried for ever.
+  store.remove(_crashKey);
+  final Object? decoded;
   try {
-    final raw = store.read(_crashKey);
-    if (raw == null || raw.isEmpty) return;
-    final decoded = jsonDecode(raw);
-    if (decoded is Map) {
-      logger.fatal(
-        decoded['message']?.toString() ?? 'previous-launch crash',
-        <String, Object?>{
-          'error.type': decoded['type']?.toString() ?? 'Error',
-          'error.source': 'crash-on-next-launch',
-          if (decoded['stack'] != null) 'error.stack': decoded['stack'],
-          if (decoded['timestamp'] != null)
-            'error.originalTimestamp': decoded['timestamp'],
-        },
-      );
-    }
-  } catch (_) {
-    // Corrupt crash blob — ignore.
-  } finally {
-    store.remove(_crashKey);
+    decoded = jsonDecode(raw);
+  } on FormatException {
+    return;
   }
+  if (decoded is! Map) return;
+  logger.exception(
+    ReportedError(
+      decoded['type']?.toString() ?? 'Error',
+      decoded['message']?.toString() ?? '',
+      decoded['stack']?.toString(),
+    ),
+    <String, Object?>{
+      exceptionSourceField: _replaySource,
+      'original_timestamp': decoded['timestamp'],
+    },
+  );
 }
 
 /// Test helper: persist a synthetic crash as if a prior run died, so a
@@ -210,14 +173,4 @@ void debugWritePersistedCrash(
   DurableStore store, {
   required String message,
   String type = 'StateError',
-}) {
-  store.write(
-    _crashKey,
-    jsonEncode(<String, Object?>{
-      'message': message,
-      'type': type,
-      'stack': null,
-      'timestamp': 0,
-    }),
-  );
-}
+}) => _save(store, type: type, message: message, stack: null, timestamp: 0);

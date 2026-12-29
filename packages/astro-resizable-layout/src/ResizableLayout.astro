@@ -48,11 +48,14 @@ const {
 } = Astro.props
 
 const config = { orientation, defaultSizes, minSizes, maxSizes, panes, defaultCollapsed, dividerLabel }
-const api = createResizableLayout(config)
-const sizes = api.getCSSVariables()
 // The parts are drawn without knowing the sizes, so their places are filled in here.
+const drawn = (await Astro.slots.render('default')) ?? ''
+// The panes of a layout inside a pane have their places by now.
+const paneCount = drawn.match(/--rfr-pane-place:\d+/g)?.length
+const api = createResizableLayout({ ...config, paneCount })
+const sizes = api.getCSSVariables()
 const name = api.dividerLabel.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
-const parts = ((await Astro.slots.render('default')) ?? '')
+const parts = drawn
   .replace(/data-rfr-divider-value="(\d+)"/g, (_, index) =>
     Object.entries(api.getDividerAriaProps(Number(index)))
       .filter(([attribute]) => attribute.startsWith('aria-value'))
@@ -73,7 +76,7 @@ const parts = ((await Astro.slots.render('default')) ?? '')
   class={cn(resizableLayoutVariants({ orientation }), className)}
   style={typeof style === 'string' ? [sizes, style] : { ...sizes, ...style }}
   data-rfr-resizable-layout
-  data-rfr-resizable-config={JSON.stringify({ ...config, persistKey })}
+  data-rfr-resizable-config={JSON.stringify({ ...config, paneCount, persistKey })}
   data-orientation={orientation}
   {...props}
 >

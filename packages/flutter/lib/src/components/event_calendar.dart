@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/announce.dart';
@@ -21,6 +22,7 @@ import 'button.dart';
 import 'icon_button.dart';
 import 'segmented_control.dart';
 import 'skeleton.dart';
+import '../internal/line_icons.dart';
 
 /// How much of time a [RefractionEventCalendar] shows.
 enum RefractionEventCalendarView {
@@ -575,7 +577,13 @@ class _Look {
 
   TextStyle get title => data.resolvedTypography.title
       .apply(fontSizeFactor: 0.8)
-      .copyWith(color: foreground)
+      .copyWith(
+        color: foreground,
+        fontWeight: FontWeight.w600,
+        height: 1.5,
+        letterSpacing: 0,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      )
       .merge(style?.titleStyle);
 
   TextStyle get caption => data.resolvedTypography.caption
@@ -592,8 +600,9 @@ class _Look {
       )
       .merge(style?.dayStyle);
 
+  /// The tight line of the web themes.
   TextStyle get event => data.resolvedTypography.caption
-      .copyWith(height: 1.25)
+      .copyWith(height: 1.3)
       .merge(style?.eventTextStyle);
 
   /// The ring of a day or time lies inside it, where no neighbour covers it.
@@ -757,14 +766,15 @@ class RefractionEventCalendar extends StatefulWidget {
   final int weekStartsOn;
 
   /// The first hour of the day and week views. They start earlier for an event
-  /// that would not be seen.
+  /// that would not be seen. Held within 0 to 23.
   final int dayStartHour;
 
   /// The hour the day and week views stop at. They stop later for an event that
-  /// would not be seen.
+  /// would not be seen. Held within an hour after the start and 24.
   final int dayEndHour;
 
-  /// The step of the time grid, and of new events, in minutes.
+  /// The step of the time grid, and of new events, in minutes. Held within 1
+  /// to 60.
   final int slotMinutes;
 
   /// How many rows of events a month's cell has.
@@ -817,11 +827,6 @@ class RefractionEventCalendar extends StatefulWidget {
     this.labels = const RefractionEventCalendarLabels(),
     this.style,
   }) : assert(weekStartsOn >= 1 && weekStartsOn <= 7, 'weekStartsOn is 1 to 7'),
-       assert(
-         dayStartHour >= 0 && dayStartHour < dayEndHour && dayEndHour <= 24,
-         'the hours must run from 0 to 24',
-       ),
-       assert(slotMinutes > 0 && slotMinutes <= 60, 'slotMinutes is 1 to 60'),
        assert(maxEventsPerCell > 0, 'maxEventsPerCell must be more than 0');
 
   @override
@@ -844,6 +849,10 @@ class _Drag {
 
 class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
   static const double _dayNumberSize = 28;
+  static const double _leastBarHeight = 24;
+
+  /// The width a day of a month needs to name the month beside its number.
+  static const double _monthNameRoom = 56;
 
   /// How far in a step of a cascade goes.
   static const double _cascadeStep = 12;
@@ -855,9 +864,9 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
   final _vertical = ScrollController();
   final _horizontal = ScrollController();
   late RefractionEventCalendarView _view = widget.initialView;
-  late DateTime _date = calendarDay(widget.initialDate ?? widget.now);
+  late DateTime _date = calendarDay(widget.initialDate?.toLocal() ?? _now);
   late DateTime _cursorDay = _anchor;
-  late int _minutes = widget.now.hour * 60 + widget.now.minute;
+  late int _minutes = _now.hour * 60 + _now.minute;
   _Drag? _drag;
 
   /// The minutes the hours shown start and end at: those asked for, and more
@@ -883,10 +892,13 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
 
   RefractionEventCalendarView get _shownView => widget.view ?? _view;
   DateTime get _anchor =>
-      widget.date == null ? _date : calendarDay(widget.date!);
+      widget.date == null ? _date : calendarDay(widget.date!.toLocal());
+
+  // A moment may come as UTC; its day and time are those of where it is read.
+  DateTime get _now => widget.now.toLocal();
   int get _start => _hours.$1;
   int get _end => _hours.$2;
-  int get _slot => widget.slotMinutes;
+  int get _slot => widget.slotMinutes.clamp(1, 60);
   int get _lastSlot => _start + (_end - _start - 1) ~/ _slot * _slot;
 
   /// The start of the slot [minutes] falls in, within the hours shown.
@@ -940,10 +952,9 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
 
   void _onFocus() => setState(() {});
 
-  /// A moment in the zone [RefractionEventCalendar.now] is in.
-  DateTime _moment(DateTime day, int minutes) => (widget.now.isUtc
-      ? DateTime.utc
-      : DateTime.new)(day.year, day.month, day.day, 0, minutes);
+  /// That time of [day], where the reader is.
+  DateTime _moment(DateTime day, int minutes) =>
+      DateTime(day.year, day.month, day.day, 0, minutes);
 
   void _setView(RefractionEventCalendarView view) {
     if (view == _shownView) return;
@@ -964,7 +975,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
   };
 
   void _goToToday() {
-    final today = calendarDay(widget.now);
+    final today = calendarDay(_now);
     setState(() => _cursorDay = today);
     _setDate(today);
   }
@@ -1126,10 +1137,10 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
   }
 
   void _scrollToNow() {
-    final minutes = widget.now.hour * 60 + widget.now.minute;
+    final minutes = _now.hour * 60 + _now.minute;
     if (!mounted ||
         !_vertical.hasClients ||
-        !_days.contains(calendarDay(widget.now))) {
+        !_days.contains(calendarDay(_now))) {
       return;
     }
     final position = _vertical.position;
@@ -1145,7 +1156,8 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
   /// What a screen reader says for an event, and the time written on it.
   ({String time, String label}) _describe(RefractionEventCalendarEvent event) {
     final entry = _entry(event);
-    final first = calendarDay(event.start);
+    final (start, end) = (event.start.toLocal(), event.end.toLocal());
+    final first = calendarDay(start);
     final oneDay = entry.firstDay == entry.lastDay;
     final last = addDays(first, entry.lastDay - entry.firstDay);
     String clock(DateTime moment) =>
@@ -1156,10 +1168,10 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
               : '${_labels.allDay}, ${_labels.shortDate(first)} – '
                     '${_labels.shortDate(last)}'
         : oneDay
-        ? '${clock(event.start)} – ${clock(event.end)}'
-        : '${_labels.shortDate(first)}, ${clock(event.start)} – '
-              '${_labels.shortDate(calendarDay(event.end))}, '
-              '${clock(event.end)}';
+        ? '${clock(start)} – ${clock(end)}'
+        : '${_labels.shortDate(first)}, ${clock(start)} – '
+              '${_labels.shortDate(calendarDay(end))}, '
+              '${clock(end)}';
     return (
       time: time,
       label: [
@@ -1174,8 +1186,8 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
   static _Entry _entry(RefractionEventCalendarEvent event) => CalendarEntry(
     value: event,
     id: event.id,
-    start: wallMinutes(event.start),
-    end: wallMinutes(event.end),
+    start: wallMinutes(event.start.toLocal()),
+    end: wallMinutes(event.end.toLocal()),
     markedAllDay: event.allDay,
   );
 
@@ -1267,11 +1279,10 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
         horizontal: theme.spacingMd,
         vertical: theme.spacingSm,
       ),
-      child: Wrap(
-        spacing: theme.spacingSm,
-        runSpacing: theme.spacingSm,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: _HeaderFlow(
+        gap: theme.spacingSm,
+        leastTitle: MediaQuery.textScalerOf(context).scale(_leastTitleWidth),
+        textDirection: Directionality.of(context),
         children: [
           // Wraps, for large text on a narrow screen.
           Wrap(
@@ -1287,24 +1298,29 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                 ),
               ),
               RefractionIconButton(
-                icon: const Icon(Icons.chevron_left),
+                icon: const RefractionIcon(
+                  RefractionIcons.chevronLeft,
+                  mirrorsInRtl: true,
+                ),
                 label: _labels.previous(view),
+                showTooltip: false,
                 onPressed: () => _setDate(_step(_anchor, -1)),
               ),
               RefractionIconButton(
-                icon: const Icon(Icons.chevron_right),
+                icon: const RefractionIcon(
+                  RefractionIcons.chevronRight,
+                  mirrorsInRtl: true,
+                ),
                 label: _labels.next(view),
+                showTooltip: false,
                 onPressed: () => _setDate(_step(_anchor, 1)),
               ),
-              Semantics(
-                header: true,
-                liveRegion: true,
-                child: Padding(
-                  padding: EdgeInsetsDirectional.only(start: theme.spacingXs),
-                  child: Text(title, style: _look.title),
-                ),
-              ),
             ],
+          ),
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text(title, style: _look.title),
           ),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -1331,10 +1347,11 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
     DateTime day, {
     String? text,
     bool outside = false,
+    bool muted = false,
   }) {
     final colors = _look.data.colors;
     final style = _look.style;
-    final today = day == calendarDay(widget.now);
+    final today = day == calendarDay(_now);
     final size = MediaQuery.textScalerOf(context).scale(_dayNumberSize);
     return Container(
       height: size,
@@ -1358,6 +1375,8 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                   fontWeight: text == null ? null : FontWeight.w500,
                   color: outside
                       ? style?.outsideForeground ?? colors.mutedForeground
+                      : muted
+                      ? colors.mutedForeground
                       : null,
                 ),
         ),
@@ -1365,7 +1384,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
     );
   }
 
-  String _dayLabel(DateTime day) => day == calendarDay(widget.now)
+  String _dayLabel(DateTime day) => day == calendarDay(_now)
       ? '${_labels.longDate(day)}, ${_labels.today}'
       : _labels.longDate(day);
 
@@ -1382,6 +1401,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
 
   Widget get _placeholder => IgnorePointer(
     child: RefractionSkeleton(
+      shape: SkeletonShape.rounded,
       style: RefractionSkeletonStyle(
         color: _look.style?.loadingColor,
         borderRadius: _look.eventRadius,
@@ -1492,6 +1512,10 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
       final cursor = _showsCursor && _cursor == day;
       // The calendar's own edge is where the first line would be.
       final start = index % 7 == 0 ? 0.0 : line.width;
+      // A narrow day has no room for the month: the title names it.
+      final narrow =
+          column - start - 2 * inset <
+          MediaQuery.textScalerOf(context).scale(_monthNameRoom);
       return SizedBox(
         width: column,
         height: heights[index ~/ 7],
@@ -1552,7 +1576,11 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                           child: _dayNumber(
                             context,
                             day,
-                            text: day.day == 1 ? _labels.shortDate(day) : null,
+                            text: day.day != 1
+                                ? null
+                                : narrow
+                                ? '${day.day}'
+                                : _labels.shortDate(day),
                             outside: outside,
                           ),
                         ),
@@ -1600,43 +1628,67 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
       child: Column(
         children: [
           for (final (i, week) in weeks.indexed)
-            Row(
-              children: [
-                for (final (j, day) in week.indexed) cell(i * 7 + j, day),
-              ],
+            Semantics(
+              role: SemanticsRole.row,
+              explicitChildNodes: true,
+              child: Row(
+                children: [
+                  for (final (j, day) in week.indexed)
+                    Semantics(
+                      role: SemanticsRole.cell,
+                      explicitChildNodes: true,
+                      child: cell(i * 7 + j, day),
+                    ),
+                ],
+              ),
             ),
         ],
       ),
     );
 
-    return Column(
-      children: [
-        Row(
-          children: [
-            for (final day in weeks.first)
-              SizedBox(
-                width: column,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    _labels.weekdays[day.weekday - 1],
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.clip,
-                    style: _look.caption.copyWith(fontWeight: FontWeight.w500),
+    return Semantics(
+      role: SemanticsRole.table,
+      explicitChildNodes: true,
+      child: Column(
+        children: [
+          Semantics(
+            role: SemanticsRole.row,
+            explicitChildNodes: true,
+            child: Row(
+              children: [
+                for (final day in weeks.first)
+                  Semantics(
+                    role: SemanticsRole.columnHeader,
+                    child: SizedBox(
+                      width: column,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          _labels.weekdays[day.weekday - 1],
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          style: _look.caption.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-          ],
-        ),
-        grid,
-      ],
+              ],
+            ),
+          ),
+          grid,
+        ],
+      ),
     );
   }
 
   /// The height of a bar over whole days, and of an event in a month.
-  double _barHeight(BuildContext context) =>
-      _lineOf(context, _look.event) + 2 * _EventBlock.inset + 3;
+  double _barHeight(BuildContext context) => math.max(
+    MediaQuery.textScalerOf(context).scale(_leastBarHeight),
+    _lineOf(context, _look.event) + 2 * _EventBlock.inset,
+  );
 
   void _finishDrag() {
     final drag = _drag;
@@ -1758,7 +1810,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
         lead: widget.leadEventId,
       );
       final cursor = _showsCursor && _cursor == day;
-      final now = widget.now.hour * 60 + widget.now.minute;
+      final now = _now.hour * 60 + _now.minute;
       final cells = _emptyTime(
         at: (position) => (day, minutesAt(position)),
         child: Column(
@@ -1833,7 +1885,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                   height: math.max(0, y(to) - y(from) - _gap),
                   child: _placeholder,
                 ),
-            for (final piece in pieces) ...[
+            for (final piece in pieces)
               PositionedDirectional(
                 start:
                     border.width +
@@ -1858,6 +1910,8 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                   shows: _shows(piece, pieces, cascade, y),
                 ),
               ),
+            // After all of them, so that no event of a cascade covers one.
+            for (final piece in pieces)
               if (piece.folded > 0)
                 PositionedDirectional(
                   end: 2 * _gap,
@@ -1877,7 +1931,6 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                     onPressed: () => _openDay(day),
                   ),
                 ),
-            ],
             if (drag != null && !drag.days && drag.anchorDay == day)
               PositionedDirectional(
                 start: border.width + _gap,
@@ -1910,9 +1963,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                   ),
                 ),
               ),
-            if (day == calendarDay(widget.now) &&
-                now >= _start &&
-                now < _end) ...[
+            if (day == calendarDay(_now) && now >= _start && now < _end) ...[
               Positioned(
                 left: 0,
                 right: 0,
@@ -1949,7 +2000,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
       _labels.weekdays[day.weekday - 1],
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: day == calendarDay(widget.now)
+      style: day == calendarDay(_now)
           ? caption.copyWith(
               fontWeight: FontWeight.w600,
               color: _look.day.color,
@@ -1970,7 +2021,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                 SizedBox(
                   width: column,
                   child: Semantics(
-                    header: true,
+                    container: true,
                     label: _dayLabel(day),
                     child: ExcludeSemantics(
                       child: Padding(
@@ -1987,7 +2038,7 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
                               Flexible(child: weekday(day))
                             else
                               weekday(day),
-                            _dayNumber(context, day),
+                            _dayNumber(context, day, muted: true),
                           ],
                         ),
                       ),
@@ -2104,7 +2155,11 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
     final entries = [for (final event in widget.events) _entry(event)]
       ..sort(compareEntries);
     final days = _days;
-    final (from, to) = (widget.dayStartHour * 60, widget.dayEndHour * 60);
+    final first = widget.dayStartHour.clamp(0, 23);
+    final (from, to) = (
+      first * 60,
+      widget.dayEndHour.clamp(first + 1, 24) * 60,
+    );
     _hours = _shownView == RefractionEventCalendarView.month
         ? (from, to)
         : widenHours(
@@ -2123,6 +2178,8 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
       focused: _gridFocus.hasPrimaryFocus,
       child: Container(
         clipBehavior: Clip.antiAlias,
+        // The line takes room, as a border does on a page.
+        padding: EdgeInsets.all(look.borderWidth),
         decoration: BoxDecoration(
           color: look.background,
           borderRadius: look.radius,
@@ -2488,7 +2545,6 @@ class _EventBlock extends StatelessWidget {
     final corners = _corners(Directionality.of(context));
     final onPressed = this.onPressed;
     Widget block(BuildContext context, bool hovered, bool focused) => Semantics(
-      container: onPressed == null,
       label: label,
       child: ExcludeSemantics(
         child: Container(
@@ -2544,7 +2600,8 @@ class _EventBlock extends StatelessWidget {
         ? GestureDetector(
             excludeFromSemantics: true,
             onTap: () {},
-            child: block(context, false, false),
+            // It can still be reached and read.
+            child: Pressable(onPressed: null, busy: true, builder: block),
           )
         : Pressable(onPressed: () => onPressed(_area(context)), builder: block);
   }
@@ -2624,4 +2681,116 @@ class _More extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The least width the title of the period stands in beside the buttons.
+const _leastTitleWidth = 144.0;
+
+/// The header: the buttons, the title and the view switch, which go onto
+/// further lines as they do in a web page. The title takes what its line has
+/// left, so that a long one wraps beside the buttons and the switch stands at
+/// the end.
+class _HeaderFlow extends MultiChildRenderObjectWidget {
+  const _HeaderFlow({
+    required this.gap,
+    required this.leastTitle,
+    required this.textDirection,
+    required super.children,
+  });
+
+  final double gap;
+  final double leastTitle;
+  final TextDirection textDirection;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderHeaderFlow(gap, leastTitle, textDirection);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderHeaderFlow renderObject,
+  ) {
+    renderObject
+      ..gap = gap
+      ..leastTitle = leastTitle
+      ..textDirection = textDirection
+      ..markNeedsLayout();
+  }
+}
+
+class _HeaderData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderHeaderFlow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _HeaderData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _HeaderData> {
+  _RenderHeaderFlow(this.gap, this.leastTitle, this.textDirection);
+
+  double gap;
+  double leastTitle;
+  TextDirection textDirection;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _HeaderData) child.parentData = _HeaderData();
+  }
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    final buttons = firstChild!;
+    final title = childAfter(buttons)!;
+    final views = childAfter(title)!;
+    final loose = BoxConstraints(maxWidth: width);
+    buttons.layout(loose, parentUsesSize: true);
+    views.layout(loose, parentUsesSize: true);
+
+    final least = math.min(leastTitle, width);
+    final besideButtons = buttons.size.width + gap + least <= width;
+    final start = besideButtons ? buttons.size.width + gap : 0.0;
+    final besideTitle = start + least + gap + views.size.width <= width;
+    final room = width - start - (besideTitle ? gap + views.size.width : 0);
+    title.layout(BoxConstraints.tightFor(width: room), parentUsesSize: true);
+
+    final lines = <List<RenderBox>>[
+      if (besideButtons)
+        [buttons, title]
+      else ...[
+        [buttons],
+        [title],
+      ],
+    ];
+    if (besideTitle) {
+      lines.last.add(views);
+    } else {
+      lines.add([views]);
+    }
+
+    var top = 0.0;
+    for (final line in lines) {
+      final height = line.fold(
+        0.0,
+        (most, child) => math.max(most, child.size.height),
+      );
+      var x = 0.0;
+      for (final child in line) {
+        (child.parentData! as _HeaderData).offset = Offset(
+          textDirection == TextDirection.rtl ? width - x - child.size.width : x,
+          top + (height - child.size.height) / 2,
+        );
+        x += child.size.width + gap;
+      }
+      top += height + gap;
+    }
+    size = constraints.constrain(Size(width, top - gap));
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
 }

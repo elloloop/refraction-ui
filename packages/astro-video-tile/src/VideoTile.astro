@@ -182,7 +182,7 @@ const attributes = { 'aria-label': label, ...ariaProps, ...dataAttributes, ...re
         </svg>
       </span>
     )}
-    <span class={videoTileNameClass}>{label}</span>
+    <span class={videoTileNameClass} dir="auto">{label}</span>
     {isMuted && (
       <span class={videoTileMicIconClass} role="img" aria-label={labels.muted}>
         <svg {...icon} stroke-width={videoTileIcons.muted.strokeWidth}>

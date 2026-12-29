@@ -1,9 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/semantics.dart';
 
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'markup_text.dart';
+
+/// From the start of the list to the start of a step.
+const _indent = 20.0;
+
+/// The same from ten steps on, with room for two digits.
+const _wideIndent = 28.0;
 
 /// The look of a [RefractionInstructionList], down to the pixel. What a field
 /// leaves out comes from the theme's tokens.
@@ -132,15 +141,11 @@ class RefractionInstructionList extends StatelessWidget {
         )
         .merge(style?.markerStyle)
         .copyWith(color: style?.markerColor ?? data.colors.mutedForeground);
-    // As wide as the last number, so that all steps begin at one line.
-    final widest = TextPainter(
-      text: TextSpan(text: '${steps.length}.', style: marker),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final markerWidth = widest.width;
-    widest.dispose();
-
+    // All steps begin at one line, as far in as the room for the numbers, which
+    // is wider from ten steps on and grows with the text of the device.
+    final indent = MediaQuery.textScalerOf(
+      context,
+    ).scale(steps.length < 10 ? _indent : _wideIndent);
     return Container(
       width: double.infinity,
       padding:
@@ -156,14 +161,12 @@ class RefractionInstructionList extends StatelessWidget {
         spacing: data.spacingSm,
         children: [
           if (title.isNotEmpty)
-            ExcludeSemantics(
-              child: Text(
-                title,
-                style: text
-                    .copyWith(fontWeight: FontWeight.w600)
-                    .merge(style?.titleStyle)
-                    .copyWith(color: foreground),
-              ),
+            Text(
+              title,
+              style: text
+                  .copyWith(fontWeight: FontWeight.w600)
+                  .merge(style?.titleStyle)
+                  .copyWith(color: foreground),
             ),
           Semantics(
             role: SemanticsRole.list,
@@ -182,12 +185,22 @@ class RefractionInstructionList extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: data.spacingSm,
                       children: [
-                        SizedBox(
-                          width: markerWidth,
-                          child: Text(
-                            '${index + 1}.',
-                            textAlign: TextAlign.end,
-                            style: marker,
+                        // The list itself says where in it a step is.
+                        ExcludeSemantics(
+                          child: SizedBox(
+                            width: math.max(0, indent - data.spacingSm),
+                            // A number wider than its room reaches into the
+                            // padding, and the step stays where it is.
+                            child: OverflowBox(
+                              alignment: AlignmentDirectional.topEnd,
+                              maxWidth: double.infinity,
+                              fit: OverflowBoxFit.deferToChild,
+                              child: Text(
+                                '${index + 1}.',
+                                softWrap: false,
+                                style: marker,
+                              ),
+                            ),
                           ),
                         ),
                         Expanded(

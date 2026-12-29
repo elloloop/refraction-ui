@@ -159,7 +159,8 @@ export const AvatarFallback = React.forwardRef<HTMLSpanElement, AvatarFallbackPr
         className={cn(avatarFallbackVariants({ size }), className)}
         {...props}
       >
-        {children}
+        {/* A name that is empty has no initials, and still says that somebody is here. */}
+        {children === '' || children == null ? '?' : children}
       </span>
     )
   },

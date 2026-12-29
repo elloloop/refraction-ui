@@ -1,0 +1,16 @@
+{
+  "three": {
+    "next": [["click", "button", "Next pinned message"]],
+    "previous-wraps": [["click", "button", "Previous pinned message"]],
+    "collapsed": [["click", "button", "Collapse pinned messages"]],
+    "reopened": [["click", "button", "Collapse pinned messages"], ["click", "button", "Expand pinned messages"]],
+    "unpin-hover": [["hover", "button", "Unpin message"]],
+    "next-hover": [["hover", "button", "Next pinned message"]],
+    "open-hover": [["hover", "text", "Ada Lovelace"]],
+    "open-down": [["down", "text", "Ada Lovelace"]],
+    "focus-1": [["key", "Tab"]],
+    "focus-2": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "one": {}, "long": {}, "without-actions": {}, "starts-collapsed": {}, "starts-second": {}, "empty": {},
+  "rtl": { "next": [["click", "button", "Next pinned message"]] }
+}

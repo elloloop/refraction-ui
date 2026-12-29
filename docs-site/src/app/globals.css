@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../../../packages/react-meta/src/fonts/fonts.css";
 @config "../../tailwind.config.ts";
 
 /*
@@ -110,7 +111,7 @@
   /* Typography */
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-heading: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: 'JetBrains Mono', 'Inter', ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-base: 1rem;
@@ -345,29 +346,6 @@
   --caution: 38 92% 50%;
   --caution-foreground: 240 10% 4%;
   --done: 217 91% 65%;
-}
-
-/* The themes' code fonts, from what the reader's computer has when it lacks them. */
-@font-face {
-  font-family: "JetBrains Mono";
-  src: local("JetBrains Mono"), local("JetBrainsMono-Regular"), local("SFMono-Regular"), local("Menlo-Regular"), local("Menlo"), local("Consolas"), local("DejaVu Sans Mono");
-}
-
-@font-face {
-  font-family: "JetBrains Mono";
-  font-weight: 600 700;
-  src: local("JetBrains Mono Bold"), local("JetBrainsMono-Bold"), local("SFMono-Bold"), local("Menlo-Bold"), local("Menlo Bold"), local("Consolas Bold"), local("DejaVu Sans Mono Bold");
-}
-
-@font-face {
-  font-family: "SF Mono";
-  src: local("SFMono-Regular"), local("Menlo-Regular"), local("Menlo"), local("Consolas"), local("DejaVu Sans Mono");
-}
-
-@font-face {
-  font-family: "SF Mono";
-  font-weight: 600 700;
-  src: local("SFMono-Bold"), local("Menlo-Bold"), local("Menlo Bold"), local("Consolas Bold"), local("DejaVu Sans Mono Bold");
 }
 
 /* A match in the site's own searches is a wash and not a marker, as many show at once. */

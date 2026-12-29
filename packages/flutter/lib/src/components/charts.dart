@@ -140,7 +140,6 @@ typedef _Look = ({
   double pointBorderWidth,
   BorderRadius barRadius,
   ChartAxisText text,
-  TextDirection textDirection,
   Color empty,
 });
 
@@ -170,10 +169,11 @@ _Look _lookOf(BuildContext context, RefractionChartsStyle? own) {
               fontFeatures: chartFigures,
             ),
           )
+          // The axes are written in the font around the chart.
+          .copyWith(fontFamily: DefaultTextStyle.of(context).style.fontFamily)
           .merge(style?.axisStyle),
       MediaQuery.textScalerOf(context),
     ),
-    textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
     empty: style?.emptyColor ?? colors.muted,
   );
 }
@@ -218,18 +218,6 @@ Widget _interactive(
   );
 }
 
-/// The values that have a gridline in a chart without numbers: a fifth of the
-/// range apart, or round numbers on both sides of zero where that lies within.
-List<double> _gridValues(double min, double max) {
-  if (min < 0 && max > 0) {
-    return [
-      for (final tick in niceScale(min, max).ticks)
-        if (tick >= min && tick <= max) tick,
-    ];
-  }
-  return [for (var i = 0; i <= 5; i++) min + (max - min) * i / 5];
-}
-
 /// The range of [values], unless its ends are given. One value alone sits in
 /// the middle of it.
 ({double min, double max}) _rangeOf(
@@ -261,7 +249,12 @@ _Axis _roundAxis(ChartScale scale, {required bool empty}) => (
   ],
 );
 
+/// The room around the plot of a chart with axes, where their text stands.
+const _axisMargin = EdgeInsets.fromLTRB(75, 40, 30, 40);
+
 /// Where the plot of a chart is in its drawing, with the numbers around it.
+/// They stand in the [room] around the drawing, and the plot gives way only
+/// where that is too small for them.
 class _Frame {
   /// The room between the plot and the numbers on its left.
   static const double _besideGap = 8;
@@ -284,7 +277,18 @@ class _Frame {
   final List<_Tick> across;
   final List<_Tick> up;
 
-  const _Frame._(this.size, this.plot, this.x, this.y, this.across, this.up);
+  /// The padding around the drawing.
+  final EdgeInsets room;
+
+  const _Frame._(
+    this.size,
+    this.plot,
+    this.x,
+    this.y,
+    this.across,
+    this.up,
+    this.room,
+  );
 
   /// Lays out a drawing of [size], where the height of the plot decides on [y],
   /// and its width on [x]. The text under the plot has [marks] above it.
@@ -296,12 +300,18 @@ class _Frame {
     required bool hasTextBeside,
     required bool hasTextBelow,
     bool marks = true,
+    EdgeInsets room = EdgeInsets.zero,
   }) {
     final line = text.measure('0').height;
-    final above = hasTextBeside ? line / 2 : 0.0;
-    final below = hasTextBelow
-        ? (marks ? _markLength : 0) + _belowGap + line
-        : above;
+    // Half a line of the number at an end of the axis beside the plot.
+    final half = hasTextBeside ? line / 2 : 0.0;
+    final above = math.max(0.0, half - room.top);
+    final below = math.max(
+      0.0,
+      (hasTextBelow ? (marks ? _markLength : 0) + _belowGap + line : half) -
+          room.bottom,
+    );
+    final extent = size.width + room.horizontal;
     // In a very low chart the data matter more than the text around them.
     if (above + below > size.height / 2) {
       return _Frame._(
@@ -311,6 +321,7 @@ class _Frame {
         y(size.height),
         const [],
         const [],
+        room,
       );
     }
     final yAxis = y(size.height - above - below);
@@ -320,7 +331,10 @@ class _Frame {
     );
     final left = widest == 0
         ? 0.0
-        : math.min(widest + _besideGap, size.width / 2);
+        : math.min(
+            math.max(0.0, widest + _besideGap - room.left),
+            size.width / 2,
+          );
     final plot = Rect.fromLTRB(left, above, size.width, size.height - below);
     final xAxis = x(plot.width);
     List<_Tick> fitting(
@@ -346,13 +360,18 @@ class _Frame {
       xAxis,
       yAxis,
       fitting(xAxis, (at, name) {
-        final width = text.measure(name, maxWidth: size.width).width;
-        return labelSpan(plot.left + at * plot.width, width, size.width);
+        final width = text.measure(name, maxWidth: extent).width;
+        return labelSpan(
+          room.left + plot.left + at * plot.width,
+          width,
+          extent,
+        );
       }, _textGap),
       fitting(yAxis, (at, _) {
         final middle = at * plot.height;
         return (start: middle - line / 2, end: middle + line / 2);
       }, 0),
+      room,
     );
   }
 
@@ -407,11 +426,15 @@ class _Frame {
         canvas,
         tick.text,
         (text) => Offset(
-          labelSpan(x, text.width, size.width).start,
-          size.height - text.height,
+          labelSpan(
+                room.left + x,
+                text.width,
+                size.width + room.horizontal,
+              ).start -
+              room.left,
+          plot.bottom + (marks ? _markLength : 0) + _belowGap,
         ),
-        direction: look.textDirection,
-        maxWidth: size.width,
+        maxWidth: size.width + room.horizontal,
       );
     }
   }
@@ -565,7 +588,7 @@ class RefractionLineChart extends StatelessWidget {
   /// The thickness of the line. Defaults to that of [style], and then to 2.
   final double? lineWidth;
 
-  /// Whether there are lines across the values.
+  /// Whether there are lines across at the numbers of [yTicks].
   final bool showGrid;
 
   /// Whether every point has a dot. A single one always has.
@@ -585,7 +608,8 @@ class RefractionLineChart extends StatelessWidget {
   /// decimals by default, and more for a number below one.
   final String Function(double value)? formatValue;
 
-  /// The room around the chart.
+  /// The room around the plot. The text along the axes stands in it; where it
+  /// is too small for that text, the plot gives way. Give a small chart less.
   final EdgeInsetsGeometry padding;
 
   /// What the chart shows, for a screen reader. With it, or with labels in
@@ -614,7 +638,7 @@ class RefractionLineChart extends StatelessWidget {
     @Deprecated('Use area') this.fillArea = false,
     this.name,
     this.formatValue,
-    this.padding = const EdgeInsets.all(16.0),
+    this.padding = _axisMargin,
     this.semanticLabel,
     this.style,
   });
@@ -681,6 +705,7 @@ class _LineChartPainter extends _FramePainter {
   _Frame layout(Size size) => _Frame(
     size,
     look.text,
+    room: room,
     x: (_) => (min: _x.min, max: _x.max, ticks: _ticks(chart.xTicks)),
     y: (_) => (min: _y.min, max: _y.max, ticks: _ticks(chart.yTicks)),
     hasTextBelow: chart.xTicks?.isNotEmpty ?? false,
@@ -691,14 +716,9 @@ class _LineChartPainter extends _FramePainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final frame = this.frame(size);
-    if (chart.showGrid) {
-      frame.paintGrid(
-        canvas,
-        look,
-        chart.yTicks == null
-            ? _gridValues(_y.min, _y.max)
-            : frame.up.map((tick) => tick.value),
-      );
+    // Gridlines are those of the numbers beside them.
+    if (chart.showGrid && chart.yTicks != null) {
+      frame.paintGrid(canvas, look, frame.up.map((tick) => tick.value));
     }
     frame.paintText(canvas, look);
     if (chart.data.isEmpty) return;
@@ -778,7 +798,7 @@ class RefractionBarChart extends StatelessWidget {
   /// take a little less than two thirds of the room, at most 40 each.
   final double? barSpacing;
 
-  /// Whether there are lines across the values.
+  /// Whether there are lines across at the numbers of [yTicks].
   final bool showGrid;
 
   /// Whether the names of the bars show under them.
@@ -795,7 +815,8 @@ class RefractionBarChart extends StatelessWidget {
   /// are round.
   final BorderRadius? borderRadius;
 
-  /// The room around the chart.
+  /// The room around the plot. The text along the axes stands in it; where it
+  /// is too small for that text, the plot gives way. Give a small chart less.
   final EdgeInsetsGeometry padding;
 
   /// What the chart shows, for a screen reader. With it, or with labels in
@@ -820,7 +841,7 @@ class RefractionBarChart extends StatelessWidget {
     this.name,
     this.formatValue,
     this.borderRadius,
-    this.padding = const EdgeInsets.all(16.0),
+    this.padding = _axisMargin,
     this.semanticLabel,
     this.style,
   });
@@ -877,6 +898,7 @@ class _BarChartPainter extends _FramePainter {
     return _Frame(
       size,
       look.text,
+      room: room,
       y: (_) => (
         min: _y.min,
         max: _y.max,
@@ -922,14 +944,10 @@ class _BarChartPainter extends _FramePainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final frame = this.frame(size);
-    if (chart.showGrid) {
-      frame.paintGrid(
-        canvas,
-        look,
-        chart.yTicks == null
-            ? _gridValues(_y.min, _y.max)
-            : frame.up.map((tick) => tick.value),
-      );
+    // Gridlines are those of the numbers beside them.
+    final lines = chart.showGrid && chart.yTicks != null;
+    if (lines) {
+      frame.paintGrid(canvas, look, frame.up.map((tick) => tick.value));
     }
     _paintBars(
       canvas,
@@ -939,6 +957,16 @@ class _BarChartPainter extends _FramePainter {
       radius: chart.borderRadius ?? look.barRadius,
       color: _color,
     );
+    // The line the bars stand on, where no gridline is there already.
+    if (!lines || !frame.up.any((tick) => tick.value == 0)) {
+      paintChartRule(
+        canvas,
+        Offset(frame.plot.left, frame.yOf(0)),
+        Offset(frame.plot.right, frame.yOf(0)),
+        color: look.baseline,
+        width: look.borderWidth,
+      );
+    }
     frame.paintText(canvas, look, marks: false);
   }
 
@@ -974,7 +1002,8 @@ class RefractionHistogram extends StatelessWidget {
   /// The bars. Defaults to [RefractionColors.chart1].
   final Color? barColor;
 
-  /// The room around the chart.
+  /// The room around the plot. The text along the axes stands in it; where it
+  /// is too small for that text, the plot gives way. Give a small chart less.
   final EdgeInsetsGeometry padding;
 
   /// What the chart shows, for a screen reader. With it the counts are read
@@ -991,7 +1020,7 @@ class RefractionHistogram extends StatelessWidget {
     required this.data,
     this.bins = 10,
     this.barColor,
-    this.padding = const EdgeInsets.all(16.0),
+    this.padding = _axisMargin,
     this.semanticLabel,
     this.style,
   }) : assert(bins > 0, 'bins must be more than 0');
@@ -1061,6 +1090,7 @@ class _HistogramPainter extends _FramePainter {
   _Frame layout(Size size) => _Frame(
     size,
     look.text,
+    room: room,
     y: (height) => _roundAxis(
       fittingScale(
         0,
@@ -1139,7 +1169,8 @@ class RefractionScatterPlot extends StatelessWidget {
   /// [RefractionColors.chart1].
   final Color? pointColor;
 
-  /// The room around the chart.
+  /// The room around the plot. The text along the axes stands in it; where it
+  /// is too small for that text, the plot gives way. Give a small chart less.
   final EdgeInsetsGeometry padding;
 
   /// What the chart shows, for a screen reader. With it, or with labels in
@@ -1156,7 +1187,7 @@ class RefractionScatterPlot extends StatelessWidget {
     required this.data,
     this.pointRadius = chartPointRadius,
     this.pointColor,
-    this.padding = const EdgeInsets.all(16.0),
+    this.padding = _axisMargin,
     this.semanticLabel,
     this.style,
   }) : assert(pointRadius > 0, 'pointRadius must be more than 0');
@@ -1207,6 +1238,7 @@ class _ScatterPlotPainter extends _FramePainter {
     return _Frame(
       size,
       look.text,
+      room: room,
       y: (height) => _roundAxis(
         fittingScale(
           y.min,
@@ -1293,8 +1325,12 @@ class RefractionPieChart extends StatelessWidget {
   /// The slices, clockwise from the top.
   final List<RefractionPieChartDataPoint> data;
 
-  /// The size of the hole in the middle.
+  /// The radius of the hole in the middle of a pie [meantSize] across.
   final double holeRadius;
+
+  /// The width and height that [holeRadius] is given for. In a smaller or a
+  /// larger box the ring keeps its share of the pie.
+  final double meantSize;
 
   /// Writes a value in the tooltip and for a screen reader. At most two
   /// decimals by default, and more for a number below one.
@@ -1316,8 +1352,9 @@ class RefractionPieChart extends StatelessWidget {
     super.key,
     required this.data,
     this.holeRadius = 0.0,
+    this.meantSize = 300.0,
     this.formatValue,
-    this.padding = const EdgeInsets.all(16.0),
+    this.padding = const EdgeInsets.all(10.0),
     this.semanticLabel,
     this.style,
   });
@@ -1348,11 +1385,15 @@ class _PieChartPainter extends ChartPainter {
       chart.data[index].color ?? chartSliceColor(look.colors, index);
 
   /// The pie in a drawing of [size], and the hole in it.
-  ({Offset center, double radius, double hole}) _pie(Size size) => (
-    center: size.center(Offset.zero),
-    radius: size.shortestSide / 2,
-    hole: math.max(0, chart.holeRadius),
-  );
+  ({Offset center, double radius, double hole}) _pie(Size size) {
+    final radius = size.shortestSide / 2;
+    final meant = chart.meantSize / 2 - chart.padding.vertical / 2;
+    return (
+      center: size.center(Offset.zero),
+      radius: radius,
+      hole: meant > 0 ? math.max(0, chart.holeRadius) * radius / meant : 0,
+    );
+  }
 
   @override
   late final List<ChartMark> marks = [
@@ -1382,6 +1423,8 @@ class _PieChartPainter extends ChartPainter {
   int? markAt(Size size, Offset at) {
     final (:center, :radius, :hole) = _pie(size);
     final from = at - center;
+    // The middle belongs to no slice.
+    if (from.distance == 0) return null;
     if (from.distance <= radius && from.distance >= hole) {
       // From the top, as the slices go.
       final angle =

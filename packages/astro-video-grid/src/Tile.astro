@@ -115,7 +115,7 @@ const icon = {
         </svg>
       </span>
     )}
-    <span class={videoTileNameClass}>{label}</span>
+    <span class={videoTileNameClass} dir="auto">{label}</span>
     {micState === 'muted' && (
       <span class={videoTileMicIconClass} role="img" aria-label={labels.muted}>
         <svg {...icon} stroke-width={videoTileIcons.muted.strokeWidth}>

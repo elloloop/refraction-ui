@@ -11,10 +11,22 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 const defineTheme = vi.fn()
 const editor = vi.fn()
+const order: string[] = []
+let disposed: (() => void) | undefined
+const mounted = {
+  getModel: () => ({
+    original: { dispose: () => order.push('original') },
+    modified: { dispose: () => order.push('modified') },
+  }),
+  onDidDispose: (listener: () => void) => {
+    disposed = listener
+  },
+}
 vi.mock('@monaco-editor/react', () => ({
   DiffEditor: (props: { beforeMount?: (monaco: unknown) => void }) => {
     editor(props)
     React.useEffect(() => props.beforeMount?.({ editor: { defineTheme } }), [])
+    React.useEffect(() => (props as { onMount?: (e: unknown) => void }).onMount?.(mounted), [])
     return <div data-testid="editor" />
   },
 }))
@@ -205,5 +217,18 @@ describe('DiffViewer editor', () => {
     const ref = React.createRef<HTMLDivElement>()
     await render({ ref } as never)
     expect(ref.current?.getAttribute('role')).toBe('region')
+  })
+})
+
+describe('DiffViewer models', () => {
+  it('outlive the editor, which would otherwise throw, and then go', async () => {
+    await render({ original: 'a', modified: 'b' })
+    expect(editor.mock.calls.at(-1)?.[0]).toMatchObject({
+      keepCurrentOriginalModel: true,
+      keepCurrentModifiedModel: true,
+    })
+    expect(order).toEqual([])
+    disposed?.()
+    expect(order).toEqual(['original', 'modified'])
   })
 })

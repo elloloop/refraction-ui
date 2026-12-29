@@ -45,7 +45,7 @@ void main() {
     () => Column(
       children: [
         for (final size in [24.0, 40.0, 64.0])
-          RefractionAvatarGroup(avatars: _people, size: size),
+          RefractionAvatarGroup(avatars: _people, size: size, max: 3),
         const RefractionAvatarGroup(avatars: _people, max: 5),
       ],
     ),
@@ -55,7 +55,7 @@ void main() {
     testWidgets('is a row of even circles, ${direction.name}', (tester) async {
       await tester.pumpWidget(
         themed(
-          const RefractionAvatarGroup(avatars: _people, size: 60),
+          const RefractionAvatarGroup(avatars: _people, size: 60, max: 3),
           direction: direction,
         ),
       );
@@ -90,7 +90,7 @@ void main() {
       (RefractionAvatarSize.xl, 12.0),
     ]) {
       await tester.pumpWidget(
-        themed(RefractionAvatarGroup(avatars: _people, sizeName: name)),
+        themed(RefractionAvatarGroup(avatars: _people, max: 3, sizeName: name)),
       );
       final all = circles(tester);
       expect(all.first.width, name.pixels);
@@ -100,6 +100,7 @@ void main() {
       themed(
         const RefractionAvatarGroup(
           avatars: _people,
+          max: 3,
           sizeName: RefractionAvatarSize.xl,
           style: RefractionAvatarGroupStyle(
             overlap: 3,
@@ -192,6 +193,7 @@ void main() {
       themed(
         const RefractionAvatarGroup(
           avatars: _people,
+          max: 3,
           semanticLabel: 'Guests',
           overflowLabel: 'and two others',
         ),
@@ -210,6 +212,7 @@ void main() {
       themed(
         RefractionAvatarGroup(
           avatars: _people,
+          max: 3,
           onOverflowPressed: (context) => trigger = context,
           style: const RefractionAvatarGroupStyle(
             overflowHoverBackground: fill,
@@ -234,9 +237,14 @@ void main() {
     expect(trigger, isNotNull);
 
     await hover(tester, find.text('+2'));
-    final frame =
-        tester.widget<Container>(frames.last).decoration! as BoxDecoration;
-    expect(frame.color, fill);
+    expect(
+      tester
+          .widget<ColoredBox>(
+            find.descendant(of: frames.last, matching: find.byType(ColoredBox)),
+          )
+          .color,
+      fill,
+    );
     semantics.dispose();
   });
 
@@ -257,20 +265,31 @@ void main() {
       ],
     );
     await tester.pumpWidget(
-      themed(const RefractionAvatarGroup(avatars: _people), theme: theme),
+      themed(
+        const RefractionAvatarGroup(avatars: _people, max: 3),
+        theme: theme,
+      ),
     );
     expect(gap(tester).color, brand);
     expect(gap(tester).spreadRadius, 4);
     expect(circles(tester)[1].left - circles(tester)[0].left, 25);
     final overflow =
         tester.widget<Container>(frames.last).decoration! as BoxDecoration;
-    expect(overflow.color, brand);
+    expect(
+      tester
+          .widget<ColoredBox>(
+            find.descendant(of: frames.last, matching: find.byType(ColoredBox)),
+          )
+          .color,
+      brand,
+    );
     expect(overflow.borderRadius, BorderRadius.zero);
 
     await tester.pumpWidget(
       themed(
         const RefractionAvatarGroup(
           avatars: _people,
+          max: 3,
           size: 40,
           overlapSpacing: 12,
           style: RefractionAvatarGroupStyle(borderColor: own, overlap: 2),
@@ -293,5 +312,41 @@ void main() {
     );
     expect(old.borderColor, color);
     expect(old.borderWidth, 3);
+  });
+
+  testWidgets('shows everybody when no most is given, or one below 1', (
+    tester,
+  ) async {
+    for (final group in const [
+      RefractionAvatarGroup(avatars: _people),
+      RefractionAvatarGroup(avatars: _people, max: -1),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light(),
+            child: Scaffold(body: group),
+          ),
+        ),
+      );
+      expect(frames, findsNWidgets(_people.length));
+    }
+  });
+
+  testWidgets('the count is set in figures of one width', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: const Scaffold(
+            body: RefractionAvatarGroup(avatars: _people, max: 3),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.text('+2')).style?.fontFeatures,
+      contains(const FontFeature.tabularFigures()),
+    );
   });
 }

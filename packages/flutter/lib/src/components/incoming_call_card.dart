@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../internal/button_look.dart';
 import '../internal/clock_text.dart';
 import '../internal/even_or_stacked.dart';
+import '../internal/overlay_surface.dart';
 import '../internal/ping.dart';
 import '../internal/pressable.dart';
 import '../internal/rise_in.dart';
@@ -15,6 +17,7 @@ import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'avatar.dart';
+import '../internal/line_icons.dart';
 
 /// Whether a call is with voice only or with video.
 enum RefractionIncomingCallKind { audio, video }
@@ -333,7 +336,8 @@ class RefractionIncomingCallCard extends StatefulWidget {
 
 class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
     with SingleTickerProviderStateMixin {
-  final _node = FocusNode(debugLabel: 'incoming call');
+  /// It takes the focus when it appears, but is no stop for the Tab key.
+  final _node = FocusNode(debugLabel: 'incoming call', skipTraversal: true);
   late final _pulse = AnimationController(vsync: this);
 
   /// The disc grows fast and slows down, and is gone for the last quarter.
@@ -439,9 +443,9 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
         RefractionIncomingCallKind.video => 'Incoming video call',
       };
 
-  IconData get _kindIcon => switch (widget.kind) {
-    RefractionIncomingCallKind.audio => Icons.call,
-    RefractionIncomingCallKind.video => Icons.videocam,
+  RefractionIconShape get _kindIcon => switch (widget.kind) {
+    RefractionIncomingCallKind.audio => RefractionIcons.call,
+    RefractionIncomingCallKind.video => RefractionIcons.callVideo,
   };
 
   Widget _avatar(BuildContext context, RefractionIncomingCallCardStyle? look) {
@@ -533,6 +537,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
           widget.countdownLabel(clockText(shown)),
           textAlign: TextAlign.center,
           style: theme.resolvedTypography.caption.copyWith(
+            height: 16 / 12,
             color: look?.descriptionStyle?.color ?? colors.mutedForeground,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
@@ -555,7 +560,12 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
                     left.inMicroseconds / total.inMicroseconds,
                   ),
                   heightFactor: 1,
-                  child: ColoredBox(color: look?.barColor ?? colors.primary),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: look?.barColor ?? colors.primary,
+                      borderRadius: BorderRadius.circular(theme.radiusPill),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -567,7 +577,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
   Widget _button(
     BuildContext context, {
     required RefractionIncomingCallCardStyle? look,
-    required IconData icon,
+    required RefractionIconShape icon,
     required String label,
     required Color color,
     required Color? hoverColor,
@@ -599,13 +609,16 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: theme.spacingSm,
           children: [
-            Icon(icon, size: 16, color: foreground),
+            RefractionIcon(icon, size: 16, color: foreground),
             Flexible(
               child: Text(
                 label,
                 textAlign: TextAlign.center,
                 style: type.body
-                    .copyWith(fontWeight: type.label.fontWeight)
+                    .copyWith(
+                      fontWeight: type.label.fontWeight,
+                      height: 20 / 14,
+                    )
                     .merge(look?.buttonTextStyle)
                     .copyWith(color: foreground),
               ),
@@ -629,61 +642,70 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
         _node.hasPrimaryFocus &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     final description = type.body
-        .copyWith(color: colors.mutedForeground)
+        .copyWith(color: colors.mutedForeground, height: 20 / 14)
         .merge(look?.descriptionStyle);
 
+    // The outline lies over the card, so the room for it is added here.
+    final outline = window ? 0.0 : look?.borderWidth ?? theme.lineWidth;
     final content = Padding(
-      padding: look?.padding ?? EdgeInsets.all(theme.cardPadding),
+      padding: (look?.padding ?? EdgeInsets.all(theme.cardPadding)).add(
+        EdgeInsets.all(outline),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: look?.gap ?? 20,
         children: [
           _avatar(context, look),
-          ExcludeSemantics(
-            child: Column(
-              spacing: 6,
-              children: [
-                Text(
-                  widget.callerName,
-                  textAlign: TextAlign.center,
-                  style: type.title
-                      .apply(fontSizeFactor: window ? 1.2 : 0.9)
-                      .copyWith(color: colors.cardForeground)
-                      .merge(look?.titleStyle),
+          Column(
+            spacing: 6,
+            children: [
+              Semantics(
+                header: true,
+                child: BalancedLines(
+                  child: Text(
+                    widget.callerName,
+                    textAlign: TextAlign.center,
+                    style: type.title
+                        .apply(fontSizeFactor: window ? 1.2 : 0.9)
+                        .copyWith(color: colors.cardForeground, height: 1.25)
+                        .merge(look?.titleStyle),
+                  ),
                 ),
-                Column(
-                  spacing: theme.spacingXs,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.only(end: 6),
-                              child: Icon(
-                                _kindIcon,
-                                size: 16,
-                                color: description.color,
-                              ),
+              ),
+              Column(
+                spacing: theme.spacingXs,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 6),
+                            child: RefractionIcon(
+                              _kindIcon,
+                              size: 16,
+                              color: description.color,
                             ),
                           ),
-                          TextSpan(text: _kindLabel),
-                        ],
-                      ),
-                      textAlign: TextAlign.center,
-                      style: description,
+                        ),
+                        TextSpan(text: _kindLabel),
+                      ],
                     ),
-                    if (detail != null)
-                      Text(
+                    textAlign: TextAlign.center,
+                    style: description,
+                  ),
+                  if (detail != null)
+                    BalancedLines(
+                      child: Text(
                         detail,
                         textAlign: TextAlign.center,
                         style: description,
                       ),
-                  ],
-                ),
-              ],
-            ),
+                    ),
+                ],
+              ),
+            ],
           ),
           if (left != null) _countdown(context, left, look),
           EvenOrStacked(
@@ -692,7 +714,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
               _button(
                 context,
                 look: look,
-                icon: Icons.call_end,
+                icon: RefractionIcons.hangUp,
                 label: widget.declineLabel,
                 color: look?.declineColor ?? colors.destructive,
                 hoverColor: look?.declineHoverColor,
@@ -719,19 +741,25 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
     final radius = window
         ? BorderRadius.zero
         : look?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
-    final card = Semantics(
+    Widget panel(bool bounded) => Semantics(
       container: true,
       explicitChildNodes: true,
       liveRegion: true,
       role: SemanticsRole.alertDialog,
-      label: [widget.callerName, _kindLabel, ?detail].join(', '),
+      // Named as a route, which is what gets the name to a web page. VoiceOver
+      // on iOS reads the heading by itself and would say it twice.
+      scopesRoute: true,
+      namesRoute: defaultTargetPlatform != TargetPlatform.iOS,
+      label: defaultTargetPlatform == TargetPlatform.iOS
+          ? null
+          : [widget.callerName, _kindLabel, ?detail].join(', '),
       child: Focus(
         focusNode: _node,
         includeSemantics: false,
         onKeyEvent: _onKey,
         child: Container(
           width: window ? double.infinity : null,
-          height: window ? double.infinity : null,
+          height: window && bounded ? double.infinity : null,
           constraints: window
               ? null
               : BoxConstraints(maxWidth: look?.width ?? 352),
@@ -764,9 +792,13 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
         ),
       ),
     );
-    // A window comes and goes by itself.
+    // A window comes and goes by itself. In a place without a height, as in a
+    // column that scrolls, it takes that of what it holds.
     return window
-        ? card
-        : RiseIn(from: -8, duration: look?.duration, child: card);
+        ? LayoutBuilder(
+            builder: (context, constraints) =>
+                panel(constraints.hasBoundedHeight),
+          )
+        : RiseIn(from: -8, duration: look?.duration, child: panel(true));
   }
 }

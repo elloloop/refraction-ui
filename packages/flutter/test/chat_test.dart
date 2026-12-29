@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 const _sam = RefractionChatAuthor(id: 'user', name: 'Sam');
 const _bot = RefractionChatAuthor(id: 'assistant', name: 'Assistant');
@@ -134,8 +137,11 @@ Future<void> _type(
   await tester.pump();
 }
 
-final _send = find.byIcon(Icons.arrow_upward_rounded);
-final _close = find.widgetWithIcon(RefractionIconButton, Icons.close);
+final _send = findLineIcon(RefractionIcons.arrowUp);
+final _close = find.ancestor(
+  of: findLineIcon(RefractionIcons.close),
+  matching: find.byType(RefractionIconButton),
+);
 
 void main() {
   group('messages', () {
@@ -158,6 +164,23 @@ void main() {
               .dx,
         ),
       );
+    });
+
+    testWidgets('emoji are drawn as pictures where that is asked', (
+      tester,
+    ) async {
+      final drawn = <String>{};
+      await _pump(
+        tester,
+        RefractionChat(
+          conversation: _store([_message('m1', 'Done \u{1F389}', minute: 1)]),
+          emojiRenderer: (context, entry, size) {
+            drawn.add(entry.emoji);
+            return SizedBox.square(dimension: size);
+          },
+        ),
+      );
+      expect(drawn, {'\u{1F389}'});
     });
 
     testWidgets('currentUserId decides whose are bubbles', (tester) async {
@@ -300,6 +323,36 @@ void main() {
       expect(store.messages.single.content, 'Helo');
     });
 
+    testWidgets('the field of an edit is as wide as a bubble may be', (
+      tester,
+    ) async {
+      final store = _store([_message('m1', 'Hi', own: true)]);
+      await _pump(tester, RefractionChat(conversation: store));
+      await tester.tap(find.text('Edit'));
+      await tester.pump();
+      final row = tester.getSize(find.byType(ListView).last).width;
+      final field = tester.getSize(find.byType(RefractionTextarea)).width;
+      // Four fifths of the message, which has room at both of its sides.
+      expect(field, lessThan(row * 0.8));
+      expect(field, greaterThan(row * 0.7));
+    });
+
+    testWidgets('a Latin name reads from left to right in any app', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        RefractionChat(conversation: _store()),
+        direction: TextDirection.rtl,
+      );
+      final names = tester.widgetList<Text>(find.text('Assistant'));
+      expect(names, isNotEmpty);
+      for (final name in names) {
+        expect(name.textDirection, TextDirection.ltr);
+        expect(name.textAlign, TextAlign.right);
+      }
+    });
+
     testWidgets('a pressed attachment is handed over', (tester) async {
       final pressed = <String>[];
       await _pump(
@@ -437,7 +490,7 @@ void main() {
       await tester.pump();
       expect(store.messages.first.content, 'Hello');
       expect(_field(tester).text, isEmpty);
-      expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.stop), findsOneWidget);
 
       transport.answer!.addError(Exception('No connection'));
       await tester.pump();
@@ -452,17 +505,17 @@ void main() {
 
     testWidgets('writes markdown with its buttons', (tester) async {
       await _pump(tester, RefractionChat(conversation: _store([])));
-      await tester.tap(find.byIcon(Icons.format_bold));
+      await tester.tap(findLineIcon(RefractionIcons.chatBold));
       await tester.pump();
       expect(_field(tester).text, '**bold**');
 
       await _type(tester, 'one\ntwo', selected: true);
-      await tester.tap(find.byIcon(Icons.format_list_bulleted));
+      await tester.tap(findLineIcon(RefractionIcons.chatBulletList));
       await tester.pump();
       expect(_field(tester).text, '- one\n- two');
 
       await _type(tester, 'docs', selected: true);
-      await tester.tap(find.byIcon(Icons.link));
+      await tester.tap(findLineIcon(RefractionIcons.link));
       await tester.pump();
       expect(_field(tester).text, '[docs](url)');
       expect(_field(tester).selection.baseOffset, 7, reason: 'at the address');
@@ -473,8 +526,51 @@ void main() {
         tester,
         RefractionChat(conversation: _store([]), composerToolbar: false),
       );
-      expect(find.byIcon(Icons.format_bold), findsNothing);
-      expect(find.byIcon(Icons.attach_file), findsNothing);
+      expect(findLineIcon(RefractionIcons.chatBold), findsNothing);
+      expect(findLineIcon(RefractionIcons.paperclip), findsNothing);
+    });
+
+    testWidgets('the keys write markdown also without the buttons', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      await _pump(
+        tester,
+        RefractionChat(conversation: _store([]), composerToolbar: false),
+      );
+      await _type(tester, 'docs', selected: true);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+      expect(_field(tester).text, '**docs**');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('an emoji is found however its name is written', (
+      tester,
+    ) async {
+      await _pump(tester, RefractionChat(conversation: _store([])));
+      await tester.enterText(find.byType(TextField), ':ROCKET');
+      await tester.pumpAndSettle();
+      expect(find.text(':rocket:'), findsOneWidget);
+    });
+
+    testWidgets('the words of the messages can be selected', (tester) async {
+      await _pump(tester, RefractionChat(conversation: _store()));
+      expect(find.byType(SelectionArea), findsWidgets);
+    });
+
+    testWidgets('a long name stays on the line of its time', (tester) async {
+      await _pump(
+        tester,
+        RefractionChat(
+          conversation: _store([_message('m1', 'Hi', minute: 1)]),
+          showConversationList: false,
+        ),
+        size: const Size(200, 700),
+      );
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a command writes its text, or runs', (tester) async {
@@ -554,7 +650,7 @@ void main() {
           ],
         ),
       );
-      await tester.tap(find.byIcon(Icons.attach_file));
+      await tester.tap(findLineIcon(RefractionIcons.paperclip));
       await tester.pumpAndSettle();
       expect(find.text('plan.pdf'), findsOneWidget);
       await tester.tap(_send);

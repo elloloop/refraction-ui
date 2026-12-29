@@ -34,11 +34,13 @@ void main() {
 
   group('the status', () {
     testWidgets('is words and an icon', (tester) async {
-      final icons = <IconData?>{};
+      final icons = <RefractionIconShape>{};
       for (final status in RefractionStepStatus.values) {
         await tester.pumpWidget(card(status));
         expect(find.text(status.defaultLabel), findsOneWidget);
-        icons.add(tester.widget<Icon>(find.byType(Icon)).icon);
+        icons.add(
+          tester.widget<RefractionIcon>(find.byType(RefractionIcon)).shape,
+        );
       }
       expect(icons, hasLength(RefractionStepStatus.values.length));
     });
@@ -92,7 +94,29 @@ void main() {
       expect(tester.takeAnnouncements(), isEmpty);
       expect(
         tester.getSemantics(find.text('Granted')),
-        isSemantics(label: 'Granted', isLiveRegion: true),
+        isSemantics(label: 'Microphone: Granted', isLiveRegion: true),
+      );
+    });
+
+    testWidgets('new words under the same status are what the region says', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        card(RefractionStepStatus.needed, supportsAnnounce: false),
+      );
+      await tester.pumpWidget(
+        card(RefractionStepStatus.granted, supportsAnnounce: false),
+      );
+      await tester.pumpWidget(
+        card(
+          RefractionStepStatus.granted,
+          statusLabel: 'Allowed',
+          supportsAnnounce: false,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Allowed')),
+        isSemantics(label: 'Allowed', isLiveRegion: true),
       );
     });
 
@@ -276,11 +300,11 @@ void main() {
   testWidgets('the status goes below a title that needs the room', (
     tester,
   ) async {
-    Future<(Rect, Rect)> show(String title) async {
+    Future<(Rect, Rect)> show(String title, double width) async {
       await tester.pumpWidget(
         themed(
           RefractionStepCard(title: title, status: RefractionStepStatus.failed),
-          width: 340,
+          width: width,
         ),
       );
       expect(tester.takeException(), isNull);
@@ -290,10 +314,14 @@ void main() {
       );
     }
 
-    final (short, beside) = await show('Camera');
+    final (short, beside) = await show('Camera', 340);
     expect(beside.center.dy, moreOrLessEquals(short.center.dy, epsilon: 1));
-    final (long, below) = await show('Access for the whole computer');
-    expect(below.top, greaterThan(long.bottom));
+    // A long title wraps beside the status while it keeps room enough.
+    final (long, still) = await show('Access for the whole computer', 340);
+    expect(still.left, greaterThan(long.right));
+    expect(still.top, lessThan(long.bottom));
+    final (narrow, below) = await show('Access for the whole computer', 200);
+    expect(below.top, greaterThan(narrow.bottom));
   });
 
   testWidgets('the line that opens the tips shows the focus', (tester) async {
@@ -349,7 +377,7 @@ void main() {
           width: 400,
         ),
       );
-      return tester.getTopLeft(find.byType(Wrap)).dy -
+      return tester.getTopLeft(find.text('Camera')).dy -
           tester.getTopLeft(find.byType(RefractionStepCard)).dy;
     }
 
@@ -439,4 +467,98 @@ void main() {
     expect(fill(RefractionInstructionList), plain.colors.muted);
     expect(badge().background, plain.colors.success);
   });
+
+  testWidgets('open tips are a named list, and open and close in time', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionStepCard(
+          title: 'Mic',
+          troubleshooting: ['Restart it.', 'Ask.'],
+        ),
+      ),
+    );
+    await tester.tap(find.text('Having trouble?'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 75));
+    final shown = find
+        .ancestor(
+          of: find.text('Ask.', findRichText: true),
+          matching: find.byType(SizeTransition),
+        )
+        .first;
+    final half = tester.getSize(shown).height;
+    await tester.pumpAndSettle();
+    expect(tester.getSize(shown).height, greaterThan(half));
+    expect(find.bySemanticsLabel('Having trouble?'), findsWidgets);
+    expect(
+      tester.getSemantics(find.text('Ask.', findRichText: true)),
+      isSemantics(role: SemanticsRole.listItem),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the tips open at once for a person who wants less motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _small(
+        const RefractionStepCard(title: 'Mic', troubleshooting: ['Ask.']),
+        still: true,
+      ),
+    );
+    await tester.tap(find.text('Having trouble?'));
+    await tester.pump();
+    await tester.pump();
+    final opened = tester.getSize(find.byType(RefractionStepCard)).height;
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(RefractionStepCard)).height, opened);
+  });
+
+  testWidgets('its status is at the left from right to left', (tester) async {
+    await tester.pumpWidget(
+      _small(
+        const RefractionStepCard(
+          title: 'Mic',
+          status: RefractionStepStatus.needed,
+        ),
+        direction: TextDirection.rtl,
+      ),
+    );
+    expect(
+      tester.getTopRight(find.byType(RefractionBadge)).dx,
+      lessThanOrEqualTo(tester.getTopLeft(find.text('Mic')).dx),
+    );
+  });
 }
+
+Widget _small(
+  Widget child, {
+  TextDirection direction = TextDirection.ltr,
+  double width = 320,
+  double scale = 1,
+  bool still = false,
+}) => MaterialApp(
+  home: RefractionTheme(
+    data: RefractionThemeData.light(),
+    child: MediaQuery(
+      data: MediaQueryData(
+        textScaler: TextScaler.linear(scale),
+        disableAnimations: still,
+      ),
+      child: Directionality(
+        textDirection: direction,
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: SizedBox(width: width, child: child),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);

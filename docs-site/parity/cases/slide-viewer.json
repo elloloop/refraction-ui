@@ -1,0 +1,16 @@
+{
+  "deck": {
+    "hover-next": [["hover", "button", "Next slide"]],
+    "next": [["click", "button", "Next slide"]],
+    "bookmarked": [["click", "button", "Toggle bookmark"]],
+    "hover-bookmark": [["hover", "button", "Toggle bookmark"]],
+    "focus-viewer": [["key", "Tab"]],
+    "focus-bookmark": [["key", "Tab"], ["key", "Tab"]],
+    "arrow": [["key", "Tab"], ["key", "ArrowRight"], ["wait", 500]]
+  },
+  "last": {},
+  "long": { "scrolled": [["hover", "at", [150, 180]], ["wheel", 0, 200], ["wait", 300]] },
+  "empty": {},
+  "compact": {},
+  "rtl": { "next": [["click", "button", "Next slide"]] }
+}

@@ -248,3 +248,14 @@ describe('Avatar compound rendering', () => {
     expect(html).not.toContain('role="img"')
   })
 })
+
+describe('Avatar (React) without initials', () => {
+  it('says "?" for an empty name', () => {
+    const html = renderToString(
+      <Avatar>
+        <AvatarFallback>{''}</AvatarFallback>
+      </Avatar>,
+    )
+    expect(html).toContain('>?</span>')
+  })
+})

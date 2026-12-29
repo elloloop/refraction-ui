@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/src/internal/roving_grid.dart';
 
@@ -59,5 +60,25 @@ void main() {
     expect(move(LogicalKeyboardKey.home, 4), 2);
     expect(move(LogicalKeyboardKey.end, 0), 1);
     expect(move(LogicalKeyboardKey.end, 6), 6);
+  });
+
+  testWidgets('with Alt held a key is left to the browser', (tester) async {
+    final grid = RovingGridFocus()..resize(4);
+    addTearDown(grid.dispose);
+    const event = KeyDownEvent(
+      physicalKey: PhysicalKeyboardKey.arrowRight,
+      logicalKey: LogicalKeyboardKey.arrowRight,
+      timeStamp: Duration.zero,
+    );
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    expect(
+      grid.onKey(event, columns: 4, direction: TextDirection.ltr),
+      KeyEventResult.ignored,
+    );
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    expect(
+      grid.onKey(event, columns: 4, direction: TextDirection.ltr),
+      KeyEventResult.handled,
+    );
   });
 }

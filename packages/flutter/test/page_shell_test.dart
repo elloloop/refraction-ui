@@ -6,6 +6,30 @@ import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 void main() {
+  testWidgets('its words are as large as those around it', (tester) async {
+    late TextStyle text;
+    await tester.pumpWidget(
+      themed(
+        DefaultTextStyle(
+          style: const TextStyle(fontSize: 19),
+          child: RefractionPageShell(
+            children: [
+              RefractionPageShellSection(
+                child: Builder(
+                  builder: (context) {
+                    text = DefaultTextStyle.of(context).style;
+                    return const Text('Page');
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(text.fontSize, 19);
+  });
+
   void window(WidgetTester tester, double width) {
     tester.view
       ..physicalSize = Size(width, 800)
@@ -286,4 +310,25 @@ void main() {
     ),
     size: const Size(900, 900),
   );
+
+  testWidgets('long words in large text fit a small phone', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 800)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      page(
+        children: const [
+          RefractionPageShellSection(
+            child: Text(
+              'Antidisestablishmentarianism and other very long words',
+            ),
+          ),
+        ],
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

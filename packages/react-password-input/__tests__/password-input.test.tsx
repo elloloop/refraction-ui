@@ -14,7 +14,7 @@ describe('PasswordInput (React)', () => {
     const html = renderToString(React.createElement(PasswordInput))
     expect(html).toContain('<button')
     expect(html).toContain('aria-label="Show password"')
-    expect(html).toContain('aria-pressed="false"')
+    expect(html).not.toContain('aria-pressed')
   })
 
   it('uses a custom reveal label', () => {
@@ -49,7 +49,7 @@ describe('PasswordInput (React)', () => {
 
   it('applies right padding to make room for the toggle', () => {
     const html = renderToString(React.createElement(PasswordInput))
-    expect(html).toContain('pr-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
+    expect(html).toContain('pe-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
   })
 })
 
@@ -62,7 +62,7 @@ describe('PasswordInput (React) - additional SSR coverage', () => {
   it('toggle button carries the positioning classes', () => {
     const html = renderToString(React.createElement(PasswordInput))
     expect(html).toContain('absolute')
-    expect(html).toContain('right-[calc(var(--rfr-input-padding-x,0.75rem)-0.375rem)]')
+    expect(html).toContain('end-[calc(var(--rfr-input-padding-x,0.75rem)+var(--rfr-input-border-width,max(1px,var(--border-width,1px)))-0.375rem)]')
     expect(html).toContain('top-0.5')
   })
 
@@ -127,8 +127,8 @@ describe('PasswordInput (React) - additional SSR coverage', () => {
       React.createElement(PasswordInput, { leadingIcon: React.createElement('svg', { id: 'lock' }) }),
     )
     expect(html).toMatch(/data-slot="input-leading-icon"[^>]*><svg id="lock">/)
-    expect(html).toContain('pl-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
-    expect(html).toContain('pr-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
+    expect(html).toContain('ps-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
+    expect(html).toContain('pe-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
   })
 
   it('keeps the browser from learning or checking a password', () => {
@@ -151,7 +151,7 @@ describe('PasswordInput (React) - additional SSR coverage', () => {
 })
 
 describe('PasswordInput (React) - the check beside the eye', () => {
-  const beside = '[&amp;_[data-slot=input-valid-icon]]:right-'
+  const beside = '[&amp;_[data-slot=input-valid-icon]]:end-'
 
   it('moves the check of a valid input over', () => {
     const html = renderToString(React.createElement(PasswordInput, { validationState: 'valid' }))

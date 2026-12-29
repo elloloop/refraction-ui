@@ -36,9 +36,9 @@ export const calloutTokens: TokenContract = {
 }
 
 /** With an action in it, the callout lets that action go below the text, and centres a single line of text beside it.
- * The icon stays on the first line of a text that has a description. */
+ * The icon stays on the first line of a text that has a title and a description. */
 export const calloutVariants = cva({
-  base: 'relative flex w-full has-[[data-slot=callout-action]]:flex-wrap has-[[data-slot=callout-action]]:items-center gap-[var(--rfr-callout-gap,0.75rem)] rounded-[var(--rfr-callout-radius,var(--card-radius,var(--radius)))] border-solid border-[length:var(--rfr-callout-border-width,max(1px,var(--border-width,1px)))] px-[var(--rfr-callout-padding-x,1rem)] py-[var(--rfr-callout-padding-y,0.875rem)] text-[length:var(--rfr-callout-font-size,var(--font-size-sm,0.875rem))] leading-normal [box-shadow:var(--rfr-callout-shadow,none)]',
+  base: 'relative flex w-full [overflow-wrap:anywhere] has-[[data-slot=callout-action]]:flex-wrap has-[[data-slot=callout-action]]:items-center gap-[var(--rfr-callout-gap,0.75rem)] rounded-[var(--rfr-callout-radius,var(--card-radius,var(--radius)))] border-solid border-[length:var(--rfr-callout-border-width,max(1px,var(--border-width,1px)))] px-[var(--rfr-callout-padding-x,1rem)] py-[var(--rfr-callout-padding-y,0.875rem)] text-[length:var(--rfr-callout-font-size,var(--font-size-sm,0.875rem))] leading-normal [box-shadow:var(--rfr-callout-shadow,none)]',
   variants: {
     variant: {
       default:
@@ -60,7 +60,7 @@ export const calloutVariants = cva({
 
 /** The icon's box is one line of text high, so an icon of any size is centred on the first line. */
 export const calloutIconVariants = cva({
-  base: 'flex h-[1lh] shrink-0 items-center [&:has(~[data-slot=callout-action]):has(~*_[data-slot=callout-description])]:self-start',
+  base: 'flex h-[1lh] shrink-0 items-center [&:has(~[data-slot=callout-action]):has(~*_[data-slot=callout-title]):has(~*_[data-slot=callout-description])]:self-start',
 })
 
 /**
@@ -76,7 +76,7 @@ export const calloutIconPaths: Partial<Record<CalloutVariant, string>> = {
 
 /** The icon a callout draws by itself. It makes way for an icon placed beside it. */
 export const calloutStatusIconVariants = cva({
-  base: 'flex h-[1lh] shrink-0 items-center [&>svg]:size-[var(--rfr-callout-icon-size,1.125rem)] [&:has(~[data-slot=callout-action]):has(~*_[data-slot=callout-description])]:self-start [&:has(~[data-slot=callout-icon])]:hidden',
+  base: 'flex h-[1lh] shrink-0 items-center [&>svg]:size-[var(--rfr-callout-icon-size,1.125rem)] [&:has(~[data-slot=callout-action]):has(~*_[data-slot=callout-title]):has(~*_[data-slot=callout-description])]:self-start [&:has(~[data-slot=callout-icon])]:hidden',
 })
 
 /**
@@ -98,5 +98,5 @@ export const calloutDescriptionVariants = cva({
 
 /** Buttons or a link at the end of the callout, on its row or below the text. */
 export const calloutActionVariants = cva({
-  base: 'ms-auto flex flex-wrap items-center justify-end gap-2',
+  base: 'ms-auto flex flex-wrap items-center justify-end gap-2 [overflow-wrap:normal]',
 })

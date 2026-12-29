@@ -9,9 +9,9 @@ List<String> keysOfShortcut(String shortcut) => [
 ];
 
 /// The [keys] as a screen reader says them, as in "Control Shift N".
-String spokenShortcut(List<String> keys, {required bool apple}) =>
-    [for (final key in keys) keyName(keyOf(key, apple: apple), apple: apple)]
-        .join(' ');
+String spokenShortcut(List<String> keys, {required bool apple}) => [
+  for (final key in keys) keyName(keyOf(key, apple: apple), apple: apple),
+].join(' ');
 
 /// Whether [event] presses [keys] together, with exactly the modifiers that
 /// are among them.
@@ -38,8 +38,12 @@ bool pressesShortcut(KeyEvent event, List<String> keys, {required bool apple}) {
     return false;
   }
   if (key == null) return true;
-  // A letter or a sign on its own belongs to the field that it is typed into.
-  if (key.length == 1 && !alt && !control && !meta && _isTyping()) {
+  // What writes or moves in a text belongs to the field that it is pressed in.
+  if ((key.length == 1 || _textKeys.contains(key)) &&
+      !alt &&
+      !control &&
+      !meta &&
+      _isTyping()) {
     return false;
   }
   return _keyOfEvent(event) == key ||
@@ -52,7 +56,10 @@ bool pressesShortcut(KeyEvent event, List<String> keys, {required bool apple}) {
 /// until [ignoreKeys]. Of all listeners the first one that returns true, the
 /// oldest first, is the only one that acts.
 void listenForKeys(bool Function(KeyEvent event) listener) {
-  if (_listeners.isEmpty) FocusManager.instance.addLateKeyEventHandler(_onKey);
+  if (_listeners.isEmpty) {
+    FocusManager.instance.addEarlyKeyEventHandler(_onTraversalKey);
+    FocusManager.instance.addLateKeyEventHandler(_onKey);
+  }
   _listeners.add(listener);
 }
 
@@ -60,6 +67,7 @@ void listenForKeys(bool Function(KeyEvent event) listener) {
 void ignoreKeys(bool Function(KeyEvent event) listener) {
   _listeners.remove(listener);
   if (_listeners.isEmpty) {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onTraversalKey);
     FocusManager.instance.removeLateKeyEventHandler(_onKey);
   }
 }
@@ -71,7 +79,45 @@ KeyEventResult _onKey(KeyEvent event) =>
     ? KeyEventResult.handled
     : KeyEventResult.ignored;
 
+/// An app takes the arrows and Tab to move the focus before the late handlers
+/// hear of them. While no control has the focus there is nothing to move in, so
+/// a listener gets them first.
+KeyEventResult _onTraversalKey(KeyEvent event) {
+  final focus = FocusManager.instance.primaryFocus;
+  final keyboard = HardwareKeyboard.instance;
+  if (!_traversalKeys.contains(event.logicalKey) ||
+      (focus != null && focus is! FocusScopeNode) ||
+      keyboard.isAltPressed ||
+      keyboard.isControlPressed ||
+      keyboard.isMetaPressed) {
+    return KeyEventResult.ignored;
+  }
+  return _onKey(event);
+}
+
+final _traversalKeys = {
+  LogicalKeyboardKey.arrowUp,
+  LogicalKeyboardKey.arrowDown,
+  LogicalKeyboardKey.arrowLeft,
+  LogicalKeyboardKey.arrowRight,
+  LogicalKeyboardKey.tab,
+};
+
 const _modifiers = {'Ctrl', 'Alt', 'Shift', 'Meta'};
+
+/// The keys that write, move or take away text, besides letters and signs.
+const _textKeys = {
+  'Enter',
+  'Tab',
+  'Backspace',
+  'Delete',
+  'Home',
+  'End',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+};
 
 /// A character without upper and lower case, such as `?`.
 bool _isSign(String? key) =>

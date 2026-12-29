@@ -264,7 +264,8 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
   }
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!isSeekable) return
+    // With a modifier the key is the browser's, such as Alt and an arrow to go back.
+    if (!isSeekable || event.altKey || event.ctrlKey || event.metaKey) return
     const now = audioRef.current?.currentTime ?? currentTime
     const rtl = directionOf(event.currentTarget) === 'rtl'
     const target = getVoiceNoteSeekTarget(now, event.key, duration, undefined, rtl)

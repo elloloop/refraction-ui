@@ -260,3 +260,32 @@ describe('astroModule', () => {
     expect(astroModule('<hr />')).toContain('(props: {})')
   })
 })
+
+describe('the default of a preset', () => {
+  it('is what its own code gives, not what the component it wraps documents', () => {
+    const dir = folder({
+      'react.d.ts': REACT_TYPES,
+      'dist/index.d.ts': `export * from './internal/react-card/index.js'`,
+      'dist/internal/react-card/index.d.ts': `
+        import type { ReactElement } from '../../../react.js'
+        export interface CardProps { bordered?: boolean }
+        export declare function Card(props: CardProps): ReactElement
+        export declare function FramedCard(props: CardProps): ReactElement`,
+      'src/card.tsx': `
+        export function Card({ bordered = false }) { return null }
+        export const FramedCard = forwardRef(function FramedCard({ bordered = true, ...props }, ref) { return null })`,
+      'docs/card/page.tsx': `
+        const rows = [{ name: 'bordered', default: 'false' }]
+        export default function Page() { return <div><h1>Card</h1><h2>Props</h2><PropsTable props={rows} /></div> }`,
+    })
+    const [card] = generateCatalog({
+      ...library(),
+      entries: { '@acme/react': `${dir}/dist/index.d.ts` },
+      docsDir: `${dir}/docs`,
+      codeOf: () => [`${dir}/src`],
+    }).components
+    const bordered = (name: string) => card.parts.find((part) => part.name === name)?.props.find((prop) => prop.name === 'bordered')?.default
+    expect(bordered('Card')).toBe('false')
+    expect(bordered('FramedCard')).toBe('true')
+  })
+})

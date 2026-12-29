@@ -130,17 +130,43 @@ export const CodeBlockHeader = React.forwardRef<HTMLDivElement, React.HTMLAttrib
 )
 
 /**
- * The code. It is a tab stop, so that the arrow keys can scroll long lines;
+ * Whether the element has something to scroll to. Only then is it a tab stop.
+ * Before it is measured, as on a server, it counts as one.
+ */
+function useScrolls(ref: React.RefObject<HTMLElement | null>): boolean {
+  const [scrolls, setScrolls] = React.useState(true)
+  React.useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const read = () =>
+      setScrolls(element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight)
+    read()
+    // A font that arrives late makes lines longer without resizing the element.
+    document.fonts?.ready.then(read)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(read)
+    observer.observe(element)
+    return () => observer.disconnect()
+  })
+  return scrolls
+}
+
+/**
+ * The code. While lines are longer than it is wide it is a tab stop, so that
+ * the arrow keys can scroll them;
  * `tabIndex={undefined}` takes that away. It runs from left to right on every
  * page.
  */
 export const CodeBlockContent = React.forwardRef<HTMLPreElement, React.HTMLAttributes<HTMLPreElement>>(
   function CodeBlockContent({ className, ...props }, ref) {
     const api = createCodeBlockContent()
+    const own = React.useRef<HTMLPreElement>(null)
+    React.useImperativeHandle(ref, () => own.current as HTMLPreElement, [])
+    const scrolls = useScrolls(own)
     return (
       <pre
-        ref={ref}
-        tabIndex={0}
+        ref={own}
+        tabIndex={scrolls ? 0 : undefined}
         dir="ltr"
         className={cn(codeBlockContentVariants(), className)}
         {...api.dataAttributes}

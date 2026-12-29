@@ -1,9 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'line_icon_find.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
@@ -103,7 +105,7 @@ void main() {
       tester.getSemantics(node),
       isSemantics(label: 'Ada, Host', isButton: false, hasTapAction: false),
     );
-    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    expect(findLineIcon(RefractionIcons.edit), findsNothing);
   });
 
   testWidgets('a blank hint draws nothing', (tester) async {
@@ -220,6 +222,54 @@ void main() {
     expect(edits, 1);
     await tester.tapAt(chip.topCenter - const Offset(0, 16));
     expect(edits, 1);
+  });
+
+  testWidgets('the mouse has the same room beside it', (tester) async {
+    var edits = 0;
+    await tester.pumpWidget(
+      themed(
+        SizedBox(
+          height: 80,
+          child: Center(
+            child: RefractionColorChip(label: 'Ada', onEdit: () => edits++),
+          ),
+        ),
+      ),
+    );
+    final chip = tester.getRect(find.byType(RefractionColorChip));
+    await tester.tapAt(
+      chip.topCenter - const Offset(0, 8),
+      kind: PointerDeviceKind.mouse,
+    );
+    expect(edits, 1);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('a number that is no category is that of the label', (
+    tester,
+  ) async {
+    Future<List<Color?>> painted(RefractionColorChip chip) async {
+      await tester.pumpWidget(themed(chip));
+      expect(tester.takeException(), isNull);
+      return [
+        for (final box in tester.widgetList<Container>(
+          find.descendant(
+            of: find.byType(RefractionColorChip),
+            matching: find.byType(Container),
+          ),
+        ))
+          (box.decoration! as BoxDecoration).color,
+      ];
+    }
+
+    final own = await painted(const RefractionColorChip(label: 'Ada'));
+    for (final number in [0, 9, -1]) {
+      expect(
+        await painted(
+          RefractionColorChip(label: 'Ada', dot: number, wash: number),
+        ),
+        own,
+      );
+    }
   });
 
   testWidgets('the outline and the pencil answer the pointer', (tester) async {

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -189,9 +190,9 @@ void main() {
       themed(const RefractionTimeline(items: events), width: 400),
     );
     expect(drawnBoxes(tester).where((box) => ring(box) != null), hasLength(1));
-    expect(find.bySemanticsLabel('Timeline'), findsOneWidget);
+    expect(find.bySemanticsLabel('Timeline'), findsNothing);
     expect(
-      tester.getSemantics(find.text('Packed')),
+      tester.getSemantics(find.text('Packed')).parent,
       isSemantics(isSelected: true),
     );
     semantics.dispose();
@@ -325,5 +326,167 @@ void main() {
     const old = RefractionTimelineStyle(gap: 20);
     expect(old.markerGap, 20);
     expect(const RefractionTimelineStyle().merge(old).markerGap, 20);
+  });
+
+  testWidgets('the list has no name of its own, and lines are 20 high', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: const Scaffold(
+            body: RefractionTimeline(
+              items: [
+                RefractionTimelineItemData(
+                  id: '1',
+                  title: 'Shipped',
+                  time: '10:00',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Timeline'), findsNothing);
+    expect(find.bySemanticsLabel('Shipped'), findsOneWidget);
+    expect(find.bySemanticsLabel('10:00'), findsOneWidget);
+    expect(tester.getSize(find.text('Shipped')).height, 20);
+    expect(tester.getSize(find.text('10:00')).height, 20);
+    semantics.dispose();
+  });
+
+  testWidgets('the keyboard scrolls events that do not fit side by side', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: Scaffold(
+            body: SizedBox(
+              width: 200,
+              child: RefractionTimeline(
+                orientation: RefractionTimelineOrientation.horizontal,
+                items: [
+                  for (var i = 0; i < 6; i++)
+                    RefractionTimelineItemData(id: '$i', title: 'Event $i'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).last)
+        .position;
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+  });
+
+  testWidgets('the words can be selected', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const Scaffold(
+            body: RefractionTimeline(
+              items: [RefractionTimelineItemData(id: '1', title: 'A')],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(SelectionArea), findsOneWidget);
+  });
+
+  testWidgets('events that share an id are both drawn, side by side or not', (
+    tester,
+  ) async {
+    for (final orientation in RefractionTimelineOrientation.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight(),
+            child: Scaffold(
+              body: RefractionTimeline(
+                orientation: orientation,
+                items: const [
+                  RefractionTimelineItemData(id: 'a', title: 'First'),
+                  RefractionTimelineItemData(id: 'a', title: 'Second'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('First'), findsOneWidget);
+      expect(find.text('Second'), findsOneWidget);
+    }
+  });
+
+  testWidgets('a long word at large text stays in a narrow room', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                body: SizedBox(
+                  width: 320,
+                  child: RefractionTimeline(
+                    items: [
+                      RefractionTimelineItemData(
+                        id: 'a',
+                        title: 'Pneumonoultramicroscopicsilicovolcanoconiosis',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with reduced motion, nothing takes time to change', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const MediaQuery(
+            data: MediaQueryData(disableAnimations: true),
+            child: Scaffold(
+              body: RefractionTimeline(
+                items: [RefractionTimelineItemData(id: 'a', title: 'A')],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final durations = tester
+        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+        .map((animated) => animated.duration);
+    expect(durations, isNotEmpty);
+    expect(durations, everyElement(Duration.zero));
   });
 }

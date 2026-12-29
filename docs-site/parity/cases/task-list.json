@@ -1,0 +1,16 @@
+{
+  "basic": {
+    "hover": [["hover", "text", "Review the design"]],
+    "hover-reason": [["hover", "text", "Order the badges"], ["wait", 800]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]],
+    "focus-third": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"]],
+    "opened": [["click", "text", "Done"]],
+    "closed": [["click", "text", "Today"]],
+    "down": [["down", "text", "Review the design"]]
+  },
+  "selection": { "all": [["click", "text", "Select all"]] },
+  "empty": {},
+  "long": {},
+  "rtl": {}
+}

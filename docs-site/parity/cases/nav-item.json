@@ -1,0 +1,17 @@
+{
+  "list": {
+    "hover": [["hover", "button", "Drafts"]],
+    "hover-selected": [["hover", "button", "Chats, 2 unread"]],
+    "down": [["down", "button", "Drafts"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "collapsed": {
+    "hover": [["hover", "button", "Drafts"], ["wait", 900]],
+    "focus": [["key", "Tab"], ["wait", 900]]
+  },
+  "disabled": {
+    "hover": [["hover", "button", "Archive"]]
+  },
+  "rtl": {}
+}

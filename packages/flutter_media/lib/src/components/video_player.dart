@@ -1,3 +1,4 @@
+import 'dart:ui' show SemanticsRole;
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -296,6 +297,13 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
 
   static const double _playSize = 56;
 
+  /// How wide the bar is from where the time fits beside the slider.
+  static const double _clockFrom = 272;
+  static const double _clockWithHoursFrom = 304;
+
+  /// How much the button in the middle grows under the pointer.
+  static const double _playHoverScale = 1.05;
+
   VideoPlayerController? _internalController;
   VideoPlayerController? get _controller =>
       widget.controller ?? _internalController;
@@ -320,6 +328,9 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
 
   /// How loud it was before the sound was turned off.
   double _volume = 1;
+
+  /// Whether the viewer has turned the sound off or on. Null until then.
+  bool? _muted;
 
   /// Whether somebody has just touched the player.
   bool _awake = false;
@@ -346,7 +357,7 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
       _initialized = controller.value.isInitialized;
       controller.addListener(_videoListener);
       _updateState();
-    } else if (widget.src case final src?) {
+    } else if (widget.src case final src? when src.isNotEmpty) {
       _loadSource(src);
     } else {
       _setState(RefractionVideoState.idle);
@@ -367,7 +378,8 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
       _initialized = true;
       controller.addListener(_videoListener);
 
-      if (widget.muted) {
+      // The viewer's own mute outlives a change of video.
+      if (_muted ?? widget.muted) {
         await controller.setVolume(0.0);
         if (!current()) return;
       }
@@ -450,6 +462,8 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
   /// Tells the app of a new state, once.
   void _tell() {
     if (!mounted || _told == _state) return;
+    // The first load is not news: nothing has been asked to play yet.
+    if (_state == RefractionVideoState.loading && !_started) return;
     _told = _state;
     widget.onStateChanged?.call(_state);
   }
@@ -494,6 +508,7 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
     final controller = _controller!;
     final volume = controller.value.volume;
     if (volume > 0) _volume = volume;
+    _muted = volume > 0;
     controller.setVolume(volume > 0 ? 0 : _volume);
   }
 
@@ -575,12 +590,15 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
     final labels = widget.labels;
     final video = _controller;
     final loaded = _initialized && !_failed;
-    final controls = widget.controls && loaded;
+    // Over the dark player from the start, while the video still loads.
+    final shown = video != null && !_failed;
+    final controls = widget.controls && shown;
     final poster = widget.poster;
 
     final player = Semantics(
       container: true,
       explicitChildNodes: true,
+      role: SemanticsRole.region,
       label: labels.player,
       child: MouseRegion(
         onHover: (_) => _wake(),
@@ -590,25 +608,31 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
           decoration: BoxDecoration(
             borderRadius:
                 look?.borderRadius ?? BorderRadius.circular(theme.radiusLg),
-            color: loaded
+            color: shown
                 ? look?.background ?? theme.colors.overlay
                 : look?.emptyBackground ?? theme.colors.muted,
           ),
           child: Stack(
             alignment: Alignment.center,
             children: [
-              if (loaded)
-                AspectRatio(
-                  aspectRatio: video!.value.aspectRatio,
-                  child: VideoPlayer(video),
-                )
-              else
-                const AspectRatio(aspectRatio: 16 / 9),
+              // Always 16:9: a video of another shape stands inside it.
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: loaded
+                    ? Center(
+                        child: AspectRatio(
+                          aspectRatio: video!.value.aspectRatio,
+                          // The picture is nothing to Tab to.
+                          child: ExcludeFocus(child: VideoPlayer(video)),
+                        ),
+                      )
+                    : null,
+              ),
               if (poster != null && video != null && !_started && !_failed)
                 Positioned.fill(
                   child: Image.network(
                     poster,
-                    fit: BoxFit.cover,
+                    fit: BoxFit.contain,
                     excludeFromSemantics: true,
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
@@ -618,11 +642,12 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
                   // Said as soon as it is there.
                   child: Semantics(
                     container: true,
-                    liveRegion: true,
+                    // An alert is live by itself.
+                    role: SemanticsRole.alert,
                     child: _message(
                       theme,
                       look,
-                      Icons.videocam_off_outlined,
+                      RefractionIcons.cameraOff,
                       labels.error,
                     ),
                   ),
@@ -632,7 +657,7 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
                   child: _message(
                     theme,
                     look,
-                    Icons.videocam_outlined,
+                    RefractionIcons.noVideo,
                     labels.empty,
                   ),
                 ),
@@ -677,7 +702,7 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
   Widget _message(
     RefractionThemeData theme,
     RefractionVideoPlayerStyle? look,
-    IconData icon,
+    RefractionIconShape icon,
     String words,
   ) {
     final style = theme.resolvedTypography.body
@@ -698,7 +723,7 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
               mainAxisSize: MainAxisSize.min,
               spacing: theme.spacingSm,
               children: [
-                Icon(icon, size: 24, color: style.color),
+                RefractionIcon(icon, size: 24, color: style.color),
                 Text(words, textAlign: TextAlign.center, style: style),
               ],
             ),
@@ -718,9 +743,9 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
     final labels = widget.labels;
     final (icon, label) = switch (_state) {
       RefractionVideoState.playing ||
-      RefractionVideoState.loading => (Icons.pause, labels.pause),
-      RefractionVideoState.ended => (Icons.replay, labels.replay),
-      _ => (Icons.play_arrow, labels.play),
+      RefractionVideoState.loading => (RefractionIcons.pause, labels.pause),
+      RefractionVideoState.ended => (RefractionIcons.replay, labels.replay),
+      _ => (RefractionIcons.play, labels.play),
     };
     final time = theme.resolvedTypography.caption
         .copyWith(
@@ -810,12 +835,12 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
   Widget _middle(
     RefractionThemeData theme,
     RefractionVideoPlayerStyle? look,
-    IconData icon,
+    RefractionIconShape icon,
     String label,
   ) {
     final loading = _state == RefractionVideoState.loading;
     final size = look?.playButton?.dimension ?? _playSize;
-    final button = ExcludeFocus(
+    final grown = ExcludeFocus(
       child: ExcludeSemantics(
         child: RefractionIconButton(
           icon: loading
@@ -825,18 +850,27 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
                     color: IconTheme.of(context).color,
                   ),
                 )
-              : Icon(icon),
+              : RefractionIcon(icon),
           label: label,
           showTooltip: false,
           onPressed: _togglePlay,
           style: theme.overMediaButton(
             look?.playButton,
             dimension: size,
-            iconSize: size / 2,
+            // Half of what is inside the edge, as the web sizes it.
+            iconSize: (size - 2 * theme.overMediaEdgeWidth) / 2,
             hover: (theme.colors.background, theme.colors.foreground),
           ),
         ),
       ),
+    );
+    final button = _HoverScale(
+      scale: _playHoverScale,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : look?.duration ?? theme.motionDuration,
+      curve: theme.motionCurve,
+      child: grown,
     );
     return LayoutBuilder(
       builder: (context, constraints) => Center(
@@ -862,22 +896,26 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
     RefractionVideoPlayerStyle? look,
     TextStyle time,
     TextScaler scaler,
-    IconData playIcon,
+    RefractionIconShape playIcon,
     String playLabel,
   ) {
     final value = _controller!.value;
     final muted = value.volume == 0;
-    Widget button(IconData icon, String label, VoidCallback onPressed) =>
-        RefractionIconButton(
-          icon: Icon(icon),
-          label: label,
-          size: RefractionIconButtonSize.sm,
-          minTapTarget: 40,
-          onPressed: onPressed,
-          style: (look?.barButton ?? const RefractionIconButtonStyle()).merge(
-            const RefractionIconButtonStyle(iconSize: 20),
-          ),
-        );
+    Widget button(
+      RefractionIconShape icon,
+      String label,
+      VoidCallback onPressed,
+    ) => RefractionIconButton(
+      icon: RefractionIcon(icon),
+      label: label,
+      size: RefractionIconButtonSize.sm,
+      minTapTarget: 40,
+      showTooltip: false,
+      onPressed: onPressed,
+      style: (look?.barButton ?? const RefractionIconButtonStyle()).merge(
+        const RefractionIconButtonStyle(iconSize: 20),
+      ),
+    );
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -897,15 +935,16 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
               ? '${_clock(position)} / ${_clock(length)}'
               : _clock(position);
           // The time goes first where the room is short, then the slider.
-          final clockWidth =
-              scaler.scale(time.fontSize!) * clock(length).length * 0.62 +
-              theme.spacingLg;
+          // The time shows from a bar of 17rem, and of 19rem with hours.
+          final clockFrom = scaler.scale(
+            length.inHours > 0 ? _clockWithHoursFrom : _clockFrom,
+          );
           final left = constraints.maxWidth - 2 * 40 - theme.spacingLg;
           return Row(
             children: [
               button(playIcon, playLabel, _togglePlay),
               button(
-                muted ? Icons.volume_off : Icons.volume_up,
+                muted ? RefractionIcons.soundOff : RefractionIcons.sound,
                 muted ? widget.labels.unmute : widget.labels.mute,
                 _toggleMute,
               ),
@@ -916,7 +955,8 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
                     child: _slider(theme, look),
                   ),
                 ),
-              if (left - clockWidth >= 48)
+              if (constraints.maxWidth + 2 * theme.overMediaEdgeWidth >=
+                  clockFrom)
                 Padding(
                   padding: EdgeInsetsDirectional.only(end: theme.spacingLg),
                   child: Text(clock(value.position), maxLines: 1, style: time),
@@ -933,29 +973,71 @@ class _RefractionVideoPlayerState extends State<RefractionVideoPlayer> {
     final duration = value.duration.inMilliseconds.toDouble();
     final known = duration > 0;
 
-    return Listener(
-      onPointerDown: known ? (_) => _drag(true) : null,
-      onPointerUp: known ? (_) => _drag(false) : null,
-      onPointerCancel: known ? (_) => _drag(false) : null,
-      child: RefractionSlider(
-        value: known
-            ? value.position.inMilliseconds.toDouble().clamp(0.0, duration)
-            : 0,
-        max: known ? duration : 1.0,
-        semanticLabel: widget.labels.position,
-        semanticFormatterCallback: (position) => widget.labels.time(
-          _clock(Duration(milliseconds: position.round())),
-          _clock(value.duration),
+    // One node, so that the slider itself has the name.
+    return MergeSemantics(
+      child: Listener(
+        onPointerDown: known ? (_) => _drag(true) : null,
+        onPointerUp: known ? (_) => _drag(false) : null,
+        onPointerCancel: known ? (_) => _drag(false) : null,
+        child: RefractionSlider(
+          value: known
+              ? value.position.inMilliseconds.toDouble().clamp(0.0, duration)
+              : 0,
+          max: known ? duration : 1.0,
+          // Any place in the video, not whole steps.
+          step: null,
+          semanticLabel: widget.labels.position,
+          semanticFormatterCallback: (position) => widget.labels.time(
+            _clock(Duration(milliseconds: position.round())),
+            _clock(value.duration),
+          ),
+          focusNode: _sliderFocus,
+          onChanged: known
+              ? (position) => _controller!.seekTo(
+                  Duration(milliseconds: position.round()),
+                )
+              : null,
+          style: (look?.slider ?? const RefractionSliderStyle())
+              .merge(theme.componentStyle<RefractionSliderStyle>())
+              .merge(
+                const RefractionSliderStyle(trackHeight: 4, thumbSize: 14),
+              ),
         ),
-        focusNode: _sliderFocus,
-        onChanged: known
-            ? (position) =>
-                  _controller!.seekTo(Duration(milliseconds: position.round()))
-            : null,
-        style: (look?.slider ?? const RefractionSliderStyle())
-            .merge(theme.componentStyle<RefractionSliderStyle>())
-            .merge(const RefractionSliderStyle(trackHeight: 4, thumbSize: 14)),
       ),
     );
   }
+}
+
+/// [child] a little larger while the pointer is over it.
+class _HoverScale extends StatefulWidget {
+  final double scale;
+  final Duration duration;
+  final Curve curve;
+  final Widget child;
+
+  const _HoverScale({
+    required this.scale,
+    required this.duration,
+    required this.curve,
+    required this.child,
+  });
+
+  @override
+  State<_HoverScale> createState() => _HoverScaleState();
+}
+
+class _HoverScaleState extends State<_HoverScale> {
+  bool _over = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _over = true),
+    onExit: (_) => setState(() => _over = false),
+    child: AnimatedScale(
+      scale: _over ? widget.scale : 1,
+      duration: widget.duration,
+      curve: widget.curve,
+      child: widget.child,
+    ),
+  );
 }

@@ -1,0 +1,126 @@
+{
+  "right": {
+    "open": [
+      [
+        "click",
+        "button",
+        "Filters"
+      ]
+    ],
+    "closed-by-escape": [
+      [
+        "click",
+        "button",
+        "Filters"
+      ],
+      [
+        "key",
+        "Escape"
+      ]
+    ],
+    "open-tab": [
+      [
+        "click",
+        "button",
+        "Filters"
+      ],
+      [
+        "key",
+        "Tab"
+      ]
+    ],
+    "open-tab-3": [
+      [
+        "click",
+        "button",
+        "Filters"
+      ],
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "Tab"
+      ]
+    ]
+  },
+  "left": {
+    "open": [
+      [
+        "click",
+        "button",
+        "Open menu"
+      ]
+    ]
+  },
+  "top": {
+    "open": [
+      [
+        "click",
+        "button",
+        "Show notice"
+      ]
+    ]
+  },
+  "bottom": {
+    "open": [
+      [
+        "click",
+        "button",
+        "Share"
+      ]
+    ],
+    "closed-by-press-outside": [
+      [
+        "click",
+        "button",
+        "Share"
+      ],
+      [
+        "click",
+        "text",
+        "Share"
+      ]
+    ]
+  },
+  "long": {
+    "open": [
+      [
+        "click",
+        "button",
+        "Read terms"
+      ]
+    ],
+    "scrolled": [
+      [
+        "click",
+        "button",
+        "Read terms"
+      ],
+      [
+        "hover",
+        "text",
+        "5. Members keep what they write."
+      ],
+      [
+        "wheel",
+        0,
+        2000
+      ]
+    ]
+  },
+  "bare": {
+    "open": [
+      [
+        "click",
+        "button",
+        "Details"
+      ]
+    ]
+  }
+}

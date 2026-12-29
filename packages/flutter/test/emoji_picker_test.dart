@@ -7,6 +7,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   // The platform's own emoji, so that a test finds them as text, and no asset
   // is loaded.
@@ -140,6 +142,7 @@ void main() {
           maxRecent: 3,
         ),
       );
+      await tester.pumpAndSettle();
       expect(heading('Recent'), findsOneWidget);
       final first = cell(activities.first.name);
       final before = tester.getTopLeft(cell(smileys.first.name));
@@ -209,7 +212,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(heading('Refraction'), findsOneWidget);
       expect(cell('Thumbs up'), findsOneWidget);
-      expect(find.text('<sticker_thumbs_up>'), findsOneWidget);
+      expect(find.text('<thumbs-up>'), findsOneWidget);
 
       await tester.pumpWidget(
         picker(onStickerSelect: (_) {}, stickerSets: const []),
@@ -381,6 +384,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(buildApp());
+    // Its entrance is over.
+    await tester.pumpAndSettle();
     final view = tester.getRect(find.byType(CustomScrollView));
     final heading = tester
         .getSize(
@@ -461,6 +466,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(
       tester.getSize(find.byType(RefractionEmojiPicker)),
@@ -534,8 +540,14 @@ void main() {
       return (
         (surface.decoration! as BoxDecoration).color,
         tester.getSize(find.byType(RefractionEmojiPicker)).height,
-        tester.widget<Icon>(find.byIcon(Icons.search)).color ??
-            IconTheme.of(tester.element(find.byIcon(Icons.search))).color,
+        tester
+                .widget<RefractionIcon>(
+                  findLineIcon(RefractionIcons.pickerSearch),
+                )
+                .color ??
+            IconTheme.of(
+              tester.element(findLineIcon(RefractionIcons.pickerSearch)),
+            ).color,
       );
     }
 
@@ -621,5 +633,65 @@ void main() {
     await tester.enterText(find.byType(TextField), 'pizza');
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(RefractionEmojiPicker)), before);
+  });
+
+  testWidgets('the search field is emptied by Escape and its button', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'pizza');
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(heading('Smileys & Emotion'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
+  });
+
+  testWidgets('it fades and grows in, and is a dialog', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(buildApp());
+    Opacity fade() => tester.widget<Opacity>(
+      find
+          .descendant(
+            of: find.byType(RefractionEmojiPicker),
+            matching: find.byType(Opacity),
+          )
+          .first,
+    );
+    expect(fade().opacity, 0);
+    await tester.pumpAndSettle();
+    expect(fade().opacity, 1);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Emoji picker')).role,
+      SemanticsRole.dialog,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('the objects tab shows a light bulb', (tester) async {
+    await tester.pumpWidget(buildApp());
+    expect(EmojiData.categoryIcons[EmojiCategory.objects], '💡');
+  });
+
+  testWidgets('fits a narrow place, right to left, with large text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        direction: TextDirection.rtl,
+        width: 320,
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: SingleChildScrollView(
+            child: RefractionEmojiPicker(onSelect: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

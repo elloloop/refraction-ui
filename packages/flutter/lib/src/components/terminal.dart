@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../internal/announce.dart';
+import '../internal/code_scroll.dart';
 import '../internal/code_text.dart';
 import '../internal/keyboard_scroll_region.dart';
 import '../internal/new_lines.dart';
 import '../internal/said_region.dart';
+import '../internal/selectable_words.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -148,9 +150,9 @@ class RefractionTerminalStyle
     RefractionTerminalStyle? own,
     TerminalMaxHeight size,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionTerminalStyle>()
-        ?.of(size);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionTerminalStyle>()?.of(size);
     return own?.of(size).merge(themed) ?? themed;
   }
 }
@@ -201,6 +203,12 @@ class RefractionTerminal extends StatefulWidget {
 }
 
 class _RefractionTerminalState extends State<RefractionTerminal> {
+  /// The columns of a tab, as the web sets them.
+  static const int _tabSize = 4;
+
+  /// How far outside the box its ring stands.
+  static const double _ringGap = 2;
+
   final ScrollController _scroll = ScrollController();
   late List<TerminalLine> _lines = List.of(widget.lines);
   String _said = '';
@@ -235,10 +243,11 @@ class _RefractionTerminalState extends State<RefractionTerminal> {
       widget.maxHeight,
     );
 
-    final text = codeText(
-      data,
-      data.resolvedTypography.body,
-    ).copyWith(color: colors.foreground, height: 1.625).merge(style?.textStyle);
+    final text = wholeLines(
+      codeText(data, data.resolvedTypography.body)
+          .copyWith(color: colors.foreground, height: 1.625)
+          .merge(style?.textStyle),
+    );
     final command = text
         .copyWith(fontWeight: FontWeight.w600)
         .merge(style?.commandStyle);
@@ -251,27 +260,32 @@ class _RefractionTerminalState extends State<RefractionTerminal> {
       TerminalLineKind.command => Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SelectionContainer.disabled(
+          UnselectableWords(
             child: Text('${widget.promptSymbol} ', style: prompt),
           ),
-          Expanded(child: Text(line.text, style: command)),
+          Expanded(
+            child: Text(expandTabs(line.text, _tabSize), style: command),
+          ),
         ],
       ),
-      TerminalLineKind.stdout => Text(line.text, style: text),
+      TerminalLineKind.stdout => Text(
+        expandTabs(line.text, _tabSize),
+        style: text,
+      ),
       TerminalLineKind.stderr => Text(
-        line.text,
+        expandTabs(line.text, _tabSize),
         style: text
             .copyWith(color: colors.destructiveText)
             .merge(style?.stderrStyle),
       ),
       TerminalLineKind.info => Text(
-        line.text,
+        expandTabs(line.text, _tabSize),
         style: text
             .copyWith(color: colors.mutedForeground)
             .merge(style?.infoStyle),
       ),
       TerminalLineKind.success => Text(
-        line.text,
+        expandTabs(line.text, _tabSize),
         style: text
             .copyWith(color: colors.successText)
             .merge(style?.successStyle),
@@ -281,70 +295,75 @@ class _RefractionTerminalState extends State<RefractionTerminal> {
     final borderWidth = style?.borderWidth ?? data.lineWidth;
     final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusLg);
     final corners = radius - BorderRadius.circular(borderWidth);
+    Widget row(int index, TerminalLine entry) => SelectableLine(
+      child: index > 0 && entry.kind == TerminalLineKind.command
+          ? Padding(
+              padding: EdgeInsets.only(
+                top: style?.commandSpacing ?? data.spacingSm,
+              ),
+              child: line(entry),
+            )
+          : line(entry),
+    );
     return Semantics(
       container: true,
       // As wide as there is room, so that its width does not follow the lines.
       child: LimitedBox(
         maxWidth: 560,
-        child: Container(
-          width: double.infinity,
-          constraints: BoxConstraints(
-            maxHeight:
-                style?.maxHeight ??
-                switch (widget.maxHeight) {
-                  TerminalMaxHeight.sm => 192,
-                  TerminalMaxHeight.md => 320,
-                  TerminalMaxHeight.lg => 512,
-                  TerminalMaxHeight.none => double.infinity,
-                },
-          ),
-          decoration: BoxDecoration(
-            color: style?.background ?? colors.card,
+        // Around the box, so that the ring stands outside it.
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: KeyboardScrollRegion(
+            vertical: _scroll,
+            semanticLabel: widget.semanticLabel,
+            ringColor: style?.focusRingColor,
             borderRadius: radius,
-            border: Border.all(
-              color: style?.borderColor ?? colors.border,
-              width: borderWidth,
-            ),
-            boxShadow: style?.shadow,
-          ),
-          child: ClipRRect(
-            // Inside the outline, so that lines scroll away under its edge.
-            borderRadius: corners,
-            child: SaidRegion(
-              said: _said,
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: KeyboardScrollRegion(
-                  vertical: _scroll,
-                  semanticLabel: widget.semanticLabel,
-                  ringColor: style?.focusRingColor,
-                  borderRadius: corners,
-                  child: SingleChildScrollView(
-                    controller: _scroll,
-                    padding:
-                        style?.padding ??
-                        EdgeInsets.symmetric(
-                          horizontal: data.spacingLg,
-                          vertical: 14,
-                        ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // As tall as with a line, before there is one.
-                        if (widget.lines.isEmpty)
-                          ExcludeSemantics(child: Text('', style: text)),
-                        for (final (index, entry) in widget.lines.indexed)
-                          if (index > 0 &&
-                              entry.kind == TerminalLineKind.command)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                top: style?.commandSpacing ?? data.spacingSm,
-                              ),
-                              child: line(entry),
-                            )
-                          else
-                            line(entry),
-                      ],
+            ringGap: _ringGap,
+            child: Container(
+              width: double.infinity,
+              constraints: BoxConstraints(
+                maxHeight:
+                    style?.maxHeight ??
+                    switch (widget.maxHeight) {
+                      TerminalMaxHeight.sm => 192,
+                      TerminalMaxHeight.md => 320,
+                      TerminalMaxHeight.lg => 512,
+                      TerminalMaxHeight.none => double.infinity,
+                    },
+              ),
+              decoration: BoxDecoration(
+                color: style?.background ?? colors.card,
+                borderRadius: radius,
+                border: Border.all(
+                  color: style?.borderColor ?? colors.border,
+                  width: borderWidth,
+                ),
+                boxShadow: style?.shadow,
+              ),
+              child: ClipRRect(
+                // Inside the outline, so that lines scroll away under its edge.
+                borderRadius: corners,
+                child: SaidRegion(
+                  said: _said,
+                  child: SelectableWords(
+                    child: SingleChildScrollView(
+                      controller: _scroll,
+                      padding:
+                          style?.padding ??
+                          EdgeInsets.symmetric(
+                            horizontal: data.spacingLg,
+                            vertical: 14,
+                          ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // As tall as with a line, before there is one.
+                          if (widget.lines.isEmpty)
+                            ExcludeSemantics(child: Text('', style: text)),
+                          for (final (index, entry) in widget.lines.indexed)
+                            row(index, entry),
+                        ],
+                      ),
                     ),
                   ),
                 ),

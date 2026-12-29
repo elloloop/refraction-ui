@@ -511,3 +511,30 @@ describe('OtpInput (React) interaction - focus from outside', () => {
     expect(document.activeElement).toBe(inputs()[1])
   })
 })
+
+describe('OtpInput, spaces and phones', () => {
+  it('refuses a space in a text code', () => {
+    render(<OtpInput type="text" length={3} />)
+    typeInto(inputs()[0]!, ' ')
+    expect(cellValues()).toEqual(['', '', ''])
+  })
+
+  it('lets go of the last box where the keyboard is on the screen', () => {
+    window.matchMedia = vi.fn(() => ({ matches: true })) as unknown as typeof window.matchMedia
+    render(<OtpInput length={2} />)
+    act(() => inputs()[0]!.focus())
+    typeInto(inputs()[0]!, '1')
+    expect(document.activeElement).toBe(inputs()[1])
+    typeInto(inputs()[1]!, '2')
+    expect(document.activeElement).toBe(document.body)
+    delete (window as { matchMedia?: unknown }).matchMedia
+  })
+
+  it('keeps the last box where a mouse points', () => {
+    render(<OtpInput length={2} />)
+    act(() => inputs()[0]!.focus())
+    typeInto(inputs()[0]!, '1')
+    typeInto(inputs()[1]!, '2')
+    expect(document.activeElement).toBe(inputs()[1])
+  })
+})

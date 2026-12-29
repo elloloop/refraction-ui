@@ -1,0 +1,19 @@
+{
+  "parts": {
+    "hover": [["hover", "textbox", "Website"]],
+    "focus": [["key", "Tab"]],
+    "focus-amount": [["click", "textbox", "Amount"]],
+    "hover-button": [["hover", "button", "Check"]],
+    "pressed-button": [["down", "button", "Check"]],
+    "focus-button": [["click", "textbox", "Handle"], ["key", "Tab"]]
+  },
+  "states": {
+    "focus-invalid": [["click", "textbox", "Invalid"]],
+    "focus-valid": [["click", "textbox", "Valid"]]
+  },
+  "column": {
+    "focus": [["key", "Tab"]]
+  },
+  "sizes": {},
+  "rtl": { "focus": [["key", "Tab"]] }
+}

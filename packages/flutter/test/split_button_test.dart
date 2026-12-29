@@ -5,6 +5,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   final saved = <String>[];
   final openings = <bool>[];
@@ -85,7 +87,7 @@ void main() {
     child: const Text('Save'),
   );
 
-  final caret = find.byIcon(Icons.keyboard_arrow_down);
+  final caret = findLineIcon(RefractionIcons.chevronDown);
 
   /// The painted boxes of the action and the caret.
   final painted = find.descendant(
@@ -601,9 +603,10 @@ void main() {
 
     await tester.pumpWidget(save(isLoading: true));
     await tester.pump(const Duration(milliseconds: 300));
+    // The action and the caret, which is as wide as the button is high.
     expect(
       tester.getSize(find.byType(RefractionSplitButton)).width,
-      width + 44,
+      width + 40,
     );
     expect(FocusManager.instance.primaryFocus, focus);
     expect(
@@ -751,29 +754,85 @@ void main() {
     );
     await tester.tap(caret);
     await tester.pumpAndSettle();
-    expect(tester.getSemantics(named), isSemantics(isExpanded: true));
+    // The open menu has the same name, and comes after the caret.
+    expect(tester.getSemantics(named.first), isSemantics(isExpanded: true));
     handle.dispose();
   });
 
-  testWidgets('each part is at least 44 high and wide, with no gap', (
+  testWidgets('takes presses around it and no more room than it is drawn', (
     tester,
   ) async {
     await tester.pumpWidget(app(button(size: RefractionButtonSize.sm)));
-    final parts = find.descendant(
-      of: find.byType(RefractionSplitButton),
-      matching: find.byType(MergeSemantics),
-    );
-    for (final part in [parts.first, parts.last]) {
-      expect(tester.getSize(part).height, greaterThanOrEqualTo(44));
-      expect(tester.getSize(part).width, greaterThanOrEqualTo(44));
-    }
-    Finder painted(Finder part) =>
-        find.descendant(of: part, matching: find.byType(Container));
+    final whole = tester.getRect(find.byType(RefractionSplitButton));
+    expect(whole.height, 32);
+    expect(tester.getSize(painted.last), const Size(32, 32));
     expect(
-      tester.getRect(painted(parts.first)).right,
-      tester.getRect(painted(parts.last)).left,
+      tester.getRect(painted.first).right,
+      tester.getRect(painted.last).left,
     );
-    expect(tester.getSize(painted(parts.last)), const Size(32, 32));
+
+    await tester.tapAt(whole.topLeft + const Offset(8, -5));
+    expect(saved, ['save']);
+    await tester.tapAt(whole.topRight + const Offset(5, 8));
+    await tester.pumpAndSettle();
+    expect(find.text('Publish'), findsOneWidget);
+  });
+
+  testWidgets('a narrow part takes presses further out, not toward the seam', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      // 40 high, so each square part lacks 4 of the 44 a press gets.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        app(button(size: RefractionButtonSize.icon), direction: direction),
+      );
+      saved.clear();
+      final whole = tester.getRect(find.byType(RefractionSplitButton));
+      final out = direction == TextDirection.ltr ? 1.0 : -1.0;
+      final start = direction == TextDirection.ltr
+          ? whole.centerLeft
+          : whole.centerRight;
+      final end = direction == TextDirection.ltr
+          ? whole.centerRight
+          : whole.centerLeft;
+
+      await tester.tapAt(start - Offset(3 * out, 0));
+      expect(saved, ['save'], reason: direction.name);
+      await tester.tapAt(end + Offset(3 * out, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Publish'), findsOneWidget, reason: direction.name);
+    }
+  });
+
+  testWidgets('a part that is turned off fades as one piece', (tester) async {
+    Iterable<double> faded() => tester
+        .widgetList<Opacity>(
+          find.ancestor(of: painted, matching: find.byType(Opacity)),
+        )
+        .map((opacity) => opacity.opacity)
+        .where((opacity) => opacity < 1);
+    final fill = RefractionThemeData.minimalLight().colors.primary;
+
+    await tester.pumpWidget(app(button()));
+    expect(faded(), isEmpty);
+    await tester.pumpWidget(app(button(enabled: false)));
+    await tester.pumpAndSettle();
+    expect(faded(), isNotEmpty);
+    // Its colours are those of a part that is turned on.
+    expect(box(tester, painted.first).color, fill);
+    expect(box(tester, painted.last).color, fill);
+  });
+
+  testWidgets('a screen reader calls the menu what the caret is called', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(app(button(menuLabel: 'Other ways to save')));
+    await tester.tap(caret);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Other ways to save'), findsNWidgets(2));
+    handle.dispose();
   });
 
   testWidgets('the menu lines up with the button in both directions', (
@@ -944,6 +1003,27 @@ void main() {
     );
     await tabToCaret(tester);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a long action wraps, its lines centred', (tester) async {
+    const words = 'Save and publish to every reader of the newsletter';
+    await tester.pumpWidget(
+      app(
+        SizedBox(
+          width: 240,
+          child: RefractionSplitButton(
+            onPressed: () {},
+            items: items,
+            child: const Text(words),
+          ),
+        ),
+      ),
+    );
+    final label = tester.widget<RichText>(
+      find.descendant(of: find.text(words), matching: find.byType(RichText)),
+    );
+    expect(label.textAlign, TextAlign.center);
+    expect(tester.getSize(find.text(words)).height, greaterThan(30));
   });
 
   testWidgets('large text in a narrow window does not overflow', (

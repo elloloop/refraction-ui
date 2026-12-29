@@ -576,6 +576,36 @@ void main() {
       expect(find.text('14:30'), findsOneWidget);
     });
 
+    testWidgets('a time given in UTC is shown on the reader clock', (
+      tester,
+    ) async {
+      final sent = DateTime.utc(2025, 7, 1, 14, 30);
+      final local = sent.toLocal();
+      await tester.pumpWidget(
+        buildApp(
+          RefractionConversation(
+            messages: [
+              RefractionMessage(
+                id: '1',
+                role: RefractionMessageRole.user,
+                content: 'H',
+                createdAt: sent,
+              ),
+            ],
+          ),
+        ),
+      );
+      String two(int n) => '$n'.padLeft(2, '0');
+      expect(
+        find.text('${two(local.hour)}:${two(local.minute)}'),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(of: find.text('H'), matching: find.byType(SelectionArea)),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('43: system ignores timestamp', (tester) async {
       await tester.pumpWidget(
         buildApp(
@@ -826,5 +856,27 @@ void main() {
     await tester.pumpWidget(app(still: true));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Typing'), findsOneWidget);
+  });
+
+  testWidgets('a page that scrolls holds it at the height of its messages', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const SingleChildScrollView(
+          child: RefractionConversation(
+            messages: [
+              RefractionMessage(
+                id: '1',
+                role: RefractionMessageRole.user,
+                content: 'Hi',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Hi'), findsOneWidget);
   });
 }

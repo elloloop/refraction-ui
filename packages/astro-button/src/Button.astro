@@ -40,7 +40,12 @@ const api = createButton({ variant, size, disabled, loading, loadingLabel, type:
 const words = api.loadingWords
 const state = loading ? 'true' : 'false'
 const classes = cn(
-  buttonVariants({ variant, size, touchTarget: touchTarget ? 'true' : 'false' }),
+  buttonVariants({
+    variant,
+    size,
+    touchTarget: touchTarget ? 'true' : 'false',
+    pressable: api.isInteractive ? 'true' : 'false',
+  }),
   loading && words === undefined && buttonLoadingClass,
   className,
   'relative',
@@ -76,7 +81,7 @@ const spinner = `<svg class="${buttonSpinnerIconClass}" xmlns="http://www.w3.org
       <span class={buttonStackPartVariants({ loading: state })}><slot /></span>
       {loading && (
         <span class={buttonStackPartVariants({ part: 'words', loading: state })}>
-          <Fragment set:html={spinner} />{words}
+          <Fragment set:html={spinner} /><span class="truncate">{words}</span>
         </span>
       )}
     </span>

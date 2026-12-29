@@ -1,0 +1,24 @@
+@refraction-ui/react
+Copyright the Refraction UI authors.
+
+This package is licensed under the MIT License.
+
+--------------------------------------------------------------------------------
+Third-party bundled assets
+--------------------------------------------------------------------------------
+
+Inter (dist/fonts/inter-*.woff2)
+--------------------------------
+The font of the text, cut into one file for each script from release 4.1.
+
+  Copyright (c) 2016 The Inter Project Authors
+  Licensed under the SIL Open Font License 1.1 (dist/fonts/OFL-inter.txt)
+  Source: https://github.com/rsms/inter
+
+JetBrains Mono (dist/fonts/jetbrains-mono-*.woff2)
+--------------------------------------------------
+The font of code, cut in the same way from release 2.304, without its ligatures.
+
+  Copyright 2020 The JetBrains Mono Project Authors
+  Licensed under the SIL Open Font License 1.1 (dist/fonts/OFL-jetbrains-mono.txt)
+  Source: https://github.com/JetBrains/JetBrainsMono

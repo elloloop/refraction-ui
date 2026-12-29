@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../theme/refraction_component_style.dart';
 
@@ -157,10 +158,13 @@ class RefractionFloatingReactions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
+    // Each reaction is its own live node, so what arrives is heard by itself
+    // and what is there already is not said again.
     child: Semantics(
       container: true,
+      explicitChildNodes: true,
+      role: SemanticsRole.status,
       label: semanticLabel,
-      liveRegion: true,
       child: _Lanes(
         reactions: reactions,
         lanes: lanes,
@@ -260,12 +264,17 @@ class _Lanes extends StatelessWidget {
                   bottom: style?.offset ?? 16,
                   child: FractionalTranslation(
                     translation: const Offset(-0.5, 0),
-                    child: floats
-                        ? _Floating(
-                            rise: rise,
-                            child: _emoji(reaction.emoji, size),
-                          )
-                        : _emoji(reaction.emoji, size),
+                    // Heard as it arrives, whether or not it may move.
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: floats
+                          ? _Floating(
+                              rise: rise,
+                              child: _emoji(reaction.emoji, size),
+                            )
+                          : _emoji(reaction.emoji, size),
+                    ),
                   ),
                 ),
             ],
@@ -296,6 +305,7 @@ class _FloatingState extends State<_Floating>
   late final AnimationController _life;
   late final CurvedAnimation _rise;
   late final CurvedAnimation _fade;
+  late final Animation<double> _opacity;
 
   @override
   void initState() {
@@ -308,10 +318,12 @@ class _FloatingState extends State<_Floating>
       animationBehavior: AnimationBehavior.preserve,
     )..forward();
     _rise = CurvedAnimation(parent: _life, curve: Curves.easeOut);
+    // Over the last fifth of its life, easing out.
     _fade = CurvedAnimation(
-      parent: ReverseAnimation(_life),
-      curve: const Interval(0, 0.2),
+      parent: _life,
+      curve: const Interval(0.8, 1, curve: Curves.easeOut),
     );
+    _opacity = ReverseAnimation(_fade);
   }
 
   @override
@@ -331,7 +343,7 @@ class _FloatingState extends State<_Floating>
         offset: Offset(0, still ? 0 : -widget.rise * _rise.value),
         child: child,
       ),
-      child: FadeTransition(opacity: _fade, child: widget.child),
+      child: FadeTransition(opacity: _opacity, child: widget.child),
     );
   }
 }

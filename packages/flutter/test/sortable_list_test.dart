@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -348,6 +349,64 @@ void main() {
       ),
     );
     expect(find.bySemanticsLabel('Steps'), findsOneWidget);
+  });
+
+  testWidgets('is a list of items, each with a button named after its row', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(buildTestApp(list(onReorder: (_) {})));
+    final two = tester.getSemantics(
+      find.bySemanticsLabel(RegExp('Reorder item.*Two', dotAll: true)),
+    );
+    expect(two, isSemantics(isButton: true));
+    expect(two.parent!.role, SemanticsRole.listItem);
+    expect(two.parent!.parent!.role, SemanticsRole.list);
+    expect(
+      two.getSemanticsData().customSemanticsActionIds,
+      hasLength(4),
+      reason: 'to the start, up, down and to the end',
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('sets its rows as the web does', (tester) async {
+    await tester.pumpWidget(buildTestApp(list()));
+    final first = find
+        .ancestor(of: find.text('One'), matching: find.byType(Container))
+        .first;
+    final second = find
+        .ancestor(of: find.text('Two'), matching: find.byType(Container))
+        .first;
+    expect(tester.getTopLeft(first).dy, 0);
+    expect(tester.getTopLeft(second).dy - tester.getBottomLeft(first).dy, 4);
+    expect(tester.getSize(find.text('One')).height, 20);
+  });
+
+  testWidgets('shows two items that share a key', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionSortableList<String>(
+          items: const ['Same', 'Same'],
+          getKey: (item, _) => item,
+          renderItem: (item, {required index, required dragHandle}) =>
+              Text(item),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Same'), findsNWidgets(2));
+  });
+
+  testWidgets('shows that a disabled list takes no press', (tester) async {
+    await tester.pumpWidget(buildTestApp(list(disabled: true)));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.text('Two')));
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.forbidden,
+    );
   });
 
   test('the old name of the room beside the grip still works', () {

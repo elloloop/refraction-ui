@@ -131,7 +131,7 @@ function pointer(
 }
 
 function status(): string {
-  return container.querySelector('[role="status"]')?.textContent ?? ''
+  return container.querySelector('[data-floating-panel-announcer]')?.textContent ?? ''
 }
 
 describe('FloatingPanel positioning (jsdom)', () => {
@@ -444,6 +444,16 @@ describe('FloatingPanel collapse (jsdom)', () => {
 })
 
 describe('FloatingPanel is not modal (jsdom)', () => {
+  it('tells its largest size the margin it keeps', () => {
+    render(
+      <FloatingPanel label="Call" margin={40} style={{ zIndex: 5 }}>
+        Video
+      </FloatingPanel>,
+    )
+    expect(panel().style.getPropertyValue('--floating-panel-margin')).toBe('40px')
+    expect(panel().style.zIndex).toBe('5')
+  })
+
   it('does not take focus on mount and leaves the page interactive', () => {
     const outside = document.createElement('button')
     document.body.appendChild(outside)

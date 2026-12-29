@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,69 @@ import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 void main() {
+  testWidgets('open is the app\'s: the pointer only asks', (tester) async {
+    final asked = <bool>[];
+    Widget tooltip(bool open) => themed(
+      RefractionTooltip(
+        message: const Text('Hint'),
+        open: open,
+        onOpenChanged: asked.add,
+        child: const Text('?'),
+      ),
+    );
+    await tester.pumpWidget(tooltip(false));
+    await hover(tester, find.text('?'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    expect(asked, [true]);
+    expect(find.text('Hint'), findsNothing);
+
+    await tester.pumpWidget(tooltip(true));
+    await tester.pumpAndSettle();
+    expect(find.text('Hint'), findsOneWidget);
+  });
+
+  testWidgets('defaultOpen shows it from the start, until Escape', (
+    tester,
+  ) async {
+    final asked = <bool>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionTooltip(
+          message: const Text('Hint'),
+          defaultOpen: true,
+          onOpenChanged: asked.add,
+          child: const Text('?'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Hint'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Hint'), findsNothing);
+    expect(asked, [false]);
+  });
+
+  testWidgets('the style sets how long a tooltip takes to appear', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionTooltip(
+          message: Text('Hint'),
+          defaultOpen: true,
+          style: RefractionTooltipStyle(duration: Duration(seconds: 1)),
+          child: Text('?'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('large text makes the words of a tooltip as large', (
     tester,
   ) async {
@@ -76,11 +140,18 @@ void main() {
           theme: theme,
         ),
       );
-      final box = tester.widget<Tooltip>(find.byType(Tooltip));
       tester.state<TooltipState>(find.byType(Tooltip)).ensureTooltipVisible();
       await tester.pumpAndSettle();
       final text = DefaultTextStyle.of(tester.element(find.text('Hint'))).style;
-      return ((box.decoration! as BoxDecoration).color, text.fontSize);
+      final box = tester.widget<DecoratedBox>(
+        find
+            .ancestor(
+              of: find.text('Hint'),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      return ((box.decoration as BoxDecoration).color, text.fontSize);
     }
 
     expect(await look(plain, null), (plain.colors.primary, 12));
@@ -110,12 +181,18 @@ void main() {
       final child = tester.getRect(find.byType(RefractionTooltip));
       // The box is its text and the room around it.
       final text = tester.getRect(find.text('Hint'));
+      final box = Rect.fromLTRB(
+        text.left - 10,
+        text.top - 6,
+        text.right + 10,
+        text.bottom + 6,
+      );
       expect(
         switch (placement) {
-          RefractionPlacement.top => child.top - (text.bottom + 6),
-          RefractionPlacement.right => (text.left - 10) - child.right,
-          RefractionPlacement.bottom => (text.top - 6) - child.bottom,
-          RefractionPlacement.left => child.left - (text.right + 10),
+          RefractionPlacement.top => child.top - box.bottom,
+          RefractionPlacement.right => box.left - child.right,
+          RefractionPlacement.bottom => box.top - child.bottom,
+          RefractionPlacement.left => child.left - box.right,
         },
         closeTo(6, 0.5),
         reason: '$placement',
@@ -123,33 +200,107 @@ void main() {
     }
   });
 
-  testWidgets('the focus shows it after the same wait, and Escape hides it', (
+  testWidgets('the keyboard shows it at once, and Escape hides it', (
     tester,
   ) async {
+    var outer = 0;
     Widget page({bool closeOnEscape = true}) => themed(
-      RefractionTooltip(
-        closeOnEscape: closeOnEscape,
-        message: const Text('Hint'),
-        child: RefractionButton(onPressed: () {}, child: const Text('Send')),
+      CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () => outer++,
+        },
+        child: RefractionTooltip(
+          closeOnEscape: closeOnEscape,
+          message: const Text('Hint'),
+          child: RefractionButton(onPressed: () {}, child: const Text('Send')),
+        ),
       ),
     );
     await tester.pumpWidget(page());
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Hint'), findsNothing);
-    await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
     expect(find.text('Hint'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Hint'), findsNothing);
-    // It goes away with the page while it waits.
-    FocusManager.instance.primaryFocus!.unfocus();
+    // A dialog around it closes at the same press.
+    expect(outer, 1);
+  });
+
+  testWidgets('a press hides it, and the focus of a press does not show it', (
+    tester,
+  ) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      themed(
+        RefractionTooltip(
+          message: const Text('Hint'),
+          child: Focus(
+            focusNode: focus,
+            child: GestureDetector(
+              onTap: focus.requestFocus,
+              child: const Text('Send'),
+            ),
+          ),
+        ),
+      ),
+    );
+    final mouse = await hover(tester, find.text('Send'));
+    expect(find.text('Hint'), findsOneWidget);
+    await mouse.down(tester.getCenter(find.text('Send')));
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+    expect(find.text('Hint'), findsNothing);
+  });
+
+  testWidgets('Escape hides one that only the pointer holds open', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(const RefractionTooltip(message: Text('Hint'), child: Text('?'))),
+    );
+    await hover(tester, find.text('?'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Hint'), findsNothing);
+  });
+
+  testWidgets('a screen reader hears the words once while it shows', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(const RefractionTooltip(message: Text('Hint'), child: Text('?'))),
+    );
+    await hover(tester, find.text('?'));
+    expect(find.text('Hint'), findsOneWidget);
+    expect(find.bySemanticsLabel('Hint'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('it grows from its child as it appears', (tester) async {
+    await tester.pumpWidget(
+      themed(const RefractionTooltip(message: Text('Hint'), child: Text('?'))),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('?')));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 1));
-    expect(tester.takeException(), isNull);
+    double scale() => tester
+        .widget<Transform>(
+          find
+              .ancestor(of: find.text('Hint'), matching: find.byType(Transform))
+              .first,
+        )
+        .transform
+        .storage[0];
+    expect(scale(), closeTo(0.95, 0.001));
+    await tester.pumpAndSettle();
+    expect(scale(), 1);
   });
 
   testWidgets('a screen reader hears it with what it explains', (tester) async {

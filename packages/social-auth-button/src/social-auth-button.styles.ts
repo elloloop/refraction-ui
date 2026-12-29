@@ -22,9 +22,13 @@ export const socialAuthButtonTokens: TokenContract = {
   },
 }
 
-/** Wrapper around an individual social auth button (positions the lastUsed badge). */
+/**
+ * Wrapper around an individual social auth button (positions the lastUsed
+ * badge). It is as high as its button: in a line of text a small button would
+ * sit on the baseline and leave room below.
+ */
 export const socialAuthButtonVariants = cva({
-  base: 'relative',
+  base: 'relative flex',
 })
 
 /**

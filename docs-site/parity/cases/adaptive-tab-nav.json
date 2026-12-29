@@ -1,0 +1,16 @@
+{
+  "auto": {
+    "hover": [["hover", "button", "Search"]],
+    "down": [["down", "button", "Search"]],
+    "focus": [["key", "Tab"]],
+    "chosen": [["click", "button", "Search"]]
+  },
+  "pills": {
+    "hover": [["hover", "button", "Search"]],
+    "focus": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "docked": {},
+  "text": {},
+  "long": {},
+  "rtl": {}
+}

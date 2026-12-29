@@ -4,10 +4,13 @@ import 'package:flutter/services.dart';
 
 import '../internal/focus_ring.dart';
 import '../internal/menu_host.dart';
+import '../internal/menu_align.dart';
 import '../internal/menu_look.dart';
 import '../internal/touch_hold.dart';
 import '../theme/refraction_theme.dart';
 import 'dropdown_menu.dart';
+import 'placement.dart';
+import '../internal/line_icons.dart';
 
 /// Says that [child] is on or off, or one of a set.
 Widget _checkable({
@@ -120,7 +123,7 @@ class RefractionContextMenuCheckboxItem extends RefractionDropdownEntry
       child: MenuButtonRow(
         label: label,
         icon: checked
-            ? const MenuIndicator(Icons.check)
+            ? const MenuIndicator(RefractionIcons.check)
             : const SizedBox.shrink(),
         shortcut: shortcut,
         onPressed: disabled || onChanged == null
@@ -180,7 +183,7 @@ class RefractionContextMenuRadioItem<T> extends RefractionDropdownEntry
       child: MenuButtonRow(
         label: label,
         icon: value == groupValue
-            ? const MenuIndicator(Icons.circle, size: 8)
+            ? const MenuIndicator(RefractionIcons.dot, size: 8)
             : const SizedBox.shrink(),
         shortcut: shortcut,
         onPressed: disabled || onChanged == null
@@ -243,6 +246,9 @@ class RefractionContextMenu extends StatefulWidget {
   /// What a screen reader calls opening the menu.
   final String openMenuHint;
 
+  /// What a screen reader calls the menu.
+  final String? semanticLabel;
+
   /// Called when the menu opens and closes.
   final ValueChanged<bool>? onOpenChanged;
 
@@ -260,6 +266,7 @@ class RefractionContextMenu extends StatefulWidget {
     this.width,
     this.longPressDelay = kLongPressTimeout,
     this.openMenuHint = 'Open menu',
+    this.semanticLabel,
     this.onOpenChanged,
     this.style,
   }) : assert(width == null || width > 0, 'width must be more than 0');
@@ -272,6 +279,7 @@ class _RefractionContextMenuState extends State<RefractionContextMenu> {
   final _menuFocus = FocusNode(skipTraversal: true);
   final _targetFocus = FocusNode();
   late final _menu = MenuHost(anchorFocus: _menuFocus);
+  final _align = MenuAlign(atPoint: true);
 
   /// Where the menu opens, from the top left of the child.
   Offset _point = Offset.zero;
@@ -329,6 +337,7 @@ class _RefractionContextMenuState extends State<RefractionContextMenu> {
     final theme = context.refractionTheme;
     final look = MenuLook.of(context, widget.style);
     final enabled = widget.enabled && widget.items.isNotEmpty;
+    final media = MediaQuery.of(context);
 
     final target = Semantics(
       onLongPress: enabled ? _openUnderChild : null,
@@ -372,7 +381,6 @@ class _RefractionContextMenuState extends State<RefractionContextMenu> {
                       color: theme.colors.ring,
                       width: theme.focusRingWidth,
                       borderRadius: BorderRadius.circular(theme.radiusMd),
-                      gap: -theme.focusRingWidth,
                     ) ??
                     const BoxDecoration(),
                 child: target,
@@ -384,22 +392,42 @@ class _RefractionContextMenuState extends State<RefractionContextMenu> {
           Positioned(
             left: _point.dx,
             top: _point.dy,
-            child: MenuAnchor(
-              controller: _menu.controller,
-              style: look.menuStyle(widget.width ?? look.width),
-              // The surface draws its own shadow, outside of its box.
-              clipBehavior: Clip.none,
-              childFocusNode: _menuFocus,
-              // Without this a menu ignores its width.
-              crossAxisUnconstrained: false,
-              onOpen: () => widget.onOpenChanged?.call(true),
-              onClose: _onClose,
-              menuChildren: _menu.rows(context, widget.items),
-              child: Focus(
-                focusNode: _menuFocus,
-                includeSemantics: false,
-                onKeyEvent: (_, event) => _menu.onAnchorKey(event),
-                child: const SizedBox.shrink(),
+            // The menu keeps clear of what counts as covered, here also the
+            // window's edges, and turns upwards where it would cross them.
+            child: MediaQuery(
+              data: media.copyWith(
+                padding: media.padding + const EdgeInsets.all(MenuAlign.margin),
+              ),
+              child: MenuAnchor(
+                controller: _menu.controller,
+                style: look.menuStyle(
+                  widget.width ?? look.width,
+                  alignment: _align.alignment(
+                    RefractionPlacementAlign.start,
+                    Directionality.of(context),
+                  ),
+                ),
+                // The surface draws its own shadow, outside of its box.
+                clipBehavior: Clip.none,
+                childFocusNode: _menuFocus,
+                // Without this a menu ignores its width.
+                crossAxisUnconstrained: false,
+                onOpen: () => widget.onOpenChanged?.call(true),
+                onClose: _onClose,
+                menuChildren: [
+                  _align.probe,
+                  ..._menu.rows(
+                    context,
+                    widget.items,
+                    label: widget.semanticLabel,
+                  ),
+                ],
+                child: Focus(
+                  focusNode: _menuFocus,
+                  includeSemantics: false,
+                  onKeyEvent: (_, event) => _menu.onAnchorKey(event),
+                  child: const SizedBox.shrink(),
+                ),
               ),
             ),
           ),

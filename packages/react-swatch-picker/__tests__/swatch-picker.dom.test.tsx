@@ -107,3 +107,56 @@ describe('SwatchPicker', () => {
     expect(group.className).toContain('flex-wrap')
   })
 })
+
+describe('SwatchPicker in a field', () => {
+  it("takes the name of a label that is for it, over its own", () => {
+    draw(
+      <>
+        <label id="colour-label" htmlFor="colour">Colour of the label</label>
+        <SwatchPicker id="colour" label="Colour" options={options} value="red" onChange={() => {}} />
+      </>,
+    )
+    expect(container.querySelector('[role="radiogroup"]')!.getAttribute('aria-labelledby')).toBe('colour-label')
+  })
+
+  it('keeps its own name without one', () => {
+    draw(<SwatchPicker id="alone" label="Colour" options={options} value="red" onChange={() => {}} />)
+    expect(container.querySelector('[role="radiogroup"]')!.hasAttribute('aria-labelledby')).toBe(false)
+  })
+})
+
+describe('SwatchPicker names', () => {
+  const swatch = (i: number) => radios()[i].parentElement as HTMLLabelElement
+  const name = () => container.querySelector('label > span[aria-hidden="true"]:last-child > span')?.textContent
+  const pointer = (target: Element, type: string) =>
+    act(() => {
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true }))
+    })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('shows the name of a colour after the pointer rests, and hides it when it leaves', () => {
+    draw(<SwatchPicker label="Colour" options={options} value="gray" onChange={() => {}} />)
+    expect(swatch(1).hasAttribute('title')).toBe(false)
+    pointer(swatch(1), 'pointerover')
+    act(() => vi.advanceTimersByTime(499))
+    expect(name()).toBeUndefined()
+    act(() => vi.advanceTimersByTime(1))
+    expect(name()).toBe('Red')
+    pointer(swatch(1), 'pointerout')
+    expect(name()).toBeUndefined()
+  })
+
+  it('hides the name on a press', () => {
+    draw(<SwatchPicker label="Colour" options={options} value="gray" onChange={() => {}} />)
+    pointer(swatch(2), 'pointerover')
+    act(() => vi.advanceTimersByTime(500))
+    pointer(swatch(2), 'pointerdown')
+    expect(name()).toBeUndefined()
+  })
+})

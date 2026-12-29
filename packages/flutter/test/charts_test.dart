@@ -12,6 +12,9 @@ import 'package:refraction_ui/src/internal/series_line_chart_math.dart';
 
 import 'theme_sweep.dart';
 
+/// What the places expected here are worked out for.
+const _around = EdgeInsets.all(16);
+
 void main() {
   Widget buildChart(Widget child) {
     return MaterialApp(
@@ -31,14 +34,16 @@ void main() {
     ];
 
     testWidgets('Renders empty data safely', (tester) async {
-      await tester.pumpWidget(buildChart(RefractionLineChart(data: [])));
+      await tester.pumpWidget(
+        buildChart(RefractionLineChart(padding: _around, data: [])),
+      );
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
     });
 
     for (int i = 0; i < 15; i++) {
       testWidgets('Renders simple line chart $i', (tester) async {
         await tester.pumpWidget(
-          buildChart(RefractionLineChart(data: sampleData)),
+          buildChart(RefractionLineChart(padding: _around, data: sampleData)),
         );
         expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
       });
@@ -46,28 +51,48 @@ void main() {
 
     testWidgets('Renders line chart with grid', (tester) async {
       await tester.pumpWidget(
-        buildChart(RefractionLineChart(data: sampleData, showGrid: true)),
+        buildChart(
+          RefractionLineChart(
+            padding: _around,
+            data: sampleData,
+            showGrid: true,
+          ),
+        ),
       );
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
     });
 
     testWidgets('Renders line chart without grid', (tester) async {
       await tester.pumpWidget(
-        buildChart(RefractionLineChart(data: sampleData, showGrid: false)),
+        buildChart(
+          RefractionLineChart(
+            padding: _around,
+            data: sampleData,
+            showGrid: false,
+          ),
+        ),
       );
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
     });
 
     testWidgets('Renders line chart with dots', (tester) async {
       await tester.pumpWidget(
-        buildChart(RefractionLineChart(data: sampleData, showDots: true)),
+        buildChart(
+          RefractionLineChart(
+            padding: _around,
+            data: sampleData,
+            showDots: true,
+          ),
+        ),
       );
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
     });
 
     testWidgets('Renders line chart with area fill', (tester) async {
       await tester.pumpWidget(
-        buildChart(RefractionLineChart(data: sampleData, area: true)),
+        buildChart(
+          RefractionLineChart(padding: _around, data: sampleData, area: true),
+        ),
       );
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
     });
@@ -76,6 +101,7 @@ void main() {
       await tester.pumpWidget(
         buildChart(
           RefractionLineChart(
+            padding: _around,
             data: sampleData,
             minX: -1,
             maxX: 5,
@@ -90,7 +116,10 @@ void main() {
     testWidgets('Renders line chart with single point', (tester) async {
       await tester.pumpWidget(
         buildChart(
-          RefractionLineChart(data: [RefractionChartDataPoint(x: 1, y: 1)]),
+          RefractionLineChart(
+            padding: _around,
+            data: [RefractionChartDataPoint(x: 1, y: 1)],
+          ),
         ),
       );
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
@@ -100,6 +129,7 @@ void main() {
       await tester.pumpWidget(
         buildChart(
           RefractionLineChart(
+            padding: _around,
             data: [
               RefractionChartDataPoint(x: -2, y: -10),
               RefractionChartDataPoint(x: -1, y: -5),
@@ -115,6 +145,7 @@ void main() {
       await tester.pumpWidget(
         buildChart(
           RefractionLineChart(
+            padding: _around,
             data: [
               RefractionChartDataPoint(x: 1, y: 10),
               RefractionChartDataPoint(x: 1, y: 10),
@@ -135,14 +166,16 @@ void main() {
     ];
 
     testWidgets('Renders empty data safely', (tester) async {
-      await tester.pumpWidget(buildChart(RefractionBarChart(data: [])));
+      await tester.pumpWidget(
+        buildChart(RefractionBarChart(padding: _around, data: [])),
+      );
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
     });
 
     for (int i = 0; i < 15; i++) {
       testWidgets('Renders simple bar chart $i', (tester) async {
         await tester.pumpWidget(
-          buildChart(RefractionBarChart(data: sampleData)),
+          buildChart(RefractionBarChart(padding: _around, data: sampleData)),
         );
         expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
       });
@@ -150,14 +183,26 @@ void main() {
 
     testWidgets('Renders bar chart with grid', (tester) async {
       await tester.pumpWidget(
-        buildChart(RefractionBarChart(data: sampleData, showGrid: true)),
+        buildChart(
+          RefractionBarChart(
+            padding: _around,
+            data: sampleData,
+            showGrid: true,
+          ),
+        ),
       );
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
     });
 
     testWidgets('Renders bar chart without grid', (tester) async {
       await tester.pumpWidget(
-        buildChart(RefractionBarChart(data: sampleData, showGrid: false)),
+        buildChart(
+          RefractionBarChart(
+            padding: _around,
+            data: sampleData,
+            showGrid: false,
+          ),
+        ),
       );
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
     });
@@ -165,7 +210,10 @@ void main() {
     testWidgets('Renders bar chart with single bar', (tester) async {
       await tester.pumpWidget(
         buildChart(
-          RefractionBarChart(data: [RefractionChartDataPoint(x: 0, y: 50)]),
+          RefractionBarChart(
+            padding: _around,
+            data: [RefractionChartDataPoint(x: 0, y: 50)],
+          ),
         ),
       );
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
@@ -175,6 +223,7 @@ void main() {
       await tester.pumpWidget(
         buildChart(
           RefractionBarChart(
+            padding: _around,
             data: [
               RefractionChartDataPoint(x: 0, y: -10),
               RefractionChartDataPoint(x: 1, y: 20),
@@ -202,7 +251,9 @@ void main() {
 
     testWidgets('Renders bar chart with explicit maxY', (tester) async {
       await tester.pumpWidget(
-        buildChart(RefractionBarChart(data: sampleData, maxY: 100)),
+        buildChart(
+          RefractionBarChart(padding: _around, data: sampleData, maxY: 100),
+        ),
       );
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
     });
@@ -211,6 +262,7 @@ void main() {
       await tester.pumpWidget(
         buildChart(
           RefractionBarChart(
+            padding: _around,
             data: [
               RefractionChartDataPoint(x: 0, y: 0),
               RefractionChartDataPoint(x: 1, y: 0),
@@ -331,18 +383,13 @@ void main() {
     testWidgets('a line in the first chart colour over lines across only', (
       tester,
     ) async {
-      await pump(tester, RefractionLineChart(data: values([10, 20, 30])));
-      expect(drawing, paintsExactlyCountTimes(#drawLine, 6));
-      expect(
-        drawing,
-        paints
-          ..line(
-            p1: const Offset(0, height),
-            p2: const Offset(width, height),
-            color: colors.borderSubtle,
-          )
-          ..path(color: colors.chart1, strokeWidth: 2),
+      await pump(
+        tester,
+        RefractionLineChart(padding: _around, data: values([10, 20, 30])),
       );
+      // Gridlines are those of the numbers beside them: none, so none.
+      expect(drawing, paintsExactlyCountTimes(#drawLine, 0));
+      expect(drawing, paints..path(color: colors.chart1, strokeWidth: 2));
       expect(drawing, paintsExactlyCountTimes(#drawCircle, 0));
     });
 
@@ -351,18 +398,22 @@ void main() {
     ) async {
       await pump(
         tester,
-        RefractionLineChart(data: values([-10, 30]), area: true),
+        RefractionLineChart(
+          padding: _around,
+          data: values([-10, 30]),
+          area: true,
+          yTicks: const [
+            RefractionChartTick(-10),
+            RefractionChartTick(0),
+            RefractionChartTick(30),
+          ],
+        ),
       );
-      const zero = height * 30 / 40;
       expect(
         drawing,
         paints
           ..line(color: colors.borderSubtle)
-          ..line(
-            p1: const Offset(0, zero),
-            p2: const Offset(width, zero),
-            color: colors.mutedForeground.withValues(alpha: 0.35),
-          )
+          ..line(color: colors.mutedForeground.withValues(alpha: 0.35))
           ..path(style: PaintingStyle.fill)
           ..path(style: PaintingStyle.stroke),
       );
@@ -374,6 +425,7 @@ void main() {
       await pump(
         tester,
         RefractionLineChart(
+          padding: _around,
           data: values([10, 20, 30]),
           showDots: true,
           lineWidth: 4,
@@ -390,7 +442,10 @@ void main() {
     });
 
     testWidgets('a single value as a point', (tester) async {
-      await pump(tester, RefractionLineChart(data: values([5])));
+      await pump(
+        tester,
+        RefractionLineChart(padding: _around, data: values([5])),
+      );
       expect(
         drawing,
         paints
@@ -407,13 +462,16 @@ void main() {
     testWidgets('bars with a round top that are never blocks', (tester) async {
       await pump(
         tester,
-        RefractionBarChart(data: values([10, 20, 15, 30]), barSpacing: 8),
+        RefractionBarChart(
+          padding: _around,
+          data: values([10, 20, 15, 30]),
+          barSpacing: 8,
+        ),
       );
       const band = (width - 3 * 8) / 4;
       expect(
         drawing,
         paints
-          ..line(color: colors.mutedForeground.withValues(alpha: 0.35))
           ..rrect(
             rrect: const BorderRadius.vertical(top: Radius.circular(4)).toRRect(
               const Rect.fromLTWH(
@@ -424,7 +482,8 @@ void main() {
               ),
             ),
             color: colors.chart1,
-          ),
+          )
+          ..line(color: colors.mutedForeground.withValues(alpha: 0.35)),
       );
     });
 
@@ -432,6 +491,7 @@ void main() {
       await pump(
         tester,
         RefractionBarChart(
+          padding: _around,
           data: values([for (var i = 1; i <= 100; i++) i.toDouble()]),
           showGrid: false,
         ),
@@ -451,7 +511,10 @@ void main() {
     });
 
     testWidgets('no bar for zero', (tester) async {
-      await pump(tester, RefractionBarChart(data: values([-10, 0, 20])));
+      await pump(
+        tester,
+        RefractionBarChart(padding: _around, data: values([-10, 0, 20])),
+      );
       expect(drawing, paintsExactlyCountTimes(#drawRRect, 2));
     });
 
@@ -482,7 +545,10 @@ void main() {
     ];
 
     testWidgets('names under the bars, those below zero too', (tester) async {
-      await pump(tester, RefractionBarChart(data: named([10, -20, 15], 'M')));
+      await pump(
+        tester,
+        RefractionBarChart(padding: _around, data: named([10, -20, 15], 'M')),
+      );
       final (:names, :bars) = bottom(tester);
       expect(names, hasLength(3));
       expect(names.map((at) => at.dy).toSet(), hasLength(1));
@@ -493,7 +559,7 @@ void main() {
 
     testWidgets('as many names as fit, and always the last', (tester) async {
       final many = named([for (var i = 1; i <= 60; i++) 1], 'Week');
-      await pump(tester, RefractionBarChart(data: many));
+      await pump(tester, RefractionBarChart(padding: _around, data: many));
       final names = bottom(tester).names;
       expect(names.length, inInclusiveRange(2, 20));
       expect(names.last.dx, greaterThan(width / 2));
@@ -510,7 +576,10 @@ void main() {
           tester,
           MediaQuery(
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: RefractionBarChart(data: named([1, 2], 'M')),
+            child: RefractionBarChart(
+              padding: _around,
+              data: named([1, 2], 'M'),
+            ),
           ),
         );
         return bottom(tester);
@@ -526,7 +595,10 @@ void main() {
     });
 
     testWidgets('no room for names where there are none', (tester) async {
-      await pump(tester, RefractionBarChart(data: values([1, 2])));
+      await pump(
+        tester,
+        RefractionBarChart(padding: _around, data: values([1, 2])),
+      );
       expect(bottom(tester).bars, height);
     });
 
@@ -535,6 +607,7 @@ void main() {
       await pump(
         tester,
         RefractionBarChart(
+          padding: _around,
           data: named([10, -2.5], 'M'),
           semanticLabel: 'Sales',
         ),
@@ -546,13 +619,41 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('the grid when there is no data', (tester) async {
-      await pump(tester, const RefractionLineChart(data: []));
-      expect(drawing, paintsExactlyCountTimes(#drawLine, 6));
-      await pump(tester, const RefractionBarChart(data: []));
-      expect(drawing, paintsExactlyCountTimes(#drawLine, 6));
-      await pump(tester, const RefractionBarChart(data: [], showGrid: false));
-      expect(drawing, paintsNothing);
+    testWidgets('the grid of the numbers when there is no data', (
+      tester,
+    ) async {
+      const ticks = [RefractionChartTick(1), RefractionChartTick(2)];
+      await pump(
+        tester,
+        const RefractionLineChart(padding: _around, data: [], yTicks: ticks),
+      );
+      expect(drawing, paints..line(color: colors.borderSubtle));
+      await pump(
+        tester,
+        const RefractionBarChart(padding: _around, data: [], yTicks: ticks),
+      );
+      expect(drawing, paints..line(color: colors.borderSubtle));
+      // Bars stand on a line whether it has numbers or not.
+      await pump(tester, const RefractionBarChart(padding: _around, data: []));
+      expect(drawing, paintsExactlyCountTimes(#drawLine, 1));
+    });
+
+    testWidgets('the middle of a pie belongs to no slice', (tester) async {
+      await pump(
+        tester,
+        const RefractionPieChart(
+          data: [RefractionPieChartDataPoint(value: 1, label: 'All')],
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(RefractionPieChart)));
+      await tester.pump();
+      expect(find.text('All'), findsNothing);
+      await mouse.moveBy(const Offset(40, 0));
+      await tester.pump();
+      expect(find.text('All'), findsOneWidget);
     });
 
     testWidgets('slices with a gap, and one slice without', (tester) async {
@@ -573,21 +674,52 @@ void main() {
       );
       await pump(tester, RefractionPieChart(data: [slices.first]));
       expect(drawing, paintsExactlyCountTimes(#drawLine, 0));
+      expect(drawing, paints..circle(radius: 140, color: slices.first.color));
+    });
+
+    testWidgets('a ring keeps its share in a smaller box', (tester) async {
+      Widget small(double meantSize) => SizedBox.square(
+        dimension: 150,
+        child: RefractionPieChart(
+          data: const [],
+          holeRadius: 60,
+          meantSize: meantSize,
+        ),
+      );
+      // Of a pie of 300, whose radius is 140, drawn with one of 65.
+      await pump(tester, Center(child: small(300)));
+      const hole = 60 * 65 / 140;
       expect(
         drawing,
-        paints..circle(radius: height / 2, color: slices.first.color),
+        paints..circle(radius: (65 + hole) / 2, strokeWidth: 65 - hole),
       );
+      await pump(tester, Center(child: small(150)));
+      expect(drawing, paints..circle(radius: 62.5, strokeWidth: 5));
+    });
+
+    testWidgets('writes along the axes in the font around it', (tester) async {
+      await pump(
+        tester,
+        const DefaultTextStyle(
+          style: TextStyle(fontFamily: 'Around'),
+          child: RefractionBarChart(padding: _around, data: []),
+        ),
+      );
+      final painter = tester.widget<CustomPaint>(drawing).painter as dynamic;
+      // ignore: avoid_dynamic_calls
+      final style = painter.look.text.style as TextStyle;
+      expect(style.fontFamily, 'Around');
     });
 
     testWidgets('an empty pie and ring in a quiet colour', (tester) async {
       await pump(tester, const RefractionPieChart(data: []));
-      expect(drawing, paints..circle(radius: height / 2, color: colors.muted));
+      expect(drawing, paints..circle(radius: 140, color: colors.muted));
       await pump(tester, const RefractionPieChart(data: [], holeRadius: 34));
       expect(
         drawing,
         paints..circle(
-          radius: (height / 2 + 34) / 2,
-          strokeWidth: 100,
+          radius: (140 + 34) / 2,
+          strokeWidth: 106,
           style: PaintingStyle.stroke,
           color: colors.muted,
         ),
@@ -597,8 +729,16 @@ void main() {
     testWidgets('a name for a screen reader', (tester) async {
       final semantics = tester.ensureSemantics();
       for (final chart in [
-        RefractionLineChart(data: values([1, 2]), semanticLabel: 'By month'),
-        RefractionBarChart(data: values([1, 2]), semanticLabel: 'By month'),
+        RefractionLineChart(
+          padding: _around,
+          data: values([1, 2]),
+          semanticLabel: 'By month',
+        ),
+        RefractionBarChart(
+          padding: _around,
+          data: values([1, 2]),
+          semanticLabel: 'By month',
+        ),
         const RefractionPieChart(data: [], semanticLabel: 'By month'),
       ]) {
         await pump(tester, chart);
@@ -630,7 +770,12 @@ void main() {
       final points = values([0, 1]);
       await pump(
         tester,
-        RefractionLineChart(data: points, style: style),
+        RefractionLineChart(
+          padding: _around,
+          data: points,
+          style: style,
+          yTicks: const [RefractionChartTick(0), RefractionChartTick(1)],
+        ),
         theme: theme,
       );
       expect(
@@ -642,13 +787,18 @@ void main() {
       );
       await pump(
         tester,
-        RefractionLineChart(data: points, lineWidth: 3, lineColor: own),
+        RefractionLineChart(
+          padding: _around,
+          data: points,
+          lineWidth: 3,
+          lineColor: own,
+        ),
         theme: theme,
       );
       expect(drawing, paints..path(color: own, strokeWidth: 3));
       await pump(
         tester,
-        RefractionBarChart(data: points, barSpacing: 8),
+        RefractionBarChart(padding: _around, data: points, barSpacing: 8),
         theme: theme,
       );
       expect(
@@ -793,7 +943,10 @@ void main() {
     ];
 
     testWidgets('shows under the mouse until it leaves', (tester) async {
-      await pump(tester, const RefractionBarChart(data: months, name: 'Sales'));
+      await pump(
+        tester,
+        const RefractionBarChart(padding: _around, data: months, name: 'Sales'),
+      );
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
       await mouse.addPointer(location: const Offset(700, 500));
@@ -816,7 +969,7 @@ void main() {
       var taps = 0;
       await pump(
         tester,
-        const RefractionBarChart(data: months),
+        const RefractionBarChart(padding: _around, data: months),
         onTap: () => taps++,
       );
       await tester.tapAt(const Offset(70, 200));
@@ -836,7 +989,7 @@ void main() {
     ) async {
       await pump(
         tester,
-        const RefractionBarChart(data: months),
+        const RefractionBarChart(padding: _around, data: months),
         direction: TextDirection.rtl,
       );
       await press(tester, LogicalKeyboardKey.tab);
@@ -868,10 +1021,24 @@ void main() {
         RefractionChartDataPoint(x: 1, y: 2),
       ];
       for (final (chart, stops) in const [
-        (RefractionLineChart(data: points), false),
-        (RefractionLineChart(data: points, semanticLabel: 'Sales'), true),
-        (RefractionLineChart(data: [], semanticLabel: 'Sales'), false),
-        (RefractionLineChart(data: months), true),
+        (RefractionLineChart(padding: _around, data: points), false),
+        (
+          RefractionLineChart(
+            padding: _around,
+            data: points,
+            semanticLabel: 'Sales',
+          ),
+          true,
+        ),
+        (
+          RefractionLineChart(
+            padding: _around,
+            data: [],
+            semanticLabel: 'Sales',
+          ),
+          false,
+        ),
+        (RefractionLineChart(padding: _around, data: months), true),
       ]) {
         await pump(tester, chart);
         await press(tester, LogicalKeyboardKey.tab);
@@ -882,7 +1049,10 @@ void main() {
     });
 
     testWidgets('has a point on the bar and is beside it', (tester) async {
-      await pump(tester, const RefractionBarChart(data: months));
+      await pump(
+        tester,
+        const RefractionBarChart(padding: _around, data: months),
+      );
       await press(tester, LogicalKeyboardKey.tab);
       await press(tester, LogicalKeyboardKey.home);
       final (:centers, :barWidth) = barBands(3, width);
@@ -909,10 +1079,16 @@ void main() {
     });
 
     testWidgets('is let go when its bar is taken away', (tester) async {
-      await pump(tester, const RefractionBarChart(data: months));
+      await pump(
+        tester,
+        const RefractionBarChart(padding: _around, data: months),
+      );
       await press(tester, LogicalKeyboardKey.tab);
       await press(tester, LogicalKeyboardKey.end);
-      await pump(tester, RefractionBarChart(data: [months.first]));
+      await pump(
+        tester,
+        RefractionBarChart(padding: _around, data: [months.first]),
+      );
       expect(tester.takeException(), isNull);
       expect(tooltip, findsNothing);
     });
@@ -924,6 +1100,7 @@ void main() {
       await pump(
         tester,
         RefractionLineChart(
+          padding: _around,
           semanticLabel: 'Sales',
           name: 'Shop',
           data: const [
@@ -952,6 +1129,11 @@ void main() {
         ),
         findsOne,
       );
+      // The tooltip is not inside the image.
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Sales')).childrenCount,
+        0,
+      );
       semantics.dispose();
     });
 
@@ -960,6 +1142,7 @@ void main() {
       await pump(
         tester,
         RefractionLineChart(
+          padding: _around,
           semanticLabel: 'Sales',
           data: [
             for (var i = 0; i < 60; i++)
@@ -1012,6 +1195,7 @@ void main() {
       await pump(
         tester,
         const RefractionBarChart(
+          padding: _around,
           data: months,
           name: 'Sales',
           style: RefractionChartsStyle(
@@ -1052,7 +1236,10 @@ void main() {
     });
 
     testWidgets('looks as in the other chart without a style', (tester) async {
-      await pump(tester, const RefractionBarChart(data: months));
+      await pump(
+        tester,
+        const RefractionBarChart(padding: _around, data: months),
+      );
       await press(tester, LogicalKeyboardKey.tab);
       await press(tester, LogicalKeyboardKey.home);
       final decoration =
@@ -1117,6 +1304,7 @@ void main() {
       await pump(
         tester,
         const RefractionLineChart(
+          padding: _around,
           data: [
             RefractionChartDataPoint(x: 0, y: 0),
             RefractionChartDataPoint(x: 10, y: 1000),
@@ -1154,6 +1342,7 @@ void main() {
       await pump(
         tester,
         const RefractionBarChart(
+          padding: _around,
           data: [
             RefractionChartDataPoint(x: 0, y: 5, label: 'Jan'),
             RefractionChartDataPoint(x: 1, y: 10, label: 'Feb'),
@@ -1183,7 +1372,11 @@ void main() {
     testWidgets('of a histogram, whose bars nearly touch', (tester) async {
       await pump(
         tester,
-        const RefractionHistogram(data: [0, 1, 1, 2, 3, 4], bins: 4),
+        const RefractionHistogram(
+          padding: _around,
+          data: [0, 1, 1, 2, 3, 4],
+          bins: 4,
+        ),
       );
       final (:texts, :rules, :bars, points: _) = drawn(
         tester,
@@ -1203,7 +1396,10 @@ void main() {
     });
 
     testWidgets('of equal values are one bar', (tester) async {
-      await pump(tester, const RefractionHistogram(data: [7, 7, 7]));
+      await pump(
+        tester,
+        const RefractionHistogram(padding: _around, data: [7, 7, 7]),
+      );
       final (:texts, rules: _, :bars, points: _) = drawn(
         tester,
         RefractionHistogram,
@@ -1220,6 +1416,7 @@ void main() {
       await pump(
         tester,
         const RefractionScatterPlot(
+          padding: _around,
           semanticLabel: 'Rent',
           pointRadius: 5,
           pointColor: Color(0xFF112233),
@@ -1262,8 +1459,8 @@ void main() {
       tester,
     ) async {
       for (final chart in const [
-        RefractionHistogram(data: []),
-        RefractionScatterPlot(data: []),
+        RefractionHistogram(padding: _around, data: []),
+        RefractionScatterPlot(padding: _around, data: []),
       ]) {
         await pump(tester, chart);
         final empty = drawn(tester, chart.runtimeType);
@@ -1273,19 +1470,24 @@ void main() {
       }
       await pump(
         tester,
-        const RefractionHistogram(data: [1, 2, 3], bins: 3),
-        height: 70,
+        const RefractionHistogram(
+          padding: EdgeInsets.zero,
+          data: [1, 2, 3],
+          bins: 3,
+        ),
+        height: 50,
       );
       final low = drawn(tester, RefractionHistogram);
       expect(low.texts, 0);
       expect(low.bars, hasLength(3));
-      expect(low.bars.first.height, moreOrLessEquals(38));
+      expect(low.bars.first.height, moreOrLessEquals(50));
     });
 
     testWidgets('fit a narrow chart', (tester) async {
       await pump(
         tester,
         RefractionScatterPlot(
+          padding: _around,
           data: [
             for (var i = 0; i < 20; i++)
               RefractionChartDataPoint(x: i * 1000.0, y: i * 5000.0),
@@ -1335,6 +1537,7 @@ void main() {
     await tester.pumpWidget(
       buildChart(
         const RefractionLineChart(
+          padding: _around,
           data: [
             RefractionChartDataPoint(x: 0, y: 1),
             RefractionChartDataPoint(x: 1, y: 2),
@@ -1365,14 +1568,15 @@ void main() {
       children: [
         for (final chart in const [
           RefractionLineChart(
+            padding: _around,
             data: points,
             showDots: true,
             area: true,
             yTicks: [RefractionChartTick(0), RefractionChartTick(10)],
           ),
-          RefractionBarChart(data: points),
-          RefractionHistogram(data: [1, 2, 2, 3], bins: 3),
-          RefractionScatterPlot(data: points),
+          RefractionBarChart(padding: _around, data: points),
+          RefractionHistogram(padding: _around, data: [1, 2, 2, 3], bins: 3),
+          RefractionScatterPlot(padding: _around, data: points),
           RefractionPieChart(
             data: [
               RefractionPieChartDataPoint(value: 2, color: Colors.teal),
@@ -1380,12 +1584,31 @@ void main() {
             ],
             holeRadius: 30,
           ),
-          RefractionLineChart(data: []),
-          RefractionBarChart(data: []),
+          RefractionLineChart(padding: _around, data: []),
+          RefractionBarChart(padding: _around, data: []),
           RefractionPieChart(data: []),
         ])
           SizedBox(height: 110, child: chart),
       ],
     );
+  });
+
+  testWidgets('the axes stand in the margins of 75, 40, 30 and 40', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildChart(
+        RefractionBarChart(
+          data: [RefractionChartDataPoint(x: 0, y: 10, label: 'Jan')],
+          maxY: 10,
+          yTicks: const [RefractionChartTick(0), RefractionChartTick(10)],
+        ),
+      ),
+    );
+    final drawing = find.descendant(
+      of: find.byType(RefractionBarChart),
+      matching: find.byType(CustomPaint),
+    );
+    expect(tester.getRect(drawing), const Rect.fromLTRB(75, 40, 370, 260));
   });
 }

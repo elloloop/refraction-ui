@@ -1,0 +1,9 @@
+{
+  "still": {},
+  "bare": {},
+  "long": {},
+  "moving": {"hover": [["hover", "text", "Caf\u00e9 Lumen"]], "later": [["wait", 3000]]},
+  "short": {},
+  "empty": {},
+  "rtl": {}
+}

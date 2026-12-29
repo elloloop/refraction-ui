@@ -82,7 +82,9 @@ await esbuild.build({
 
 const stylesheet = join(previewDir, 'preview.css')
 const { css } = await postcss([tailwind({ optimize: { minify: true } })]).process(readFileSync(stylesheet, 'utf8'), { from: stylesheet })
-writeFileSync(join(output, 'preview.css'), css)
+// The build rewrites the fonts' addresses as far as the source folder; the preview is published two
+// folders from where the fonts are.
+writeFileSync(join(output, 'preview.css'), css.replaceAll('url(../src/fonts/', 'url(../../dist/fonts/'))
 
 for (const file of ['catalog.json', 'refraction.js', 'skills', 'templates', 'preview/preview.js', 'preview/preview.css']) {
   if (!existsSync(join(packageDir, 'cli', file))) throw new Error(`[embed-cli] cli/${file} was not written`)

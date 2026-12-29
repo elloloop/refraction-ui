@@ -45,6 +45,8 @@ export {
   emojiPickerSearchRowStyles,
   emojiPickerSearchIconStyles,
   emojiPickerSearchStyles,
+  emojiPickerSearchClearRoomStyles,
+  emojiPickerSearchClearStyles,
   emojiPickerCategoryBarStyles,
   emojiPickerCategoryTabVariants,
   emojiPickerGridStyles,

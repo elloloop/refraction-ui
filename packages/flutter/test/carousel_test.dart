@@ -8,6 +8,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   group('RefractionCarousel Rigorous Tests', () {
     Widget buildCarousel({
@@ -99,7 +101,7 @@ void main() {
       );
 
       // Right arrow should exist
-      final rightArrow = find.byIcon(Icons.chevron_right);
+      final rightArrow = findLineIcon(RefractionIcons.chevronRight);
       expect(rightArrow, findsOneWidget);
 
       await tester.tap(rightArrow);
@@ -107,7 +109,7 @@ void main() {
 
       expect(changedTo, 1);
 
-      final leftArrow = find.byIcon(Icons.chevron_left);
+      final leftArrow = findLineIcon(RefractionIcons.chevronLeft);
       await tester.tap(leftArrow);
       await tester.pumpAndSettle();
 
@@ -195,7 +197,7 @@ void main() {
       expect(find.bySemanticsLabel('Previous'), findsOneWidget);
       expect(find.bySemanticsLabel('Next'), findsOneWidget);
       expect(
-        tester.getSemantics(find.bySemanticsLabel('Page 1')),
+        tester.getSemantics(find.bySemanticsLabel('Page 1').last),
         isSemantics(isSelected: true, isButton: true),
       );
       expect(
@@ -219,7 +221,7 @@ void main() {
       await tester.pumpWidget(buildCarousel(children: pages(2)));
       await tester.pumpAndSettle();
       expect(find.text('Page 1'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.tap(findLineIcon(RefractionIcons.chevronLeft));
       await tester.pumpAndSettle();
       expect(find.text('Page 0'), findsOneWidget);
     });
@@ -284,8 +286,8 @@ void main() {
 
     group('its pages', () {
       final pages = [for (var i = 0; i < 4; i++) Text('Page $i')];
-      final left = find.byIcon(Icons.chevron_left);
-      final right = find.byIcon(Icons.chevron_right);
+      final left = findLineIcon(RefractionIcons.chevronLeft);
+      final right = findLineIcon(RefractionIcons.chevronRight);
       Finder dot(int i) => find.byType(AnimatedContainer).at(i);
       Widget carousel({
         int initialPage = 0,
@@ -407,7 +409,7 @@ void main() {
         expect(find.byType(TextField), findsOneWidget);
       });
 
-      testWidgets('take the focus of an arrow that has nowhere left to go', (
+      testWidgets('keep the focus on an arrow that has nowhere left to go', (
         tester,
       ) async {
         await tester.pumpWidget(carousel(children: pages.take(2).toList()));
@@ -419,9 +421,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
         expect(find.text('Page 1'), findsOneWidget);
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-        await tester.pumpAndSettle();
-        expect(find.text('Page 0'), findsOneWidget);
+        expect(Focus.of(tester.element(right)).hasPrimaryFocus, isTrue);
       });
 
       testWidgets('have nothing to turn when there are fewer than two', (
@@ -441,9 +441,11 @@ void main() {
         expect(find.bySemanticsLabel('Back'), findsOneWidget);
         expect(find.bySemanticsLabel('On'), findsOneWidget);
         expect(find.bySemanticsLabel('Blatt 4'), findsOneWidget);
+        // The page that is shown, and its dot.
+        expect(find.bySemanticsLabel('Blatt 1'), findsNWidgets(2));
         expect(
           tester.getSemantics(find.bySemanticsLabel('Tour')),
-          isSemantics(value: 'Blatt 1', isFocusable: true),
+          isSemantics(label: 'Tour'),
         );
         handle.dispose();
       });
@@ -557,11 +559,23 @@ void main() {
                     expect(find.byType(PageView), findsOneWidget);
 
                     if (showArrows && count > 1) {
-                      expect(find.byIcon(Icons.chevron_left), findsOneWidget);
-                      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+                      expect(
+                        findLineIcon(RefractionIcons.chevronLeft),
+                        findsOneWidget,
+                      );
+                      expect(
+                        findLineIcon(RefractionIcons.chevronRight),
+                        findsOneWidget,
+                      );
                     } else {
-                      expect(find.byIcon(Icons.chevron_left), findsNothing);
-                      expect(find.byIcon(Icons.chevron_right), findsNothing);
+                      expect(
+                        findLineIcon(RefractionIcons.chevronLeft),
+                        findsNothing,
+                      );
+                      expect(
+                        findLineIcon(RefractionIcons.chevronRight),
+                        findsNothing,
+                      );
                     }
 
                     if (showIndicators) {
@@ -585,5 +599,118 @@ void main() {
         }
       }
     }
+  });
+
+  group('as the web does it', () {
+    Widget host(Widget child, {TextDirection direction = TextDirection.ltr}) =>
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light(),
+            child: Directionality(
+              textDirection: direction,
+              child: Scaffold(body: child),
+            ),
+          ),
+        );
+
+    const pages = [Text('One'), Text('Two'), Text('Three')];
+
+    testWidgets('is as high as its highest page where no height is given', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          const Column(
+            children: [
+              RefractionCarousel(
+                children: [SizedBox(height: 60), SizedBox(height: 140)],
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(RefractionCarousel)).height, 140);
+      await tester.tap(find.bySemanticsLabel('Next'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Page 2'), findsWidgets);
+    });
+
+    testWidgets('a page keeps what was typed while another is shown', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          const RefractionCarousel(
+            height: 200,
+            children: [TextField(), Text('Two'), Text('Three')],
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), 'kept');
+      FocusManager.instance.primaryFocus?.unfocus();
+      for (final label in ['Page 3', 'Page 1']) {
+        await tester.tap(find.bySemanticsLabel(label).last);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('kept'), findsOneWidget);
+    });
+
+    testWidgets('an arrow at the end stays, keeps the focus and is off', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        host(const RefractionCarousel(height: 200, children: pages)),
+      );
+      final previous = find.bySemanticsLabel('Previous');
+      expect(tester.getSemantics(previous), isSemantics(isEnabled: false));
+      // The pages, then the arrow that has nowhere to go.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(tester.getSemantics(previous), isSemantics(isFocused: true));
+      handle.dispose();
+    });
+
+    testWidgets('an arrow is 36 wide, 4 from the edge', (tester) async {
+      await tester.pumpWidget(
+        host(const RefractionCarousel(height: 200, children: pages)),
+      );
+      final box = tester.getRect(find.byType(RefractionCarousel));
+      final arrow = tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(RefractionIcon).first,
+              matching: find.byType(Opacity),
+            )
+            .first,
+      );
+      expect(arrow.size, const Size.square(36));
+      expect(arrow.left - box.left, 4);
+    });
+  });
+
+  testWidgets('the arrows change sides right to left', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: RefractionCarousel(
+                height: 200,
+                children: [Text('One'), Text('Two')],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getCenter(find.bySemanticsLabel('Previous')).dx,
+      greaterThan(tester.getCenter(find.bySemanticsLabel('Next')).dx),
+    );
   });
 }

@@ -1,0 +1,24 @@
+{
+  "sortable": {
+    "head-hover": [["hover", "text", "Name"]],
+    "focus": [["key", "Tab"]],
+    "sorted-asc": [["click", "text", "Name"]],
+    "sorted-desc": [["click", "text", "Score"], ["click", "text", "Score"]],
+    "row-hover": [["hover", "text", "Grace Hopper"]]
+  },
+  "filterable": {
+    "filtered": [["click", "textbox", "Filter Name"], ["type", "a"]],
+    "nothing": [["click", "textbox", "Filter Name"], ["type", "zzz"]],
+    "focus": [["click", "textbox", "Filter Name"]]
+  },
+  "selectable": {
+    "one": [["click", "checkbox", "Select Grace Hopper"]],
+    "all": [["click", "checkbox", "Select all rows on this page"]],
+    "row-pressed": [["down", "text", "Ada Lovelace"]],
+    "next-page": [["click", "button", "Page 2"]]
+  },
+  "loading": {},
+  "empty": {},
+  "sizes": {},
+  "rtl": {}
+}

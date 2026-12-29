@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../internal/name_text.dart';
 import '../internal/label_tooltip.dart';
+import '../internal/link_address.dart';
 import '../internal/nav_look.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -209,6 +211,7 @@ class RefractionNavItem extends StatelessWidget {
   final int count;
 
   /// The largest count that is written out; above it the badge reads "99+".
+  /// Less than 1 is taken as 99.
   final int maxCount;
 
   /// Whether this is where the person is now.
@@ -217,8 +220,13 @@ class RefractionNavItem extends StatelessWidget {
   /// Draws only the icon, for a narrow rail.
   final bool collapsed;
 
-  /// What a press does. Without it the item is disabled.
+  /// What a press does. Without it, and without an [href] that a browser can
+  /// follow, the item is disabled.
   final VoidCallback? onTap;
+
+  /// The address of the page the item leads to: a screen reader then says
+  /// "link", and in a browser it can be opened in a new tab.
+  final String? href;
 
   /// Replaces the whole name that a screen reader says.
   final String? semanticLabel;
@@ -239,6 +247,7 @@ class RefractionNavItem extends StatelessWidget {
     super.key,
     required this.label,
     required this.onTap,
+    this.href,
     this.icon,
     this.activeIcon,
     this.count = 0,
@@ -249,7 +258,7 @@ class RefractionNavItem extends StatelessWidget {
     this.countLabel = navUnread,
     this.liveDot,
     this.style,
-  }) : assert(maxCount > 0, 'maxCount must be more than 0');
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -263,14 +272,17 @@ class RefractionNavItem extends StatelessWidget {
     );
     final height = style?.height ?? theme.controlHeightLg;
     final indicatorWidth = style?._indicatorWidth ?? theme.spacingXs;
+    final most = maxCount < 1 ? 99 : maxCount;
+    final address = linkAddress(href);
+    final enabled = onTap != null || (address != null && linkBrowser != null);
     final name =
-        semanticLabel ?? navCountName(label, count, countLabel, max: maxCount);
+        semanticLabel ?? navCountName(label, count, countLabel, max: most);
     final shownIcon = selected ? activeIcon ?? icon : icon;
 
     final badge = count <= 0
         ? null
         : NavCount(
-            navCountText(count, max: maxCount),
+            navCountText(count, max: most),
             onIcon: collapsed,
             style: style?.badge,
           );
@@ -329,14 +341,7 @@ class RefractionNavItem extends StatelessWidget {
             spacing: style?.gap ?? theme.spacingMd,
             children: [
               ?iconBox,
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text,
-                ),
-              ),
+              Expanded(child: NameText(label, style: text)),
               if (badge != null || liveDot != null)
                 Row(
                   mainAxisSize: MainAxisSize.min,
@@ -354,13 +359,13 @@ class RefractionNavItem extends StatelessWidget {
       enabled: collapsed,
       beside: true,
       child: Opacity(
-        opacity: onTap == null
-            ? style?.disabledOpacity ?? theme.disabledOpacity
-            : 1,
+        opacity: enabled ? 1 : style?.disabledOpacity ?? theme.disabledOpacity,
         child: NavEntry(
           look: look,
           selected: selected,
           onPressed: onTap,
+          link: href != null,
+          linkUrl: address,
           label: name,
           builder: (context, text, fill) => Stack(
             children: [

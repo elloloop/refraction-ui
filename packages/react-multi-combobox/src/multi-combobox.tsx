@@ -464,7 +464,8 @@ function MultiComboboxInner<T extends MultiComboboxOption>(
                           {renderOptionLeading(item.option)}
                         </span>
                       )}
-                      <span className={multiComboboxOptionLabelClass}>{item.option.label}</span>
+                      {/* A name too long for the row is cut at its own end, in either direction. */}
+                      <span dir="auto" className={multiComboboxOptionLabelClass}>{item.option.label}</span>
                       {item.selected && <CheckIcon />}
                     </>
                   ) : (

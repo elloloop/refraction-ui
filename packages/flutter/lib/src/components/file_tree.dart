@@ -1,11 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/focus_ring.dart';
 import '../internal/modifier_keys.dart';
 import '../internal/name_text.dart';
 import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../internal/line_icons.dart';
 
 /// A single node in a [RefractionFileTree].
 ///
@@ -48,7 +52,8 @@ class RefractionFileTreeNode {
 /// What a field leaves out comes from the theme's tokens.
 class RefractionFileTreeStyle
     extends RefractionComponentStyle<RefractionFileTreeStyle> {
-  /// The least height of a row. 28 by default, and 44 on a phone or a tablet.
+  /// The least height of a row, 28 by default. On a phone or a tablet a row is
+  /// never less than 44 high.
   final double? rowHeight;
 
   /// The room around the content of a row, before its indent.
@@ -189,6 +194,10 @@ class RefractionFileTree extends StatefulWidget {
   @Deprecated('Use onSelectionChange')
   final ValueChanged<String>? onNodeSelect;
 
+  /// What a screen reader says of how deep a row lies, from its level, 1 at
+  /// the top.
+  final String Function(int level) levelLabel;
+
   /// Callback fired when a folder's expansion state is toggled.
   @Deprecated('Use onExpandedChange, which is given all open folders')
   final ValueChanged<String>? onNodeToggle;
@@ -218,6 +227,7 @@ class RefractionFileTree extends StatefulWidget {
     @Deprecated('Use onExpandedChange, which is given all open folders')
     this.onNodeToggle,
     this.semanticLabel = 'File tree',
+    this.levelLabel = _level,
     this.indent,
     this.style,
   });
@@ -282,6 +292,7 @@ class _RefractionFileTreeState extends State<RefractionFileTree> {
   }
 
   void _selectNode(String id) {
+    if (_selectedId == id) return;
     if (widget.selectedId == null) setState(() => _internalSelectedId = id);
     widget.onSelectionChange?.call(id);
     // ignore: deprecated_member_use_from_same_package
@@ -291,8 +302,9 @@ class _RefractionFileTreeState extends State<RefractionFileTree> {
   /// What a press on [node] does, and Enter and Space on it.
   void _choose(RefractionFileTreeNode node) {
     if (node.disabled) return;
-    if (node.isFolder) _toggleNode(node.id);
+    // Selected first, so that whoever hears of the folder knows of it.
     _selectNode(node.id);
+    if (node.isFolder) _toggleNode(node.id);
   }
 
   void _press(RefractionFileTreeNode node) {
@@ -406,6 +418,7 @@ class _RefractionFileTreeState extends State<RefractionFileTree> {
             node: node,
             style: style,
             inset: (widget.indent ?? style?.indent ?? 16) * depth,
+            level: widget.levelLabel(depth + 1),
             expanded: expanded,
             selected: _selectedId == node.id,
             focused: _hasFocus && _focusedId == node.id,
@@ -438,10 +451,15 @@ class _RefractionFileTreeState extends State<RefractionFileTree> {
   }
 }
 
+String _level(int level) => 'Level $level';
+
 class _FileTreeRow extends StatefulWidget {
   final RefractionFileTreeNode node;
   final RefractionFileTreeStyle? style;
   final double inset;
+
+  /// How deep the row lies, in words.
+  final String level;
   final bool expanded;
   final bool selected;
 
@@ -457,6 +475,7 @@ class _FileTreeRow extends StatefulWidget {
     required this.node,
     required this.style,
     required this.inset,
+    required this.level,
     required this.expanded,
     required this.selected,
     required this.focused,
@@ -528,9 +547,10 @@ class _FileTreeRowState extends State<_FileTreeRow> {
       duration: duration,
       curve: theme.motionCurve,
       constraints: BoxConstraints(
-        minHeight:
-            style?.rowHeight ??
-            (TouchArea.byFinger(context) ? theme.controlHeightLg : 28),
+        minHeight: TouchArea.byFinger(context)
+            // A finger needs its room, whatever height is asked for.
+            ? math.max(theme.controlHeightLg, style?.rowHeight ?? 0)
+            : style?.rowHeight ?? 28,
       ),
       padding:
           (style?.padding ??
@@ -562,23 +582,31 @@ class _FileTreeRowState extends State<_FileTreeRow> {
               AnimatedRotation(
                 duration: duration,
                 curve: theme.motionCurve,
-                turns: !widget.expanded
-                    ? 0
+                // Shut, it points to where the tree goes on, and turns from
+                // there down.
+                turns: widget.expanded
+                    ? 0.25
                     : Directionality.of(context) == TextDirection.rtl
-                    ? -0.25
-                    : 0.25,
-                child: const Icon(Icons.keyboard_arrow_right),
+                    ? 0.5
+                    : 0,
+                child: const RefractionIcon(RefractionIcons.treeChevron),
               )
             else
               SizedBox(width: iconSize),
-            node.icon ??
-                Icon(
-                  !node.isFolder
-                      ? Icons.insert_drive_file_outlined
-                      : widget.expanded
-                      ? Icons.folder_open
-                      : Icons.folder_outlined,
-                ),
+            if (node.icon case final icon?)
+              // In the room of an icon, so that names start on one line.
+              SizedBox.square(
+                dimension: iconSize,
+                child: FittedBox(fit: BoxFit.scaleDown, child: icon),
+              )
+            else
+              RefractionIcon(
+                !node.isFolder
+                    ? RefractionIcons.uploadFile
+                    : widget.expanded
+                    ? RefractionIcons.folderOpen
+                    : RefractionIcons.folder,
+              ),
             Expanded(
               child: NameText(
                 node.label,
@@ -601,6 +629,7 @@ class _FileTreeRowState extends State<_FileTreeRow> {
         button: true,
         enabled: enabled,
         selected: selected,
+        hint: widget.level,
         expanded: node.isFolder ? widget.expanded : null,
         focusable: true,
         focused: widget.focused,

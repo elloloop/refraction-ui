@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -87,8 +88,28 @@ void main() {
     );
     expect(
       tester.getSemantics(node),
-      isSemantics(label: 'Name\nOne', isButton: true),
+      isSemantics(label: 'Name', value: 'One', isButton: true),
     );
+  });
+
+  testWidgets('a press on the label of a select opens its list', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      field(
+        RefractionSelect<int>(
+          value: 1,
+          items: const [
+            DropdownMenuItem(value: 1, child: Text('One')),
+            DropdownMenuItem(value: 2, child: Text('Two')),
+          ],
+          onChanged: (_) {},
+        ),
+      ),
+    );
+    await tester.tap(find.text('Name'));
+    await tester.pumpAndSettle();
+    expect(find.text('Two'), findsOneWidget);
   });
 
   group('beside its label', () {
@@ -142,6 +163,8 @@ void main() {
         await tester.pumpWidget(build());
         expect(tester.getSemantics(node), state(true));
 
+        // A press leaves the keyboard where it was, as one on the control does.
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.sendKeyEvent(LogicalKeyboardKey.space);
         expect(value, isFalse);
       });
@@ -456,9 +479,80 @@ void main() {
     );
   });
 
+  testWidgets('its lines are as high as a browser draws them', (tester) async {
+    await tester.pumpWidget(named());
+    expect(tester.getSize(find.text('As others see it.')).height, 16);
+    await tester.pumpWidget(named(required: true));
+    // The asterisk stands 2 after the label, on its line.
+    final label = find.textContaining('*');
+    expect(tester.getSize(label).height, 20);
+
+    await tester.pumpWidget(
+      themed(
+        const RefractionField(
+          label: 'Name',
+          labelTone: RefractionFieldLabelTone.eyebrow,
+          child: RefractionInput(),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('NAME')).height, 16);
+    await tester.pumpWidget(
+      themed(
+        const RefractionField(
+          label: 'Remember',
+          layout: RefractionFieldLayout.inline,
+          child: RefractionFieldControl(child: SizedBox.square(dimension: 16)),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('Remember')).height, 20);
+  });
+
+  testWidgets('a press on its label presses a checkbox, without a ring, in '
+      'either layout', (tester) async {
+    for (final layout in [
+      RefractionFieldLayout.stacked,
+      RefractionFieldLayout.inline,
+    ]) {
+      bool? checked;
+      await tester.pumpWidget(
+        themed(
+          RefractionField(
+            key: ValueKey(layout),
+            label: 'Remember',
+            layout: layout,
+            child: RefractionCheckbox(
+              value: false,
+              onChanged: (value) => checked = value,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Remember'));
+      await tester.pump();
+      expect(checked, isTrue, reason: '$layout');
+      expect(
+        FocusManager.instance.primaryFocus,
+        anyOf(isNull, isA<FocusScopeNode>()),
+        reason: '$layout',
+      );
+    }
+  });
+
+  testWidgets('its error is an alert', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(named(error: 'Enter a name.'));
+    expect(
+      tester.getSemantics(find.text('Enter a name.')).getSemanticsData().role,
+      SemanticsRole.alert,
+    );
+    semantics.dispose();
+  });
+
   testWidgets('says whether a value is needed', (tester) async {
     await tester.pumpWidget(named(required: true));
-    expect(find.text('Name *'), findsOneWidget);
+    expect(find.textContaining('*'), findsOneWidget);
     expect(
       tester.getSemantics(node),
       isSemantics(label: 'Name', hasRequiredState: true, isRequired: true),
@@ -584,5 +678,65 @@ void main() {
       ),
       Colors.pink,
     );
+  });
+
+  testWidgets('a pointer on the label is told to the control', (tester) async {
+    bool? hovered;
+    await tester.pumpWidget(
+      themed(
+        RefractionField(
+          label: 'Terms',
+          child: RefractionFieldControl(
+            child: Builder(
+              builder: (context) {
+                hovered = RefractionFieldControl.labelHoveredOf(context);
+                return const SizedBox(width: 16, height: 16);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(hovered, isFalse);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('Terms')));
+    await tester.pump();
+    expect(hovered, isTrue);
+
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(hovered, isFalse);
+  });
+
+  testWidgets('the label of a group does nothing when pressed, and the group '
+      'says whether it can be used', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var presses = 0;
+    await tester.pumpWidget(
+      themed(
+        RefractionField(
+          label: 'Plan',
+          child: RefractionFieldControl.group(
+            enabled: false,
+            child: TextButton(
+              onPressed: () => presses++,
+              child: const Text('Free'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Plan'));
+    await tester.pump();
+    expect(presses, 0);
+    expect(Focus.of(tester.element(find.text('Free'))).hasFocus, isFalse);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Plan')),
+      isSemantics(hasEnabledState: true, isEnabled: false),
+    );
+    semantics.dispose();
   });
 }

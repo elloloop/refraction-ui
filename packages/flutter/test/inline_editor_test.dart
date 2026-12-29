@@ -1,4 +1,7 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -128,5 +131,72 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Text**# '), findsWidgets);
+  });
+
+  testWidgets('is named by what a press does, and described by its text', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestWidget(const RefractionInlineEditor(value: 'Ship it.')),
+    );
+    expect(
+      tester.getSemantics(find.text('Ship it.')),
+      isSemantics(label: 'Click to edit', hint: 'Ship it.', isButton: true),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('its field stays its height, and is dragged higher', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestWidget(
+        const SizedBox(
+          width: 300,
+          child: RefractionInlineEditor(value: 'a\nb\nc\nd\ne\nf\ng\nh'),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(RefractionInlineEditor));
+    await tester.pumpAndSettle();
+    double height() => tester.getSize(find.byType(TextField)).height;
+    // One above the other: the field does not grow with its text.
+    expect(height(), 112 - 20);
+    final grip = find.byWidgetPredicate(
+      (widget) =>
+          widget is MouseRegion &&
+          widget.cursor == SystemMouseCursors.resizeUpDown,
+    );
+    await tester.drag(grip, const Offset(0, 60), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(height(), 172 - 20);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('rings of the toolbar lie inside and that of the closed editor '
+      'half over its outline, as on the web', (tester) async {
+    await tester.pumpWidget(
+      buildTestWidget(const RefractionInlineEditor(value: 'Notes')),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final closed = tester.widget<AnimatedContainer>(
+      find.descendant(
+        of: find.byType(RefractionInlineEditor),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
+    final ring = closed.foregroundDecoration! as BoxDecoration;
+    final side = (ring.border! as Border).top;
+    // Half of its width outside: a gap of -1 with a ring of 2.
+    expect(side.strokeAlign, 0);
+
+    await tester.tap(find.text('Notes'));
+    await tester.pumpAndSettle();
+    // The first button is one of the toolbar's.
+    final tool = tester.widget<RefractionButton>(
+      find.byType(RefractionButton).first,
+    );
+    expect(tool.style?.focusRingInside, isTrue);
   });
 }

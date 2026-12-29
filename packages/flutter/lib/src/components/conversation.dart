@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../internal/message_bubble.dart';
+import '../internal/selectable_words.dart';
 import '../internal/typing_dots.dart';
 import '../internal/time_text.dart';
 import '../theme/hsl_color.dart';
@@ -152,40 +153,56 @@ class RefractionConversation extends StatelessWidget {
     final bubble = RefractionComponentStyle.resolve(context, style?.bubble);
     final itemCount = messages.length + (isLoading ? 1 : 0);
 
-    return ListView.separated(
-      controller: controller,
-      padding: padding,
-      itemCount: itemCount,
-      separatorBuilder: (context, index) =>
-          SizedBox(height: style?.spacing ?? theme.spacingLg),
-      itemBuilder: (context, index) {
-        if (index == messages.length && isLoading) {
-          return typingIndicator ??
-              _DefaultTypingIndicator(
-                look: BubbleLook.of(context, bubble, outgoing: false),
-                style: style,
+    // Where the height has no end, the list is as high as its messages, as it
+    // is on a page that scrolls.
+    return SelectableWords(
+      child: LayoutBuilder(
+        builder: (context, constraints) => ListView.separated(
+          shrinkWrap: !constraints.hasBoundedHeight,
+          controller: controller,
+          padding: padding,
+          itemCount: itemCount,
+          separatorBuilder: (context, index) =>
+              SizedBox(height: style?.spacing ?? theme.spacingLg),
+          itemBuilder: (context, index) {
+            if (index == messages.length && isLoading) {
+              return typingIndicator ??
+                  _DefaultTypingIndicator(
+                    look: BubbleLook.of(context, bubble, outgoing: false),
+                    style: style,
+                  );
+            }
+
+            final message = messages[index];
+            if (messageBuilder != null) {
+              return messageBuilder!(context, message);
+            }
+            if (message.role == RefractionMessageRole.system) {
+              return SelectableLine(
+                // Its line breaks are spaces, as in all running text.
+                child: _Notice(
+                  text: message.content.replaceAll(RegExp(r'\s+'), ' ').trim(),
+                  style: style,
+                ),
               );
-        }
+            }
 
-        final message = messages[index];
-        if (messageBuilder != null) {
-          return messageBuilder!(context, message);
-        }
-        if (message.role == RefractionMessageRole.system) {
-          return _Notice(text: message.content, style: style);
-        }
-
-        return _RefractionMessageBubble(
-          message: message,
-          look: BubbleLook.of(
-            context,
-            bubble,
-            outgoing: message.role == RefractionMessageRole.user,
-            wordsOutside: true,
-          ),
-          maxWidth: style?.maxBubbleWidth ?? 640,
-        );
-      },
+            return SelectableLine(
+              child: _RefractionMessageBubble(
+                message: message,
+                look: BubbleLook.of(
+                  context,
+                  bubble,
+                  outgoing: message.role == RefractionMessageRole.user,
+                  wordsOutside: true,
+                ),
+                maxWidth: style?.maxBubbleWidth ?? 640,
+              ),
+            );
+          },
+          // Each message is copied on lines of its own.
+        ),
+      ),
     );
   }
 }
@@ -282,7 +299,12 @@ class _RefractionMessageBubble extends StatelessWidget {
               if (message.authorName != null)
                 Padding(
                   padding: words,
-                  child: Text(message.authorName!, style: look.authorStyle),
+                  child: Text(
+                    message.authorName!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: look.authorStyle,
+                  ),
                 ),
               Container(
                 constraints: custom == null
@@ -320,7 +342,7 @@ class _RefractionMessageBubble extends StatelessWidget {
                 Padding(
                   padding: words,
                   child: Text(
-                    formatTime(time.hour * 60 + time.minute, use24Hour: true),
+                    formatTimeOf(time, use24Hour: true),
                     style: look.timeStyle,
                   ),
                 ),

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'line_icon_find.dart';
+
 Widget _app(Widget child) {
   return MaterialApp(
     home: RefractionTheme(
@@ -121,11 +123,11 @@ void main() {
       TextField field() => tester.widget<TextField>(find.byType(TextField));
       expect(field().obscureText, isTrue);
 
-      await tester.tap(find.byIcon(Icons.visibility_outlined));
+      await tester.tap(findLineIcon(RefractionIcons.eye));
       await tester.pumpAndSettle();
       expect(field().obscureText, isFalse);
 
-      await tester.tap(find.byIcon(Icons.visibility_off_outlined));
+      await tester.tap(findLineIcon(RefractionIcons.eyeOff));
       await tester.pumpAndSettle();
       expect(field().obscureText, isTrue);
     });
@@ -158,7 +160,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.check), findsOneWidget);
     });
 
     testWidgets('renders a leading icon', (tester) async {

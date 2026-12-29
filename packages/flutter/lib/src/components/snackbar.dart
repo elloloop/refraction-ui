@@ -2,15 +2,18 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsRole;
 import 'package:flutter/services.dart';
 
 import '../internal/docked_bar.dart';
 import '../internal/focus_ring.dart';
+import '../internal/overlay_surface.dart';
 import '../internal/rise_in.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
+import '../internal/line_icons.dart';
 
 /// Why a [RefractionSnackbar] closed.
 enum RefractionSnackbarCloseReason {
@@ -200,9 +203,10 @@ class RefractionSnackbar {
     // The overlay may sit above the theme, so the bar is given the theme of
     // the place it was shown from.
     final theme = RefractionTheme.of(context).data;
+    final from = FocusManager.instance.primaryFocus;
     final shown = _ShownSnackbar();
 
-    _current?.closeNow(RefractionSnackbarCloseReason.dismiss);
+    _current?.close(RefractionSnackbarCloseReason.dismiss);
     _current = shown;
 
     shown.entry = OverlayEntry(
@@ -217,6 +221,7 @@ class RefractionSnackbar {
           dismissLabel: dismissLabel,
           style: style,
           overlay: overlay,
+          from: from,
           onClosed: shown.leave,
         ),
       ),
@@ -251,15 +256,6 @@ class _ShownSnackbar {
     }
   }
 
-  /// Takes the bar away at once, for the one that takes its place.
-  void closeNow(RefractionSnackbarCloseReason reason) {
-    if (key.currentState case final bar?) {
-      bar.closeNow(reason);
-    } else {
-      leave(reason);
-    }
-  }
-
   /// The bar has left, or will not come.
   void leave(RefractionSnackbarCloseReason reason) {
     if (closed.isCompleted) return;
@@ -281,6 +277,9 @@ class _SnackbarView extends StatefulWidget {
   /// What it lies in.
   final OverlayState overlay;
 
+  /// What had the focus when it was shown.
+  final FocusNode? from;
+
   /// Called once, when the bar has left the screen.
   final ValueChanged<RefractionSnackbarCloseReason> onClosed;
 
@@ -293,12 +292,17 @@ class _SnackbarView extends StatefulWidget {
     required this.dismissLabel,
     required this.style,
     required this.overlay,
+    required this.from,
     required this.onClosed,
   });
 
   @override
   State<_SnackbarView> createState() => _SnackbarViewState();
 }
+
+/// The room above and below the message inside the bar's own, which together
+/// are what the web page keeps.
+const _textRoom = 6.0;
 
 class _SnackbarViewState extends State<_SnackbarView>
     with SingleTickerProviderStateMixin {
@@ -342,7 +346,8 @@ class _SnackbarViewState extends State<_SnackbarView>
     super.didChangeDependencies();
     _entrance.duration = motionOf(
       context,
-      RefractionComponentStyle.resolve(context, widget.style)?.duration,
+      RefractionComponentStyle.resolve(context, widget.style)?.duration ??
+          noticeEntrance,
     );
     if (!_closing) _entrance.forward();
   }
@@ -371,7 +376,7 @@ class _SnackbarViewState extends State<_SnackbarView>
   void _hold({bool? pointedAt, bool? focused}) {
     _pointedAt = pointedAt ?? _pointedAt;
     _focused = focused ?? _focused;
-    if (_closing || widget.duration == Duration.zero) return;
+    if (_closing || widget.duration <= Duration.zero) return;
     if (_pointedAt || _focused) {
       _time?.cancel();
       _time = null;
@@ -385,21 +390,15 @@ class _SnackbarViewState extends State<_SnackbarView>
     }
   }
 
-  /// Leaves the screen, then reports [reason].
-  Future<void> close(RefractionSnackbarCloseReason reason) async {
+  /// Leaves the screen at once, as the web's does, and reports [reason].
+  void close(RefractionSnackbarCloseReason reason) {
     if (_closing) return;
-    _closing = true;
+    setState(() => _closing = true);
     _time?.cancel();
-    await _entrance.reverse();
-    widget.onClosed(reason);
-  }
-
-  /// Leaves at once, for the snackbar that takes its place.
-  void closeNow(RefractionSnackbarCloseReason reason) {
-    if (_closing) return;
-    _closing = true;
-    _time?.cancel();
-    widget.onClosed(reason);
+    // After the focus has been given back, which the rebuild does.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => widget.onClosed(reason))
+      ..ensureVisualUpdate();
   }
 
   @override
@@ -469,10 +468,13 @@ class _SnackbarViewState extends State<_SnackbarView>
           Flexible(
             fit: isWide ? FlexFit.loose : FlexFit.tight,
             child: Padding(
-              padding: EdgeInsets.symmetric(vertical: theme.spacingXs),
+              padding: const EdgeInsets.symmetric(vertical: _textRoom),
               child: Text(
                 widget.message,
-                style: body.merge(style?.textStyle).copyWith(color: foreground),
+                style: body
+                    .copyWith(height: 20 / 14)
+                    .merge(style?.textStyle)
+                    .copyWith(color: foreground),
               ),
             ),
           ),
@@ -481,6 +483,7 @@ class _SnackbarViewState extends State<_SnackbarView>
             button(
               size: RefractionButtonSize.sm,
               onPressed: () {
+                if (_closing) return;
                 widget.onAction!();
                 close(RefractionSnackbarCloseReason.action);
               },
@@ -499,7 +502,7 @@ class _SnackbarViewState extends State<_SnackbarView>
             hoverInk: style?.dismissHoverColor ?? foreground,
             iconSize: style?.dismissSize ?? 14,
             label: widget.dismissLabel,
-            child: const Icon(Icons.close),
+            child: const RefractionIcon(RefractionIcons.snackbarClose),
           ),
         ],
       ),
@@ -521,29 +524,34 @@ class _SnackbarViewState extends State<_SnackbarView>
               constraints: BoxConstraints(
                 maxWidth: isWide ? style?.maxWidth ?? 448 : double.infinity,
               ),
-              child: riseTransition(
-                _entrance.drive(CurveTween(curve: theme.motionCurve)),
+              child: noticeTransition(
+                _entrance,
                 Material(
                   type: MaterialType.transparency,
                   child: Semantics(
                     container: true,
-                    liveRegion: true,
-                    child: MouseRegion(
-                      onEnter: (_) => _hold(pointedAt: true),
-                      onExit: (_) => _hold(pointedAt: false),
-                      child: Focus(
-                        canRequestFocus: false,
-                        skipTraversal: true,
-                        onFocusChange: (focused) => _hold(focused: focused),
-                        onKeyEvent: (_, event) {
-                          if (event is! KeyDownEvent ||
-                              event.logicalKey != LogicalKeyboardKey.escape) {
-                            return KeyEventResult.ignored;
-                          }
-                          close(RefractionSnackbarCloseReason.dismiss);
-                          return KeyEventResult.handled;
-                        },
-                        child: bar,
+                    role: SemanticsRole.status,
+                    // A node of its own: the role cannot be the live region.
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: MouseRegion(
+                        onEnter: (_) => _hold(pointedAt: true),
+                        onExit: (_) => _hold(pointedAt: false),
+                        child: FloatingFocus(
+                          from: widget.from,
+                          leaving: _closing,
+                          onFocusChange: (focused) => _hold(focused: focused),
+                          onKeyEvent: (_, event) {
+                            if (event is! KeyDownEvent ||
+                                event.logicalKey != LogicalKeyboardKey.escape) {
+                              return KeyEventResult.ignored;
+                            }
+                            close(RefractionSnackbarCloseReason.dismiss);
+                            return KeyEventResult.handled;
+                          },
+                          child: bar,
+                        ),
                       ),
                     ),
                   ),

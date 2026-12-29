@@ -1,0 +1,16 @@
+{
+  "states": {},
+  "statuses": {},
+  "emoji": {},
+  "files": {
+    "hover": [["hover", "text", "Quarterly report.pdf"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]],
+    "down": [["down", "text", "Quarterly report.pdf"]]
+  },
+  "pictures": {},
+  "grid": { "focus": [["key", "Tab"]] },
+  "long": {},
+  "sticker": {},
+  "rtl": {}
+}

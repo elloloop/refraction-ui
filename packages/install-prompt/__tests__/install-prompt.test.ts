@@ -86,7 +86,7 @@ describe('createInstallPrompt', () => {
 
   it('provides correct ariaProps', () => {
     const api = createInstallPrompt()
-    expect(api.ariaProps.role).toBe('banner')
+    expect(api.ariaProps.role).toBe('region')
     expect(api.ariaProps['aria-label']).toBe('Install application')
   })
 })

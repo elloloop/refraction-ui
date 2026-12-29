@@ -2,20 +2,20 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/at_most_wide.dart';
+import '../internal/link_address.dart';
 import '../internal/nav_look.dart';
-import '../internal/rise_in.dart';
 import '../internal/theme_measures.dart';
 import '../internal/window_media.dart';
 import '../internal/within_path.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
-import 'button.dart';
-import 'icon_button.dart';
 import 'nav_item.dart';
+import '../internal/line_icons.dart';
 
 /// A single entry shown inside a [RefractionNavbar].
 ///
@@ -24,7 +24,7 @@ import 'nav_item.dart';
 /// alongside the label for richer presentations.
 ///
 /// ```dart
-/// const NavLink(label: 'Docs', href: '/docs', icon: Icons.menu_book);
+/// const NavLink(label: 'Docs', href: '/docs', icon: RefractionIcon(RefractionIcons.file));
 /// ```
 class NavLink {
   /// Text shown inside the navbar for this link.
@@ -39,7 +39,7 @@ class NavLink {
   final String href;
 
   /// Optional leading icon rendered next to the [label].
-  final IconData? icon;
+  final Widget? icon;
 
   /// Creates an immutable description of a navbar link.
   const NavLink({required this.label, required this.href, this.icon});
@@ -276,7 +276,7 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
     this.logo,
     this.actions,
     this.onNavigate,
-    this.variant = RefractionNavbarVariant.solid,
+    this.variant = RefractionNavbarVariant.blur,
     this.forceMobileLayout = false,
     this.hideMenu = false,
     this.menuLabel = 'Menu',
@@ -287,9 +287,11 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
   static const double _height = 56;
   static const double _maxWidth = 1280;
 
-  /// The height of the bar: 56 logical pixels, or that of [style].
+  /// The height of the bar: 56 logical pixels, or that of [style], and the line
+  /// below it.
   @override
-  Size get preferredSize => Size.fromHeight(style?.height ?? _height);
+  Size get preferredSize =>
+      Size.fromHeight((style?.height ?? _height) + (style?.borderWidth ?? 1));
 
   @override
   Widget build(BuildContext context) {
@@ -318,6 +320,7 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
       // Below a notch the bar keeps its height and grows by the notch.
       height:
           (style?.height ?? _height) +
+          (style?.borderWidth ?? theme.lineWidth) +
           math.max(0, grown) +
           MediaQuery.paddingOf(context).top,
       child: SafeArea(
@@ -343,24 +346,33 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
                     Expanded(
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: AtMostWide(child: logo!),
+                        child: AtMostWide(child: _oneLine(logo!)),
                       ),
                     )
-                  else
-                    ?logo,
+                  else if (logo != null)
+                    _oneLine(logo!),
                   if (inBar)
                     Expanded(
-                      child: Row(
-                        mainAxisAlignment: logo == null
-                            ? MainAxisAlignment.start
-                            : actions == null
-                            ? MainAxisAlignment.end
-                            : MainAxisAlignment.center,
-                        spacing: style?.spacing ?? theme.spacingXs,
-                        children: [
-                          for (final link in links)
-                            Flexible(child: _link(context, link, look, style)),
-                        ],
+                      child: Semantics(
+                        role: SemanticsRole.list,
+                        container: true,
+                        explicitChildNodes: true,
+                        child: Row(
+                          mainAxisAlignment: logo == null
+                              ? MainAxisAlignment.start
+                              : actions == null
+                              ? MainAxisAlignment.end
+                              : MainAxisAlignment.center,
+                          spacing: style?.spacing ?? theme.spacingXs,
+                          children: [
+                            for (final link in links)
+                              Flexible(
+                                child: _listItem(
+                                  _link(context, link, look, style),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ?actions,
@@ -374,6 +386,7 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
     );
 
     return Semantics(
+      role: SemanticsRole.navigation,
       container: true,
       explicitChildNodes: true,
       label: semanticLabel,
@@ -385,11 +398,26 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
         bar: bar,
         links: (close) => [
           for (final link in links)
-            _link(context, link, look, style, closeMenu: close),
+            _listItem(_link(context, link, look, style, closeMenu: close)),
         ],
       ),
     );
   }
+
+  /// A logo of words keeps to one line, cut at its end.
+  static Widget _oneLine(Widget logo) => DefaultTextStyle.merge(
+    maxLines: 1,
+    softWrap: false,
+    overflow: TextOverflow.ellipsis,
+    child: logo,
+  );
+
+  static Widget _listItem(Widget child) => Semantics(
+    role: SemanticsRole.listItem,
+    container: true,
+    explicitChildNodes: true,
+    child: child,
+  );
 
   /// The fill of the bar, its line and its shadow, around [child].
   Widget _surface(
@@ -517,6 +545,7 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
     return NavEntry(
       look: look,
       link: true,
+      linkUrl: linkAddress(link.href),
       selected: isWithinPath(currentPath, link.href),
       label: link.label,
       onPressed: onNavigate == null
@@ -539,7 +568,7 @@ class RefractionNavbar extends StatelessWidget implements PreferredSizeWidget {
             mainAxisSize: inMenu ? MainAxisSize.max : MainAxisSize.min,
             spacing: style?.iconGap ?? theme.spacingSm,
             children: [
-              if (link.icon != null) Icon(link.icon),
+              ?link.icon,
               if (inMenu)
                 Expanded(child: Text(link.label, style: text))
               else
@@ -664,21 +693,27 @@ class _MenuState extends State<_Menu> {
                       child: MergeSemantics(
                         child: Semantics(
                           expanded: _open,
-                          child: RefractionIconButton(
-                            icon: Icon(_open ? Icons.close : Icons.menu),
+                          child: NavEntry(
+                            look: look,
+                            selected: false,
+                            marksSelection: false,
                             label: widget.label,
-                            iconSize: _menuIconSize,
                             onPressed: _open ? _close : _show,
-                            style: RefractionIconButtonStyle(
+                            builder: (context, _, _) => SizedBox.square(
                               dimension:
                                   widget.style?.menuLinkHeight ??
                                   look.theme.controlHeightLg,
-                              button: RefractionButtonStyle(
-                                foreground: look.foreground,
-                                hoverForeground: look.hoverForeground,
-                                hoverBackground: look.hoverBackground,
-                                focusRingColor: look.ringColor,
-                                borderRadius: look.borderRadius,
+                              child: Center(
+                                child: IconTheme.merge(
+                                  data: const IconThemeData(
+                                    size: _menuIconSize,
+                                  ),
+                                  child: RefractionIcon(
+                                    _open
+                                        ? RefractionIcons.close
+                                        : RefractionIcons.menu,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -704,45 +739,48 @@ class _MenuState extends State<_Menu> {
     );
     final room =
         info.overlaySize.height -
-        bar.bottom -
+        (bar.bottom - line) -
         math.max(media.padding.bottom, media.viewInsets.bottom);
     return Stack(
       children: [
         Positioned(
           left: bar.left,
           width: bar.width,
-          top: bar.bottom,
+          // Its own line lies on the bar's, which a transparent bar has not.
+          top: bar.bottom - line,
           child: TapRegion(
             groupId: this,
             child: Focus(
               focusNode: _panel,
               includeSemantics: false,
-              child: RiseIn(
-                from: 0,
-                child: Container(
-                  constraints: BoxConstraints(maxHeight: math.max(0, room)),
-                  decoration: BoxDecoration(
-                    color:
-                        style?.menuBackground ??
-                        style?.background ??
-                        theme.colors.background,
-                    border: line == 0
-                        ? null
-                        : Border(
-                            bottom: BorderSide(
-                              color: style?.borderColor ?? theme.colors.border,
-                              width: line,
-                            ),
+              child: Container(
+                constraints: BoxConstraints(maxHeight: math.max(0, room)),
+                decoration: BoxDecoration(
+                  color:
+                      style?.menuBackground ??
+                      style?.background ??
+                      theme.colors.background,
+                  border: line == 0
+                      ? null
+                      : Border.symmetric(
+                          horizontal: BorderSide(
+                            color: style?.borderColor ?? theme.colors.border,
+                            width: line,
                           ),
-                    boxShadow: style?.menuShadow ?? theme.elevationMd,
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    bottom: false,
-                    child: SingleChildScrollView(
-                      primary: false,
-                      padding:
-                          style?.menuPadding ?? EdgeInsets.all(theme.spacingSm),
+                        ),
+                  boxShadow: style?.menuShadow ?? theme.elevationMd,
+                ),
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: SingleChildScrollView(
+                    primary: false,
+                    padding:
+                        style?.menuPadding ?? EdgeInsets.all(theme.spacingSm),
+                    child: Semantics(
+                      role: SemanticsRole.list,
+                      container: true,
+                      explicitChildNodes: true,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: style?.spacing ?? theme.spacingXs,

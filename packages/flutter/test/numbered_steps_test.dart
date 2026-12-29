@@ -126,7 +126,7 @@ void main() {
     );
     expect(find.bySemanticsLabel('How it works'), findsOneWidget);
     final step = tester.getSemantics(find.text('Connect'));
-    expect(step.label, '01\nConnect\nSign in.');
+    expect(step.label, 'Connect');
     expect(step.headingLevel, 3);
     semantics.dispose();
   });
@@ -189,5 +189,80 @@ void main() {
       themed(const RefractionNumberedSteps(items: items), theme: plain),
     );
     expect((fill(), ink()), (plain.colors.card, plain.colors.primaryText));
+  });
+
+  testWidgets(
+    'each word of a step is read by itself, in the web line heights',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildTestApp(
+          const RefractionNumberedSteps(
+            items: [
+              RefractionNumberedStepItem(
+                title: Text('One'),
+                body: Text('Body'),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('One'), findsOneWidget);
+      expect(find.bySemanticsLabel('Body'), findsOneWidget);
+      expect(tester.getSize(find.text('01')).height, 20);
+      semantics.dispose();
+    },
+  );
+
+  testWidgets('the words can be selected', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const Scaffold(
+            body: RefractionNumberedSteps(
+              items: [
+                RefractionNumberedStepItem(title: Text('A'), body: Text('B')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(SelectionArea), findsOneWidget);
+  });
+
+  testWidgets('long words at large text, from the right, stay in the room', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                body: SizedBox(
+                  width: 320,
+                  child: RefractionNumberedSteps(
+                    items: [
+                      RefractionNumberedStepItem(
+                        title: Text(
+                          'Pneumonoultramicroscopicsilicovolcanoconiosis',
+                        ),
+                        body: Text('B'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
   });
 }

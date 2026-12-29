@@ -1,5 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -311,6 +312,109 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a press outside closes it and still reaches the page', (
+    tester,
+  ) async {
+    var presses = 0;
+    await tester.pumpWidget(
+      themed(
+        Column(
+          children: [
+            RefractionButton(
+              onPressed: () => presses++,
+              child: const Text('Save'),
+            ),
+            const RefractionPopover(
+              trigger: Text('Filters'),
+              content: _content,
+            ),
+          ],
+        ),
+      ),
+    );
+    await open(tester);
+    await tester.tap(find.text('Save'), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(presses, 1);
+    expect(content, findsNothing);
+
+    // A finger that drags is scrolling, not pressing.
+    await open(tester);
+    await tester.dragFrom(const Offset(5, 500), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    expect(content, findsOneWidget);
+  });
+
+  testWidgets('it is a dialog, with its edge around the padding', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(at(Alignment.center));
+    await open(tester);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.role == SemanticsRole.dialog,
+      ),
+      findsOneWidget,
+    );
+    // A pixel of edge and sixteen of room on both sides.
+    expect(tester.getSize(surface()).height, 120 + 2 * 17);
+    expect(tester.getRect(content).left - tester.getRect(surface()).left, 17);
+    handle.dispose();
+  });
+
+  testWidgets('open, its trigger still answers the pointer and is named', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        RefractionPopover(
+          trigger: RefractionButton(
+            variant: RefractionButtonVariant.ghost,
+            onPressed: () {},
+            child: const Text('Filters'),
+          ),
+          semanticLabel: 'Commands',
+          content: _content,
+        ),
+      ),
+    );
+    await open(tester);
+    await hover(tester, find.text('Filters'));
+    // Nothing lies over the trigger, so its button still has the pointer.
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.click,
+    );
+    expect(find.bySemanticsLabel('Commands'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('higher than the room beside its trigger, it scrolls', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionPopover(
+          trigger: Text('Filters'),
+          content: SizedBox(height: 900, child: Text('Filter by status')),
+        ),
+      ),
+    );
+    await open(tester);
+    final trigger = tester.getRect(find.text('Filters'));
+    final panel = tester.getRect(surface());
+    expect(panel.overlaps(trigger), isFalse);
+    expect(panel.bottom, lessThanOrEqualTo(600 - 8));
+    final before = tester.getTopLeft(content).dy;
+    await tester.drag(surface(), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(content).dy, lessThan(before));
+  });
+
   testWidgets('without closing at a press outside, the page stays in use', (
     tester,
   ) async {
@@ -361,7 +465,8 @@ void main() {
     // Its content stands clear of the home bar.
     expect(
       tester.getRect(surface()),
-      const Rect.fromLTRB(0, 800 - 16 - 120 - 34, 390, 800),
+      // The upper edge takes a pixel of its own.
+      const Rect.fromLTRB(0, 800 - 1 - 16 - 120 - 34, 390, 800),
     );
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pumpAndSettle();

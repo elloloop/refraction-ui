@@ -33,7 +33,7 @@ export const inputTokens: TokenContract = {
 export const inputVariants = cva({
   // The focus ring lies over the outline, so nothing moves and no gap shows.
   // An autofilled input keeps its own colours: a browser paints its fill, which only an inset shadow covers.
-  base: `flex w-full min-w-0 text-ellipsis rounded-[var(--rfr-input-radius,calc(var(--radius)-2px))] border-[length:var(--rfr-input-border-width,max(1px,var(--border-width,1px)))] border-solid bg-[var(--rfr-input-bg,hsl(var(--background)))] px-[var(--rfr-input-padding-x,0.75rem)] py-1 text-[color:var(--rfr-input-fg,hsl(var(--foreground)))] [box-shadow:var(--rfr-input-shadow,var(--shadow-sm))] transition-[color,background-color,border-color] motion-reduce:transition-none file:mr-3 file:h-full file:border-0 file:bg-transparent file:p-0 file:font-medium file:text-[color:var(--rfr-input-fg,hsl(var(--foreground)))] placeholder:text-[color:var(--rfr-input-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] autofill:[-webkit-text-fill-color:var(--rfr-input-fg,hsl(var(--foreground)))] autofill:[box-shadow:inset_0_0_0_100vmax_var(--rfr-input-bg,hsl(var(--background)))] focus-visible:[outline-offset:-1px] disabled:cursor-not-allowed disabled:opacity-[var(--rfr-input-disabled-opacity,var(--disabled-opacity,0.5))] data-[readonly]:bg-[var(--rfr-input-bg-readonly,hsl(var(--muted)))] data-[readonly]:[box-shadow:none] data-[readonly]:placeholder:text-[color:var(--rfr-input-placeholder-readonly,hsl(var(--muted-foreground)))] aria-[invalid=true]:border-[color:var(--rfr-input-border-invalid,hsl(var(--destructive-text,var(--destructive))))] aria-[invalid=true]:focus-visible:[outline:2px_solid_var(--rfr-input-border-invalid,hsl(var(--destructive-text,var(--destructive))))] ${touchTextClass}`,
+  base: `flex w-full min-w-0 text-ellipsis rounded-[var(--rfr-input-radius,calc(var(--radius)-2px))] border-[length:var(--rfr-input-border-width,max(1px,var(--border-width,1px)))] border-solid bg-[var(--rfr-input-bg,hsl(var(--background)))] px-[var(--rfr-input-padding-x,0.75rem)] py-1 text-[color:var(--rfr-input-fg,hsl(var(--foreground)))] [box-shadow:var(--rfr-input-shadow,var(--shadow-sm))] transition-[color,background-color,border-color] motion-reduce:transition-none file:me-3 file:h-full file:border-0 file:bg-transparent file:p-0 file:font-medium file:text-[color:var(--rfr-input-fg,hsl(var(--foreground)))] placeholder:text-[color:var(--rfr-input-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] autofill:[-webkit-text-fill-color:var(--rfr-input-fg,hsl(var(--foreground)))] autofill:[box-shadow:inset_0_0_0_100vmax_var(--rfr-input-bg,hsl(var(--background)))] focus-visible:[outline-offset:-1px] disabled:cursor-not-allowed disabled:opacity-[var(--rfr-input-disabled-opacity,var(--disabled-opacity,0.5))] data-[readonly]:bg-[var(--rfr-input-bg-readonly,hsl(var(--muted)))] data-[readonly]:[box-shadow:none] data-[readonly]:placeholder:text-[color:var(--rfr-input-placeholder-readonly,hsl(var(--muted-foreground)))] aria-[invalid=true]:border-[color:var(--rfr-input-border-invalid,hsl(var(--destructive-text,var(--destructive))))] aria-[invalid=true]:focus-visible:[outline:2px_solid_var(--rfr-input-border-invalid,hsl(var(--destructive-text,var(--destructive))))] ${touchTextClass}`,
   variants: {
     size: {
       sm: 'h-[var(--rfr-input-height-sm,calc(var(--input-height,2.5rem)-0.5rem))] text-[length:var(--rfr-input-font-size-sm,var(--font-size-xs,0.75rem))] [--typed-text-size:var(--rfr-input-font-size-sm,var(--font-size-xs,0.75rem))]',
@@ -53,10 +53,10 @@ export const inputVariants = cva({
 })
 
 /** Room for a 16px icon and its gap on either side of the text. */
-export const inputLeadingIconPadding = 'pl-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]'
-export const inputTrailingIconPadding = 'pr-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]'
+export const inputLeadingIconPadding = 'ps-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]'
+export const inputTrailingIconPadding = 'pe-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]'
 /** Room for two icons after the text: the check of a valid input, and one of its own. */
-export const inputTrailingIconsPadding = 'pr-[calc(var(--rfr-input-padding-x,0.75rem)+3rem)]'
+export const inputTrailingIconsPadding = 'pe-[calc(var(--rfr-input-padding-x,0.75rem)+3rem)]'
 
 /**
  * An icon laid over the room an input keeps for it. `trailing` is the check of a valid input, which
@@ -65,11 +65,12 @@ export const inputTrailingIconsPadding = 'pr-[calc(var(--rfr-input-padding-x,0.7
 export const inputIconVariants = cva({
   base: 'pointer-events-none absolute top-1/2 flex size-4 -translate-y-1/2 items-center justify-center [&_svg]:max-h-full [&_svg]:max-w-full',
   variants: {
+    // In from the edge by the padding and the outline, as the text is.
     side: {
-      leading: 'left-[var(--rfr-input-padding-x,0.75rem)] text-[color:var(--rfr-input-icon-fg,hsl(var(--muted-foreground)))]',
-      trailing: 'right-[var(--rfr-input-padding-x,0.75rem)] text-[color:var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]',
-      beforeTrailingIcon: 'right-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)] text-[color:var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]',
-      trailingIcon: 'right-[var(--rfr-input-padding-x,0.75rem)] text-[color:var(--rfr-input-icon-fg,hsl(var(--muted-foreground)))]',
+      leading: 'start-[calc(var(--rfr-input-padding-x,0.75rem)+var(--rfr-input-border-width,max(1px,var(--border-width,1px))))] text-[color:var(--rfr-input-icon-fg,hsl(var(--muted-foreground)))]',
+      trailing: 'end-[calc(var(--rfr-input-padding-x,0.75rem)+var(--rfr-input-border-width,max(1px,var(--border-width,1px))))] text-[color:var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]',
+      beforeTrailingIcon: 'end-[calc(var(--rfr-input-padding-x,0.75rem)+var(--rfr-input-border-width,max(1px,var(--border-width,1px)))+1.5rem)] text-[color:var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]',
+      trailingIcon: 'end-[calc(var(--rfr-input-padding-x,0.75rem)+var(--rfr-input-border-width,max(1px,var(--border-width,1px))))] text-[color:var(--rfr-input-icon-fg,hsl(var(--muted-foreground)))]',
     },
     disabled: {
       true: 'opacity-[var(--rfr-input-disabled-opacity,var(--disabled-opacity,0.5))]',

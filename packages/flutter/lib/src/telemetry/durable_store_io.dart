@@ -1,14 +1,12 @@
 /// Durable store for `dart:io` targets (Android, iOS, macOS, Windows, Linux).
 ///
-/// One namespaced file per key under the OS temp dir. Mirrors Wave-0's
-/// analytics `storage_io.dart` exactly (no `path_provider`/`shared_preferences`
-/// dependency) so the offline telemetry queue survives process restarts while
-/// the package stays dependency-free. The directory name is namespaced so it
-/// never collides with the consuming app's own data.
+/// One file per key in the app's own data folder, so the offline queue
+/// survives restarts without a plugin.
 library;
 
 import 'dart:io';
 
+import 'app_data_dir_io.dart';
 import 'durable_store.dart';
 
 class _FileDurableStore implements DurableStore {
@@ -36,8 +34,7 @@ class _FileDurableStore implements DurableStore {
   @override
   void write(String key, String value) {
     try {
-      _dir.createSync(recursive: true);
-      _fileFor(key).writeAsStringSync(value, flush: true);
+      replaceFile(_fileFor(key), value);
     } catch (_) {
       // Read-only FS / quota — degrade silently.
     }
@@ -56,9 +53,7 @@ class _FileDurableStore implements DurableStore {
 
 DurableStore? createPlatformDurableStore() {
   try {
-    final base = Directory.systemTemp.path;
-    final dir = Directory('$base/refraction_ui_telemetry');
-    return _FileDurableStore(dir);
+    return _FileDurableStore(appDataDirectory('refraction_ui_telemetry'));
   } catch (_) {
     return null;
   }

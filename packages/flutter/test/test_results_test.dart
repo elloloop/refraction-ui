@@ -297,4 +297,60 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('a status is read as a word, and a duration may be a fraction', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionTestResults(
+          results: [
+            TestResultData(
+              id: '1',
+              name: 'quick',
+              status: TestStatus.pass,
+              durationMs: 2.5,
+            ),
+            TestResultData(
+              id: '2',
+              name: 'whole',
+              status: TestStatus.pass,
+              durationMs: 3.0,
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('2.5 ms'), findsOneWidget);
+    expect(find.text('3 ms'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'\bpass\b')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp(r'\bPASS\b')), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('a message has a node of its own, and words can be selected', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionTestResults(
+          results: [
+            TestResultData(
+              id: '1',
+              name: 'broken',
+              status: TestStatus.fail,
+              expected: 'a',
+              actual: 'b',
+              message: 'why it broke',
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('why it broke'), findsOneWidget);
+    expect(find.byType(SelectionArea), findsOneWidget);
+    semantics.dispose();
+  });
 }

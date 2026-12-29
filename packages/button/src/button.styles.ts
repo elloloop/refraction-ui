@@ -123,27 +123,27 @@ export const buttonStackPartVariants = cva({
 })
 
 export const buttonVariants = cva({
-  base: 'inline-flex items-center justify-center [:where(&)]:gap-[var(--rfr-button-gap,0.5rem)] whitespace-nowrap rounded-[var(--rfr-button-radius,var(--button-radius,calc(var(--radius)-2px)))] [font-weight:var(--rfr-button-font-weight,500)] transition-colors motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] disabled:pointer-events-none disabled:opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))] data-[loading]:cursor-default data-[loading]:opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))] [&_svg]:pointer-events-none [&_svg]:shrink-0 [:where(&>svg:not([width]))]:size-[var(--rfr-button-icon-size,1rem)]',
+  base: 'inline-flex items-center justify-center [:where(&)]:gap-[var(--rfr-button-gap,0.5rem)] text-center break-words rounded-[var(--rfr-button-radius,var(--button-radius,calc(var(--radius)-2px)))] [font-weight:var(--rfr-button-font-weight,500)] transition-colors motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] disabled:opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))] data-[loading]:cursor-default data-[loading]:opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))] [&_svg]:pointer-events-none [&_svg]:shrink-0 [:where(&>svg:not([width]))]:size-[var(--rfr-button-icon-size,1rem)]',
   variants: {
     variant: {
-      default: 'bg-[var(--rfr-button-bg,hsl(var(--primary)))] text-[color:var(--rfr-button-fg,hsl(var(--primary-foreground)))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))] hover:bg-[var(--rfr-button-bg-hover,hsl(var(--primary)/0.9))]',
+      default: 'bg-[var(--rfr-button-bg,hsl(var(--primary)))] text-[color:var(--rfr-button-fg,hsl(var(--primary-foreground)))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))]',
       // Alias for `default` — see resolveButtonVariant + issue #201. Same classes
       // so styling stays identical even if a consumer reaches into `buttonVariants`
       // directly without going through resolveButtonVariant.
-      primary: 'bg-[var(--rfr-button-bg,hsl(var(--primary)))] text-[color:var(--rfr-button-fg,hsl(var(--primary-foreground)))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))] hover:bg-[var(--rfr-button-bg-hover,hsl(var(--primary)/0.9))]',
-      destructive: 'bg-[var(--rfr-button-destructive-bg,hsl(var(--destructive)))] text-[color:var(--rfr-button-destructive-fg,hsl(var(--destructive-foreground)))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))] hover:bg-[var(--rfr-button-destructive-bg-hover,hsl(var(--destructive)/0.9))]',
-      outline: 'border-[length:var(--rfr-button-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-button-border,hsl(var(--input)))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))] bg-[var(--rfr-button-outline-bg,hsl(var(--background)))] text-[color:var(--rfr-button-outline-fg,hsl(var(--foreground)))] hover:bg-[var(--rfr-button-outline-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-button-outline-fg-hover,hsl(var(--accent-foreground)))]',
-      secondary: 'bg-[var(--rfr-button-secondary-bg,hsl(var(--secondary)))] text-[color:var(--rfr-button-secondary-fg,hsl(var(--secondary-foreground)))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))] hover:bg-[var(--rfr-button-secondary-bg-hover,hsl(var(--secondary)/0.8))]',
-      soft: 'bg-[var(--rfr-button-soft-bg,hsl(var(--primary-soft,var(--accent))))] text-[color:var(--rfr-button-soft-fg,hsl(var(--primary-soft-foreground,var(--accent-foreground))))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))] hover:bg-[var(--rfr-button-soft-bg-hover,hsl(var(--primary-soft,var(--accent))/0.8))]',
-      tertiary: 'bg-[var(--rfr-button-tertiary-bg,hsl(var(--tertiary,var(--secondary))))] text-[color:var(--rfr-button-tertiary-fg,hsl(var(--tertiary-foreground,var(--secondary-foreground))))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))] hover:bg-[var(--rfr-button-tertiary-bg-hover,hsl(var(--tertiary,var(--secondary))/0.9))]',
-      ghost: 'bg-[var(--rfr-button-ghost-bg,transparent)] text-[color:var(--rfr-button-ghost-fg,hsl(var(--foreground)))] hover:bg-[var(--rfr-button-ghost-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-button-ghost-fg-hover,hsl(var(--accent-foreground)))]',
-      link: 'text-[color:var(--rfr-button-link-fg,hsl(var(--primary-text,var(--primary))))] underline-offset-4 hover:underline',
+      primary: 'bg-[var(--rfr-button-bg,hsl(var(--primary)))] text-[color:var(--rfr-button-fg,hsl(var(--primary-foreground)))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))]',
+      destructive: 'bg-[var(--rfr-button-destructive-bg,hsl(var(--destructive)))] text-[color:var(--rfr-button-destructive-fg,hsl(var(--destructive-foreground)))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))]',
+      outline: 'border-[length:var(--rfr-button-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-button-border,hsl(var(--input)))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))] bg-[var(--rfr-button-outline-bg,hsl(var(--background)))] text-[color:var(--rfr-button-outline-fg,hsl(var(--foreground)))]',
+      secondary: 'bg-[var(--rfr-button-secondary-bg,hsl(var(--secondary)))] text-[color:var(--rfr-button-secondary-fg,hsl(var(--secondary-foreground)))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))]',
+      soft: 'bg-[var(--rfr-button-soft-bg,hsl(var(--primary-soft,var(--accent))))] text-[color:var(--rfr-button-soft-fg,hsl(var(--primary-soft-foreground,var(--accent-foreground))))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))]',
+      tertiary: 'bg-[var(--rfr-button-tertiary-bg,hsl(var(--tertiary,var(--secondary))))] text-[color:var(--rfr-button-tertiary-fg,hsl(var(--tertiary-foreground,var(--secondary-foreground))))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))]',
+      ghost: 'bg-[var(--rfr-button-ghost-bg,transparent)] text-[color:var(--rfr-button-ghost-fg,hsl(var(--foreground)))]',
+      link: 'text-[color:var(--rfr-button-link-fg,hsl(var(--primary-text,var(--primary))))] underline-offset-4',
     },
     size: {
-      xs: '[:where(&)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))] [:where(&)]:px-[var(--rfr-button-padding-x-xs,0.5rem)] [:where(&)]:text-[length:var(--rfr-button-font-size-xs,var(--font-size-xs,0.75rem))]',
-      sm: '[:where(&)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))] [:where(&)]:px-[var(--rfr-button-padding-x-sm,0.75rem)] [:where(&)]:text-[length:var(--rfr-button-font-size-sm,var(--font-size-xs,0.75rem))]',
-      default: '[:where(&)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:px-[var(--rfr-button-padding-x,1rem)] [:where(&)]:text-[length:var(--rfr-button-font-size,var(--font-size-sm,0.875rem))]',
-      lg: '[:where(&)]:h-[var(--rfr-button-height-lg,calc(var(--input-height,2.5rem)+0.25rem))] [:where(&)]:px-[var(--rfr-button-padding-x-lg,2rem)] [:where(&)]:text-[length:var(--rfr-button-font-size-lg,var(--font-size-base,1rem))]',
+      xs: '[:where(&)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))] [:where(&)]:min-h-fit [:where(&)]:py-0.5 [:where(&)]:px-[var(--rfr-button-padding-x-xs,0.5rem)] [:where(&)]:text-[length:var(--rfr-button-font-size-xs,var(--font-size-xs,0.75rem))]',
+      sm: '[:where(&)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))] [:where(&)]:min-h-fit [:where(&)]:py-1 [:where(&)]:px-[var(--rfr-button-padding-x-sm,0.75rem)] [:where(&)]:text-[length:var(--rfr-button-font-size-sm,var(--font-size-xs,0.75rem))]',
+      default: '[:where(&)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:min-h-fit [:where(&)]:py-1 [:where(&)]:px-[var(--rfr-button-padding-x,1rem)] [:where(&)]:text-[length:var(--rfr-button-font-size,var(--font-size-sm,0.875rem))]',
+      lg: '[:where(&)]:h-[var(--rfr-button-height-lg,calc(var(--input-height,2.5rem)+0.25rem))] [:where(&)]:min-h-fit [:where(&)]:py-2 [:where(&)]:px-[var(--rfr-button-padding-x-lg,2rem)] [:where(&)]:text-[length:var(--rfr-button-font-size-lg,var(--font-size-base,1rem))]',
       icon: '[:where(&)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:w-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:text-[length:var(--rfr-button-font-size,var(--font-size-sm,0.875rem))]',
       'icon-sm': '[:where(&)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))] [:where(&)]:w-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))] [:where(&)]:text-[length:var(--rfr-button-font-size-sm,var(--font-size-xs,0.75rem))]',
       'icon-xs': '[:where(&)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))] [:where(&)]:w-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))] [:where(&)]:text-[length:var(--rfr-button-font-size-xs,var(--font-size-xs,0.75rem))]',
@@ -152,10 +152,27 @@ export const buttonVariants = cva({
       true: buttonTouchTargetStyles,
       false: '',
     },
+    // `false` for a button that is turned off or loads: it shows no answer to the pointer.
+    pressable: {
+      true: 'disabled:pointer-events-none',
+      false: 'disabled:cursor-not-allowed',
+    },
   },
+  compoundVariants: [
+    { variant: 'default', pressable: 'true', class: 'hover:bg-[var(--rfr-button-bg-hover,hsl(var(--primary)/0.9))]' },
+    { variant: 'primary', pressable: 'true', class: 'hover:bg-[var(--rfr-button-bg-hover,hsl(var(--primary)/0.9))]' },
+    { variant: 'destructive', pressable: 'true', class: 'hover:bg-[var(--rfr-button-destructive-bg-hover,hsl(var(--destructive)/0.9))]' },
+    { variant: 'outline', pressable: 'true', class: 'hover:bg-[var(--rfr-button-outline-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-button-outline-fg-hover,hsl(var(--accent-foreground)))]' },
+    { variant: 'secondary', pressable: 'true', class: 'hover:bg-[var(--rfr-button-secondary-bg-hover,hsl(var(--secondary)/0.8))]' },
+    { variant: 'soft', pressable: 'true', class: 'hover:bg-[var(--rfr-button-soft-bg-hover,hsl(var(--primary-soft,var(--accent))/0.8))]' },
+    { variant: 'tertiary', pressable: 'true', class: 'hover:bg-[var(--rfr-button-tertiary-bg-hover,hsl(var(--tertiary,var(--secondary))/0.9))]' },
+    { variant: 'ghost', pressable: 'true', class: 'hover:bg-[var(--rfr-button-ghost-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-button-ghost-fg-hover,hsl(var(--accent-foreground)))]' },
+    { variant: 'link', pressable: 'true', class: 'hover:underline' },
+  ],
   defaultVariants: {
     variant: 'default',
     size: 'default',
     touchTarget: 'false',
+    pressable: 'true',
   },
 })

@@ -1,0 +1,15 @@
+{
+  "needed": {
+    "hover-action": [["hover", "button", "Open settings"]],
+    "hover-tips": [["hover", "button", "Having trouble?"]],
+    "focus": [["key", "Tab"]],
+    "focus-tips": [["key", "Tab"], ["key", "Tab"]],
+    "open": [["click", "button", "Having trouble?"]],
+    "closed-again": [["click", "button", "Having trouble?"], ["click", "button", "Having trouble?"]]
+  },
+  "statuses": {},
+  "checking": {},
+  "onetip": { "open": [["click", "button", "Still stuck?"]] },
+  "long": {},
+  "rtl": { "open": [["click", "button", "Having trouble?"]] }
+}

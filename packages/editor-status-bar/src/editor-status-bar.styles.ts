@@ -37,6 +37,13 @@ export const editorStatusBarVariants = cva({
 export const statusBarGroupClass =
   'flex min-w-0 flex-wrap content-start gap-x-[var(--rfr-editor-status-bar-segment-gap,1rem)] overflow-hidden'
 
+/**
+ * Added to the left group. It does not give way: shrunk by a fraction of a
+ * pixel it would wrap its last segment out of sight.
+ */
+export const statusBarGroupStartClass =
+  'shrink-0 max-w-[calc(100%_-_var(--rfr-editor-status-bar-gap,1.5rem))]'
+
 /** Added to the right group. It is the first to give way where both do not fit. */
 export const statusBarGroupEndClass = 'shrink-[100] justify-end'
 

@@ -44,11 +44,8 @@ Widget badgeContent(BuildContext context) => Wrap(
   children: [
     const RefractionBadge(
       variant: RefractionBadgeVariant.success,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [Icon(Icons.check, size: 12), Text('Verified')],
-      ),
+      icon: RefractionIcon(RefractionIcons.check),
+      child: Text('Verified'),
     ),
     const RefractionBadge(child: Text('8')),
     RefractionBadge(
@@ -56,5 +53,6 @@ Widget badgeContent(BuildContext context) => Wrap(
       onPressed: () {},
       child: const Text('Release notes'),
     ),
+    const RefractionBadge(href: '#changes', child: Text('Changes')),
   ],
 );

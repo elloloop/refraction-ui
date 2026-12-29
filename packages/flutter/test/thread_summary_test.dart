@@ -244,4 +244,59 @@ void main() {
     );
     expect(tester.widget<Opacity>(part(Opacity)).opacity, 0.3);
   });
+
+  testWidgets('larger faces lie further over each other', (tester) async {
+    Future<double> step(double size) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionThreadSummary(
+            label: '2 replies',
+            participants: const [
+              RefractionThreadParticipant(name: 'Ada'),
+              RefractionThreadParticipant(name: 'Ben'),
+            ],
+            style: RefractionThreadSummaryStyle(avatarSize: size),
+            onPressed: () {},
+          ),
+        ),
+      );
+      final faces = find.byType(RefractionAvatar);
+      return tester.getTopLeft(faces.at(1)).dx -
+          tester.getTopLeft(faces.at(0)).dx;
+    }
+
+    expect(await step(24), 22);
+    expect(await step(32), 28);
+  });
+
+  testWidgets('its words take lines of 16', (tester) async {
+    await tester.pumpWidget(
+      themed(RefractionThreadSummary(label: '2 replies', onPressed: () {})),
+    );
+    expect(tester.getSize(find.text('2 replies')).height, 16);
+  });
+
+  testWidgets('fits a narrow place, right to left, with large text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        direction: TextDirection.rtl,
+        width: 320,
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: SingleChildScrollView(
+            child: RefractionThreadSummary(
+              label: 'Antidisestablishmentarianism' * 3,
+              detail: 'Last reply 2 hours ago',
+              participants: people,
+              onPressed: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }

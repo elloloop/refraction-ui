@@ -8,6 +8,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+void _nothing() {}
+
 void main() {
   final theme = RefractionThemeData.minimalLight();
 
@@ -52,6 +54,25 @@ void main() {
     expect(presses, 2);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     expect(presses, 3);
+  });
+
+  testWidgets('keeps the line under a row, the last one without', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app([
+        RefractionActionListItem(title: const Text('One'), onPressed: _nothing),
+        RefractionActionListItem(title: const Text('Two'), onPressed: _nothing),
+      ]),
+    );
+    final rows = find.byType(RefractionActionListItem);
+    double held(int i) => tester
+        .getSize(
+          find.ancestor(of: rows.at(i), matching: find.byType(Container)).first,
+        )
+        .height;
+    expect(held(0), tester.getSize(rows.at(0)).height + 1);
+    expect(held(1), tester.getSize(rows.at(1)).height);
   });
 
   testWidgets('tints the row under the pointer', (tester) async {
@@ -259,4 +280,49 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('sets lines as the web does, and rounds the end rows', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: Scaffold(
+            body: RefractionActionList(
+              style: RefractionActionListStyle(
+                borderRadius: BorderRadius.circular(9),
+              ),
+              children: const [
+                RefractionActionListItem(
+                  title: Text('Report'),
+                  description: Text('Numbers'),
+                  href: 'https://example.com',
+                  onPressed: _nothing,
+                ),
+                RefractionActionListItem(title: Text('Notes')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('Report')).height, 20);
+    expect(tester.getSize(find.text('Numbers')).height, 16);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.text('Report')), isSemantics(isLink: true));
+    semantics.dispose();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final ring = tester
+        .widgetList<Container>(find.byType(Container))
+        .map((box) => box.foregroundDecoration)
+        .whereType<BoxDecoration>()
+        .single;
+    expect(
+      ring.borderRadius,
+      const BorderRadius.vertical(top: Radius.circular(9)),
+    );
+  });
 }

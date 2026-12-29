@@ -62,6 +62,11 @@ export function getStepState(
   })
 }
 
+/** `index` as a step there is: from 0 to the last one. */
+export function clampStepIndex(index: number, count: number): number {
+  return Math.max(0, Math.min(index, count - 1))
+}
+
 /**
  * Returns the next step index, clamped to the last step so the wizard never
  * advances past the final step.

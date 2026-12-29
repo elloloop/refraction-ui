@@ -78,7 +78,7 @@ function decimals(value: number): number {
  *
  * - ArrowRight / ArrowUp   → +step
  * - ArrowLeft  / ArrowDown → -step
- * - PageUp   / PageDown    → ±10×step
+ * - PageUp   / PageDown    → ±a tenth of the range, or a step that is more
  * - Home / End             → min / max
  *
  * With `rtl` the range runs from right to left, and the arrows left and right
@@ -93,6 +93,7 @@ export function getSliderValueFromKey(
 ): number {
   const { min = 0, max = 100, step = 1, rtl = false } = options
   const right = rtl ? -step : step
+  const page = Math.max(step, (max - min) / 10)
   switch (key) {
     case 'ArrowRight':
       return clampSliderValue(current + right, min, max)
@@ -103,9 +104,9 @@ export function getSliderValueFromKey(
     case 'ArrowDown':
       return clampSliderValue(current - step, min, max)
     case 'PageUp':
-      return clampSliderValue(current + step * 10, min, max)
+      return nearestSliderValue(current + page, min, max, step)
     case 'PageDown':
-      return clampSliderValue(current - step * 10, min, max)
+      return nearestSliderValue(current - page, min, max, step)
     case 'Home':
       return min
     case 'End':

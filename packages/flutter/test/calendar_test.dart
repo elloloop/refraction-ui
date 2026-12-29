@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -8,6 +10,8 @@ import 'package:refraction_ui/src/theme/hsl_color.dart';
 import 'choice_helper.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 class TestCalendarWrapper extends StatefulWidget {
   final DateTime? initialMonth;
@@ -101,6 +105,26 @@ class _TestCalendarWrapperState extends State<TestCalendarWrapper> {
 }
 
 void main() {
+  testWidgets('the month arrows can be named', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: const Scaffold(
+            body: RefractionCalendar(
+              previousMonthLabel: 'Earlier',
+              nextMonthLabel: 'Later',
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Earlier'), findsOneWidget);
+    expect(find.bySemanticsLabel('Later'), findsOneWidget);
+    handle.dispose();
+  });
+
   group('RefractionCalendar Navigation', () {
     testWidgets('renders initial month correctly', (WidgetTester tester) async {
       await tester.pumpWidget(
@@ -118,7 +142,7 @@ void main() {
         ),
       );
 
-      final nextButton = find.byIcon(Icons.chevron_right);
+      final nextButton = findLineIcon(RefractionIcons.chevronRight);
       await tester.tap(nextButton);
       await tester.pumpAndSettle();
 
@@ -137,7 +161,7 @@ void main() {
         ),
       );
 
-      final prevButton = find.byIcon(Icons.chevron_left);
+      final prevButton = findLineIcon(RefractionIcons.chevronLeft);
       await tester.tap(prevButton);
       await tester.pumpAndSettle();
 
@@ -991,7 +1015,7 @@ void main() {
     Widget calendar(DateTime month) =>
         themed(RefractionCalendar(month: month, onMonthChanged: months.add));
     await tester.pumpWidget(calendar(june));
-    await tester.tap(find.byIcon(Icons.chevron_right));
+    await tester.tap(findLineIcon(RefractionIcons.chevronRight));
     await tester.pumpAndSettle();
     expect(find.text('June 2024'), findsOneWidget);
     expect(months, [DateTime(2024, 7)]);
@@ -1038,12 +1062,13 @@ void main() {
     expect(ring(drawnBox(tester, find.text('26').last)), isNotNull);
   });
 
-  testWidgets('a day that the app draws can be chosen where it is asked for', (
+  testWidgets('a day that the app draws can be chosen, callback or not', (
     tester,
   ) async {
     final calls = <DateTime?>[];
     Widget calendar({ValueChanged<DateTime?>? onDateSelected}) => themed(
       RefractionCalendar(
+        key: UniqueKey(),
         initialMonth: june,
         dayBuilder: (context, date, state) => ColoredBox(
           color: const Color(0xff0f766e),
@@ -1053,16 +1078,83 @@ void main() {
       ),
       width: 400,
     );
-    await tester.pumpWidget(calendar());
-    await tester.tap(find.text('D12'));
-    await tester.pumpAndSettle();
-    expect(find.text('D12!'), findsNothing);
-
-    await tester.pumpWidget(calendar(onDateSelected: calls.add));
-    await tester.tap(find.text('D12'));
-    await tester.pumpAndSettle();
-    expect(find.text('D12!'), findsOneWidget);
+    for (final onDateSelected in [null, calls.add]) {
+      await tester.pumpWidget(calendar(onDateSelected: onDateSelected));
+      await tester.tap(find.text('D12'));
+      await tester.pumpAndSettle();
+      expect(find.text('D12!'), findsOneWidget);
+    }
     expect(calls, [DateTime(2024, 6, 12)]);
+  });
+
+  testWidgets('another first month later on leaves the month that is shown', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(RefractionCalendar(initialMonth: june)));
+    await tester.pumpWidget(
+      themed(RefractionCalendar(initialMonth: DateTime(2025, 1))),
+    );
+    expect(find.text('June 2024'), findsOneWidget);
+  });
+
+  testWidgets('where no day can be chosen, a day is no button', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        RefractionCalendar(
+          initialMonth: june,
+          selectionMode: RefractionCalendarSelectionMode.none,
+        ),
+      ),
+    );
+    expect(tester.getSemantics(find.text('15')), isSemantics(isButton: false));
+    // And a screen reader has the whole name of a weekday.
+    expect(find.bySemanticsLabel('Sunday'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('a day that cannot be chosen shows the not-allowed cursor', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionCalendar(
+          initialMonth: june,
+          disabledDates: [DateTime(2024, 6, 14)],
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('14')));
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.forbidden,
+    );
+  });
+
+  testWidgets('a month arrow under the pointer takes the accent text', (
+    tester,
+  ) async {
+    final colors =
+        RefractionThemeData.light().colors.copyWith(
+              cardForeground: const Color(0xff111111),
+              accentForeground: const Color(0xff0f766e),
+            )
+            as RefractionColors;
+    await tester.pumpWidget(
+      themed(
+        RefractionCalendar(initialMonth: june),
+        theme: RefractionThemeData.light().copyWith(colors: colors),
+      ),
+    );
+    final arrow = find.byType(RefractionIcon).first;
+    Color? ink() => IconTheme.of(tester.element(arrow)).color;
+    expect(ink(), colors.cardForeground);
+    await hover(tester, arrow);
+    expect(ink(), colors.accentForeground);
   });
 
   testWidgets('a hovered day of a range can have its own fill', (tester) async {

@@ -277,12 +277,16 @@ describe('ARIA live region', () => {
     return el!
   }
 
-  it('the Toaster is a labelled landmark region', () => {
+  it('the Toaster is a labelled landmark region while it holds a toast', () => {
     renderToaster()
+    expect(container.querySelector('[role="region"]')).toBeNull()
+    const id = showToast('Saved', { duration: 0 })
     const region = container.querySelector('[role="region"]')
     expect(region).not.toBeNull()
     expect(region!.getAttribute('aria-label')).toBe('Notifications')
     expect(region!.className).toContain('fixed')
+    act(() => toastApi.dismiss(id))
+    expect(container.querySelector('[role="region"]')).toBeNull()
   })
 
   it('the region label can be replaced (e.g. translated)', () => {
@@ -291,8 +295,10 @@ describe('ARIA live region', () => {
         ToastProvider,
         null,
         React.createElement(Toaster, { 'aria-label': 'Benachrichtigungen' }),
+        React.createElement(Probe),
       ),
     )
+    showToast('Saved', { duration: 0 })
     expect(container.querySelector('[role="region"]')!.getAttribute('aria-label')).toBe(
       'Benachrichtigungen',
     )

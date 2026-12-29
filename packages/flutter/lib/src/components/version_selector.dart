@@ -284,6 +284,11 @@ class _RefractionVersionSelectorState extends State<RefractionVersionSelector> {
     return SelectField(
       style: look,
       semanticLabel: widget.semanticLabel,
+      semanticValue: chosen == null
+          ? widget.placeholder
+          : chosen.isLatest
+          ? '${chosen.label}, ${widget.latestLabel}'
+          : chosen.label,
       height: height,
       textStyle: text,
       fills: false,
@@ -303,6 +308,7 @@ class _RefractionVersionSelectorState extends State<RefractionVersionSelector> {
         for (final version in versions)
           SelectChoice(
             chosen: identical(version, chosen),
+            label: version.label,
             onChosen: () => _choose(version.value),
             build: (active) => line(
               version,

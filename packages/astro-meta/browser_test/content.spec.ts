@@ -985,3 +985,22 @@ drive('mascot', 'blinks', async ({ page, one }) => {
   await page.clock.runFor(5000)
   expect(await blink).toEqual([false, true])
 }, { example: 'thinking', before: (page) => page.clock.install() })
+
+drive('terminal', 'is a tab stop while there is something to scroll to', async ({ one, two }) => {
+  for (const copy of [one, two])
+    await expect(copy.locator('[data-rfr-terminal-tabstop]')).toHaveAttribute('tabindex', '0')
+}, { example: 'scrolls' })
+
+drive('terminal', 'is no tab stop while all of it shows', async ({ one, two }) => {
+  for (const copy of [one, two])
+    await expect(copy.locator('[data-rfr-terminal-tabstop]')).not.toHaveAttribute('tabindex')
+}, { example: 'fits' })
+
+drive('brand-network-cell', 'draws a wide glyph small enough for its box', async ({ one, two }) => {
+  for (const copy of [one, two]) {
+    const glyph = copy.locator('[data-rfr-brand-glyph]')
+    await expect(glyph).toHaveAttribute('style', /scale\(0\.\d+\)/)
+    const [text, box] = [await glyph.boundingBox(), await glyph.locator('..').boundingBox()]
+    expect(text!.width).toBeLessThanOrEqual(box!.width)
+  }
+}, { example: 'wide' })

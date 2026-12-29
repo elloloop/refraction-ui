@@ -112,8 +112,8 @@ describe('StepCard (SSR)', () => {
     expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('aria-controls=')
     expect(html).toContain('Having trouble?')
-    // Closed content is not in the DOM.
-    expect(html).not.toContain('Restart the app.')
+    // Closed content is on the page, hidden.
+    expect(html).toMatch(/<div[^>]*role="region"[^>]*hidden=""[^>]*>[^]*Restart the app\./)
   })
 
   it('uses troubleshootingTitle', () => {

@@ -7,7 +7,8 @@ import 'package:flutter/services.dart';
 /// tap of a screen reader calls [onPressed].
 ///
 /// A [child] that is itself a button does its own work as well. A screen reader
-/// hears of it as one button that is expanded or collapsed.
+/// hears of it as one button that is expanded or collapsed. A [child] that is
+/// turned off opens and closes nothing.
 class PressTrigger extends StatefulWidget {
   /// Whether what it opens is open.
   final bool isOpen;
@@ -50,7 +51,12 @@ class _PressTriggerState extends State<PressTrigger> {
   /// button gets it as well.
   void _onSemanticTap() {
     _tapOf(_child.currentContext!.findRenderObject()!)?.call();
-    widget.onPressed();
+    _press();
+  }
+
+  void _press() {
+    final child = _child.currentContext!.findRenderObject()!;
+    if (_enabledOf(child) ?? true) widget.onPressed();
   }
 
   void _onFocusChange(bool focused) => focused
@@ -63,7 +69,7 @@ class _PressTriggerState extends State<PressTrigger> {
     final focused = FocusManager.instance.primaryFocus?.context;
     if (focused?.findAncestorWidgetOfExactType<EditableText>() == null &&
         _presses.any((key) => key.accepts(event, HardwareKeyboard.instance))) {
-      widget.onPressed();
+      _press();
     }
     return KeyEventResult.ignored;
   }
@@ -87,7 +93,7 @@ class _PressTriggerState extends State<PressTrigger> {
           gestures: {
             _SharedTap: GestureRecognizerFactoryWithHandlers<_SharedTap>(
               _SharedTap.new,
-              (tap) => tap.onTap = widget.onPressed,
+              (tap) => tap.onTap = _press,
             ),
           },
           child: widget.child,
@@ -109,6 +115,18 @@ VoidCallback? _tapOf(RenderObject object) {
     object.visitChildrenForSemantics((child) => tap ??= _tapOf(child));
   }
   return tap;
+}
+
+/// Whether the first thing in [object] that says so is turned on, or null where
+/// nothing says, as under a child that is no control.
+bool? _enabledOf(RenderObject object) {
+  var enabled = object is RenderSemanticsAnnotations
+      ? object.properties.enabled
+      : null;
+  if (enabled == null) {
+    object.visitChildrenForSemantics((child) => enabled ??= _enabledOf(child));
+  }
+  return enabled;
 }
 
 /// A tap that counts for the trigger also when its child takes it for itself.

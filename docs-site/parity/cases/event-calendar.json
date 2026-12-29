@@ -1,0 +1,27 @@
+{
+  "week": {
+    "event-hover": [["hover", "text", "Design review"]],
+    "today-focus": [["key", "Tab"]],
+    "view-focus": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"]],
+    "grid-focus": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"]],
+    "grid-arrow": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "ArrowDown"], ["key", "ArrowRight"]],
+    "next": [["click", "button", "Next week"]],
+    "to-month": [["click", "text", "Month"]]
+  },
+  "month": {
+    "event-hover": [["hover", "text", "Design review"]],
+    "more": [["click", "text", "+2 more"]],
+    "grid-focus": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"]],
+    "previous": [["click", "button", "Previous month"]]
+  },
+  "day": {
+    "event-hover": [["hover", "text", "Interview"]]
+  },
+  "long": {},
+  "cascade": {},
+  "loading": {},
+  "empty": {},
+  "rtl": {
+    "today-focus": [["key", "Tab"]]
+  }
+}

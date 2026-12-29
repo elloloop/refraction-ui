@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'pointer_focus.dart';
 import 'press_actions.dart';
 import 'pressable.dart' show PressReport, PressableBuilder;
 
@@ -58,27 +59,36 @@ class _ChoiceAreaState extends State<ChoiceArea> with PressReport {
           : MouseCursor.defer,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: FocusableActionDetector(
-        enabled: enabled,
-        focusNode: widget.focusNode,
-        mouseCursor: MouseCursor.defer,
-        onShowFocusHighlight: (shown) => setState(() => _focused = shown),
-        actions: pressActions(onPressed),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: enabled
-              ? () {
-                  widget.focusNode?.requestFocus();
-                  onPressed();
-                }
-              : null,
-          onTapDown: reports ? (_) => reportPress(true) : null,
-          onTapUp: reports ? (_) => reportPress(false) : null,
-          onTapCancel: reports ? () => reportPress(false) : null,
-          child: widget.builder(
-            context,
-            enabled && _hovered,
-            enabled && _focused,
+      // A press may give it the focus, which shows no ring then.
+      child: PointerFocus(
+        builder: (context, byPointer) => Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          onKeyEvent: onceForHeldSpace,
+          child: FocusableActionDetector(
+            enabled: enabled,
+            focusNode: widget.focusNode,
+            mouseCursor: MouseCursor.defer,
+            onShowFocusHighlight: (shown) => setState(() => _focused = shown),
+            actions: pressActions(onPressed),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: enabled
+                  ? () {
+                      widget.focusNode?.requestFocus();
+                      onPressed();
+                    }
+                  : null,
+              onTapDown: reports ? (_) => reportPress(true) : null,
+              onTapUp: reports ? (_) => reportPress(false) : null,
+              onTapCancel: reports ? () => reportPress(false) : null,
+              child: widget.builder(
+                context,
+                enabled && _hovered,
+                enabled && _focused && !byPointer,
+              ),
+            ),
           ),
         ),
       ),

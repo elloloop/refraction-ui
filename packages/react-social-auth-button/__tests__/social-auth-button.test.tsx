@@ -217,11 +217,11 @@ describe('SocialAuthButton – button semantics (React)', () => {
       renderToString(
         React.createElement(SocialAuthButton, { provider: 'google', loading: true, loadingLabel }),
       )
-    expect(loading()).toMatch(/<\/svg>Continue with Google<\/span>/)
+    expect(loading()).toMatch(/<\/svg><span[^>]*>Continue with Google<\/span>/)
     expect(loading().match(/>Continue with Google</g)).toHaveLength(1)
     expect(loading()).toContain('aria-label="Continue with Google"')
 
-    expect(loading('Opening Google…')).toMatch(/<\/svg>Opening Google…<\/span>/)
+    expect(loading('Opening Google…')).toMatch(/<\/svg><span[^>]*>Opening Google…<\/span>/)
     expect(loading('Opening Google…')).toContain('aria-label="Opening Google…"')
     expect(loading('Opening Google…')).not.toContain('Continue with Google')
   })

@@ -17,5 +17,6 @@ export {
   tabsListVariants,
   tabsTriggerVariants,
   tabsContentVariants,
+  tabsVariants,
   tabsTokens,
 } from '@refraction-ui/tabs'

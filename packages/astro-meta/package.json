@@ -8,11 +8,13 @@
   },
   "exports": {
     ".": "./dist/index.ts",
-    "./styles.css": "./dist/styles.css"
+    "./styles.css": "./dist/styles.css",
+    "./fonts.css": "./dist/fonts/fonts.css"
   },
   "files": [
     "dist",
-    "cli"
+    "cli",
+    "NOTICE"
   ],
   "scripts": {
     "build": "node build.mjs",

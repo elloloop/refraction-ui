@@ -43,7 +43,8 @@ function Watermark({ config }: { config: WatermarkConfig }) {
             patternTransform={`rotate(${config.angle})`}
           >
             {tile.texts.map(({ x, y }) => (
-              <text key={`${x} ${y}`} x={`${x}em`} y={`${y}em`} fill="currentColor">
+              // Left to right, or a right-to-left page would start each copy at its end and cut it off.
+              <text key={`${x} ${y}`} x={`${x}em`} y={`${y}em`} fill="currentColor" direction="ltr">
                 {config.text}
               </text>
             ))}

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../internal/filled_text.dart';
 import '../internal/highlight_matcher.dart';
+import '../internal/selectable_words.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -35,7 +36,8 @@ class RefractionHighlightTextStyle
   /// letters at most.
   final BorderRadius? borderRadius;
 
-  /// How far the fill reaches past the letters. It takes no room. One pixel.
+  /// How far the fill reaches past the letters. It takes no room. One pixel at
+  /// the sides; above and below, half a pixel more.
   final double? spread;
 
   /// Creates a style. Everything is optional.
@@ -87,7 +89,8 @@ class RefractionHighlightText extends StatefulWidget {
   final List<String> terms;
 
   /// Spans of [text] to mark besides the [query] and the [terms], such as those
-  /// a search service returned.
+  /// a search service returned. One that reaches past the text is cut to it. A
+  /// [TextRange] takes no offset below -1.
   final List<TextRange> ranges;
 
   /// Whether "a" and "A" differ.
@@ -220,24 +223,31 @@ class _RefractionHighlightTextState extends State<RefractionHighlightText> {
     }
     spans.add(TextSpan(text: text.substring(end)));
 
-    return FilledText(
-      fills: [
-        if (fill != null)
-          for (final mark in _marks)
-            (
-              start: mark.start,
-              end: mark.end,
-              color: fill,
-              borderRadius: borderRadius,
-              padding: EdgeInsets.all(look?.spread ?? 1),
-            ),
-      ],
-      child: Text.rich(
-        TextSpan(children: spans),
-        style: widget.style,
-        textAlign: widget.textAlign,
-        maxLines: widget.maxLines,
-        overflow: widget.overflow,
+    return SelectableWords(
+      child: FilledText(
+        fills: [
+          if (fill != null)
+            for (final mark in _marks)
+              (
+                start: mark.start,
+                end: mark.end,
+                color: fill,
+                borderRadius: borderRadius,
+                padding: EdgeInsets.symmetric(
+                  horizontal: look?.spread ?? 1,
+                  // A web page's fill is as high as its font, which is a pixel
+                  // more than the box of the letters here.
+                  vertical: (look?.spread ?? 1) + 0.5,
+                ),
+              ),
+        ],
+        child: Text.rich(
+          TextSpan(children: spans),
+          style: widget.style,
+          textAlign: widget.textAlign,
+          maxLines: widget.maxLines,
+          overflow: widget.overflow,
+        ),
       ),
     );
   }

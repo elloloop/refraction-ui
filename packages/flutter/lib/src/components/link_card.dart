@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../internal/card_surface.dart';
 import '../internal/focus_ring.dart';
+import '../internal/label_tooltip.dart';
+import '../internal/link_address.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../internal/line_icons.dart';
+import 'card/fill_width.dart';
 
 /// The look of a [RefractionLinkCard], down to the pixel.
 ///
@@ -133,7 +137,7 @@ class RefractionLinkCardStyle
 ///
 /// Typically used to display external resources, documentation links,
 /// or navigational shortcuts. The pointer lifts it, the keyboard's focus rings
-/// it, and Enter or Space opens it.
+/// it, and Enter opens it, as in a browser.
 ///
 /// Give it a [title], and a [description], a [url] and an [icon] to go with it,
 /// or a [child] of your own, which holds no button or link itself.
@@ -163,7 +167,12 @@ class RefractionLinkCard extends StatelessWidget {
   /// Content of your own, in place of [title], [description], [url] and [icon].
   final Widget? child;
 
-  /// Called when the card is tapped. If null, the card is disabled.
+  /// Where the card leads. In a web page it is a link there: the browser shows
+  /// the address, and follows it when there is no [onTap].
+  final String? href;
+
+  /// Called when the card is tapped. Without it and without an [href] the
+  /// browser can follow, the card is disabled.
   final VoidCallback? onTap;
 
   /// The look of this one card, before the theme's own link card style.
@@ -177,6 +186,7 @@ class RefractionLinkCard extends StatelessWidget {
     this.url,
     this.icon,
     this.child,
+    this.href,
     this.onTap,
     this.style,
   }) : assert(
@@ -190,7 +200,7 @@ class RefractionLinkCard extends StatelessWidget {
     final colors = theme.colors;
     final type = theme.resolvedTypography;
     final urlStyle = type.caption
-        .copyWith(color: colors.mutedForeground)
+        .copyWith(color: colors.mutedForeground, height: 1.5)
         .merge(look?.urlStyle);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -216,7 +226,12 @@ class RefractionLinkCard extends StatelessWidget {
               Text(
                 title,
                 style: type.title
-                    .apply(fontSizeFactor: 0.8)
+                    .apply(
+                      fontSizeFactor: 0.8,
+                      letterSpacingFactor: type.title.letterSpacing == null
+                          ? 1
+                          : 0.8,
+                    )
                     .copyWith(color: look?.foreground ?? colors.cardForeground)
                     .merge(look?.titleStyle),
               ),
@@ -229,14 +244,15 @@ class RefractionLinkCard extends StatelessWidget {
                       .merge(look?.descriptionStyle),
                 ),
               ],
-              if (url != null) ...[
+              if (url != null && url!.isNotEmpty) ...[
                 SizedBox(height: look?.urlGap ?? theme.spacingSm),
                 Row(
                   children: [
-                    Icon(
-                      Icons.link,
-                      size: MediaQuery.textScalerOf(context)
-                          .scale(urlStyle.fontSize!),
+                    RefractionIcon(
+                      RefractionIcons.link,
+                      size: MediaQuery.textScalerOf(
+                        context,
+                      ).scale(urlStyle.fontSize!),
                       color: urlStyle.color,
                     ),
                     SizedBox(width: theme.spacingXs),
@@ -268,18 +284,23 @@ class RefractionLinkCard extends StatelessWidget {
         ? _words(context, look)
         : IconTheme.merge(
             data: IconThemeData(color: foreground),
-            child: DefaultTextStyle(
+            child: DefaultTextStyle.merge(
               style: theme.textStyle.copyWith(color: foreground),
               child: child!,
             ),
           );
 
-    return Opacity(
-      opacity: onTap == null
-          ? look?.disabledOpacity ?? theme.disabledOpacity
-          : 1,
+    final address = linkAddress(href);
+    final disabled = onTap == null && (linkBrowser == null || address == null);
+    // With content of its own the title only names where it leads.
+    final note = child != null && title.isNotEmpty ? title : null;
+
+    final card = Opacity(
+      opacity: disabled ? look?.disabledOpacity ?? theme.disabledOpacity : 1,
       child: Pressable(
         link: true,
+        linkUrl: address,
+        semanticHint: note,
         onPressed: onTap,
         builder: (context, hovered, focused) => AnimatedContainer(
           duration: motionOf(context, look?.duration),
@@ -308,6 +329,9 @@ class RefractionLinkCard extends StatelessWidget {
           child: content,
         ),
       ),
+    );
+    return FillWidth(
+      child: note == null ? card : LabelTooltip(label: note, child: card),
     );
   }
 }

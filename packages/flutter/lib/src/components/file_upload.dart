@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../internal/dashed_border.dart';
 import '../internal/file_info.dart';
@@ -14,6 +16,7 @@ import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'button.dart';
 import 'icon_button.dart';
+import '../internal/line_icons.dart';
 
 /// The current status of a [RefractionFileEntry].
 enum RefractionFileStatus {
@@ -500,8 +503,26 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
           padding: EdgeInsets.only(bottom: files.isEmpty ? 0 : theme.spacingSm),
           child: _dropZone(theme, look),
         ),
-        for (final file in files)
-          KeyedSubtree(key: ValueKey(file.id), child: _item(theme, look, file)),
+        if (files.isNotEmpty)
+          Semantics(
+            role: SemanticsRole.list,
+            explicitChildNodes: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              spacing: theme.spacingSm,
+              children: [
+                for (final file in files)
+                  Semantics(
+                    key: ValueKey(file.id),
+                    container: true,
+                    role: SemanticsRole.listItem,
+                    explicitChildNodes: true,
+                    child: _item(theme, look, file),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -515,9 +536,22 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
     final dragging =
         look?.draggingBackground ?? colors.primary.withValues(alpha: 0.06);
 
+    final width = look?.borderWidth ?? theme.lineWidth.clamp(1.0, 4.0);
+    final room =
+        look?.padding ??
+        EdgeInsets.symmetric(
+          horizontal: theme.spacingXl,
+          vertical: theme.spacingXl + theme.spacingSm,
+        );
+    final limits = _limits();
+
     final zone = PressLook(
       focusNode: _zone,
       onPressed: disabled ? null : widget.onTapDropZone,
+      // Under the name, as its description.
+      semanticHint: child == null && limits.isNotEmpty
+          ? limits.join(' ')
+          : null,
       builder: (context, hovered, focused, pressed) {
         final active = widget.isDragging && !disabled;
         return CustomPaint(
@@ -529,19 +563,15 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
                       colors.mutedForeground.withValues(alpha: 0.7)
                 : look?.borderColor ??
                       colors.mutedForeground.withValues(alpha: 0.4),
-            width: look?.borderWidth ?? theme.lineWidth.clamp(1, 4),
+            width: width,
             borderRadius: radius,
           ),
           child: AnimatedContainer(
             duration: motionOf(context, look?.duration),
             curve: theme.motionCurve,
             width: double.infinity,
-            padding:
-                look?.padding ??
-                EdgeInsets.symmetric(
-                  horizontal: theme.spacingXl,
-                  vertical: theme.spacingXl + theme.spacingSm,
-                ),
+            // The line takes room, as a border does.
+            padding: room.add(EdgeInsets.all(width)),
             decoration: BoxDecoration(
               color: active
                   ? dragging
@@ -560,7 +590,12 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
               width: look?.focusRingWidth ?? theme.focusRingWidth,
               borderRadius: radius,
             ),
-            child: child ?? _instructions(theme, look),
+            // The zone has one name, whatever it shows.
+            child: Semantics(
+              label: widget.labels.title,
+              excludeSemantics: true,
+              child: child ?? _instructions(theme, look, limits),
+            ),
           ),
         );
       },
@@ -580,30 +615,35 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
     if (tooltip.isEmpty) return zone;
     return Tooltip(
       message: tooltip,
-      // The text inside already says it.
-      excludeFromSemantics: child == null && tooltip == widget.labels.title,
+      // The zone is named by the title already.
+      excludeFromSemantics: tooltip == widget.labels.title,
       child: zone,
     );
+  }
+
+  /// What is said of the files it takes.
+  List<String> _limits() {
+    final accept = acceptText(widget.accept ?? '');
+    final maxSize = widget.maxSize ?? 0;
+    return [
+      if (accept.isNotEmpty) widget.labels.accepted(accept),
+      if (maxSize > 0) widget.labels.maxSize(widget._formatFileSize(maxSize)),
+    ];
   }
 
   Widget _instructions(
     RefractionThemeData theme,
     RefractionFileUploadStyle? look,
+    List<String> limits,
   ) {
     final labels = widget.labels;
-    final accept = acceptText(widget.accept ?? '');
-    final maxSize = widget.maxSize ?? 0;
-    final limits = [
-      if (accept.isNotEmpty) labels.accepted(accept),
-      if (maxSize > 0) labels.maxSize(widget._formatFileSize(maxSize)),
-    ];
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         _tile(
           theme,
           look,
-          Icons.file_upload_outlined,
+          RefractionIcons.upload,
           extent: 40,
           iconSize: look?.iconSize ?? 20,
         ),
@@ -642,7 +682,7 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
   Widget _tile(
     RefractionThemeData theme,
     RefractionFileUploadStyle? look,
-    IconData icon, {
+    RefractionIconShape icon, {
     required double extent,
     required double iconSize,
     Color? color,
@@ -654,7 +694,7 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
       borderRadius:
           look?.iconBorderRadius ?? BorderRadius.circular(theme.radiusSm),
     ),
-    child: Icon(
+    child: RefractionIcon(
       icon,
       size: iconSize,
       color: color ?? look?.iconColor ?? theme.colors.mutedForeground,
@@ -682,6 +722,9 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
     final above = EdgeInsets.only(top: padding.top, bottom: padding.bottom);
     final gap = look?.itemGap ?? theme.spacingMd;
     final hint = _hint(theme, look);
+    final number = hint.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     final canRemove =
         widget.onRemoveFile != null || widget.onFilesChange != null;
     final canRetry = isError && widget.onRetryFile != null;
@@ -700,22 +743,18 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
       ),
     );
     final buttons = look?.buttonStyle?.merge(buttonStyle) ?? buttonStyle;
-    // The area to press is larger than what is drawn: it takes from the room
-    // around the button, not from the row.
-    final drawn = buttons.of(RefractionIconButtonSize.xs).dimension ?? 28;
-    final reach = math.max(0.0, (44 - drawn) / 2);
-    final before = EdgeInsetsDirectional.only(
-      start: math.max(0.0, gap - reach),
+    Widget button(
+      RefractionIconShape icon,
+      String label,
+      VoidCallback onPressed,
+    ) => RefractionIconButton(
+      icon: RefractionIcon(icon),
+      label: label,
+      size: RefractionIconButtonSize.xs,
+      showTooltip: false,
+      style: buttons,
+      onPressed: onPressed,
     );
-    Widget button(IconData icon, String label, VoidCallback onPressed) =>
-        RefractionIconButton(
-          icon: Icon(icon),
-          label: label,
-          size: RefractionIconButtonSize.xs,
-          showTooltip: false,
-          style: buttons,
-          onPressed: onPressed,
-        );
 
     final row = Row(
       children: [
@@ -727,10 +766,10 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
               theme,
               look,
               isError
-                  ? Icons.error_outline
+                  ? RefractionIcons.uploadError
                   : isComplete
-                  ? Icons.check
-                  : Icons.insert_drive_file_outlined,
+                  ? RefractionIcons.uploadComplete
+                  : RefractionIcons.uploadFile,
               extent: 32,
               iconSize: 16,
               color: isError
@@ -749,35 +788,42 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                NameText(
-                  file.name,
-                  style: theme.resolvedTypography.label
-                      .copyWith(color: colors.foreground, height: 1.375)
-                      .merge(look?.nameStyle),
+                Semantics(
+                  sortKey: const OrdinalSortKey(0),
+                  child: NameText(
+                    file.name,
+                    style: theme.resolvedTypography.label
+                        .copyWith(color: colors.foreground, height: 1.375)
+                        .merge(look?.nameStyle),
+                  ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(widget._formatFileSize(file.size), style: hint),
-                    if (isUploading)
-                      ExcludeSemantics(
-                        child: Text(
-                          UploadBar.percentOf(
-                                UploadBar.shareOf(file.progress),
-                              ) ??
-                              '',
-                          style: hint.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                Semantics(
+                  sortKey: const OrdinalSortKey(1),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(widget._formatFileSize(file.size), style: number),
+                      if (isUploading)
+                        ExcludeSemantics(
+                          child: Text(
+                            UploadBar.percentOf(
+                                  UploadBar.shareOf(file.progress),
+                                ) ??
+                                '',
+                            style: number,
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
                 if (isError) ...[
                   const SizedBox(height: 2),
                   Semantics(
                     container: true,
-                    liveRegion: true,
+                    // An alert in a web page. Elsewhere there is no such
+                    // role, and a live region says it.
+                    role: kIsWeb ? SemanticsRole.alert : null,
+                    liveRegion: !kIsWeb,
                     child: Text(
                       file.error ?? labels.failed,
                       style: hint.copyWith(color: errorColor),
@@ -798,28 +844,34 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
             ),
           ),
         ),
-        // The keys keep the two apart: without them the focus of a retry
+        // Direct children of the row, so that the area to press of each reaches
+        // beyond its drawing. The keys keep the two apart: without them the focus of a retry
         // button that goes away would land on the one that removes the file.
-        if (canRetry)
-          Padding(
+        if (canRetry) ...[
+          SizedBox(key: const ValueKey('before retry'), width: gap),
+          KeyedSubtree(
             key: const ValueKey('retry'),
-            padding: before,
             child: button(
-              Icons.refresh,
+              RefractionIcons.uploadRetry,
               labels.retry(file.name),
               () => _retry(file),
             ),
           ),
-        if (canRemove)
-          Padding(
+        ],
+        if (canRemove) ...[
+          SizedBox(
+            key: const ValueKey('before remove'),
+            width: canRetry ? theme.spacingXs : gap,
+          ),
+          KeyedSubtree(
             key: const ValueKey('remove'),
-            padding: canRetry ? EdgeInsets.zero : before,
             child: button(
-              Icons.close,
+              RefractionIcons.removeThin,
               labels.remove(file.name),
               () => _remove(file),
             ),
           ),
+        ],
       ],
     );
 
@@ -833,7 +885,7 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
           padding: EdgeInsetsDirectional.only(
             start: rtl ? padding.right : padding.left,
             end: canRemove || canRetry
-                ? math.max(0.0, end - theme.spacingXs - reach)
+                ? math.max(0.0, end - theme.spacingXs)
                 : end,
           ),
           decoration: BoxDecoration(

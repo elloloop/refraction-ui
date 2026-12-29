@@ -290,3 +290,22 @@ describe('createAI', () => {
     })
   })
 })
+
+describe('fallback failures', () => {
+  it('asks every provider once and reports the last failure', async () => {
+    const failing = (name: string) => ({
+      name,
+      supportsVision: false,
+      generateText: vi.fn(async () => Promise.reject(new Error(name))),
+      generateJSON: vi.fn(),
+    })
+    const first = failing('first')
+    const second = failing('second')
+    const ai = createAI({ default: 'first', fallback: ['second'] })
+    ai.addProvider('first', first)
+    ai.addProvider('second', second)
+    await expect(ai.generateText('hi')).rejects.toThrow('second')
+    expect(first.generateText).toHaveBeenCalledTimes(1)
+    expect(second.generateText).toHaveBeenCalledTimes(1)
+  })
+})

@@ -163,7 +163,8 @@ describe('its name and its value', () => {
     render(ui('en'))
     click(trigger())
     click(option('French'))
-    expect(trigger().textContent).toBe('French')
+    // The owner has not taken the choice over.
+    expect(trigger().textContent).toBe('English')
     render(ui('es'))
     expect(trigger().textContent).toBe('Spanish')
   })
@@ -229,5 +230,16 @@ describe('the field', () => {
     render(<LanguageSelector options={languages} />)
     key(trigger(), 'ArrowUp')
     expect(focused()).toBe(option('French'))
+  })
+})
+
+describe('a given value', () => {
+  it('stays the choice until the owner gives another', () => {
+    const onValueChange = vi.fn()
+    render(ui('es', onValueChange))
+    click(trigger())
+    click(option('French'))
+    expect(onValueChange).toHaveBeenCalledWith('fr')
+    expect(trigger().textContent).toContain('Spanish')
   })
 })

@@ -4,6 +4,7 @@ import {
   tabsContentVariants,
   tabsListVariants,
   tabsTriggerVariants,
+  tabsVariants,
   type TabsProps as CoreTabsProps,
 } from '@refraction-ui/tabs'
 import { cn, createKeyboardHandler, Keys, devWarn } from '@refraction-ui/shared'
@@ -20,6 +21,8 @@ interface TabsContextValue {
   /** Values that have a TabsContent, so triggers only reference real panels. */
   panels: ReadonlySet<string>
   registerPanel: (value: string) => () => void
+  /** Chooses a tab while none has been chosen yet, telling nobody. */
+  chooseFirst: (value: string) => void
 }
 
 const TabsContext = React.createContext<TabsContextValue | null>(null)
@@ -50,10 +53,16 @@ export interface TabsProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 export const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
-  function Tabs({ value: controlledValue, defaultValue = '', onValueChange, orientation = 'horizontal', className, children, ...props }: TabsProps, ref) {
-  const [uncontrolledValue, setUncontrolledValue] = React.useState(defaultValue)
+  function Tabs({ value: controlledValue, defaultValue, onValueChange, orientation = 'horizontal', className, children, ...props }: TabsProps, ref) {
+  // With nothing given the first tab is chosen, on the server too.
+  const [uncontrolledValue, setUncontrolledValue] = React.useState(
+    () => defaultValue ?? firstTabValue(children),
+  )
   const isControlled = controlledValue !== undefined
-  const value = isControlled ? controlledValue : uncontrolledValue
+  const value = isControlled ? controlledValue : (uncontrolledValue ?? '')
+  const chooseFirst = React.useCallback((first: string) => {
+    setUncontrolledValue((chosen) => chosen ?? first)
+  }, [])
 
   const handleValueChange = React.useCallback(
     (next: string) => {
@@ -96,17 +105,32 @@ export const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
       idPrefix,
       panels: allPanels,
       registerPanel,
+      chooseFirst,
     }),
-    [value, handleValueChange, orientation, idPrefix, allPanels, registerPanel],
+    [value, handleValueChange, orientation, idPrefix, allPanels, registerPanel, chooseFirst],
   )
 
   return React.createElement(
     'div',
-    { ref, className, 'data-orientation': orientation, ...props },
+    { ref, className: cn(tabsVariants({ orientation }), className), 'data-orientation': orientation, ...props },
     React.createElement(TabsContext.Provider, { value: ctx }, children),
   )
   },
 )
+
+/** The first tab that can be chosen, among those found in the element tree. */
+function firstTabValue(node: React.ReactNode): string | undefined {
+  for (const child of React.Children.toArray(node)) {
+    if (!React.isValidElement<{ value?: unknown; disabled?: boolean; children?: React.ReactNode }>(child)) continue
+    if (child.type === TabsTrigger) {
+      if (!child.props.disabled && typeof child.props.value === 'string') return child.props.value
+      continue
+    }
+    const found = firstTabValue(child.props.children)
+    if (found !== undefined) return found
+  }
+  return undefined
+}
 
 function collectPanelValues(node: React.ReactNode, into: Set<string>): void {
   React.Children.forEach(node, (child) => {
@@ -127,7 +151,7 @@ export interface TabsListProps extends React.HTMLAttributes<HTMLDivElement> {}
 
 export const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
   function TabsList({ className, onKeyDown, ...props }, forwardedRef) {
-    const { orientation } = useTabsContext()
+    const { orientation, idPrefix, chooseFirst } = useTabsContext()
     const listRef = React.useRef<HTMLDivElement | null>(null)
     const ref = React.useCallback(
       (node: HTMLDivElement | null) => {
@@ -147,17 +171,21 @@ export const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
     // fallback would leave two tab stops after the next selection).
     React.useEffect(() => {
       const tabs = enabledTabs(listRef.current)
+      // Tabs drawn by components of the app are only known once on the page.
+      if (tabs[0]) chooseFirst(tabs[0].id.slice(`${idPrefix}-tab-`.length))
       const stop = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true') ?? tabs[0]
       for (const tab of tabs) tab.tabIndex = tab === stop ? 0 : -1
     })
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       onKeyDown?.(e)
-      if (e.defaultPrevented) return
+      // With a modifier the arrows are the browser's, to go back and forward.
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
       const tabs = enabledTabs(listRef.current)
       const current = tabs.indexOf(e.target as HTMLButtonElement)
       if (current === -1) return
-      const next = getNextTabIndex(current, e.key, tabs.length, orientation)
+      const direction = getComputedStyle(e.currentTarget).direction === 'rtl' ? 'rtl' : 'ltr'
+      const next = getNextTabIndex(current, e.key, tabs.length, orientation, direction)
       if (next === null) return
       e.preventDefault()
       tabs[next].focus()

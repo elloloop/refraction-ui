@@ -333,16 +333,16 @@ describe('the grid', () => {
   it('stacks each column on its own, as high as its GIFs', () => {
     expect(getGifGridStyle(3)).toEqual({
       gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-      gridAutoRows: 'minmax(calc(100cqw / 120), auto)',
+      gridAutoRows: 'minmax(calc(100cqw / 360), auto)',
     })
     // Square, twice as high, twice as wide; one row more for the room below.
-    expect(getGifCellStyle({ width: 200, height: 200 }, 0, 3)).toEqual({ gridColumn: '1', gridRow: 'span 41' })
-    expect(getGifCellStyle({ width: 200, height: 400 }, 4, 3)).toEqual({ gridColumn: '2', gridRow: 'span 81' })
-    expect(getGifCellStyle({ width: 400, height: 200 }, 5, 3)).toEqual({ gridColumn: '3', gridRow: 'span 21' })
+    expect(getGifCellStyle({ width: 200, height: 200 }, 0, 3)).toEqual({ gridColumn: '1', gridRow: 'span 124' })
+    expect(getGifCellStyle({ width: 200, height: 400 }, 4, 3)).toEqual({ gridColumn: '2', gridRow: 'span 244' })
+    expect(getGifCellStyle({ width: 400, height: 200 }, 5, 3)).toEqual({ gridColumn: '3', gridRow: 'span 64' })
   })
 
   it('takes a GIF without a size as square', () => {
-    expect(getGifCellStyle({ width: 0, height: 100 }, 0, 2).gridRow).toBe('span 41')
+    expect(getGifCellStyle({ width: 0, height: 100 }, 0, 2).gridRow).toBe('span 124')
   })
 })
 

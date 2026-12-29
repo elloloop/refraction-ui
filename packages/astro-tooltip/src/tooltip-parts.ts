@@ -15,9 +15,17 @@ export function connectParts(html: string, isOpen: boolean): string {
   // A page may have its own id on the content, to link to it.
   const own = [...html.matchAll(PART)].find(([, , part, id]) => part === 'content' && id)?.[3]
   const id = own ?? generateId('rfr-tooltip')
-  return html.replace(PART, (_, tag: string, part: string, _own, rest: string) =>
+  const tied = html.replace(PART, (_, tag: string, part: string, _own, rest: string) =>
     part === 'trigger'
-      ? `<${tag} aria-describedby="${id}" data-rfr-tooltip-trigger${rest}`
+      ? /\s(?:aria-describedby|data-rfr-tooltip-undescribed)\b/.test(rest)
+        ? `<${tag} data-rfr-tooltip-tied data-rfr-tooltip-trigger${rest}`
+        : `<${tag} aria-describedby="${id}" data-rfr-tooltip-trigger${rest}`
       : `<${tag} id="${id}" data-state="${isOpen ? 'open' : 'closed'}" data-rfr-tooltip-content${isOpen ? rest.replace(/ hidden(?= |$)/, '') : rest}`,
   )
+  // A screen reader says the tip with what has the focus: the control in the trigger.
+  const control = new RegExp(
+    `(aria-describedby="${id}" data-rfr-tooltip-trigger(?:[^>"]|"[^"]*")*>(?:\\s|<!--[^]*?-->|<(?:div|span)\\b(?:[^>"]|"[^"]*")*>)*<(?:button|a|input|select|textarea|summary))\\b(?!(?:[^>"]|"[^"]*")*\\saria-describedby=)`,
+    'g',
+  )
+  return tied.replace(control, `$1 aria-describedby="${id}"`)
 }

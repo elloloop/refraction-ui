@@ -1,0 +1,22 @@
+{
+  "basic": {
+    "hover": [["hover", "button", "Can I cancel at any time?"]],
+    "pressed": [["down", "button", "Can I cancel at any time?"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]],
+    "arrow-down": [["key", "Tab"], ["key", "ArrowDown"]],
+    "open": [["click", "button", "Can I cancel at any time?"]],
+    "open-other": [["click", "button", "Can I cancel at any time?"], ["click", "button", "Where is my data kept?"]],
+    "closed-again": [["click", "button", "Can I cancel at any time?"], ["click", "button", "Can I cancel at any time?"]],
+    "open-by-enter": [["key", "Tab"], ["key", "Enter"]]
+  },
+  "multiple": {
+    "open-third": [["click", "button", "Do you offer refunds?"]]
+  },
+  "disabled": {
+    "hover": [["hover", "button", "Where is my data kept?"]],
+    "click": [["click", "button", "Where is my data kept?"]]
+  },
+  "long": {},
+  "rtl": {}
+}

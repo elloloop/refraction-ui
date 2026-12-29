@@ -5,6 +5,7 @@ import {
   questionFlowChoiceListClass,
   questionFlowChoiceRadioClass,
   questionFlowDescriptionClass,
+  questionFlowEmptySelectClass,
   questionFlowErrorClass,
   questionFlowFieldClass,
   questionFlowKeyClass,
@@ -197,7 +198,7 @@ function Choices({ context, labels, keys, rows, loadOptions, known }: QuestionFi
       <NativeSelect
         {...control}
         containerClassName="w-full"
-        className={questionFlowFieldClass}
+        className={cn(questionFlowFieldClass, !other && chosen.length === 0 && questionFlowEmptySelectClass)}
         value={written !== undefined || otherOpen ? OTHER : (chosen[0] ?? '')}
         onChange={(event) => {
           const next = event.target.value

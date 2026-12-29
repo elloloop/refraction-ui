@@ -119,7 +119,8 @@ class RefractionAvatarGroup extends StatelessWidget {
   /// holds for all of them.
   final List<RefractionAvatar> avatars;
 
-  /// How many avatars are drawn. The rest are counted in a "+N".
+  /// How many avatars are shown before the rest are counted as "+N". 0 or
+  /// less, the default, shows all of them.
   final int max;
 
   /// The width and height of every avatar in pixels. It wins over [sizeName].
@@ -154,7 +155,7 @@ class RefractionAvatarGroup extends StatelessWidget {
   const RefractionAvatarGroup({
     super.key,
     required this.avatars,
-    this.max = 3,
+    this.max = 0,
     this.size,
     this.sizeName,
     this.overlapSpacing,
@@ -184,14 +185,15 @@ class RefractionAvatarGroup extends StatelessWidget {
     AvatarLook lookOf(RefractionAvatarStyle? own) =>
         AvatarLook.of(context, style: own, size: size, sizeName: name);
 
-    final shown = avatars.take(max).toList();
+    final shown = max > 0 ? avatars.take(max).toList() : avatars;
     final more = avatars.length - shown.length;
 
     final items = [
       for (final avatar in shown)
         (
-          lookOf(avatar.style)
-              .corners(context, shape: avatar.shape, radius: avatar.radius),
+          lookOf(
+            avatar.style,
+          ).corners(context, shape: avatar.shape, radius: avatar.radius),
           Semantics(
             container: true,
             image: true,
@@ -321,7 +323,14 @@ class _Overflow extends StatelessWidget {
   });
 
   Widget _frame(RefractionAvatarStyle? style) => ExcludeSemantics(
-    child: AvatarFrame(size: look.size, style: style, text: '+$count'),
+    child: AvatarFrame(
+      size: look.size,
+      // Figures of one width, so that the count does not move as it changes.
+      style: const RefractionAvatarStyle(
+        textStyle: TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+      ).merge(style),
+      text: '+$count',
+    ),
   );
 
   @override

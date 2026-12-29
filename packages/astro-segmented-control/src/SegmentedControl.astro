@@ -7,12 +7,14 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   value?: string
   size?: 'sm' | 'md'
   name?: string
+  /** The segments are the tabs of a panel: a `tablist` of `tab`s. The panel is yours to draw and to name. */
+  tabs?: boolean
 }
 
-const { value, size = 'md', name, class: className, ...props } = Astro.props
+const { value, size = 'md', tabs = false, name, class: className, ...props } = Astro.props
 
-const api = createSegmentedControl({ value, size })
-const items = connectItems((await Astro.slots.render('default')) ?? '', value, size)
+const api = createSegmentedControl({ value, size, tabs })
+const items = connectItems((await Astro.slots.render('default')) ?? '', value, size, tabs)
 ---
 
 <div
@@ -48,7 +50,7 @@ const items = connectItems((await Astro.slots.render('default')) ?? '', value, s
         const size = (btn.getAttribute('data-rfr-segmented-item-size') ?? 'md') as Look['size']
         const was = btn.getAttribute('data-state') === 'checked' ? 'checked' : 'unchecked'
         const is = isSelected ? 'checked' : 'unchecked'
-        btn.setAttribute('aria-checked', String(isSelected))
+        btn.setAttribute(btn.getAttribute('role') === 'tab' ? 'aria-selected' : 'aria-checked', String(isSelected))
         btn.setAttribute('tabindex', isSelected ? '0' : '-1')
         btn.setAttribute('data-state', is)
         swap(btn, { size, state: was }, { size, state: is })

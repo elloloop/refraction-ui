@@ -1,0 +1,29 @@
+{
+  "vertical": {},
+  "horizontal": {
+    "scrolled": [
+      [
+        "hover",
+        "text",
+        "Built"
+      ],
+      [
+        "wheel",
+        400,
+        0
+      ]
+    ],
+    "focus": [
+      [
+        "key",
+        "Tab"
+      ]
+    ]
+  },
+  "horizontal-short": {},
+  "plain": {},
+  "long": {},
+  "empty": {},
+  "rtl": {},
+  "rtl-horizontal": {}
+}

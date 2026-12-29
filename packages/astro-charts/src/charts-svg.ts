@@ -238,8 +238,13 @@ export function marksIn(html: string): Pick<ChartMark, 'name' | 'label' | 'value
 }
 
 /** A point on the mark that is looked at, and what it says beside it. */
-export function drawTooltip(mark: DrawnMark, size: { width: number; height: number }, margin: Margin): string {
-  const { before, ...box } = tooltipBox(mark, size, margin)
+export function drawTooltip(
+  mark: DrawnMark,
+  size: { width: number; height: number },
+  margin: Margin,
+  tooltipHeight?: number,
+): string {
+  const { before, ...box } = tooltipBox(mark, size, margin, tooltipHeight)
   const colour = { fill: mark.fill, 'fill-opacity': mark.fillOpacity }
   const swatch = element('svg', { class: c.tooltipSwatch, 'aria-hidden': 'true' }, element('rect', { width: '100%', height: '100%', rx: 2, ...colour }))
   const row = [

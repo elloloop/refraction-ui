@@ -69,7 +69,10 @@ export const brandNetworkCellVariants = cva({
  * tint of the theme.
  */
 export const brandNetworkCellGlyphClass =
-  'flex size-[var(--rfr-brand-network-cell-glyph-size,2.5rem)] shrink-0 items-center justify-center overflow-hidden rounded-[var(--rfr-brand-network-cell-glyph-radius,calc(var(--radius)-2px))] bg-[var(--rfr-brand-network-cell-glyph-bg,hsl(var(--primary-soft,var(--accent))))] text-sm font-bold leading-none text-[color:var(--rfr-brand-network-cell-glyph-fg,hsl(var(--primary-soft-foreground,var(--accent-foreground))))]'
+  'flex size-[var(--rfr-brand-network-cell-glyph-size,2.5rem)] shrink-0 items-center justify-center overflow-hidden p-1 rounded-[var(--rfr-brand-network-cell-glyph-radius,calc(var(--radius)-2px))] bg-[var(--rfr-brand-network-cell-glyph-bg,hsl(var(--primary-soft,var(--accent))))] text-sm font-bold leading-none text-[color:var(--rfr-brand-network-cell-glyph-fg,hsl(var(--primary-soft-foreground,var(--accent-foreground))))]'
+
+/** The glyph in its box, on one line, so that its width can be measured. */
+export const brandNetworkCellGlyphTextClass = 'inline-block whitespace-nowrap'
 
 /** Holds the domain and the badge beside it; the badge moves below a long domain. */
 export const brandNetworkCellDomainRowClass = 'mt-3 flex flex-wrap items-center gap-x-2 gap-y-1'

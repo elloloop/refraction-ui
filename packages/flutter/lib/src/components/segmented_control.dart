@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -239,6 +237,11 @@ class RefractionSegmentedControl<T> extends StatefulWidget {
   /// [RefractionField] it is the label of the field.
   final String? semanticLabel;
 
+  /// Whether the segments are the tabs of a panel: a screen reader then says
+  /// a tab bar with one tab selected, and not a choice of radios. The panel is
+  /// the caller's to draw and to say.
+  final bool tabs;
+
   /// The look of this one control, before the theme's own segmented control
   /// style.
   final RefractionSegmentedControlStyle? style;
@@ -253,6 +256,7 @@ class RefractionSegmentedControl<T> extends StatefulWidget {
     @Deprecated('Use onChanged') this.onValueChange,
     this.size = RefractionSegmentedControlSize.md,
     this.semanticLabel,
+    this.tabs = false,
     this.style,
   });
 
@@ -299,7 +303,7 @@ class _RefractionSegmentedControlState<T>
     );
 
     return RefractionFieldControl.group(
-      role: SemanticsRole.radioGroup,
+      role: widget.tabs ? SemanticsRole.none : SemanticsRole.radioGroup,
       label: widget.semanticLabel,
       child: ChoiceKeyListener(
         onKeyEvent: (_, event) => _keys.onKey(
@@ -317,43 +321,50 @@ class _RefractionSegmentedControlState<T>
               borderRadius: radius,
             ),
             child: FillOrScroll(
-              child: SegmentRow(
-                spacing: style?.segmentGap ?? data.spacingXs,
-                children: [
-                  for (final (index, item) in items.indexed)
-                    MergeSemantics(
-                      child: Semantics(
-                        inMutuallyExclusiveGroup: true,
-                        checked: item.value == _selected,
-                        enabled: !item.disabled,
-                        label: item.label,
-                        child: ChoiceArea(
-                          disabled: item.disabled,
-                          focusNode: _keys[index],
-                          onPressed: () => _select(index),
-                          builder: (context, hovered, focused) => Opacity(
-                            opacity: item.disabled
-                                ? style?.disabledOpacity ?? data.disabledOpacity
-                                : 1,
-                            child: _Segment(
-                              label: item.showLabel ? item.label : null,
-                              icon: item.icon,
-                              selected: item.value == _selected,
-                              hovered: hovered,
-                              focused: focused && !pressed,
-                              isSm:
-                                  widget.size ==
-                                  RefractionSegmentedControlSize.sm,
-                              radius:
-                                  style?.segmentBorderRadius ??
-                                  innerCorners(radius, padding),
-                              style: style,
+              child: _tabBar(
+                SegmentRow(
+                  spacing: style?.segmentGap ?? data.spacingXs,
+                  children: [
+                    for (final (index, item) in items.indexed)
+                      MergeSemantics(
+                        child: Semantics(
+                          role: widget.tabs ? SemanticsRole.tab : null,
+                          inMutuallyExclusiveGroup: widget.tabs ? null : true,
+                          checked: widget.tabs ? null : item.value == _selected,
+                          selected: widget.tabs
+                              ? item.value == _selected
+                              : null,
+                          enabled: !item.disabled,
+                          label: item.label,
+                          child: ChoiceArea(
+                            disabled: item.disabled,
+                            focusNode: _keys[index],
+                            onPressed: () => _select(index),
+                            builder: (context, hovered, focused) => Opacity(
+                              opacity: item.disabled
+                                  ? style?.disabledOpacity ??
+                                        data.disabledOpacity
+                                  : 1,
+                              child: _Segment(
+                                label: item.showLabel ? item.label : null,
+                                icon: item.icon,
+                                selected: item.value == _selected,
+                                hovered: hovered,
+                                focused: focused && !pressed,
+                                isSm:
+                                    widget.size ==
+                                    RefractionSegmentedControlSize.sm,
+                                radius:
+                                    style?.segmentBorderRadius ??
+                                    innerCorners(radius, padding),
+                                style: style,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -361,6 +372,17 @@ class _RefractionSegmentedControlState<T>
       ),
     );
   }
+
+  /// The row as a tab bar, inside what scrolls: its tabs must be its own.
+  // A tab bar without a tab is refused by the semantics tree.
+  Widget _tabBar(Widget row) => widget.tabs && widget.items.isNotEmpty
+      ? Semantics(
+          container: true,
+          explicitChildNodes: true,
+          role: SemanticsRole.tabBar,
+          child: row,
+        )
+      : row;
 }
 
 /// How one segment looks.
@@ -411,10 +433,8 @@ class _Segment extends StatelessWidget {
         minHeight: style?.segmentHeight ?? (isSm ? 24 : data.controlHeightSm),
       ),
       padding: EdgeInsets.symmetric(
-        horizontal: math.max(
-          0,
-          (style?.segmentPadding ?? (isSm ? 10 : data.spacingMd)) - borderWidth,
-        ),
+        // The box adds its outline to this.
+        horizontal: style?.segmentPadding ?? (isSm ? 10 : data.spacingMd),
       ),
       decoration: BoxDecoration(
         color: fill,

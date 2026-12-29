@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 const _sections = [
   SidebarSection(
@@ -322,6 +325,66 @@ void main() {
     expect(text(tester, 'Inbox'), chosenInk);
   });
 
+  testWidgets('a screen reader gets a navigation with headings, lists and links '
+      'with their addresses', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(app(onNavigate: (_) {}));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Sidebar')).role,
+      SemanticsRole.navigation,
+    );
+    final heading = tester.getSemantics(find.text('MAIL')).getSemanticsData();
+    expect(heading.label, 'Mail');
+    expect(heading.headingLevel, 3);
+    final link = tester.getSemantics(find.text('Drafts'));
+    expect(link.getSemanticsData().linkUrl, Uri.parse('/drafts'));
+    expect(link.parent!.role, SemanticsRole.listItem);
+    expect(link.parent!.parent!.role, SemanticsRole.list);
+    handle.dispose();
+  });
+
+  testWidgets('two entries may lead to one address', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionSidebar(
+          sections: [
+            SidebarSection(
+              items: [
+                SidebarItem(label: 'Home', href: '/'),
+                SidebarItem(label: 'Start', href: '/'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Start'), findsOneWidget);
+  });
+
+  testWidgets('a narrow window has no room for it beside the page, a drawer '
+      'has', (tester) async {
+    tester.view
+      ..physicalSize = const Size(390, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app());
+    expect(find.text('Inbox'), findsNothing);
+    expect(tester.getSize(find.byType(RefractionSidebar)).width, 0);
+    await tester.pumpWidget(
+      themed(const Drawer(child: RefractionSidebar(sections: _sections))),
+    );
+    expect(find.text('Inbox'), findsOneWidget);
+  });
+
+  testWidgets('the lines of a wrapped label are 20 apart', (tester) async {
+    await tester.pumpWidget(app());
+    final style = tester
+        .widget<Text>(find.textContaining('everything that may interrupt'))
+        .style!;
+    expect(style.height! * style.fontSize!, 20);
+  });
+
   testWidgets('it has a name, and can have another', (tester) async {
     await tester.pumpWidget(app());
     expect(find.bySemanticsLabel('Sidebar'), findsOneWidget);
@@ -396,14 +459,14 @@ void main() {
     );
     await tester.pumpWidget(sidebar(const []));
     expect(find.text('Inbox'), findsOneWidget);
-    expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    expect(findLineIcon(RefractionIcons.chevronDown), findsNothing);
     expect(find.text('Members'), findsNothing);
     expect(find.text('ADMIN'), findsNothing);
     await tester.pumpWidget(sidebar(const ['owner']));
     expect(find.text('Members'), findsOneWidget);
-    expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    expect(findLineIcon(RefractionIcons.chevronDown), findsNothing);
     await tester.pumpWidget(sidebar(const ['admin']));
-    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.chevronDown), findsOneWidget);
   });
 
   group('an item with items below it', () {
@@ -435,7 +498,7 @@ void main() {
         ],
       ),
     );
-    final button = find.byIcon(Icons.keyboard_arrow_down);
+    final button = findLineIcon(RefractionIcons.chevronDown);
     FontWeight? weight(WidgetTester tester, String label) =>
         tester.widget<Text>(find.text(label)).style!.fontWeight;
 

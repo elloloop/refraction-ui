@@ -1,0 +1,15 @@
+{
+  "collapsed": {
+    "hover": [["hover", "text", "❤️"], ["wait", 900]],
+    "focus": [["key", "Tab"]],
+    "arrow": [["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowRight"]],
+    "pressed": [["down", "text", "❤️"]],
+    "open": [["click", "button", "More reactions"]]
+  },
+  "expanded": { "down": [["key", "Tab"], ["key", "ArrowDown"]], "closed": [["click", "button", "Fewer reactions"]] },
+  "active": { "focus": [["key", "Tab"], ["key", "ArrowRight"]] },
+  "few": {},
+  "narrow": {},
+  "sizes": {},
+  "rtl": { "arrow": [["key", "Tab"], ["key", "ArrowLeft"]] }
+}

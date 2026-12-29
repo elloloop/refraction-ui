@@ -43,8 +43,8 @@ describe('LiveDot (SSR)', () => {
     expect(render({ size: 'xs' })).toContain('size-[var(--rfr-live-dot-size-xs,0.375rem)]')
   })
 
-  it('applies a rem size inline', () => {
-    const html = render({ size: 1 })
+  it('applies a size in pixels inline, as rem', () => {
+    const html = render({ size: 16 })
     expect(html).toContain('data-size="custom"')
     expect(html).toContain('width:1rem')
     expect(html).toContain('height:1rem')

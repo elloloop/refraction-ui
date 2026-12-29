@@ -1,0 +1,12 @@
+{
+  "lanes": {},
+  "clamped": {},
+  "overlay": {},
+  "empty": {},
+  "live": {
+    "emitted": [["click", "button", "React"]],
+    "later": [["click", "button", "React"], ["wait", 1800]],
+    "gone": [["click", "button", "React"], ["wait", 3200]]
+  },
+  "rtl": {}
+}

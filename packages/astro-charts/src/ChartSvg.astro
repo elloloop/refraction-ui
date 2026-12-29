@@ -20,8 +20,10 @@ const { width, height, margin } = dimensions
 const plot = (await Astro.slots.render('default')) ?? ''
 
 const named = Boolean(props['aria-label'] ?? props['aria-labelledby'])
-const seen = named && String(props['aria-hidden']) !== 'true'
-const description = seen ? describeMarks(marksIn(plot), (mark) => mark) : ''
+const marks = marksIn(plot)
+// A chart whose data have names says them without a name of its own.
+const seen = String(props['aria-hidden']) !== 'true' && (named || marks.some((mark) => mark.label))
+const description = seen ? describeMarks(marks, (mark) => mark) : ''
 const descriptionId = description ? generateId('rfr-chart') : undefined
 ---
 
@@ -30,7 +32,7 @@ const descriptionId = description ? generateId('rfr-chart') : undefined
   height={height}
   viewBox={`0 0 ${width} ${height}`}
   class={cn(chartsClasses.svg, className as string | undefined)}
-  role={role ?? (named ? 'img' : undefined)}
+  role={role ?? (named || description ? 'img' : undefined)}
   aria-describedby={[describedBy, descriptionId].filter(Boolean).join(' ') || undefined}
   tabindex={description ? 0 : undefined}
   data-rfr-chart-dimensions={JSON.stringify(dimensions)}

@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -115,11 +116,21 @@ void main() {
     expect(opacity(tester), 0);
   });
 
+  testWidgets('it fades as the web does, easing out', (tester) async {
+    await tester.pumpWidget(overlay());
+    await tester.pump(const Duration(milliseconds: 2700));
+    expect(opacity(tester), closeTo(1 - Curves.easeOut.transform(0.5), 0.01));
+  });
+
   testWidgets('a screen reader hears what arrives', (tester) async {
     await tester.pumpWidget(overlay());
     expect(
       tester.getSemantics(find.text('👋')),
-      isSemantics(label: 'Reactions\n👋', isLiveRegion: true),
+      isSemantics(label: '👋', isLiveRegion: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Reactions')).role,
+      SemanticsRole.status,
     );
     await tester.pumpWidget(
       buildTestApp(
@@ -130,6 +141,17 @@ void main() {
       ),
     );
     expect(find.bySemanticsLabel('Réactions'), findsOneWidget);
+  });
+
+  testWidgets('a reader who wants less motion hears what arrives as well', (
+    tester,
+  ) async {
+    await tester.pumpWidget(overlay(still: true));
+    expect(
+      tester.getSemantics(find.text('👋')),
+      isSemantics(label: '👋', isLiveRegion: true),
+    );
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('a burst holds still in its lane, and is not read', (

@@ -124,8 +124,11 @@ class RovingGridFocus {
     List<int>? groups,
     ValueChanged<int>? reveal,
   }) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
     final keyboard = HardwareKeyboard.instance;
+    // With Alt the arrows are the browser's, to go back and forward.
+    if (event is KeyUpEvent || keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
     final to = next(
       event.logicalKey,
       from: _current,

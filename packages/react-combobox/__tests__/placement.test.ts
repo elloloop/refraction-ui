@@ -58,10 +58,10 @@ describe('computeComboboxPlacement', () => {
     expect(place({ content: { width: 50, height: 300 }, align: 'end' }).style.left).toBe(100)
   })
 
-  it('keeps a wide list inside both side edges', () => {
+  it('keeps a wide list 8px inside both side edges', () => {
     const content = { width: 400, height: 300 }
-    expect(place({ anchor: boxAt(900, 50, 80, 36), content }).style.left).toBe(600)
-    expect(place({ anchor: boxAt(20, 50, 80, 36), content, align: 'end' }).style.left).toBe(0)
+    expect(place({ anchor: boxAt(900, 50, 80, 36), content }).style.left).toBe(592)
+    expect(place({ anchor: boxAt(20, 50, 80, 36), content, align: 'end' }).style.left).toBe(8)
   })
 
   it('goes above when it does not fit below and there is more room above', () => {

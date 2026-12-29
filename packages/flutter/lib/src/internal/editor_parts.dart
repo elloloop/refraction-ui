@@ -6,10 +6,11 @@ import 'package:flutter/rendering.dart';
 import '../components/button.dart';
 import '../theme/refraction_theme.dart';
 import 'label_tooltip.dart';
+import 'line_icons.dart';
 
 /// A button of an editor's toolbar: an icon alone, named by a tooltip.
 class EditorToolButton extends StatelessWidget {
-  final IconData icon;
+  final RefractionIconShape icon;
   final String label;
 
   /// The icon. Defaults to the ghost button's own color.
@@ -25,6 +26,10 @@ class EditorToolButton extends StatelessWidget {
   /// Whether its format is on, for a button that turns one on and off.
   final bool? toggled;
 
+  /// The keys that do the same, such as `⌘B`, which the tooltip adds to the
+  /// name.
+  final String? keys;
+
   final VoidCallback onPressed;
 
   const EditorToolButton({
@@ -36,11 +41,12 @@ class EditorToolButton extends StatelessWidget {
     this.style,
     this.small = false,
     this.toggled,
+    this.keys,
   });
 
   @override
   Widget build(BuildContext context) => LabelTooltip(
-    label: label,
+    label: keys == null ? label : '$label ($keys)',
     child: MergeSemantics(
       child: Semantics(
         toggled: toggled,
@@ -52,7 +58,7 @@ class EditorToolButton extends StatelessWidget {
           style:
               style ??
               (color == null ? null : RefractionButtonStyle(foreground: color)),
-          child: Icon(icon, size: small ? 16 : 18),
+          child: RefractionIcon(icon, size: small ? 16 : 18),
         ),
       ),
     ),

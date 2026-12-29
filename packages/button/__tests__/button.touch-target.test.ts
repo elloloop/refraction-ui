@@ -60,7 +60,8 @@ describe('buttonVariants touchTarget', () => {
   it.each(ICON_SIZES)('leaves the $size layout untouched apart from the hit area', ({ size }) => {
     const without = buttonVariants({ size })
     const withTarget = buttonVariants({ size, touchTarget: 'true' })
-    expect(withTarget).toBe(`${without} ${buttonTouchTargetStyles}`)
+    // The same classes, in whatever order.
+    expect(withTarget.split(' ').sort()).toEqual(`${without} ${buttonTouchTargetStyles}`.split(' ').sort())
   })
 })
 

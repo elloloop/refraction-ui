@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -199,6 +200,8 @@ void main() {
         ),
       );
       final area = GlobalKey<SelectionAreaState>();
+      // A tree of its own, with nothing selected or left over from before.
+      await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(
         themed(
           SelectionArea(
@@ -207,6 +210,9 @@ void main() {
           ),
         ),
       );
+      // Words in words of their own are known to the area a frame later.
+      await tester.pump();
+      await tester.pump();
       area.currentState!.selectableRegion.selectAll();
       await tester.pump();
       area.currentState!.selectableRegion.contextMenuButtonItems
@@ -320,13 +326,14 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        buildTestWidget(child: const SizedBox(width: 200, height: 120))
-            .inColumn(),
+        buildTestWidget(
+          child: const SizedBox(width: 200, height: 120),
+        ).inColumn(),
       );
       expect(tester.takeException(), isNull);
       expect(
         tester.getSize(find.byType(RefractionContentProtection)),
-        const Size(200, 120),
+        const Size(800, 120),
       );
     });
 
@@ -341,7 +348,7 @@ void main() {
       );
       expect(
         tester.getSize(find.byType(RefractionContentProtection)),
-        const Size(200, 90),
+        const Size(800, 90),
       );
     });
 
@@ -454,6 +461,102 @@ void main() {
         expect(find.text('Sensitive Content'), findsOneWidget);
       });
     }
+  });
+
+  group('as the React one', () {
+    testWidgets('is not locked unless asked, and takes the width', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RefractionTheme(
+              data: RefractionThemeData.light(),
+              child: const Column(
+                children: [RefractionContentProtection(child: Text('Open'))],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(RefractionContentProtection)).width,
+        800,
+      );
+      final words = tester.widget<Text>(find.text('Open'));
+      expect(words.data, 'Open');
+      expect(
+        const RefractionContentProtection(child: SizedBox()).isLocked,
+        isFalse,
+      );
+    });
+
+    testWidgets('words can be selected while copying is on', (tester) async {
+      await tester.pumpWidget(
+        buildTestWidget(isLocked: false, disableCopy: false),
+      );
+      expect(
+        find.ancestor(
+          of: find.text('Sensitive Content'),
+          matching: find.byType(SelectionArea),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  testWidgets('the menu of the browser stays away over the content', (
+    tester,
+  ) async {
+    final shown = <bool>[];
+    debugShowBrowserMenu = shown.add;
+    addTearDown(() => debugShowBrowserMenu = null);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: RefractionContentProtection(child: Text('secret')),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(400, 500));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('secret')));
+    await tester.pump();
+    expect(shown, [false]);
+    await mouse.moveTo(const Offset(400, 500));
+    await tester.pump();
+    expect(shown, [false, true]);
+  });
+
+  testWidgets('going from one protection to the next keeps the menu away', (
+    tester,
+  ) async {
+    final shown = <bool>[];
+    debugShowBrowserMenu = shown.add;
+    addTearDown(() => debugShowBrowserMenu = null);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Column(
+          children: [
+            RefractionContentProtection(child: Text('first')),
+            RefractionContentProtection(child: Text('second')),
+          ],
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(400, 500));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('first')));
+    await tester.pump();
+    await mouse.moveTo(tester.getCenter(find.text('second')));
+    await tester.pump();
+    expect(shown, [false]);
+    await mouse.moveTo(const Offset(400, 500));
+    await tester.pump();
+    expect(shown, [false, true]);
   });
 }
 

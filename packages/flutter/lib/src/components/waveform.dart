@@ -396,6 +396,8 @@ class RefractionWaveform extends StatefulWidget {
 class _RefractionWaveformState extends State<RefractionWaveform>
     with SingleTickerProviderStateMixin {
   late Ticker _ticker;
+  static const double _unboundedWidth = 300;
+
   double _elapsedSeconds = 0.0;
   List<double>? _previousSamples;
   late List<double> _renderedSamples;
@@ -454,7 +456,12 @@ class _RefractionWaveformState extends State<RefractionWaveform>
       nextSamples = _normalizeWaveformSamples(widget.samples, barCount);
     } else {
       // At full level: the painter scales every sample by the intensity.
-      nextSamples = _createIntensitySamples(1, barCount, _elapsedSeconds);
+      // The same still picture every time it stands.
+      nextSamples = _createIntensitySamples(
+        1,
+        barCount,
+        _still ? 0 : _elapsedSeconds,
+      );
     }
 
     _renderedSamples = _smoothWaveformSamples(
@@ -471,19 +478,23 @@ class _RefractionWaveformState extends State<RefractionWaveform>
     return Semantics(
       label: widget.semanticLabel,
       image: true,
-      child: SizedBox(
-        width: widget.width ?? double.infinity,
-        height: widget.height ?? style?.height ?? 80,
-        child: CustomPaint(
-          painter: _WaveformPainter(
-            samples: _renderedSamples,
-            variant: widget.variant,
-            color: widget.color ?? style?.color ?? theme.colors.primary,
-            intensity: widget.intensity,
-            amplitude: _normalizeAmplitude(widget.amplitude),
-            barCount: barCount,
-            barRadius:
-                style?.barRadius ?? BorderRadius.circular(theme.radiusPill),
+      // In a row, where the width has no end, it is as wide as the web's.
+      child: LimitedBox(
+        maxWidth: _unboundedWidth,
+        child: SizedBox(
+          width: widget.width ?? double.infinity,
+          height: widget.height ?? style?.height ?? 80,
+          child: CustomPaint(
+            painter: _WaveformPainter(
+              samples: _renderedSamples,
+              variant: widget.variant,
+              color: widget.color ?? style?.color ?? theme.colors.primary,
+              intensity: widget.intensity,
+              amplitude: _normalizeAmplitude(widget.amplitude),
+              barCount: barCount,
+              barRadius:
+                  style?.barRadius ?? BorderRadius.circular(theme.radiusPill),
+            ),
           ),
         ),
       ),

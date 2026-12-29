@@ -314,3 +314,27 @@ describe('SlideViewer interaction – keys and focus', () => {
     expect(region.scrollTop).toBe(0)
   })
 })
+
+describe('SlideViewer interaction – as the Flutter one', () => {
+  const words = () => container.textContent
+
+  it('follows a changed initialSlide', () => {
+    render(<SlideViewer slides={testSlides} />)
+    render(<SlideViewer slides={testSlides} initialSlide={2} />)
+    expect(words()).toContain('Quiz question')
+  })
+
+  it('turns when a finger swipes across the slide', () => {
+    render(<SlideViewer slides={testSlides} />)
+    const slide = container.querySelector('.touch-pan-y')!
+    const touch = (type: string, clientX: number) =>
+      act(() => {
+        const event = new MouseEvent(type, { bubbles: true, clientX, clientY: 0 })
+        Object.defineProperty(event, 'pointerType', { value: 'touch' })
+        slide.dispatchEvent(event)
+      })
+    touch('pointerdown', 200)
+    touch('pointerup', 100)
+    expect(words()).toContain('Lesson content')
+  })
+})

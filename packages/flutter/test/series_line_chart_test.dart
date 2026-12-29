@@ -54,8 +54,9 @@ void main() {
         textDirection: direction,
         child: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
             child: Scaffold(
               body: SingleChildScrollView(
                 child: Center(
@@ -319,13 +320,15 @@ void main() {
       tester.getSemantics(find.bySemanticsLabel('Money by month')),
       isSemantics(isFocusable: true, isFocused: false),
     );
-    for (final label in [
-      'Jan: Revenue 10, Costs 5',
-      'Feb: Revenue 20, Costs —',
-      'Mar: Revenue 30, Costs —',
-    ]) {
-      expect(find.bySemanticsLabel(label), findsOneWidget);
-    }
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Money by month')),
+      isSemantics(
+        isImage: true,
+        value:
+            'Jan: Revenue 10, Costs 5; Feb: Revenue 20, Costs —; '
+            'Mar: Revenue 30, Costs —',
+      ),
+    );
     await focus(tester);
     await press(tester, LogicalKeyboardKey.end);
     expect(
@@ -339,6 +342,13 @@ void main() {
             node.label == 'Mar: Revenue 30, Costs —',
       ),
       findsOne,
+    );
+    // The tooltip is not inside the image.
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('Money by month'))
+          .childrenCount,
+      0,
     );
     semantics.dispose();
   });
@@ -359,7 +369,10 @@ void main() {
     );
     final semantics = tester.ensureSemantics();
     await tester.pump();
-    expect(find.bySemanticsLabel('a: n \$3.00'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('x')),
+      isSemantics(value: 'a: n \$3.00'),
+    );
     semantics.dispose();
   });
 
@@ -372,9 +385,10 @@ void main() {
         ],
       ),
     );
-    for (final label in ['Jan: Rate 0.4', 'Feb: Rate 2.75', 'Mar: Rate 3']) {
-      expect(find.bySemanticsLabel(label), findsOneWidget);
-    }
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Money by month')),
+      isSemantics(value: 'Jan: Rate 0.4; Feb: Rate 2.75; Mar: Rate 3'),
+    );
     semantics.dispose();
   });
 
@@ -564,6 +578,22 @@ void main() {
     final surface = tester.getRect(tooltipSurface);
     expect(surface.right, lessThanOrEqualTo(tester.getRect(plot.first).right));
     expect(tester.getSize(find.text('1234')).width, 4 * 12);
+  });
+
+  testWidgets('has no ring after a click of the mouse', (tester) async {
+    await tester.pumpWidget(chart());
+    await tester.tapAt(
+      tester.getCenter(plot.first),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    final ring = find.byWidgetPredicate(
+      (widget) =>
+          widget is DecoratedBox &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration as BoxDecoration).border?.top.color == colors.ring,
+    );
+    expect(ring, findsNothing);
   });
 
   testWidgets('has a ring outside for the keyboard, none for a touch', (
