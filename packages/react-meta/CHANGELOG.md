@@ -1,5 +1,15 @@
 # @refraction-ui/react
 
+## 0.40.0
+
+### Minor Changes
+
+- 86c5ff3: `MarkdownRenderer` takes `allowImage`, which says by its address whether a picture is shown. Any other
+  is a link of its description and is not loaded. Without it, all pictures are shown as before.
+- 86c5ff3: `QuestionFlow` can fill the screen with `fullScreen`: the progress stays at the top, the question is
+  in the middle and scrolls when it is long, and the buttons stay in reach, above an on-screen keyboard
+  too. `logo` and `onClose` fill its top, and `--rfr-question-flow-bg` sets what is behind it.
+
 ## 0.39.0
 
 ### Minor Changes
