@@ -725,7 +725,8 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
         editing != null ||
         !widget.shortcuts ||
         _page ||
-        !_started ||
+        // Without a welcome the first question shows at once.
+        (!_started && widget.definition?.welcome != null) ||
         question == null) {
       return KeyEventResult.ignored;
     }
