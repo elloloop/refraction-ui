@@ -1,5 +1,63 @@
 # @refraction-ui/react
 
+## 0.41.0
+
+### Minor Changes
+
+- a173e3b: `styles.css` brings Inter for text and JetBrains Mono (without ligatures) for code, and every theme
+  names them, so an app looks the same on every device. The new `./fonts.css` export has the fonts
+  alone. A page gets them where it uses `var(--font-sans)` and `var(--font-mono)`, as the Tailwind
+  preset and the templates do; your own values of these and of `--font-heading` still win. A page in
+  English loads 64 KB, and 40 KB more when it shows code.
+- a173e3b: - A numeric size of the live dot is pixels, not `rem`: multiply an old value by 16.
+  - Ctrl or Command with Enter no longer sends in the composer: Enter alone does.
+  - Space runs `onTap` of a message row, and its toolbar lies inside the top of the row.
+  - A button with `asChild` and `disabled` no longer follows its link or calls `onClick`; nor does a
+    disabled LinkCard.
+  - The composer's default placeholder is `Message` (also Astro), and its menu lists every match.
+  - FloatingPanel's announcer no longer has `role="status"`, and the rows of a closing TaskGroup are
+    inert until they leave.
+  - The composer takes `suggestionsHeading` and CommandDialog `listLabel`.
+  - Live captions with position `absolute` stand at the bottom.
+  - LanguageSelector and VersionSelector with a `value` only call `onValueChange` when somebody picks:
+    pass the value back, or use `defaultValue`.
+  - The panel of a closed Collapsible stays in the page, hidden.
+  - FloatingPanel is 18rem wide unless a class sets a width.
+  - VirtualList is a tab stop only while it scrolls, and takes Home and End.
+- a173e3b: Components are compared with their Flutter versions and brought to the same look and behaviour.
+  What you may have to change:
+
+  - Tooltips: a press hides them, and only keyboard focus shows them.
+  - Tabs choose the first enabled tab without `defaultValue`.
+  - Navbar, BottomNav and Sidebar mark no entry without `currentPath`: pass it.
+  - The static BottomNav also shows on wide screens.
+  - Toaster is a region only while it holds toasts: look it up after the first one.
+  - On phones the Navbar actions come before the menu button, also in the Tab order.
+  - Resizable panes without sizes share the room, and `defaultSizes` of the wrong length is ignored.
+  - The install prompt is a `region`, not a `banner`, and cookie consent titles are `h2`.
+
+  What else you may notice:
+
+  - Long words wrap in buttons and command rows.
+  - Turned-off parts show the not-allowed cursor, and links open with Enter only.
+  - StatGrid columns follow the width of the grid, and SortableList calls `onReorder` once per drop.
+  - The search placeholder is `Search...`, a field hides an error or hint of spaces only, and the OTP
+    input refuses spaces.
+  - PaymentButton takes `loading`, and a press while loading reaches no listener.
+  - A long Navbar logo is cut off with an ellipsis, and collapsed Sidebar entries and footer icon
+    links show tooltips.
+  - A tooltip stays while the pointer is on it.
+  - The combobox list keeps 8px from the sides of the window, and a long option is one line.
+  - CodeBlockContent and Terminal are tab stops only while they scroll.
+  - New: `tabs` on SegmentedControl, the `SheetBody` part of Sheet, and `tabsVariants`.
+
+### Patch Changes
+
+- b9cbed4: - The emoji picker finds an emoji by its best name: `joy` gives 😂 first.
+  - The rows of the GIF picker keep their shape at any width.
+  - A large button is as high as it says; its caret in a split button is square again.
+  - The composer's emoji list opens at the second letter, not at a smiley typed by hand.
+
 ## 0.40.0
 
 ### Minor Changes
@@ -28,7 +86,7 @@
 ### Minor Changes
 
 - 8da4414: The telemetry logger keeps what it holds when the receiver is busy, and sends one request at a time:
-  
+
   - A page has one request to the receiver on its way at a time. A timed batch, a full batch of call spans, a retry and an app's own `flush()` each wait for the receiver's answer to the request before them. When that answer comes and as much as a request carries still waits (20 reports, 50 spans or 20 measurements), the next goes at once, so a slow receiver or a pause that just ended does not leave the queues full. Before, a burst of calls could have four requests in flight beside the timer's, enough to fill a receiver that bounds how many it takes at once, so the page's own next request was refused.
   - **Changed:** a pause no longer throws away what was made during it. After a request and its one retry are not taken, sending still pauses (30 seconds at first, up to 5 minutes), but reports, call spans and measurements wait in their queues, up to each queue's limit, and go when the pause ends. Only the batch that was not taken, and what came in past a full queue, is counted in `diagnostics_dropped`. Before, everything made during a pause was counted as lost.
   - **Changed:** a page hidden or closed during a pause sends nothing and keeps what waits, so a page that was only hidden sends it when the pause ends. Outside a pause a closing page sends all it has at once, as before.
@@ -43,7 +101,7 @@
 - 3b1b5d7: Add QuestionFlow, a form described by JSON that asks one question at a time, or all on one page,
   with its headless engine and validators. There is no Astro version yet.
 - 3b1b5d7: - `EventCalendar` has `eventAppearance="tint"` for quiet fills, `eventOverlap="cascade"` for titles
-    that stay readable where times overlap, and `leadEventId` for an event a cascade always shows.
+  that stay readable where times overlap, and `leadEventId` for an event a cascade always shows.
   - On a phone, `PageHeader` puts its actions beside the title whenever both fit.
   - A finger presses 44 by 44 px around each button of a `ReactionBar`.
   - The layouts and guides of `refraction` are tidier on a phone and a desktop.
@@ -53,7 +111,7 @@
 ### Minor Changes
 
 - c384b7c: Screen layouts and design rules in the `refraction` command
-  
+
   - Add `refraction guide`, which lists layouts for the common kinds of screen, such as a dashboard, a list with details, settings and sign-in, and rules for arranging a product. `refraction guide list-detail` prints one: when to use it, how to arrange it, its states, small screens and common mistakes, and then the code of the whole screen to start from. `--no-code` leaves the code out, and `--json` is for scripts.
   - In the Astro package the code of a layout is the React screen, to show the arrangement, and the command says which components Astro does not have.
   - `refraction search` finds guides too, by the names people give a screen, in a list of their own after the components.
@@ -70,15 +128,16 @@
 ### Minor Changes
 
 - f56e9df: Charts, code and diffs take the colours of the theme
-  
+
   - **Changed:** `Bars`, `Line`, `Circles`, `Histogram`, `ScatterPlot` and `PieChart` start with the theme's colours for series. They were `currentColor`, `steelblue` or a fixed list. `fill`, `stroke` and `colors` set them as before.
   - **Changed:** `CodeBlock` follows the page. It was always dark. `className="dark"` keeps it dark.
   - **Changed:** `DiffViewer` draws the code in its own colours, which you can set. `monacoTheme="vs-dark"` brings the old ones back.
   - **Changed:** `Waveform` falls back to `--primary` in a theme without `--accent-2`.
   - **Changed:** `Bars` are at most 40 px wide and stand on a zero line, with negative ones below it. `Histogram` labels the edges of its bins. The slices of a `PieChart` have a small gap.
   - **Changed:** the text on the axes of `LineChart` is 12 px, was 9 px, and labels that would meet are left out. The tooltip sits beside the line under the pointer, not over the points.
+
 - f56e9df: Small additions to files, payments and pages
-  
+
   - `FileUpload` can be controlled with `files` and `onFilesChange`, and offers to send a failed file again with `onRetry`. Add `FileInput`, the plain field for a file.
   - `ThreadView` reports a press on an attachment with `onAttachmentClick`. `Callout` takes an `icon`, `Footer` a `year` and `FunnelChart` a `gainedLabel`.
   - **Changed for TypeScript:** `CalendarAPI` and `FileUploadAPI` have new members, which matters only where you build such an object yourself. `StatCardData.value` is a number or a string.
@@ -96,17 +155,19 @@
   - `Badge` with a status and an `href` stays a link in React.
   - An icon-only `Button` that is loading shows its spinner alone.
   - `@refraction-ui/astro` exports `resolveWeekStart`.
+
 - f56e9df: Set every part of a component with a CSS property
-  
+
   - Every visual component reads its own custom properties: colours, corners, edges, shadows, sizes and text. Set them on `:root` for the whole app, or on one element: `--rfr-button-radius`, `--rfr-card-bg`, `--rfr-dialog-overlay-bg`. Each one falls back to a token of the theme, so nothing has to be set.
   - The names follow one pattern, `--rfr-<component>-<part>-<property>`. The exported token contracts, such as `buttonTokens` and `cardTokens`, list them with their defaults.
   - **Changed:** Properties that these contracts named before now work. Most were never read, so a `--rfr-button-bg` or `--rfr-card-bg` that did nothing in your CSS takes effect now. Search your code for `--rfr-` before you upgrade.
   - **Changed:** Some of the names that were never read are different now: `--rfr-diff-*` is `--rfr-diff-viewer-*`, `--rfr-markdown-*` is `--rfr-markdown-renderer-*`, `--rfr-otp-*` is `--rfr-otp-input-*`, `--rfr-slide-*` is `--rfr-slide-viewer-*`, `--rfr-switch-thumb` is `--rfr-switch-thumb-bg`, and `--rfr-mascot-primary`, `-secondary` and `-accent` are one property for each part of the mascot. `--rfr-diff-header-bg` and `--rfr-code-editor-line-number` are gone. The full list is in https://github.com/elloloop/refraction-ui/blob/main/docs/upgrading.md#renamed-properties.
   - `--rfr-voice-pill-accent` can be set from outside. The component wrote over it before.
+
 - f56e9df: One size, one focus outline and one look for all controls
-  
+
   Pages look different after this upgrade. What changed, and the property or prop that brings each old look back, is in https://github.com/elloloop/refraction-ui/blob/main/docs/upgrading.md.
-  
+
   - **Changed:** `Button`, `IconButton`, `Input`, `Select`, `NativeSelect`, `Combobox`, `DatePicker`, `InputGroup`, `SearchBar` and the other fields take their height from the theme's `--input-height`. That is 40 px in the default theme, and 44 px for `lg`. They were 36 and 40 px in every theme. `:root { --input-height: 2.25rem }` brings the old size back.
   - **Changed:** `Input`, `Select` and `Textarea` are filled with the page colour instead of being see-through, and `aria-invalid` alone shows a field as invalid.
   - **Changed:** Filled buttons are flat. `--button-shadow: var(--shadow-sm)` brings their shadow back. Corners follow `--button-radius` of the theme.
@@ -118,8 +179,9 @@
   - **Changed:** `Mascot` has its own green in the happy mood instead of the theme's `--primary`.
   - Classes you pass for size and padding, such as `h-12`, `px-6` or `p-0`, win over ours without `!important`.
   - Long labels, narrow screens and right-to-left pages no longer break the layout of controls and cards.
+
 - f56e9df: Bugs found while looking at every component on its page
-  
+
   - `FeedbackDialog` has a Cancel button. Without an Escape key, as on a phone, there was no way out of it. What was written stays.
   - The `EditorTabs` for Astro work: a press or the arrow keys, Home and End choose a tab, and the close button or Delete closes it. The events are `rfr-editor-tabs-select` and `rfr-editor-tabs-close`.
   - The first React `DiffViewer` of a page no longer stays at "Loading editor…", and two columns fit a window of 560 px. Neither viewer shows "+0" beside lines that were only taken away.
@@ -137,14 +199,16 @@
   - `Waveform` draws its full height: `intensity` was applied twice. The rings of `VoicePill` follow the voice smoothly.
   - Your own words in a `LiveTranscript` can be told apart in dark themes.
   - `CommandInput` reports a line break typed with Enter, and what is pasted into it loses its formatting.
+
 - f56e9df: DatePicker has its own field and calendar
-  
+
   - **Changed:** `DatePicker` opens our calendar, in the colours of the theme, instead of the browser's. A date can also be typed, in the order of the language or as `YYYY-MM-DD`. `native` keeps the field of the browser. A form still gets `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` with `showTime`.
   - **Changed:** `onChange` of the React `DatePicker` gives midnight where the user is. It gave midnight in UTC, which is the day before in the Americas. Read the day with `getDate()`, not from `toISOString()`.
   - Add `locale`, `weekStartsOn` and `labels` to `DatePicker` and `Calendar`, and `defaultValue`, `onClear` and `invalidMessage` to `DatePicker`.
   - Page Up and Page Down change the month of a `Calendar`, and the arrow keys walk across its edges.
+
 - f56e9df: Gaps found while building screens
-  
+
   - The chosen one of `Tabs`, `SegmentedControl` and the segments of `ThemeToggle` and `Conversation` is lighter than its track in dark mode too, where it looked pressed in. `--rfr-tabs-trigger-bg-active` and `--rfr-segmented-control-item-bg-checked` still set it.
   - `NumberedSteps` keeps its rows even where its columns do not fit: four steps go from four columns to two, never to three and one.
   - `getInitials` keeps an emoji or an accented letter whole, and leaves two capitals such as "JD" as they are. `Avatar`, `AvatarGroup`, `ThreadSummary` and `IncomingCallCard` use it.
@@ -225,8 +289,9 @@
   - The paged grid of a `VideoStage` keeps the participant in front when it changes shape. In Safari a call could open past its first participant.
   - The Astro `FeedbackDialog` keeps the keyboard focus when the page refuses what was written at once.
   - `sanitizeMarkdownHtml` reads a long run of spaces once, however long it is.
+
 - f56e9df: Keyboard, focus and screen readers in every control
-  
+
   - **Changed:** A React `Popover` closes on a press outside it, takes the focus when it opens and gives it back when it closes. `closeOnPressOutside`, `focusOnOpen` and `returnFocus` set to `false` keep the old behaviour. A `Tooltip` closes with Escape, unless `closeOnEscape` is `false`.
   - Menus, selects, tabs, trees, calendars and radio groups are one Tab stop each. The arrow keys, Home and End move inside them.
   - Dialogs and sheets that are taller than the window scroll. They fade in and out, and stand still for people who asked for less motion.
@@ -244,8 +309,9 @@
   - The heading of `EventCalendar` writes a week the same in Node and in the browser. The difference made React render the page again.
   - `MarkdownRenderer` keeps its emoji artwork, and the text a reader has selected, when the page around it is drawn again. So does `Chat` when a new message arrives. A video in a slide of `SlideViewer` no longer starts over.
   - A React `Input` keeps the focus and the text while its `validationState` or `leadingIcon` comes and goes. It was replaced by a new field. An input that is given one of these props, even as `undefined`, now always has its wrapper.
+
 - e1d6a86: React and Flutter in sync
-  
+
   - `TableRow` takes `selected`: it fills the row with `--rfr-table-row-bg-selected` and tells a screen reader. `--rfr-table-caption-align` moves the caption of a `Table` to the start or the end.
   - `LinkCard` takes a `title`, a `description`, a `url` and an `icon`, each with its own `--rfr-link-card-*` properties, and `disabled`. With `children` of your own it is what it was, and `title` stays the tooltip.
   - **Changed:** Buttons in a `CardFooter` that do not fit side by side go on to the next line. `className="flex-nowrap"` keeps them on one.
@@ -505,8 +571,9 @@
   - `--rfr-composer-stop-bg` and `--rfr-composer-stop-fg` set the button that stops an answer apart from the send button. `--rfr-composer-panel-bg` fills the panel below the text, and `--rfr-composer-chip-border` outlines an attachment.
   - The width of the focus ring is a property of `FileCard`, `FileTree`, `FileUpload`, `FlowEditor`, `GraphView`, `InfiniteCanvas` and `MiniMap`, such as `--rfr-file-card-ring-width`.
   - `refraction show toast` finds the Flutter toast, and so does every other command that names a widget opened by a static `show`.
+
 - f56e9df: Theme colours that can be read, and tokens for coloured text
-  
+
   - **Changed:** In every theme, `--success`, `--positive`, `--info` and `--done` are darker in light mode. The words on `--pending`, and in dark mode on `--success`, `--info` and `--positive`, are near-black instead of white. `--placeholder` has more contrast.
   - Add `--primary-text`, `--destructive-text`, `--success-text`, `--warning-text`, `--info-text` and `--pending-text`: each colour as words or an icon on a surface, as `text-success-text` in the Tailwind preset. A theme without them uses the fill colour, as before.
   - **Changed:** `colors.category` of the Tailwind preset has flat keys: `category['1-wash']` instead of `category[1].wash`, and `category['1']` instead of `category[1].DEFAULT`. The class names are the same, and Tailwind CSS 4 now builds them.
@@ -521,7 +588,7 @@
 ### Minor Changes
 
 - 6897998: Combobox: a field to type in, and a list that opens where it belongs.
-  
+
   - `ComboboxField` replaces `ComboboxTrigger` and `ComboboxInput` with one field. It shows the selected label, empties for typing when it is focused or clicked, and brings the label back when it is left without a choice.
   - `ComboboxMatch` marks the letters of an option that match what is typed. `useComboboxQuery` gives any part of the combobox the typed text.
   - `ComboboxContent` opens next to its trigger or field, in both `portal` modes, instead of at the end of the page. It goes above when there is no room below, stays inside the viewport, follows the page and never moves its layout. New props: `align` and `sideOffset`.
@@ -534,7 +601,7 @@
 ### Minor Changes
 
 - ef68ca9: The telemetry logger traces a piece of the app's work with one call, counts repeats without losing any, and no longer drops call spans in a burst:
-  
+
   - `telemetry.work(name, run)` runs `run` and sends one trace of it, as an OTLP internal span beside the call spans: its start and end, status error when it threw or called `fail()`, the base context's `screen` and, in `logged`, the worst it logged. `run` gets `{ traceId, log, fail }`, and lines written with that `log` carry the trace's id in `work_trace_id`. What `run` returns or throws always comes back unchanged. A cancellation the policy ignores sends nothing. Without `spans`, or under a name `checkName` refuses, the work only runs and `traceId` is undefined.
   - `telemetry.reportWork(work)` sends finished work timed elsewhere in the same way, with no screen.
   - `TelemetrySink` gains an optional `work` method, and the mock sink records it. `LogRecord.key` now holds a line's details.
@@ -553,7 +620,7 @@
   `context.refractionColors.<name>`; `doctor` checks the package, the theme and the imports; `check`
   applies its five rules to Dart files; `describe`, `info`, `update`, `init` and `create` follow.
   `refraction_ui` brings the command itself, as `dart run refraction_ui:refraction`.
-  
+
   `refraction update` no longer offers the latest release to a project that is on a pre-release
   ahead of it.
 
@@ -570,7 +637,7 @@
 ### Minor Changes
 
 - c81072b: The telemetry logger can send an app's calls as OTLP spans and its timings as measurements, to the same browser receiver, with no tracing library in the app:
-  
+
   - `createTelemetry` takes `spans: { serviceName }`. With it, `telemetry.reportCall(call)` sends one finished attempt of a call (`traceId`, `spanId`, `name`, `startTime`, `endTime` in milliseconds since the epoch, `failed`, `attributes`) as an OTLP client span in OTLP's JSON encoding under the body's `traces` key: status error when `failed`, times as nanosecond text, and a resource naming the service, the release as `service.version` and the environment as `deployment.environment`. Without it, `reportCall` and `measure` do nothing and keep nothing.
   - `telemetry.measure(type, durationMs)` sends `{ type, values: { duration_ms }, timestamp, context }` under the body's `measurements` key, with the base context's `screen` and `client`.
   - `telemetry.spansOn()` says whether reported calls are sent: `spans` is set and the collector sink is running.
@@ -589,10 +656,11 @@
 ### Minor Changes
 
 - a9a55f0: `RefractionComposer` takes `attachmentTray` (default `true`). Set it to `false` when the host draws its own row of attached files (thumbnails, upload progress, retry): the composer stops drawing its chips but still stages, validates and submits the attachments. The behaviour matches a local patch an app carried on 0.27.0, so that app can drop the patch.
-  
+
   A pasted, dropped or picked file's preview link (`previewUrl`) is now released however its attachment is removed: through the built-in chip, through `apiRef`'s `removeAttachment` or `reset`, or by the composer unmounting with it still staged. Before, only the built-in chip released it, so a host drawing its own chips leaked every link it removed. A submitted file's link is kept, since it goes to the host with the submission, and a link the host added itself stays the host's to release.
+
 - bb49a94: The telemetry logger can send to a browser receiver again, with no third-party code. With `endpoint`, `release` and `environment`, `createTelemetry` attaches the new collector sink (`createCollectorSink`), which posts records in Faro's payload shape to a Grafana Alloy `faro.receiver`:
-  
+
   - Reports wait up to 5 seconds and go 20 to a request; the same report within a minute is counted and the count sent with its next one (`repeated`).
   - A receiver that cannot be reached is paused (30 seconds, doubling to 5 minutes); what it missed is counted and sent as a `diagnostics_dropped` event with the next request it takes. The console says so once.
   - A failed request (network error, 408, 429 or 5xx) is retried once while the page is open, honouring a readable `Retry-After` up to 30 seconds.
@@ -602,16 +670,17 @@
   - An `endpoint` without `release` and `environment` sends nothing, and the logger warns once. The Astro `TelemetryScript` takes `release` and `environment` props for this.
   - A loss count waiting when the receiver is paused is counted for the reports it stands for, not as one.
   - `@refraction-ui/react` re-exports the logger's whole public API (the policy and error-description types, the collector's payload and delivery types, `captureGlobalErrors`, `stackFrames`, `browserSummary`, and the collector's timing and size constants), so an app needs no other package to configure, test or type against it.
+
 - bb49a94: The telemetry logger can report a page's uncaught failures. With `captureGlobalErrors: true`, `createTelemetry` listens for every error nothing caught (a `reportError` call is one) and every promise rejection nobody handled, and reports each through `exception()` with `source` `window_error` or `unhandled_rejection`, so the policy applies: `policy.ignore` leaves out what the app never reports (a request it cancelled), `policy.ignoreMessages` matches the browser's own words for an error event (`/^ResizeObserver loop/`), and a rejection with no reason is left out. Only one instance listens on a page: a later one replaces an earlier one, so no failure is reported twice, and `stop()` removes the listeners. `captureGlobalErrors` is also exported for use on its own.
 - bb49a94: The telemetry logger gains `exception()`, `event()` and `stop()`, and a `policy` that decides what may leave the app. Every record passes through the policy before any sink sees it, whichever way it was made (a logger method, a child logger, `useLogger`, the error boundary).
-  
+
   - `policy.checkName` refuses a log name (sent as `log_name_refused`). `policy.refusedAs` leaves out a context key on a log, event, span or exception (an error boundary's `context` included) and lists it in `refused_keys`; an exception's `source` is the logger's own field and always kept. `policy.ignore` and `policy.ignoreMessages` drop errors that are never reported. `policy.describeError` names an exception's type, value or extra context.
   - Every value and message is scrubbed of URL secrets, bearer and basic credentials, JWTs, email addresses and phone numbers, and cut to 300 characters. `scrubText` and `scrubUrl` are exported.
   - `exception()` records the error's type, scrubbed value and parsed stack frames (`stackFrames`, top 30, URL secrets redacted). `context` adds a base context read as each record is made.
   - The level methods take an optional third argument, the error a line is about: what `describeError` says of it (a failed call's trace id) is added after the base context; its message is not sent.
-  
+
   Behaviour changes:
-  
+
   - **The Grafana Faro engine is removed**, with `createFaroSink` and the optional `@grafana/faro-*` peer dependencies. Setting `endpoint` no longer loads Faro: with `release` and `environment` it attaches the built-in collector sink instead (see its changeset).
   - **Context values are text.** Numbers and booleans arrive as strings, `null` and `undefined` are left out, and nested objects are no longer walked.
   - **`error`, `fatal`, exceptions and events are never sampled**, and the production preset now keeps every record by default (it was 0.25). `sample` sets a fraction per level for `debug`, `info` and `warn`.
@@ -619,9 +688,9 @@
   - **The console sink is on only in development by default.** Set `console: true` to keep console output in production.
   - **`SpanRecord` carries its error name and message scrubbed.**
   - **A refused log name's text is scrubbed** before it appears in the core's warning.
-  
+
   What leaves is scrubbed more thoroughly (`scrubText`, `scrubUrl`):
-  
+
   - An email address or phone number in a URL's parameters or path is redacted, encoded or not, and wherever an encoded one is written (`?email=alice%40example.com`, `/users/%2B447700900123`, `phone=%2B44+7700+900123`, `alice%2540example.com`).
   - Secrets written outside an absolute URL are redacted: `/callback?code=…`, `{"access_token":"…"}` (escaped `\"` too, and arrays), `password=…`, `Authorization: Token …`. Everyday names (`code`, `state`, `key`, …) count only after `=`, as URLs and form bodies write them, so `error code: 500` and a JSON error body's `"code": "not_found"` are kept.
   - More secret names are recognised (`api-key`, `x-api-key`, `access_key`, `auth_code`, `private_key`, and session cookies: `sid`, `connect.sid`, `JSESSIONID`, `PHPSESSID`, `Cookie`).
@@ -629,9 +698,11 @@
   - URLs carried in parameters are followed four deep, and twice-encoded ones decoded; deeper nesting is redacted instead of overflowing the stack and losing the report. Email addresses with letters beyond ASCII are found.
   - An exception's frames are read past the message the stack repeats, so a message line shaped like a frame is not sent as a file name; file names pass through the policy's scrubber and length too.
   - An error whose message is not text is reported with it as text; one whose message or name cannot be read is reported without it, and never throws into the app. Attribute keys are scrubbed, and no caller can set or hide `refused_keys`. At most 16 KB of a value is scrubbed before it is cut short, and the word that cut split is redacted. JWTs are found by a linear scan; the old pattern took seconds on a long hostile message.
+
 - bb49a94: `TelemetryProvider` takes an instance the app made itself: `<TelemetryProvider telemetry={telemetry}>`, for a telemetry instance created at module scope, which may start (and capture failures) before React renders. Hooks and error boundaries below it use that instance; the provider makes none of its own. Passing the `createTelemetry` config as props still works and makes one instance, once.
-  
+
   `TelemetryErrorBoundary` reports a caught render error through `exception()`, with `source: 'render'` and its `context` prop, so the error's type, scrubbed message and stack frames come from the policy like every other failure. It no longer logs the raw message, stack and component stack at `error` level.
+
 - d39380e: Add `SplitButton` to `@refraction-ui/react`: a primary action fused with a caret that opens a menu of secondary actions. `SplitButtonAction` and `SplitButtonTrigger` are two real buttons with their own accessible names (the caret defaults to "More options"); `SplitButtonMenu` is DropdownMenu's content, filled with `DropdownMenuItem`s. ArrowDown on the caret opens the menu, Escape returns focus to the caret, both parts take Button's variants and sizes and follow `disabled`, and each part's hit area extends to 44 px. (#301)
 
 ### Patch Changes
@@ -644,65 +715,71 @@
 
 - ea602b0: Add `AdaptiveTabNav`: one primary navigation for a handful of top-level sections, drawn as pill tabs inside a top bar on a wide viewport and docked to the bottom of the screen as a tab bar below 768px (clear of the home indicator), from a single element. Tabs are native buttons with ReactNode icons hidden from assistive tech; `active` (or `null` for a page outside every section) marks one `aria-current="page"`, and `onSelect` hands the chosen id to the caller so a client-side router can navigate. Tabs are at least 2.75rem tall, adjustable with `--rfr-tab-nav-target`; `ADAPTIVE_TAB_NAV_DOCK_MEDIA_QUERY` is the docking breakpoint for padding content.
 - ea602b0: AvatarGroup: whole presence dots, a fallback for missing photos, and a "+N" badge that can be a real button.
-  
+
   - The presence dot is no longer cut off by its avatar's edge or hidden under the next avatar in the stack: it sits on top (`z-10`), and the group keeps it within itself (`isolate`).
   - A photo is laid over the initials, which show while it loads and stay when it fails, including a photo that failed before the page hydrated or the Astro script ran. The photo is decoration (`alt=""`); the avatar already carries the name.
   - `onOverflowClick` (React) and `overflowButton` (Astro) make the "+N" badge a button with a visible focus ring, e.g. to open a list of everyone. React passes the button, to anchor a popover to it; in Astro, listen for `click` on `[data-rfr-avatar-group-overflow]`.
   - The group's ids come from `useId` in React, so a server-rendered group hydrates without a mismatch.
   - The `xs` size's text is `0.625rem` instead of `10px`, so it follows the user's font size.
   - `@refraction-ui/astro` now exports `AvatarGroup` (before, the meta exported nothing for it), and `@refraction-ui/react` now exports the `AvatarUser` type.
-  
+
   **Changed:** without a handler, the "+N" badge is labelled as an image ("2 more users"), not as a button that did nothing when pressed. The avatar root no longer clips (`overflow-hidden` is gone from `avatarVariants`); the photo and the initials round and clip themselves (`rounded-[inherit]`). Other content placed in a styled avatar is no longer clipped to its shape.
+
 - ea602b0: Avatar: show presence.
-  
+
   - `presence` (`'online' | 'away' | 'busy' | 'dnd' | 'offline'`) draws a dot at the avatar's bottom end corner, in the same colours as `PresenceIndicator` (both now read one status-to-colour map). `avatarPresenceVariants` exposes its classes. It sits over the edge with a ring in the page background, scales with `size` and sits just off the corner of a `square` avatar.
   - A named avatar (`aria-label`) adds the status to its name, "Ada Lovelace (Away)", and hides the dot from assistive tech; an unnamed avatar names the dot itself ("Away"). `presenceLabel` sets the status words, e.g. for another language. `data-presence` on the root and `data-status` on the dot are styling hooks.
   - `@refraction-ui/astro` now exports `Avatar`, `AvatarImage` and `AvatarFallback` (before, the meta exported nothing for them), and the Astro `Avatar` takes the same `presence` and `presenceLabel`.
-  
+
   **Changed:** so the dot is not cut off, the avatar root no longer clips (`overflow-hidden` is gone from `avatarVariants`). The image and the fallback round and clip themselves instead (`rounded-[inherit]`), and the image is laid over the fallback (`absolute inset-0`), so the initials show while a photo loads. Content other than `AvatarImage` and `AvatarFallback` placed inside an avatar is no longer clipped to its shape; give it `rounded-[inherit] overflow-hidden` to keep that.
+
 - ea602b0: Add an opt-in `touchTarget` prop to Button. It grows the clickable area to at least 44×44 CSS px (the WCAG 2.5.5 target size, and larger when the reader's root text size is larger) with an invisible centred pseudo-element, so the small icon sizes (`icon`, `icon-sm`, `icon-xs`) can meet the target without changing how the button looks or the space it takes. It is off by default, so existing layouts do not shift. The button gets `data-touch-target`, and the class string is exported from the core as `buttonTouchTargetStyles` for custom controls. Keep neighbouring targets' centres at least 44px apart; an ancestor with `overflow: hidden` clips the extension.
 - ea602b0: `CallControls` can now be a call dock. Pass the controls as props — `mic`, `camera`, `screenShare`, `hand`, `reactions`, `captions`, `pip`, `record`, `chat`, `people` and `onLeave` — and it draws them in named groups (audio and video, call actions, panels) with a leave button. Each control renders only when given, keeps one name and reports its state with `aria-pressed`; counts show as badges and are read with the name ("Chat (3)"); a pending control stays focusable with `aria-disabled`. The mic and camera take a `menu` slot joined to the toggle, for a device picker's trigger (style it with `callControlsMenuTriggerClass`). When the dock's own width is under 600 px, the call actions and panel toggles move into a "More controls" panel. Left/right arrows, Home and End now move between the toolbar's buttons in both the dock and the composable toolbar. Strings and icons can be replaced through `labels` and `icons`. The existing children API is unchanged, and the grouping and state rules are a headless core with their own tests.
 - ea602b0: Add `CollapsibleRail`, `RailEdgeToggle`, `RailBackdrop` and `useCollapsibleRail`: a side navigation rail with a full and a collapsed width that becomes an off-canvas overlay below 768px. The hook remembers the wide-viewport width under an optional `storageKey` (narrow-viewport use never overwrites it, and unusable storage warns once in development), server-renders a closed overlay so a phone never paints it before hydration, makes a closed overlay inert, moves focus into the overlay when it opens and back to the opener when it closes, and closes it on Escape. A click on the rail's empty space flips the width; clicks on its links, controls or portals do not.
 - ea602b0: `DatePicker` takes `presets`: one-click dates shown as buttons after the input, such as "Today", "Tomorrow" and "Next week".
-  
+
   - `createDefaultDatePresets({ labels, weekStartsOn })` gives those three, with translated labels and the locale's first day of the week ("Next week" is the next one). Add your own presets as data: `{ id, label, weekday?, days? }` moves to the next `weekday` after today, then adds `days`.
   - Each preset is a native button in the tab order after the input, chosen with Enter or Space, inside a group named by `presetsLabel` (default "Date shortcuts"). Labels are shown as given.
   - A preset outside `minDate` or `maxDate` is disabled. Each resolves again when chosen, so a page left open past midnight picks the right day. With `showTime`, the time already chosen is kept.
   - React calls `onChange` with the chosen day. Pass `today` when server-rendering presets with `minDate` or `maxDate` so the server and the browser agree on which are disabled.
   - Astro resolves presets in the browser, so a statically built page stays correct, and fills the input with `input` and `change` events like a typed date. `DatePicker` is now exported by name from `@refraction-ui/astro`.
+
 - ea602b0: Add `Field`: a labelled form control with an optional hint that works with any control and any (or no) form library. The label names the control by id, the hint describes it, and a render-function child wires a control nested inside a wrapper. Stacked and inline layouts, `labelTone` for a regular or eyebrow label, and `grow` for wrapping rows.
 - ea602b0: LiveTranscript shows both sides of a call, interim lines that settle into their finals, and can follow the live line.
-  
+
   - `TranscriptEntry` gains `side` (`'me' | 'them'`), `interim` and `startMs`. Your lines sit at the end edge and theirs at the start edge, each in its own bubble. Interim lines are muted with a dotted underline, carry a screen-reader "still listening" suffix (`interimLabel`) and are kept out of the log's announcements until their final replaces them.
   - New `applyTranscriptUpdate(entries, result)`: each side keeps one interim line, a final replaces it, and finals from both sides are ordered by `startMs`.
   - The panel is focusable by default (`tabIndex` 0) so it can be scrolled from the keyboard; pass `tabIndex={-1}` (React) or `tabindex={-1}` (Astro) to opt out.
   - React only: `autoFollow` keeps the newest line in view, pauses when the reader scrolls up, and shows a "Jump to live" control (`jumpToLiveLabel`) that resumes it, without animation under reduced motion.
-  
+
   Breaking for direct users of the core helpers only: `TranscriptBlock.texts` is now `lines` (`{ id, text, interim }`), and `transcriptTextLineClass` is now `transcriptTextLineVariants`. Neither is exported by `@refraction-ui/react` or `@refraction-ui/astro`.
+
 - ea602b0: Add `MediaFrame`: a fixed-aspect box for an image, a video or a live preview on a letterbox surface, with an optional corner caption. `ratio` takes a number, `"w:h"` or `"w/h"` and falls back to a square (with a development warning) when it is unusable; the frame exposes `data-orientation`. `labelPosition` corners are logical, so they follow the writing direction, and `tone` switches the letterbox between the neutral surface and the theme's tertiary accent.
 - ea602b0: ReactionBar: show who reacted, fold long bars behind "+N", and hand the add button to a picker.
-  
+
   - A `Reaction` takes an optional `label` (its accessible name; defaults to the emoji) and `reactors` (who reacted). A pill with reactors gets a tooltip, "Ana, Sam and 3 others reacted with Agree", on hover and keyboard focus but not on touch; Escape dismisses it before an enclosing dialog sees the key, and the pill references it with `aria-describedby`. The tooltip lines up with the pill's start edge, or its end edge when that keeps it on screen (`getReactorsTooltipAlign`). `formatReactorNames` is exported for the same sentence elsewhere.
   - `maxVisible` shows that many reactions and a "+N" button (`aria-expanded`, "Show N more reactions") that expands the bar in place and collapses it again.
   - `strings` overrides every user-facing string: the group label, the add label, the overflow text and labels, each pill's name and the who-reacted sentence.
   - Pills, the add button and the overflow button show a focus-visible ring, and drop their colour transition under reduced motion.
   - The Astro bar now toggles, expands and shows who reacted in the browser too, with every string resolved on the server, and `@refraction-ui/astro` exports it: `import { ReactionBar } from '@refraction-ui/astro'` (before, the meta exported nothing for it).
-  
+
   **Breaking change:** the add button no longer reports a hard-coded 👍. (This is technically a breaking change but is being shipped as a `minor` per `0.x` semver convention.)
-  
+
   Migration:
-  
+
   - React: `onAdd(emoji)` is now `onAddReaction(trigger)`, called with the add button so a picker can anchor to it and return focus to it. The add button renders only when `onAddReaction` is given; `showAddButton={false}` still hides it.
   - Headless core: `createReactionBar` no longer takes `onAdd` or returns `add()`; open your picker from the add button and call `toggle(emoji)` or update `reactions` with the choice.
   - Astro: the `rfr-reaction-add` event's detail is `{ trigger }` (the add button) instead of `{ emoji }`.
+
 - ea602b0: Toasts can carry a title and an action such as Undo: `toast(message, { title, action: { label, onClick } })`. Choosing the action closes the toast, then runs the callback once. `toast(message)` and `toast(message, { variant, duration })` work as before.
-  
+
   The React `Toaster` is now a labelled landmark region (`aria-label`, default "Notifications") with a polite and an assertive live region that exist before any toast, so each new toast is announced once: errors assertively, other variants politely. Toasts inside a `Toaster` are no longer `role="alert"` themselves, so no toast is announced twice; a standalone `Toast` still is. Select rendered toasts with `[data-rfr-toast]`.
-  
+
   The auto-dismiss countdown now really pauses while a toast is hovered or holds focus, and resumes with the time it had left (the manager gains `pause(id)` and `resume(id)`). Escape closes the focused toast, and focus returns to where it was before it entered the toasts. The action and dismiss buttons get a keyboard-only focus ring, the dismiss button's name can be set with `dismissLabel`, and toast transitions are off for users who prefer reduced motion (in Astro too).
+
 - ea602b0: Add `VideoStage`, the stateful stage of a video call, built on `VideoTile`. It shows a grid that pages past four tiles (two rows that scroll sideways on a landscape stage, two columns that scroll down on a portrait one, with previous and next buttons and a scroll thumb), and a presentation layout with one participant on the stage and the rest in a rail beside it or, on a portrait or narrow (under 600 px) stage, below it. Each tile's options pin it to the stage ("Spotlight") or maximize it over the whole stage, and `renderTileActions` adds your own actions. A pin beats a shared screen, which beats the active speaker; a screen share that starts during the call is pinned, and `autoSpotlightSpeaker` puts the speaker on the stage until someone else speaks. Pin and zoom can be controlled or uncontrolled. Media comes in through `renderMedia`, so the stage works with any call SDK. Escape closes the options and leaves the maximized view, focus follows the participant after each action, the layout under a maximized tile is inert, and paging respects reduced motion. The layout and selection rules are a headless core with their own tests.
 - ea602b0: Show live media and call state on video tiles. `VideoGrid` gains `renderMedia` (a participant's `<video>`, transport-agnostic) and `renderTile` (custom or extended tiles, with the region and default tile props), and its participant type is generic so your own fields reach both. Grid rows now pack to the top instead of stretching into each other when the parent is shorter than the grid, and the speaker-view spotlight tile fills its area instead of overflowing it.
-  
+
   `VideoTile` gains `handRaised`, `screenShare` (a "Presenting" qualifier on the name, a screen icon and letterboxed media), a `menu` slot for tile options, `fill` and localisable `labels`. The speaking and pinned highlights move from an outer ring, which a clipping parent cut off, to an inset edge drawn above the media with the success and primary tokens, plus a sound-wave icon and a pin badge so neither cue is colour-only. Media children now fill the tile, a long name truncates inside the chip, and the avatar circle and its initials shrink with the tile so they never run under the name chip. The Astro `VideoTile` matches and is exported by name.
 
 ### Patch Changes
@@ -711,7 +788,7 @@
 - ea602b0: Show a keyboard focus ring on every ThreadView, Calendar and AppShell control without relying on a global `:focus-visible` rule in the host app. ThreadView reaction pills and the Reply action, Calendar days and month buttons, and the AppShell sidebar toggle now carry the shared `focus-visible` ring, and ThreadView reveals its hover-only actions while one of them has focus. The Astro calendar's client re-render now uses the core day styles, so its days keep the ring after a month change.
 - ea602b0: Size small text in rem instead of pixels so it follows the reader's browser text-size setting. Badge (`sm`), SocialAuthButton's "Last used" badge, SectionHead, PageHeader and AudienceFeatureCard kickers, the Table eyebrow header, AudioRoom badges, the CallControls label, BrowserChromeMock, FunnelChart, LineChart, DiffViewer and the Composer trigger menu heading now use rem values equal to their former pixel sizes at the default 16px root, so nothing moves for readers who keep the default. DiffViewer's file tabs and status bar heights are in rem too, so they grow with their text instead of clipping it.
 - ea602b0: Toasts no longer let the page show through or spill off small screens.
-  
+
   - The tinted variants (success, error, warning) paint their tint over an opaque background, so content behind a toast no longer shows through.
   - The toaster keeps a 16px gutter on both sides. On a phone it spans the screen minus the gutters instead of overflowing the left edge; on wider screens it stays at the bottom right, capped at `max-w-sm`.
   - A long unbroken message, such as a URL, wraps instead of pushing the dismiss button out of the toast.

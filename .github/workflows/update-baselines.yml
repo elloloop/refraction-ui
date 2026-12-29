@@ -73,7 +73,14 @@ jobs:
           DOCS_PID=$!
           trap 'kill "$DOCS_PID"' EXIT
           timeout 60 sh -c 'until curl -fsS http://localhost:3000 >/dev/null; do sleep 1; done'
-          pnpm visual:update
+          # It ends with an error whenever a picture differs, which is what a refresh is for.
+          # A page that could not be drawn has no picture, and then this step fails.
+          rm -rf .lostpixel/current
+          pnpm visual:update || true
+          for old in .lostpixel/baseline/*.png; do
+            test -f ".lostpixel/current/$(basename "$old")"
+          done
+          cp .lostpixel/current/*.png .lostpixel/baseline/
 
       - name: Commit refreshed baselines
         run: |
