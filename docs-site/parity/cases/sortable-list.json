@@ -1,0 +1,15 @@
+{
+  "basic": {
+    "grip-hover": [["hover", "button", "Reorder item Write the outline"]],
+    "focus": [["key", "Tab"]],
+    "moved-down": [["key", "Tab"], ["key", "ArrowDown"], ["wait", 300]],
+    "to-end": [["key", "Tab"], ["key", "End"], ["wait", 300]],
+    "dragged": [["drag", "button", "Reorder item Write the outline", 0, 110], ["wait", 400]]
+  },
+  "rich": {},
+  "disabled": {
+    "grip-hover": [["hover", "button", "Reorder item Write the outline"]]
+  },
+  "long": {},
+  "rtl": {}
+}

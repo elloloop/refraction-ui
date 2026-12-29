@@ -140,3 +140,33 @@ describe('ShortcutListener', () => {
     stop()
   })
 })
+
+describe('a modal dialog', () => {
+  const press = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  const open = () => {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('aria-modal', 'true')
+    document.body.appendChild(dialog)
+    return dialog
+  }
+
+  it('keeps the keys from the page behind it, not from what comes with it', async () => {
+    const page = vi.fn()
+    const inside = vi.fn()
+    await render(<ShortcutListener keys={['Escape']} onTrigger={page} />)
+    const dialog = open()
+    press()
+    expect(page).not.toHaveBeenCalled()
+    await render(
+      <>
+        <ShortcutListener keys={['Escape']} onTrigger={page} />
+        <ShortcutListener keys={['Escape']} onTrigger={inside} />
+      </>,
+    )
+    press()
+    expect([page.mock.calls.length, inside.mock.calls.length]).toEqual([0, 1])
+    dialog.remove()
+    press()
+    expect([page.mock.calls.length, inside.mock.calls.length]).toEqual([1, 1])
+  })
+})

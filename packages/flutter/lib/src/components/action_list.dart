@@ -1,6 +1,7 @@
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
+import '../internal/link_address.dart';
 import '../internal/press_look.dart';
 import '../internal/theme_measures.dart';
 import '../internal/touch_area.dart';
@@ -128,9 +129,25 @@ class _ActionListStyle extends InheritedWidget {
       style != oldWidget.style;
 }
 
+/// Tells a row which corners of the list's box it stands in.
+class _RowCorners extends InheritedWidget {
+  final BorderRadius? corners;
+
+  const _RowCorners({required this.corners, required super.child});
+
+  static BorderRadius? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_RowCorners>()?.corners;
+
+  @override
+  bool updateShouldNotify(_RowCorners oldWidget) =>
+      corners != oldWidget.corners;
+}
+
 /// A vertical list whose rows are each one action: open, select, go to.
 ///
-/// Hairlines separate the rows. Each row is one button, so Tab reaches it and
+/// Hairlines separate the rows. In a rounded box, give the style that box's
+/// [RefractionActionListStyle.borderRadius]: the first and last row then take
+/// its corners, fill and focus ring alike. Each row is one button, so Tab reaches it and
 /// Enter or Space presses it. On a phone it is at least 44 pixels high.
 ///
 /// ```dart
@@ -185,11 +202,27 @@ class RefractionActionList extends StatelessWidget {
               container: true,
               explicitChildNodes: true,
               role: SemanticsRole.listItem,
-              child: Container(
-                decoration: index == 0
-                    ? null
-                    : BoxDecoration(border: Border(top: line)),
-                child: child,
+              child: _RowCorners(
+                corners: switch (style?.borderRadius) {
+                  final radius? => BorderRadius.only(
+                    topLeft: index == 0 ? radius.topLeft : Radius.zero,
+                    topRight: index == 0 ? radius.topRight : Radius.zero,
+                    bottomLeft: index == children.length - 1
+                        ? radius.bottomLeft
+                        : Radius.zero,
+                    bottomRight: index == children.length - 1
+                        ? radius.bottomRight
+                        : Radius.zero,
+                  ),
+                  null => null,
+                },
+                child: Container(
+                  // The line is under a row, so that the row's box holds it.
+                  decoration: index == children.length - 1
+                      ? null
+                      : BoxDecoration(border: Border(bottom: line)),
+                  child: child,
+                ),
               ),
             ),
         ],
@@ -220,11 +253,17 @@ class RefractionActionListItem extends StatelessWidget {
   /// The column at the end of the row: a date, a size or a count.
   final Widget? trailing;
 
-  /// What the row does. Without it the row is faded and takes no input.
+  /// What the row does. Without it, and without an [href], the row is faded
+  /// and takes no input.
   final VoidCallback? onPressed;
 
+  /// The place the row leads to. In a web page the row is then a link: the
+  /// browser shows the address and opens it in a new tab like any link.
+  /// [onPressed] still runs, and is all a press does elsewhere.
+  final String? href;
+
   /// Whether [onPressed] opens another place: a screen reader then says "link",
-  /// not "button".
+  /// not "button". A row with an [href] is one without this.
   final bool isLink;
 
   /// How much room the row takes.
@@ -237,7 +276,8 @@ class RefractionActionListItem extends StatelessWidget {
   const RefractionActionListItem({
     super.key,
     required this.title,
-    required this.onPressed,
+    this.onPressed,
+    this.href,
     this.description,
     this.meta,
     this.trailing,
@@ -256,16 +296,23 @@ class RefractionActionListItem extends StatelessWidget {
       context,
       this.style?.of(density).merge(list) ?? list,
     )?.of(density);
-    final small = type.caption.copyWith(color: colors.mutedForeground);
+    // Lines 16 high under a title on lines of 20, as of a label.
+    final small = type.caption.copyWith(
+      color: colors.mutedForeground,
+      height: 4 / 3,
+    );
+    final enabled = onPressed != null || href != null;
+    final corners = _RowCorners.of(context);
 
     final hoverFill =
         style?.hoverBackground ?? style?.background ?? colors.muted;
 
     return PressLook(
       onPressed: onPressed,
-      link: isLink,
+      link: isLink || href != null,
+      linkUrl: linkAddress(href),
       builder: (context, hovered, focused, pressed) => Opacity(
-        opacity: onPressed == null ? theme.disabledOpacity : 1,
+        opacity: enabled ? 1 : theme.disabledOpacity,
         child: Container(
           constraints: BoxConstraints(
             minHeight: TouchArea.byFinger(context) ? 44 : 0,
@@ -278,6 +325,7 @@ class RefractionActionListItem extends StatelessWidget {
               : style?.background,
           foregroundDecoration: focused
               ? BoxDecoration(
+                  borderRadius: corners,
                   border: Border.all(
                     color: style?.focusRingColor ?? colors.ring,
                     width: theme.focusRingWidth,
@@ -309,6 +357,7 @@ class RefractionActionListItem extends StatelessWidget {
                           .copyWith(
                             color: colors.foreground,
                             fontWeight: FontWeight.w600,
+                            height: type.label.height,
                           )
                           .merge(style?.titleTextStyle),
                       child: title,

@@ -1,0 +1,9 @@
+{
+  "basic": { "hover": [["hover", "button", "Copy"]], "focus": [["key", "Tab"]], "focus-code": [["key", "Tab"], ["key", "Tab"]], "pressed": [["down", "button", "Copy"]], "copied": [["click", "button", "Copy"]], "copied-back": [["click", "button", "Copy"], ["wait", 2300]] },
+  "header": {},
+  "bare": { "focus": [["key", "Tab"]] },
+  "long": { "scrolled": [["key", "Tab"], ["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowRight"], ["key", "ArrowRight"]] },
+  "languages": {},
+  "empty": {},
+  "rtl": {}
+}

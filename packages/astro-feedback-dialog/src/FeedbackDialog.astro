@@ -241,8 +241,9 @@ const descriptionId = api.ariaProps['aria-describedby'] as string
         // The pressed button is disabled while the feedback is sent, and would drop the focus.
         root.focus()
         setBusy(true)
-        const detail: Record<string, string> = { comment: comment.value, type: root.dataset.rfrFeedbackType ?? 'general' }
-        if (email.value) detail.email = email.value
+        const detail: Record<string, string> = { comment: comment.value.trim(), type: root.dataset.rfrFeedbackType ?? 'general' }
+        const address = email.value.trim()
+        if (address) detail.email = address
         const sending: Promise<unknown>[] = []
         const event = new CustomEvent('submit', { detail, bubbles: true, cancelable: true })
         let isSent = root.dispatchEvent(

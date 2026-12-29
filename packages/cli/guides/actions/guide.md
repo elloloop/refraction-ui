@@ -67,7 +67,7 @@ Destructive actions, first match wins:
 | It cannot be put back and touches other people, money, or more than 100 things | Confirm in a dialog where the person types the thing's name |
 | It cannot be put back, anything else | Confirm in a dialog |
 
-A confirming dialog: `DialogContent role="alertdialog"`; the title asks with the name ("Delete Spring campaign?"); the text says what is lost and for whom; the buttons are "Cancel" (`outline`) and the verb with its object ("Delete campaign", `destructive`). Keep it open with `loading` until the server answers, and show a failure inside it. In Flutter: `RefractionDialog.show<bool>(…, barrierDismissible: false)`.
+A confirming dialog: `DialogContent role="alertdialog"`; the title asks with the name ("Delete Spring campaign?"); the text says what is lost and for whom; the buttons are "Cancel" (`outline`) and the verb with its object ("Delete campaign", `destructive`). Keep it open with `loading` until the server answers, and show a failure inside it. In Flutter: `RefractionDialog.show<bool>(…, barrierDismissible: false)`; Escape still closes it, which counts as "Cancel", unless you also pass `closeOnEscape: false`.
 
 A deletion in a menu goes last, after a separator. In Flutter use `RefractionContextMenuItem(destructive: true)`, which `RefractionDropdownMenu` also accepts. React's `DropdownMenuItem` has no destructive variant, so its label says it; `ContextMenuItem` takes `variant="destructive"`.
 

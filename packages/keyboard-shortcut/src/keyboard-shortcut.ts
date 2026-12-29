@@ -149,6 +149,31 @@ function isSymbol(key: string | undefined): boolean {
   return key?.length === 1 && key !== ' ' && key.toLowerCase() === key.toUpperCase()
 }
 
+/** The keys that write, move or take away text in a field, when pressed without Ctrl, Alt or Meta. */
+const TEXT_KEYS = new Set(['Enter', 'Tab', 'Backspace', 'Delete', 'Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
+
+/** The presses that one of these listeners has acted on: of two for the same keys the older one acts. */
+const handledEvents = new WeakSet<object>()
+
+/**
+ * The modal dialogs that are open now. A shortcut of the page is not for what
+ * lies behind one of them.
+ */
+export function openModalDialogs(page: Document): Element[] {
+  return Array.from(page.querySelectorAll('[aria-modal="true"]')).filter(
+    (dialog) => !dialog.closest('[hidden],[inert],[aria-hidden="true"]'),
+  )
+}
+
+/**
+ * Whether an open modal dialog lies above a listener that began to listen while
+ * the dialogs in `around` were open. A listener that stands at `own`, inside a
+ * dialog, is not behind that one, also when the dialog was closed then.
+ */
+export function isBehindDialog(page: Document, around: ReadonlySet<Element>, own?: Node): boolean {
+  return openModalDialogs(page).some((dialog) => !around.has(dialog) && !(own && dialog.contains(own)))
+}
+
 /** Whether a key pressed on `target` types into it. */
 function isTextField(target: EventTarget | null | undefined): boolean {
   const element = target as Partial<HTMLInputElement> | null | undefined
@@ -173,7 +198,7 @@ export function createKeyboardShortcut(props: ShortcutProps): KeyboardShortcutAP
 
   function handler(event: KeyboardEvent): boolean {
     // What a menu, a dialog or an editor has already acted on is not for the page as well
-    if (!enabledProp || event.defaultPrevented) return false
+    if (!enabledProp || event.defaultPrevented || handledEvents.has(event)) return false
 
     // Check modifiers
     const ctrlRequired = modifiers.includes('Ctrl')
@@ -188,8 +213,9 @@ export function createKeyboardShortcut(props: ShortcutProps): KeyboardShortcutAP
 
     if (!ctrlMatch || !altMatch || !shiftMatch || !metaMatch) return false
 
-    // A letter or a sign on its own belongs to the field it is typed into
-    if (regularKeys[0]?.length === 1 && !ctrlRequired && !altRequired && !metaRequired && isTextField(event.target)) return false
+    // What writes or moves in a text belongs to the field it is pressed in
+    const forText = regularKeys[0]?.length === 1 || TEXT_KEYS.has(regularKeys[0])
+    if (forText && !ctrlRequired && !altRequired && !metaRequired && isTextField(event.target)) return false
 
     // Check regular key
     if (regularKeys.length > 0) {
@@ -202,6 +228,7 @@ export function createKeyboardShortcut(props: ShortcutProps): KeyboardShortcutAP
 
     if (isReady && !isReady()) return false
 
+    handledEvents.add(event)
     if (preventDefaultProp) {
       event.preventDefault()
     }
@@ -301,30 +328,34 @@ function registryKey(keys: readonly string[]): string {
 }
 
 export class ShortcutRegistry {
-  private shortcuts: Map<string, RegistryEntry> = new Map();
+  /** By their keys, the oldest first: that one acts, and it is the one listed. */
+  private shortcuts: Map<string, RegistryEntry[]> = new Map();
   private listeners: Set<() => void> = new Set();
   private snapshot: readonly RegisteredShortcut[] = EMPTY_SNAPSHOT;
 
   register(keys: string[], handler: () => void, info: ShortcutRegistrationInfo = {}) {
     const keyStr = registryKey(keys);
-    if (this.shortcuts.has(keyStr)) {
+    const entries = this.shortcuts.get(keyStr) ?? [];
+    if (entries.length > 0) {
       console.warn(`Shortcut ${keyStr} is already registered.`);
     }
-    this.shortcuts.set(keyStr, { keys: [...keys], handler, info: { ...info } });
+    this.shortcuts.set(keyStr, [...entries, { keys: [...keys], handler, info: { ...info } }]);
     this.changed();
   }
 
   /**
-   * Removes the shortcut for `keys`. When `handler` is given, the entry is only
-   * removed if it is still that handler's — so a component unmounting cannot
-   * drop a newer registration of the same keys made by another component.
+   * Removes the shortcut for `keys` that has this `handler`, so a component
+   * unmounting cannot drop the registration of another. Without a `handler`,
+   * all of them for those keys go.
    */
   unregister(keys: string[], handler?: () => void) {
     const keyStr = registryKey(keys);
-    const entry = this.shortcuts.get(keyStr);
-    if (!entry) return;
-    if (handler && entry.handler !== handler) return;
-    this.shortcuts.delete(keyStr);
+    const entries = this.shortcuts.get(keyStr);
+    if (!entries) return;
+    const rest = handler ? entries.filter((entry) => entry.handler !== handler) : [];
+    if (rest.length === entries.length) return;
+    if (rest.length > 0) this.shortcuts.set(keyStr, rest);
+    else this.shortcuts.delete(keyStr);
     this.changed();
   }
 
@@ -344,7 +375,7 @@ export class ShortcutRegistry {
 
   private changed() {
     this.snapshot = Object.freeze(
-      Array.from(this.shortcuts, ([id, entry]) => ({ id, keys: entry.keys, ...entry.info })),
+      Array.from(this.shortcuts, ([id, [first]]) => ({ id, keys: first.keys, ...first.info })),
     );
     this.listeners.forEach((listener) => listener());
   }

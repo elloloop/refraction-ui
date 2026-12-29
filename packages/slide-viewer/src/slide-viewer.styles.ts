@@ -98,7 +98,7 @@ export const slideViewerCounterClass =
 
 /** The slide itself: what is longer than the viewer scrolls here. */
 export const slideViewerContentClass =
-  'min-h-0 flex-1 overflow-auto px-[var(--rfr-slide-viewer-padding-x,1.25rem)] py-[var(--rfr-slide-viewer-padding-y,1.5rem)] text-[length:var(--rfr-slide-viewer-font-size,var(--font-size-base,1rem))] leading-relaxed break-words'
+  'min-h-0 flex-1 touch-pan-y overflow-auto px-[var(--rfr-slide-viewer-padding-x,1.25rem)] py-[var(--rfr-slide-viewer-padding-y,1.5rem)] text-[length:var(--rfr-slide-viewer-font-size,var(--font-size-base,1rem))] leading-relaxed break-words'
 
 /**
  * A slide given as HTML. A CSS reset takes the look of headings and lists away,

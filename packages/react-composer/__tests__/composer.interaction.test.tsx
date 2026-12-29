@@ -356,6 +356,20 @@ describe('RefractionComposer (interaction, jsdom)', () => {
     spy.mockRestore()
   })
 
+  it('every match is in the list, past the rows that show at once', () => {
+    const many: ComposerTrigger = {
+      ...mentionTrigger,
+      maxVisibleResults: 2,
+    }
+    render(<RefractionComposer triggers={[many]} />)
+    const el = textarea()
+    act(() => el.focus())
+    setValue(el, '@')
+    expect(options()).toHaveLength(PEOPLE.length)
+    const list = container.querySelector<HTMLElement>('[role="listbox"]')!
+    expect(list.style.overflowY).toBe('auto')
+  })
+
   it('H6 clicking an option commits it; row mousedown is prevented so the textarea keeps focus', () => {
     render(<RefractionComposer triggers={[mentionTrigger]} />)
     const el = textarea()
@@ -726,5 +740,39 @@ describe('clipboard image handoff', () => {
     expect(textarea().value).toBe('draft')
     expect(add.mock.calls[0][1]).toBe(file)
     expect(container.textContent).toContain('fixture.png')
+  })
+})
+
+describe('Enter with a modifier', () => {
+  it('neither sends nor starts a line', () => {
+    const onSubmit = vi.fn()
+    render(<RefractionComposer onSubmit={onSubmit} />)
+    typeText(textarea(), 'hi')
+    for (const init of [{ ctrlKey: true }, { metaKey: true }]) {
+      expect(keyDown(textarea(), 'Enter', init).defaultPrevented).toBe(true)
+    }
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+})
+
+describe('RefractionComposer interaction - words above the suggestions', () => {
+  it('shows them above the rows and names the group of rows with them', () => {
+    render(
+      <RefractionComposer
+        triggers={[mentionTrigger]}
+        suggestionsHeading={(trigger) => (trigger.id === 'mention' ? 'People' : null)}
+      />,
+    )
+    setValue(textarea(), '@')
+    const group = container.querySelector('[role="listbox"] [role="group"]') as HTMLElement
+    const heading = document.getElementById(group.getAttribute('aria-labelledby') ?? '')
+    expect(heading?.textContent).toBe('People')
+    expect(group.querySelectorAll('[role="option"]').length).toBe(options().length)
+  })
+
+  it('has no group without them', () => {
+    render(<RefractionComposer triggers={[mentionTrigger]} />)
+    setValue(textarea(), '@')
+    expect(container.querySelector('[role="listbox"] [role="group"]')).toBeNull()
   })
 })

@@ -192,7 +192,7 @@ function QuotedParent({ parent, onClick }: { parent: ChatMessage; onClick: () =>
   return h(
     'button',
     { type: 'button', onClick, className: conversationQuoteStyles },
-    h('span', { className: 'shrink-0 font-medium' }, parent.author.name),
+    h('span', { dir: 'auto', className: 'shrink-0 font-medium' }, parent.author.name),
     h('span', { className: 'min-w-0 truncate' }, getQuoteSnippet(parent.content)),
   )
 }
@@ -254,7 +254,9 @@ function MessageActions({
     picking
       ? h(
           'div',
-          { className: conversationEmojiMenuStyles, role: 'group', 'aria-label': 'Add a reaction' },
+          // Others' messages stand at the start of the line, so their emojis open
+          // towards the end; hung from the end they would be cut off.
+          { className: cn(conversationEmojiMenuStyles, !isOwn && 'start-0 end-auto'), role: 'group', 'aria-label': 'Add a reaction' },
           ...QUICK_EMOJIS.map((emoji) =>
             h(
               'button',
@@ -342,7 +344,7 @@ function MessageRow({
   const header = h(
     'div',
     { className: conversationMessageHeaderVariants({ own }) },
-    h('span', { className: threadAuthorStyles }, message.author.name),
+    h('span', { dir: 'auto', className: threadAuthorStyles }, message.author.name),
     h('span', { className: threadTimestampStyles, title: message.timestamp.toISOString() }, formatTimestamp(message.timestamp)),
     message.edited ? h('span', { className: threadEditedStyles }, '(edited)') : null,
     h(MessageActions, { message, conversation, isOwn: isUser, onEdit: () => setEditing(true) }),
@@ -412,7 +414,8 @@ function ConversationSidebar({ conversation }: { conversation: UseConversationRe
             onClick: () => selectConversation(conv.id),
             className: conversationEntryButtonVariants({ current: current ? 'true' : 'false' }),
           },
-          h('span', { className: 'w-full truncate' }, conv.title),
+          // It reads its own way and stands at the start of the list.
+          h('span', { dir: 'auto', className: 'w-full truncate ltr:text-left rtl:text-right' }, conv.title),
           h('span', { className: conversationEntryDateStyles }, formatRelativeTime(conv.updatedAt)),
         ),
         h(
@@ -443,7 +446,11 @@ function ThreadPanel({ conversation, currentUserId, composer, emojiArtwork, twem
     h(
       'div',
       { className: conversationHeaderStyles },
-      h('span', { className: conversationTitleStyles }, `Thread · ${messages.length - 1} ${messages.length - 1 === 1 ? 'reply' : 'replies'}`),
+      h(
+        'span',
+        { dir: 'auto', className: conversationTitleStyles },
+        messages.length === 1 ? 'Thread' : `Thread · ${messages.length - 1} ${messages.length === 2 ? 'reply' : 'replies'}`,
+      ),
       h(
         'button',
         { type: 'button', className: conversationIconButtonVariants(), 'aria-label': 'Close thread', onClick: () => conversation.closeThread() },
@@ -524,6 +531,8 @@ export const Chat = React.forwardRef<HTMLDivElement, ChatProps>(
 
   const threadComposer = state.openThreadRootId
     ? h(Composer, {
+        // A reply that is half written belongs to its own thread.
+        key: state.openThreadRootId,
         placeholder: 'Reply…',
         busy,
         error,
@@ -574,7 +583,7 @@ export const Chat = React.forwardRef<HTMLDivElement, ChatProps>(
       h(
         'div',
         { className: conversationHeaderStyles },
-        h('span', { className: conversationTitleStyles }, activeConv?.title ?? 'Chat'),
+        h('span', { dir: 'auto', className: conversationTitleStyles }, activeConv?.title ?? 'Chat'),
         showModeToggle ? h(ModeToggle, { conversation }) : null,
       ),
       body,

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../internal/keyboard_scroll_region.dart';
 import '../theme/refraction_component_style.dart';
+import '../theme/refraction_theme.dart';
 
 /// Which end of a [RefractionVirtualList] it holds on to.
 enum RefractionVirtualListAnchor {
@@ -41,8 +42,7 @@ class RefractionVirtualListController {
   _RefractionVirtualListState<Object?>? _state;
 
   /// Shows the item at [index], or the nearest one there is. [duration]
-  /// animates the way to an item that is already built; a farther one is
-  /// shown at once.
+  /// animates the way there, unless the system asks for less motion.
   void scrollToIndex(
     int index, {
     RefractionVirtualListAlign align = RefractionVirtualListAlign.auto,
@@ -60,7 +60,7 @@ class RefractionVirtualListController {
   }
 
   /// Goes to the end. A list anchored there follows new items again. [duration]
-  /// animates the way if the last item is already built.
+  /// animates the way there, unless the system asks for less motion.
   void scrollToEnd({Duration duration = Duration.zero}) =>
       _state?._scrollToEnd(duration);
 
@@ -100,7 +100,7 @@ class RefractionVirtualListStyle
 /// item, the list takes the focus.
 ///
 /// The list takes focus while it can scroll: arrows, Page Up, Page Down, Home
-/// and End move it.
+/// and End move it. A screen reader is told a list and its items.
 ///
 /// ```dart
 /// RefractionVirtualList<Message>(
@@ -199,6 +199,9 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
   double _pixels = 0;
   Object? _focused;
   bool _scheduled = false;
+
+  /// Counts what has asked the view to move, so a late correction is dropped.
+  int _steer = 0;
 
   /// Set after a jump that may have gone past what there is to show.
   bool _clamp = false;
@@ -400,8 +403,13 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
     final position = _scroll.position;
     _maxExtent = position.maxScrollExtent;
     _pixels = position.pixels;
-    final atEnd =
-        position.maxScrollExtent - position.pixels <= widget.atEndThreshold;
+    // The last item itself says how far the end is. The scroll view does not
+    // know where its content stops while it counts from below the view.
+    final last = places[_keys.length - 1];
+    final left = last != null
+        ? last.$2 - height
+        : position.maxScrollExtent - position.pixels;
+    final atEnd = left <= widget.atEndThreshold;
     if (atEnd != _atEnd) setState(() => _atEnd = atEnd);
     if (_toldAtEnd != atEnd) {
       _toldAtEnd = atEnd;
@@ -435,6 +443,19 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
     _schedule();
   }
 
+  /// The top and bottom of an item that is not built, counted from the nearest
+  /// built one with the estimated size for each item between.
+  (double, double)? _guess(Map<int, (double, double)> places, int target) {
+    if (places.isEmpty) return null;
+    final size = widget.estimatedItemSize;
+    final first = places.keys.reduce(math.min);
+    final last = places.keys.reduce(math.max);
+    final top = target > last
+        ? places[last]!.$2 + (target - last - 1) * size
+        : places[first]!.$1 - (first - target) * size;
+    return (top, top + size);
+  }
+
   void _scrollToIndex(
     int index,
     RefractionVirtualListAlign align,
@@ -446,7 +467,10 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
     final position = _scroll.position;
     final height = position.viewportDimension;
     final places = _laidOut();
-    final place = places[target];
+    var place = places[target];
+    final animate =
+        duration > Duration.zero && !MediaQuery.disableAnimationsOf(context);
+    final steer = ++_steer;
     var to = align;
     if (to == RefractionVirtualListAlign.auto) {
       if (place != null && place.$1 >= -0.5 && place.$2 <= height + 0.5) return;
@@ -458,6 +482,10 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
           : RefractionVirtualListAlign.end;
     }
 
+    // A row not yet built is travelled to where it is thought to be.
+    final built = place != null;
+    if (animate) place ??= _guess(places, target);
+
     if (place != null) {
       final (top, bottom) = place;
       final move = switch (to) {
@@ -467,12 +495,16 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
       };
       // Past the ends of what is known, the extents are still a guess.
       final goal = position.pixels + move;
-      if (duration > Duration.zero &&
-          !MediaQuery.disableAnimationsOf(context)) {
+      if (animate) {
         position
             .animateTo(goal, duration: duration, curve: Curves.easeOut)
             .whenComplete(() {
               if (!mounted) return;
+              // On the way the real heights were measured: aim once more,
+              // unless the reader has taken over.
+              if (!built && steer == _steer) {
+                _scrollToIndex(target, to, Duration.zero);
+              }
               _clamp = true;
               _schedule();
             });
@@ -505,9 +537,10 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
   void _scrollToEnd([Duration duration = Duration.zero]) {
     if (_keys.isEmpty || !_scroll.hasClients) return;
     final last = _keys.length - 1;
-    if (duration > Duration.zero && _laidOut().containsKey(last)) {
+    if (duration > Duration.zero && !MediaQuery.disableAnimationsOf(context)) {
       return _scrollToIndex(last, RefractionVirtualListAlign.end, duration);
     }
+    _steer++;
     _atEnd = true;
     _jump((key: _keys.last, above: true), _scroll.position.viewportDimension);
   }
@@ -516,7 +549,15 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
     // Someone editing text in a row keeps Home and End for the cursor.
     final editing = FocusManager.instance.primaryFocus?.context
         ?.findAncestorStateOfType<EditableTextState>();
-    if (event is KeyUpEvent || editing != null) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    if (event is KeyUpEvent ||
+        editing != null ||
+        keys.isShiftPressed ||
+        keys.isControlPressed ||
+        keys.isMetaPressed ||
+        keys.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
     if (event.logicalKey == LogicalKeyboardKey.home) {
       _scrollToIndex(0, RefractionVirtualListAlign.start, Duration.zero);
     } else if (event.logicalKey == LogicalKeyboardKey.end) {
@@ -544,7 +585,12 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
           _focused = null;
         }
       },
-      child: IndexedSemantics(index: index, child: child),
+      // One node for the item and its place, right under the list's.
+      child: Semantics(
+        container: true,
+        role: SemanticsRole.listItem,
+        child: IndexedSemantics(index: index, child: child),
+      ),
     );
   }
 
@@ -553,19 +599,26 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
     required int count,
     required int Function(int) index,
     Key? key,
-  }) => SliverList(
+  }) => SliverSemantics(
     key: key,
-    delegate: SliverChildBuilderDelegate(
-      (context, i) => _item(context, index(i)),
-      childCount: count,
-      addSemanticIndexes: false,
-      findChildIndexCallback: (childKey) {
-        final at = _indexes[(childKey as ValueKey<Object>).value];
-        if (at == null) return null;
-        // The mapping is its own reverse, up or down.
-        final i = (at - index(0)).abs();
-        return i < count && index(i) == at ? i : null;
-      },
+    // Each side of the point counted from is told as a list, as an item's
+    // parent must be one. An empty side is told as nothing.
+    container: count > 0,
+    explicitChildNodes: count > 0,
+    role: count > 0 ? SemanticsRole.list : null,
+    sliver: SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, i) => _item(context, index(i)),
+        childCount: count,
+        addSemanticIndexes: false,
+        findChildIndexCallback: (childKey) {
+          final at = _indexes[(childKey as ValueKey<Object>).value];
+          if (at == null) return null;
+          // The mapping is its own reverse, up or down.
+          final i = (at - index(0)).abs();
+          return i < count && index(i) == at ? i : null;
+        },
+      ),
     ),
   );
 
@@ -584,6 +637,10 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
           vertical: _scroll,
           focusNode: _focusNode,
           semanticLabel: widget.semanticLabel,
+          // Outside the list, as the outline of a page.
+          ringGap: context.refractionTheme.focusRingWidth,
+          // Its own go to the first and last item, built or not.
+          homeAndEnd: false,
           ringColor: RefractionComponentStyle.resolve(
             context,
             widget.style,
@@ -598,24 +655,29 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
                 if (notification.depth == 0) _schedule();
                 return false;
               },
-              child: Scrollbar(
-                controller: _scroll,
-                child: CustomScrollView(
+              child: Listener(
+                // The reader's own scrolling ends a scroll that was asked for.
+                onPointerDown: (_) => _steer++,
+                onPointerSignal: (_) => _steer++,
+                child: Scrollbar(
                   controller: _scroll,
-                  center: _center,
-                  anchor: _origin,
-                  semanticChildCount: _keys.length,
-                  scrollCacheExtent: ScrollCacheExtent.pixels(
-                    widget.overscan * widget.estimatedItemSize,
-                  ),
-                  slivers: [
-                    _sliver(count: split, index: (i) => split - 1 - i),
-                    _sliver(
-                      key: _center,
-                      count: _keys.length - split,
-                      index: (i) => split + i,
+                  child: CustomScrollView(
+                    controller: _scroll,
+                    center: _center,
+                    anchor: _origin,
+                    semanticChildCount: _keys.length,
+                    scrollCacheExtent: ScrollCacheExtent.pixels(
+                      widget.overscan * widget.estimatedItemSize,
                     ),
-                  ],
+                    slivers: [
+                      _sliver(count: split, index: (i) => split - 1 - i),
+                      _sliver(
+                        key: _center,
+                        count: _keys.length - split,
+                        index: (i) => split + i,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

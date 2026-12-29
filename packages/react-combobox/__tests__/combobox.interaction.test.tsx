@@ -795,3 +795,33 @@ describe('the chosen option', () => {
     expect(optionNamed('Cooking').textContent).toBe('Cooking318')
   })
 })
+
+describe('combobox from right to left', () => {
+  it.each([
+    ['rtl', 'rtl'],
+    ['ltr', null],
+  ])('gives the portalled list the direction %s of its trigger', (direction, expected) => {
+    draw(
+      <Combobox options={topics} defaultOpen>
+        <ComboboxTrigger aria-label="Topic" style={{ direction: direction as 'ltr' | 'rtl' }} />
+        <ComboboxContent />
+      </Combobox>,
+    )
+    expect(popup().getAttribute('dir')).toBe(expected)
+  })
+})
+
+describe('an option too long for its row', () => {
+  it('stays on one line, ending in an ellipsis', () => {
+    draw(
+      <Combobox defaultOpen>
+        <ComboboxContent>
+          <ComboboxList>
+            <ComboboxItem value="long" label="A very long topic">A very long topic</ComboboxItem>
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>,
+    )
+    expect(optionNamed('A very long topic').querySelector('span.truncate')?.textContent).toBe('A very long topic')
+  })
+})

@@ -1,0 +1,17 @@
+{
+  "confirm": {
+    "open": [["click", "button", "Delete project"]],
+    "closed-by-escape": [["click", "button", "Delete project"], ["key", "Escape"]],
+    "focus-next": [["click", "button", "Delete project"], ["key", "Tab"]],
+    "closed-by-outside": [["click", "button", "Delete project"], ["click", "at", [5, 5]]],
+    "closed-by-keyboard": [["key", "Tab"], ["key", "Enter"], ["wait", 400], ["key", "Escape"]],
+    "open-by-keyboard": [["key", "Tab"], ["key", "Enter"]]
+  },
+  "form": {
+    "open": [["click", "button", "Edit profile"]],
+    "open-tab": [["click", "button", "Edit profile"], ["key", "Tab"]]
+  },
+  "long": {
+    "open": [["click", "button", "Move documents"]]
+  }
+}

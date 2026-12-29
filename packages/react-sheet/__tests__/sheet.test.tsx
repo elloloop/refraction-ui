@@ -8,6 +8,7 @@ import {
   SheetTrigger,
   SheetOverlay,
   SheetContent,
+  SheetBody,
   SheetHeader,
   SheetFooter,
   SheetTitle,
@@ -407,5 +408,23 @@ describe('Sheet — controlled vs uncontrolled state', () => {
       ),
     )
     expect(html).not.toContain('ShouldHide')
+  })
+})
+
+describe('Sheet — what is longer than the sheet', () => {
+  it('a SheetBody is the part that scrolls, between a header and footer that stay', () => {
+    const html = renderToString(
+      React.createElement(
+        Sheet,
+        { defaultOpen: true },
+        React.createElement(SheetContent, null, React.createElement(SheetBody, { className: 'gap-2' }, 'Text')),
+      ),
+    )
+    const body = html.match(/<div data-slot="sheet-body" class="([^"]*)"/)?.[1] ?? ''
+    expect(body).toContain('overflow-y-auto')
+    expect(body).toContain('min-h-0')
+    expect(body).toContain('gap-2')
+    // The panel is a column only when it has one, so what it holds can be squeezed.
+    expect(html).toContain('[&amp;:has(&gt;[data-slot=sheet-body])]:flex-col')
   })
 })

@@ -43,6 +43,34 @@ Redeclare any variable after the import:
 
 Dark tokens activate automatically when `.dark` is applied to the root element (the default `ThemeProvider` mode), or when `[data-theme="dark"]` is set (the `attribute: 'data-theme'` mode). Either configuration works without extra setup.
 
+## Fonts
+
+`styles.css` brings **Inter** for text and **JetBrains Mono** (without ligatures) for code, and
+names them in `--font-sans`, `--font-heading` and `--font-mono`. The files are in the package, so
+nothing is loaded from another host. Both have weights 300 to 700; Inter also has italics. A page
+downloads only the scripts and styles it shows: 64 KB for a page in English, 40 KB more for code
+and 68 KB more for italics. Both are under the SIL Open Font License.
+
+Text takes the font of the page. If your setup does not give the page one (Tailwind with the
+Refraction preset does), add:
+
+```css
+body { font-family: var(--font-sans); }
+```
+
+To use fonts of your own, load them and redeclare the variables after the import:
+
+```css
+:root {
+  --font-sans: 'Figtree', sans-serif;
+  --font-heading: 'Figtree', sans-serif;
+  --font-mono: 'Fira Code', monospace;
+}
+```
+
+If you define your own tokens and leave `styles.css` out, the fonts alone are
+`import '@refraction-ui/react/fonts.css'`.
+
 ## Command line
 
 The package comes with a `refraction` command. It knows the version you have installed, so what it

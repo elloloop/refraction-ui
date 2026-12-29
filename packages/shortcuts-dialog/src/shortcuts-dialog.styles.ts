@@ -42,8 +42,19 @@ export const shortcutsDialogContentClass =
 /** Heading block, at the start on every width; leaves room for the close button at its end. */
 export const shortcutsDialogHeaderClass = 'pe-10 text-start!'
 
-/** The search field: an Input, tall enough (44 px) to be an easy touch target. */
-export const shortcutsDialogSearchClass = `${inputVariants()} [--rfr-input-height:var(--rfr-shortcuts-dialog-search-height,2.75rem)] [&::-webkit-search-cancel-button]:cursor-pointer`
+/** Holds the search field and, at its end, the button that empties it. */
+export const shortcutsDialogSearchFieldClass = 'relative'
+
+/**
+ * The search field: an Input, tall enough (44 px) to be an easy touch target.
+ * The browser's own clear cross differs from one browser to the next and some
+ * have none, so it is hidden and the dialog draws its own.
+ */
+export const shortcutsDialogSearchClass = `${inputVariants()} [--rfr-input-height:var(--rfr-shortcuts-dialog-search-height,2.75rem)] [&:not(:placeholder-shown)]:pe-10 [&::-webkit-search-cancel-button]:appearance-none`
+
+/** Empties the search: drawn 24 px, pressed within 44. */
+export const shortcutsDialogClearClass =
+  'absolute end-3 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[var(--rfr-shortcuts-dialog-close-radius,var(--rfr-button-radius,var(--button-radius,calc(var(--radius)-2px))))] text-[color:var(--rfr-shortcuts-dialog-close-fg,hsl(var(--muted-foreground)))] outline-none before:absolute before:-inset-2.5 hover:bg-[var(--rfr-shortcuts-dialog-close-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-shortcuts-dialog-close-fg-hover,hsl(var(--accent-foreground)))] focus-visible:[outline:2px_solid_var(--rfr-shortcuts-dialog-ring,hsl(var(--ring)))]'
 
 /** Scrolling list of sections. It reaches the panel's edges, so its scrollbar does too and no row is cut off short of them. */
 export const shortcutsDialogListClass =

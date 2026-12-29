@@ -22,7 +22,7 @@ const liveDotProps = [
     type: "'xs' | 'sm' | 'md' | 'lg' | number",
     default: "'sm'",
     description:
-      'Named size (0.375rem, 0.5rem, 0.625rem, 0.75rem) or a positive number of rem.',
+      'Named size (0.375rem, 0.5rem, 0.625rem, 0.75rem) or a positive number of pixels.',
   },
   {
     name: 'label',

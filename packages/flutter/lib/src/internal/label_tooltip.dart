@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../components/placement.dart';
 import '../theme/refraction_theme.dart';
 import 'tooltip_host.dart';
 import 'tooltip_look.dart';
@@ -19,6 +20,11 @@ class LabelTooltip extends StatelessWidget {
   /// Opens the tooltip after the end of [child] instead of above it.
   final bool beside;
 
+  /// How far the tooltip stands from [child]. Less than [TooltipLook.gap] for
+  /// a child that is larger than what is drawn of it, so that the tooltip
+  /// stands by what is seen.
+  final double gap;
+
   /// Stands after the label in the tooltip, such as the keys that do the same.
   final Widget? trailing;
 
@@ -31,49 +37,59 @@ class LabelTooltip extends StatelessWidget {
     this.enabled = true,
     this.beside = false,
     this.trailing,
+    this.gap = TooltipLook.gap,
   });
 
-  static const double _gap = 8;
-
-  /// Centred on the control's height, after its end, inside the window.
-  Offset _beside(TooltipPositionContext position, TextDirection direction) {
-    final half = position.targetSize.width / 2 + _gap;
-    final x = direction == TextDirection.ltr
-        ? position.target.dx + half
-        : position.target.dx - half - position.tooltipSize.width;
-    final y = position.target.dy - position.tooltipSize.height / 2;
-    final room = position.overlaySize - position.tooltipSize as Offset;
-    return Offset(
-      x.clamp(0, room.dx < 0 ? 0 : room.dx),
-      y.clamp(0, room.dy < 0 ? 0 : room.dy),
-    );
-  }
+  /// Between the label and what trails it.
+  static const double _trailingGap = 8;
 
   @override
   Widget build(BuildContext context) {
     final look = TooltipLook.of(context);
     final direction = Directionality.of(context);
+    final trailing = this.trailing;
+    final textStyle = context.refractionTheme.textStyle.merge(look.textStyle);
     return TooltipHost(
       look: look,
       enabled: enabled,
-      message: trailing == null ? label : null,
-      richMessage: trailing == null
-          ? null
-          : TextSpan(
-              text: label,
-              children: [
-                WidgetSpan(
-                  alignment: PlaceholderAlignment.middle,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(start: _gap),
-                    child: trailing,
+      gap: gap,
+      text: label,
+      content: Text.rich(
+        TextSpan(
+          text: label,
+          children: [
+            if (trailing != null)
+              _Trailing(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: _trailingGap,
                   ),
+                  child: trailing,
                 ),
-              ],
-            ),
-      textStyle: context.refractionTheme.textStyle.merge(look.textStyle),
-      position: beside ? (position) => _beside(position, direction) : null,
+              ),
+          ],
+        ),
+      ),
+      textStyle: textStyle,
+      side: !beside
+          ? RefractionPlacement.top
+          : direction == TextDirection.ltr
+          ? RefractionPlacement.right
+          : RefractionPlacement.left,
       child: child,
     );
   }
+}
+
+/// What stands after the label, without a part in what the text reads as.
+class _Trailing extends WidgetSpan {
+  const _Trailing({required super.child})
+    : super(alignment: PlaceholderAlignment.middle);
+
+  @override
+  void computeToPlainText(
+    StringBuffer buffer, {
+    bool includeSemanticsLabels = true,
+    bool includePlaceholders = true,
+  }) {}
 }

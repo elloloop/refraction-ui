@@ -1,0 +1,34 @@
+{
+  "grouped": {
+    "open": [["click", "button", "Search"], ["wait", 400]],
+    "arrows": [["click", "button", "Search"], ["wait", 400], ["key", "ArrowDown"], ["key", "ArrowDown"]],
+    "hover": [["click", "button", "Search"], ["wait", 400], ["hover", "text", "Settings"]],
+    "typed": [["click", "button", "Search"], ["wait", 400], ["type", "an"]],
+    "no-match": [["click", "button", "Search"], ["wait", 400], ["type", "zzz"]],
+    "chosen": [["click", "button", "Search"], ["wait", 400], ["key", "Enter"], ["wait", 400]],
+    "recent": [["click", "button", "Search"], ["wait", 400], ["key", "ArrowDown"], ["key", "Enter"], ["wait", 400], ["click", "button", "Search"], ["wait", 400]],
+    "escaped": [["click", "button", "Search"], ["wait", 400], ["key", "Escape"], ["wait", 400]],
+    "outside": [["click", "button", "Search"], ["wait", 400], ["click", "text", "Nothing opened"], ["wait", 400]],
+    "shortcut": [["key", "Control+k"], ["wait", 400]],
+    "shortcut-twice": [["key", "Control+k"], ["wait", 400], ["key", "Control+k"], ["wait", 400]],
+    "tabbed": [["click", "button", "Search"], ["wait", 400], ["key", "Tab"]]
+  },
+  "filters": {
+    "open": [["click", "button", "Search"], ["wait", 400]],
+    "picked": [["click", "button", "Search"], ["wait", 400], ["click", "radio", "People"]],
+    "chip-hover": [["click", "button", "Search"], ["wait", 400], ["hover", "radio", "Pages"]],
+    "chip-focus": [["click", "button", "Search"], ["wait", 400], ["key", "Tab"]],
+    "chip-arrow": [["click", "button", "Search"], ["wait", 400], ["key", "Tab"], ["key", "ArrowRight"]],
+    "kept": [["click", "button", "Search"], ["wait", 400], ["click", "radio", "People"], ["key", "Escape"], ["wait", 400], ["click", "button", "Search"], ["wait", 400]]
+  },
+  "loading": {
+    "typed": [["click", "button", "Search"], ["wait", 400], ["type", "an"]]
+  },
+  "error": {
+    "typed": [["click", "button", "Search"], ["wait", 400], ["type", "an"], ["wait", 200]]
+  },
+  "long-text": {
+    "open": [["click", "button", "Search"], ["wait", 400]],
+    "wrapped-up": [["click", "button", "Search"], ["wait", 400], ["key", "ArrowUp"]]
+  }
+}

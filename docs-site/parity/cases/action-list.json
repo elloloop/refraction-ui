@@ -1,0 +1,17 @@
+{
+  "files": {
+    "hover": [["hover", "text", "Quarterly report"]],
+    "hover-last": [["hover", "text", "Shared folder"]],
+    "pressed": [["down", "text", "Quarterly report"]],
+    "disabled-hover": [["hover", "text", "Locked draft"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "compact": {},
+  "card": {
+    "hover": [["hover", "text", "Profile"]],
+    "focus": [["key", "Tab"]]
+  },
+  "long": {},
+  "rtl": {}
+}

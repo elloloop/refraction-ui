@@ -1,3 +1,6 @@
+import 'dart:ui' show SemanticsRole;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/widgets.dart';
 
@@ -24,11 +27,13 @@ NoticeColors statusNotice(Color status, Color text) => (
 );
 
 /// The panel that a callout and an alert are drawn with: an icon on the first
-/// line of the text, and an action in the middle beside it, or below it where
+/// line of the text (beside an action, only where there are a title and a
+/// description, and else in the middle of the text), and an action in the middle beside it, or below it where
 /// the text would get too little room.
 ///
-/// With [announced], a screen reader says all of it when it appears or changes,
-/// as one text. Without, the title is a heading.
+/// With [announced], a screen reader says all of it when it appears or changes:
+/// in a browser it is an alert whose title stays a heading, elsewhere one text.
+/// Without, the title is a heading.
 class NoticePanel extends StatelessWidget {
   /// Creates the panel. What is left out comes from [data].
   const NoticePanel({
@@ -48,7 +53,8 @@ class NoticePanel extends StatelessWidget {
     this.titleStyle,
     this.descriptionStyle,
     required this.announced,
-    this.headingLevel,
+    this.web = kIsWeb,
+    this.headingLevel = 5,
     this.icon,
     this.title,
     this.description,
@@ -73,7 +79,10 @@ class NoticePanel extends StatelessWidget {
   final TextStyle? titleStyle;
   final TextStyle? descriptionStyle;
   final bool announced;
-  final int? headingLevel;
+
+  /// Whether a browser shows it, which has an alert of its own.
+  final bool web;
+  final int headingLevel;
   final Widget? icon;
   final String? title;
   final String? description;
@@ -102,15 +111,27 @@ class NoticePanel extends StatelessWidget {
     final outline = borderWidth ?? data.lineWidth;
     final room = gap ?? data.spacingMd;
     final iconRoom = iconSize ?? 18;
-    final heading = title != null && !announced;
+    final alert = announced && web;
+    final heading = title != null && (!announced || alert);
     final below = description != null
         ? Text(description!, style: descriptionText)
         : child == null
         ? null
-        : DefaultTextStyle(style: descriptionText, child: child!);
+        // Bare content is the notice's own text, in the color of its status.
+        : DefaultTextStyle(
+            style: descriptionText.copyWith(
+              color: descriptionColor ?? foreground,
+            ),
+            child: child!,
+          );
 
+    // Beside an action the icon is in the middle of the words, except where a
+    // title and a description give it a first line to stand by.
+    final centred = action != null && (title == null || description == null);
     final words = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: centred
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       children: [
         if (icon != null) ...[
           // As high as the line beside it, so an icon of any size is in the
@@ -175,7 +196,9 @@ class NoticePanel extends StatelessWidget {
     );
     return Semantics(
       container: true,
-      liveRegion: announced,
+      // An alert is live by itself, and may not be told it is a second time.
+      role: alert ? SemanticsRole.alert : null,
+      liveRegion: announced && !alert,
       explicitChildNodes: heading,
       child: panel,
     );

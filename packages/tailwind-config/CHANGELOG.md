@@ -1,11 +1,19 @@
 # @refraction-ui/tailwind-config
 
+## 0.6.0
+
+### Minor Changes
+
+- a173e3b: Every theme names Inter for text and JetBrains Mono for code, ahead of the system's fonts. This
+  package ships no font files: import `fonts.css` of `@refraction-ui/react` or `@refraction-ui/astro`,
+  or bring your own copy. To keep other fonts, set `--font-sans`, `--font-heading` and `--font-mono`.
+
 ## 0.5.0
 
 ### Minor Changes
 
 - e1d6a86: React and Flutter in sync
-  
+
   - `TableRow` takes `selected`: it fills the row with `--rfr-table-row-bg-selected` and tells a screen reader. `--rfr-table-caption-align` moves the caption of a `Table` to the start or the end.
   - `LinkCard` takes a `title`, a `description`, a `url` and an `icon`, each with its own `--rfr-link-card-*` properties, and `disabled`. With `children` of your own it is what it was, and `title` stays the tooltip.
   - **Changed:** Buttons in a `CardFooter` that do not fit side by side go on to the next line. `className="flex-nowrap"` keeps them on one.
@@ -265,8 +273,9 @@
   - `--rfr-composer-stop-bg` and `--rfr-composer-stop-fg` set the button that stops an answer apart from the send button. `--rfr-composer-panel-bg` fills the panel below the text, and `--rfr-composer-chip-border` outlines an attachment.
   - The width of the focus ring is a property of `FileCard`, `FileTree`, `FileUpload`, `FlowEditor`, `GraphView`, `InfiniteCanvas` and `MiniMap`, such as `--rfr-file-card-ring-width`.
   - `refraction show toast` finds the Flutter toast, and so does every other command that names a widget opened by a static `show`.
+
 - f56e9df: Theme colours that can be read, and tokens for coloured text
-  
+
   - **Changed:** In every theme, `--success`, `--positive`, `--info` and `--done` are darker in light mode. The words on `--pending`, and in dark mode on `--success`, `--info` and `--positive`, are near-black instead of white. `--placeholder` has more contrast.
   - Add `--primary-text`, `--destructive-text`, `--success-text`, `--warning-text`, `--info-text` and `--pending-text`: each colour as words or an icon on a surface, as `text-success-text` in the Tailwind preset. A theme without them uses the fill colour, as before.
   - **Changed:** `colors.category` of the Tailwind preset has flat keys: `category['1-wash']` instead of `category[1].wash`, and `category['1']` instead of `category[1].DEFAULT`. The class names are the same, and Tailwind CSS 4 now builds them.

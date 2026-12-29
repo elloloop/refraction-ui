@@ -69,7 +69,8 @@ class RefractionSheetStyle
   /// The description, on top of the theme's body text.
   final TextStyle? descriptionStyle;
 
-  /// The text of the content, on top of the theme's body text.
+  /// The text of the content, on top of the text of a page: the theme's body
+  /// text a step up, 16 where that is 14.
   final TextStyle? contentStyle;
 
   /// The room between the title and the description.
@@ -147,13 +148,18 @@ class RefractionSheetStyle
 /// ```
 class RefractionSheet {
   /// Slides a sheet in over the current route. It closes on a press outside,
-  /// when [barrierDismissible], on Escape, unless [closeOnEscape] says
-  /// otherwise, and when it is dragged back to its edge.
+  /// when [barrierDismissible], on Escape, unless [closeOnEscape] is false, and
+  /// when its handle, shown with [showDragHandle], is dragged back to its edge.
   ///
   /// One at the top or bottom is as high as what is in it, up to a strip short
-  /// of the whole screen. The heading and the [actions] stay in view while the
-  /// [content] scrolls. In a window less than 640 wide the actions are one
-  /// above the other, with the last one, which is the main one, first.
+  /// of the whole screen. The [actions] follow the [content]; where there is
+  /// more of it than room, it scrolls between the heading and the actions. In
+  /// a window less than 640 wide the actions are one above the other, with the
+  /// last one, which is the main one, on top.
+  ///
+  /// Without [withOverlay] no shade is drawn over the page, and a press beside
+  /// the sheet goes to the page and leaves the sheet open, whatever
+  /// [barrierDismissible] says.
   ///
   /// [width] and [height] win over those of [style], the look of this one
   /// sheet, which wins over the theme's own [RefractionSheetStyle].
@@ -170,9 +176,9 @@ class RefractionSheet {
     double? height,
     bool showDragHandle = false,
     RefractionSheetStyle? style,
+    bool withOverlay = true,
   }) {
     final resolved = RefractionComponentStyle.resolve(context, style);
-    final data = RefractionTheme.of(context).data;
     final alignment = switch (side) {
       RefractionSheetSide.left => Alignment.centerLeft,
       RefractionSheetSide.right => Alignment.centerRight,
@@ -187,10 +193,11 @@ class RefractionSheet {
       closeOnEscape: closeOnEscape,
       duration: resolved?.duration,
       // It travels further than a dialog does.
-      motionScale: 1.5,
+      motionScale: 2,
+      shade: withOverlay,
       transition: (animation, child) => SlideTransition(
         position: animation
-            .drive(CurveTween(curve: data.motionCurve))
+            .drive(CurveTween(curve: overlayEaseOut))
             .drive(
               Tween(begin: Offset(alignment.x, alignment.y), end: Offset.zero),
             ),
@@ -206,12 +213,13 @@ class RefractionSheet {
           child: _DraggableSheet(
             side: side,
             onDismiss: () => Navigator.of(context).pop(),
-            child: _SheetPanel(
+            builder: (context, draggedBy) => _SheetPanel(
               side: side,
               style: resolved,
               width: width,
               height: height,
               showDragHandle: showDragHandle,
+              draggedBy: draggedBy,
               title: title,
               description: description,
               content: content,
@@ -224,6 +232,10 @@ class RefractionSheet {
   }
 }
 
+/// How far the body scrolls into the room around it, so that a focus ring at
+/// its edge is not cut off, as far as the web's.
+const _reach = 4.0;
+
 class _SheetPanel extends StatelessWidget {
   const _SheetPanel({
     required this.side,
@@ -231,6 +243,7 @@ class _SheetPanel extends StatelessWidget {
     required this.width,
     required this.height,
     required this.showDragHandle,
+    required this.draggedBy,
     required this.title,
     required this.description,
     required this.content,
@@ -242,6 +255,9 @@ class _SheetPanel extends StatelessWidget {
   final double? width;
   final double? height;
   final bool showDragHandle;
+
+  /// Makes a part drag the sheet.
+  final Widget Function(Widget handle) draggedBy;
   final Widget? title;
   final Widget? description;
   final Widget content;
@@ -279,9 +295,6 @@ class _SheetPanel extends StatelessWidget {
             color: style?.borderColor ?? colors.border,
             width: outline,
           );
-    // Round corners carry the line around to the sides.
-    final around = corner == Radius.zero ? BorderSide.none : line;
-
     final room = style?.padding ?? EdgeInsets.all(theme.cardPadding);
     final heading = title != null || description != null;
     final footer = actions?.isNotEmpty ?? false;
@@ -291,22 +304,24 @@ class _SheetPanel extends StatelessWidget {
     // The bar is on the free edge, and takes the place of the room there.
     final above = showDragHandle && !top ? theme.spacingLg : room.top;
     final below = showDragHandle && top ? theme.spacingLg : room.bottom;
-    final handle = Padding(
-      padding: EdgeInsets.only(
-        top: top ? 0 : theme.spacingMd,
-        bottom: top ? theme.spacingMd : 0,
-      ),
-      child: MouseRegion(
+    final handle = draggedBy(
+      MouseRegion(
         cursor: SystemMouseCursors.grab,
-        child: Center(
-          child: Container(
-            width: 32,
-            height: 4,
-            decoration: BoxDecoration(
-              color:
-                  style?.handleColor ??
-                  colors.mutedForeground.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(theme.radiusPill),
+        child: Padding(
+          padding: EdgeInsets.only(
+            top: top ? 0 : theme.spacingMd,
+            bottom: top ? theme.spacingMd : 0,
+          ),
+          child: Center(
+            child: Container(
+              width: 32,
+              height: 4,
+              decoration: BoxDecoration(
+                color:
+                    style?.handleColor ??
+                    colors.mutedForeground.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(theme.radiusPill),
+              ),
             ),
           ),
         ),
@@ -315,12 +330,16 @@ class _SheetPanel extends StatelessWidget {
     final body = SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         room.left,
-        heading ? gap : above,
+        heading ? _reach : above,
         room.right,
-        footer ? gap / 2 : below,
+        footer ? _reach : below,
       ),
       child: DefaultTextStyle(
-        style: type.body.copyWith(color: foreground).merge(style?.contentStyle),
+        // The text of a page, a step above the body text of a control.
+        style: type.body
+            .apply(fontSizeFactor: 8 / 7)
+            .copyWith(color: foreground)
+            .merge(style?.contentStyle),
         child: content,
       ),
     );
@@ -349,10 +368,10 @@ class _SheetPanel extends StatelessWidget {
             color: fill,
             borderRadius: radius,
             border: Border(
-              left: right ? line : (left ? BorderSide.none : around),
-              right: left ? line : (right ? BorderSide.none : around),
-              top: bottom ? line : (top ? BorderSide.none : around),
-              bottom: top ? line : (bottom ? BorderSide.none : around),
+              left: right ? line : BorderSide.none,
+              right: left ? line : BorderSide.none,
+              top: bottom ? line : BorderSide.none,
+              bottom: top ? line : BorderSide.none,
             ),
           ),
           // Clear of a notch or a home bar on the edges that it touches.
@@ -372,7 +391,7 @@ class _SheetPanel extends StatelessWidget {
                       room.left,
                       above,
                       room.right,
-                      0,
+                      math.max(0, gap - _reach),
                     ),
                     child: SurfaceHeading(
                       title: title,
@@ -381,17 +400,15 @@ class _SheetPanel extends StatelessWidget {
                       titleStyle: style?.titleStyle,
                       descriptionStyle: style?.descriptionStyle,
                       gap: style?.titleGap,
+                      balanced: true,
                     ),
                   ),
-                if (beside || fixedHeight != null)
-                  Expanded(child: body)
-                else
-                  Flexible(child: body),
+                Flexible(child: body),
                 if (footer)
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       room.left,
-                      gap / 2,
+                      math.max(0, gap - _reach),
                       room.right,
                       below,
                     ),
@@ -413,12 +430,18 @@ class _SheetPanel extends StatelessWidget {
 class _DraggableSheet extends StatefulWidget {
   final RefractionSheetSide side;
   final VoidCallback onDismiss;
-  final Widget child;
+
+  /// Builds the sheet, in which what is given to the second argument drags it.
+  final Widget Function(
+    BuildContext context,
+    Widget Function(Widget handle) draggedBy,
+  )
+  builder;
 
   const _DraggableSheet({
     required this.side,
     required this.onDismiss,
-    required this.child,
+    required this.builder,
   });
 
   @override
@@ -458,6 +481,7 @@ class _DraggableSheetState extends State<_DraggableSheet>
   }
 
   void _end(DragEndDetails details) {
+    // The sheet's own size: this state's context is around it.
     final size = context.size!;
     final far = _drag.value > (_beside ? size.width : size.height) * 0.3;
     if (far || details.primaryVelocity! * _towardsEdge > 500) {
@@ -474,21 +498,27 @@ class _DraggableSheetState extends State<_DraggableSheet>
     }
   }
 
-  @override
-  Widget build(BuildContext context) => GestureDetector(
+  /// Only the handle drags, so that a finger on the rest of the sheet still
+  /// scrolls it and a mouse still selects its text.
+  Widget _draggedBy(Widget handle) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
     onHorizontalDragUpdate: _beside ? _update : null,
     onHorizontalDragEnd: _beside ? _end : null,
     onVerticalDragUpdate: _beside ? null : _update,
     onVerticalDragEnd: _beside ? null : _end,
-    child: AnimatedBuilder(
-      animation: _drag,
-      builder: (context, child) => Transform.translate(
-        offset: _beside
-            ? Offset(_drag.value * _towardsEdge, 0)
-            : Offset(0, _drag.value * _towardsEdge),
-        child: child,
-      ),
-      child: widget.child,
+    child: handle,
+  );
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _drag,
+    builder: (context, child) => Transform.translate(
+      offset: _beside
+          ? Offset(_drag.value * _towardsEdge, 0)
+          : Offset(0, _drag.value * _towardsEdge),
+      child: child,
     ),
+    child: widget.builder(context, _draggedBy),
   );
 }

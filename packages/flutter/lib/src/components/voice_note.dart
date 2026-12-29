@@ -1,17 +1,19 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/clock_text.dart';
 import '../internal/focus_ring.dart';
-import '../internal/spinner_ring.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
 import 'icon_button.dart';
+import 'voice_note/three_quarter_ring.dart';
 import 'waveform.dart';
+import '../internal/line_icons.dart';
 
 /// Where the playback of a [RefractionVoiceNote] is. The app's player says.
 enum RefractionVoiceNoteStatus {
@@ -302,12 +304,32 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
   /// The room each control takes, for a finger to hit it.
   static const _button = 44.0;
 
+  /// The width and height of the play button.
+  static const _toggle = 40.0;
+
+  /// The least height of the line under the track.
+  static const _metaHeight = 16.0;
+
   /// How high a silent moment is still drawn: as a dot, so that the track runs
   /// on through a pause.
   static const _silence = 0.1;
 
   late double _rate = widget.initialPlaybackRate;
   bool _focused = false;
+
+  /// Whether a pointer gave the track its focus, which then shows no ring.
+  bool _byPointer = false;
+
+  /// The pointer that is seeking.
+  int? _pointer;
+
+  final _trackFocus = FocusNode(debugLabel: 'RefractionVoiceNote track');
+
+  @override
+  void dispose() {
+    _trackFocus.dispose();
+    super.dispose();
+  }
 
   double get _speed {
     final rate = widget.playbackRate ?? _rate;
@@ -339,7 +361,17 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent || !_seekable) return KeyEventResult.ignored;
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (_byPointer) setState(() => _byPointer = false);
+    final keyboard = HardwareKeyboard.instance;
+    // With a modifier the key is the browser's or the system's, such as
+    // Alt and an arrow to go back a page.
+    if (!_seekable ||
+        keyboard.isAltPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
     final forward = Directionality.of(context) == TextDirection.ltr
         ? LogicalKeyboardKey.arrowRight
         : LogicalKeyboardKey.arrowLeft;
@@ -407,84 +439,127 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
       slider: true,
       label: labels.seek,
       value: said(at),
-      increasedValue: _seekable ? said(at + _step) : null,
-      decreasedValue: _seekable ? said(at - _step) : null,
+      // A note that cannot be played keeps its slider, turned off: without an
+      // action it would be read as plain words.
+      increasedValue: _seekable
+          ? said(at + _step)
+          : enabled
+          ? null
+          : said(at),
+      decreasedValue: _seekable
+          ? said(at - _step)
+          : enabled
+          ? null
+          : said(at),
       enabled: enabled,
-      onIncrease: _seekable ? () => widget.onSeek(_within(at + _step)) : null,
-      onDecrease: _seekable ? () => widget.onSeek(_within(at - _step)) : null,
+      onIncrease: _seekable
+          ? () => widget.onSeek(_within(at + _step))
+          : enabled
+          ? null
+          : () {},
+      onDecrease: _seekable
+          ? () => widget.onSeek(_within(at - _step))
+          : enabled
+          ? null
+          : () {},
       child: Focus(
+        focusNode: _trackFocus,
         canRequestFocus: enabled,
         includeSemantics: false,
-        onFocusChange: (focused) => setState(() => _focused = focused),
+        onFocusChange: (focused) => setState(() {
+          _focused = focused;
+          if (!focused) _byPointer = false;
+        }),
         onKeyEvent: _onKey,
         child: MouseRegion(
           cursor: enabled
               ? SystemMouseCursors.click
               : SystemMouseCursors.forbidden,
           child: LayoutBuilder(
-            builder: (context, constraints) => GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              onTapUp: (details) =>
-                  _seekTo(details.localPosition.dx, constraints.maxWidth),
-              onHorizontalDragStart: (details) =>
-                  _seekTo(details.localPosition.dx, constraints.maxWidth),
-              onHorizontalDragUpdate: (details) =>
-                  _seekTo(details.localPosition.dx, constraints.maxWidth),
-              child: Container(
-                height: _button,
-                alignment: Alignment.center,
-                foregroundDecoration: focusRing(
-                  shown:
-                      _focused &&
-                      FocusManager.instance.highlightMode ==
-                          FocusHighlightMode.traditional,
-                  color: style?.focusRingColor ?? colors.ring,
-                  width: theme.focusRingWidth,
-                  borderRadius: BorderRadius.circular(theme.radiusSm),
-                ),
-                child: Opacity(
-                  opacity: enabled ? 1 : theme.disabledOpacity,
-                  child: ExcludeSemantics(
-                    child: SizedBox(
-                      height: 32,
-                      // Time runs the way the text does.
-                      child: Transform.flip(
-                        flipX: rtl,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            _wave(
-                              bars,
-                              style?.unplayedColor ??
-                                  colors.mutedForeground.withValues(
-                                    alpha: 0.45,
-                                  ),
-                            ),
-                            ClipRect(
-                              clipper: _Played(progress),
-                              child: _wave(
+            builder: (context, constraints) => Listener(
+              // At the press itself, as far as the pointer goes.
+              onPointerDown: (event) {
+                if (!enabled || event.buttons != kPrimaryButton) return;
+                _pointer = event.pointer;
+                setState(() => _byPointer = true);
+                _trackFocus.requestFocus();
+                _seekTo(event.localPosition.dx, constraints.maxWidth);
+              },
+              onPointerMove: (event) {
+                if (event.pointer != _pointer) return;
+                _seekTo(event.localPosition.dx, constraints.maxWidth);
+              },
+              onPointerUp: (_) => _pointer = null,
+              onPointerCancel: (_) => _pointer = null,
+              // A drag on the track seeks; it does not scroll the page.
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onVerticalDragUpdate: enabled ? (_) {} : null,
+                onHorizontalDragUpdate: enabled ? (_) {} : null,
+                child: Container(
+                  height: _button,
+                  alignment: Alignment.center,
+                  foregroundDecoration: focusRing(
+                    shown:
+                        _focused &&
+                        !_byPointer &&
+                        FocusManager.instance.highlightMode ==
+                            FocusHighlightMode.traditional,
+                    color: style?.focusRingColor ?? colors.ring,
+                    width: theme.focusRingWidth,
+                    borderRadius: BorderRadius.circular(theme.radiusSm),
+                  ),
+                  child: Opacity(
+                    opacity: enabled ? 1 : theme.disabledOpacity,
+                    child: ExcludeSemantics(
+                      child: SizedBox(
+                        height: 32,
+                        // Time runs the way the text does.
+                        child: Transform.flip(
+                          flipX: rtl,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            // Half the playhead stands outside at either end.
+                            clipBehavior: Clip.none,
+                            children: [
+                              _wave(
                                 bars,
-                                style?.playedColor ?? colors.primary,
+                                style?.unplayedColor ??
+                                    colors.mutedForeground.withValues(
+                                      alpha: 0.45,
+                                    ),
                               ),
-                            ),
-                            // Marks the place without relying on colour.
-                            if (enabled)
-                              Align(
-                                alignment: Alignment(progress * 2 - 1, 0),
-                                child: Container(
+                              ClipRect(
+                                clipper: _Played(progress),
+                                child: _wave(
+                                  bars,
+                                  style?.playedColor ?? colors.primary,
+                                ),
+                              ),
+                              // Marks the place without relying on colour.
+                              if (enabled)
+                                Positioned(
+                                  // Its middle stands on the place.
+                                  left:
+                                      progress * constraints.maxWidth -
+                                      (style?.playheadWidth ?? 2) / 2,
+                                  top: 0,
+                                  bottom: 0,
                                   width: style?.playheadWidth ?? 2,
-                                  decoration: BoxDecoration(
-                                    color:
-                                        style?.playheadColor ??
-                                        colors.foreground,
-                                    borderRadius: BorderRadius.circular(
-                                      theme.radiusPill,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color:
+                                          style?.playheadColor ??
+                                          colors.foreground,
+                                      borderRadius: BorderRadius.circular(
+                                        theme.radiusPill,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -521,7 +596,11 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
         .copyWith(fontFeatures: const [FontFeature.tabularFigures()])
         .merge(style?.timeStyle)
         .copyWith(color: failed ? errorColor : timeColor);
-    final gap = style?.gap ?? theme.spacingSm;
+    final message = failed
+        ? labels.error
+        : loading
+        ? labels.loading
+        : null;
     final borderWidth = style?.borderWidth ?? theme.lineWidth;
     final speed = _speed;
     final speedText =
@@ -533,7 +612,15 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
       label: labels.group,
       child: Container(
         constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 384),
-        padding: style?.padding ?? EdgeInsets.all(theme.spacingSm),
+        padding:
+            style?.padding ??
+            EdgeInsetsDirectional.fromSTEB(
+              theme.spacingMd,
+              theme.spacingSm,
+              // The speed button reaches into the end padding.
+              theme.spacingMd - theme.spacingXs,
+              theme.spacingSm,
+            ),
         decoration: BoxDecoration(
           color: style?.background ?? colors.card,
           borderRadius:
@@ -549,106 +636,132 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
               : null,
           boxShadow: style?.shadow,
         ),
-        // The time and the messages have the width below, where large text in
-        // a narrow space still has room.
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: style?.gap ?? theme.spacingMd,
           children: [
-            Row(
-              spacing: gap,
-              children: [
-                RefractionIconButton(
-                  icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                  label: playing ? labels.pause : labels.play,
-                  variant: RefractionButtonVariant.primary,
-                  onPressed: failed
-                      ? null
-                      : playing
-                      ? widget.onPause
-                      : widget.onPlay,
+            Padding(
+              // In the middle of the track beside it.
+              padding: const EdgeInsets.symmetric(
+                vertical: (_button - _toggle) / 2,
+              ),
+              child: RefractionIconButton(
+                icon: RefractionIcon(
+                  playing
+                      ? RefractionIcons.voicePause
+                      : RefractionIcons.voicePlay,
                 ),
-                Expanded(child: _track(context, progress, style)),
-                Semantics(
-                  container: true,
-                  button: true,
-                  enabled: !failed,
-                  label: '${labels.playbackRate} $speedText',
-                  onTap: failed ? null : _nextRate,
-                  excludeSemantics: true,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: _button,
-                      minHeight: _button,
+                label: playing ? labels.pause : labels.play,
+                variant: RefractionButtonVariant.primary,
+                minTapTarget: _toggle,
+                showTooltip: false,
+                onPressed: failed
+                    ? null
+                    : playing
+                    ? widget.onPause
+                    : widget.onPlay,
+              ),
+            ),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _track(context, progress, style),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: _metaHeight),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: theme.spacingXs,
+                      children: [
+                        if (message == null)
+                          Text(
+                            '${clockText(elapsed)} / ${clockText(length)}',
+                            textDirection: TextDirection.ltr,
+                            style: small,
+                          ),
+                        // Always there, so that what it comes to say is heard.
+                        Flexible(
+                          child: Semantics(
+                            container: true,
+                            liveRegion: true,
+                            label: message ?? '',
+                            excludeSemantics: true,
+                            child: message == null
+                                ? const SizedBox.shrink()
+                                : _message(context, small, message),
+                          ),
+                        ),
+                      ],
                     ),
-                    child: RefractionButton(
-                      variant: RefractionButtonVariant.ghost,
-                      size: RefractionButtonSize.sm,
-                      onPressed: failed ? null : _nextRate,
-                      style: RefractionButtonStyle(
-                        foreground: style?.speedColor ?? style?.foreground,
-                      ),
-                      child: Text(speedText, textDirection: TextDirection.ltr),
+                  ),
+                ],
+              ),
+            ),
+            Semantics(
+              container: true,
+              button: true,
+              enabled: !failed,
+              label: '${labels.playbackRate} $speedText',
+              onTap: failed ? null : _nextRate,
+              excludeSemantics: true,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: _button,
+                  minHeight: _button,
+                ),
+                child: RefractionButton(
+                  variant: RefractionButtonVariant.ghost,
+                  size: RefractionButtonSize.sm,
+                  onPressed: failed ? null : _nextRate,
+                  style: RefractionButtonStyle(
+                    foreground: style?.speedColor ?? style?.foreground,
+                  ),
+                  child: Text(
+                    speedText,
+                    textDirection: TextDirection.ltr,
+                    // Digits of one width, so the row does not shift.
+                    style: const TextStyle(
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
-              ],
-            ),
-            Padding(
-              // Under the waveform, past the play button.
-              padding: EdgeInsetsDirectional.only(start: _button + gap),
-              child: failed || loading
-                  ? Semantics(
-                      container: true,
-                      liveRegion: true,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: theme.spacingXs,
-                        children: [
-                          // As tall as a line, so it stays on the first one
-                          // when the words wrap.
-                          SizedBox(
-                            height:
-                                MediaQuery.textScalerOf(context)
-                                    .scale(small.fontSize ?? 12) *
-                                (small.height ?? 1.3),
-                            child: Center(
-                              child: failed
-                                  ? Icon(
-                                      Icons.error,
-                                      size: 12,
-                                      color: errorColor,
-                                    )
-                                  : SpinnerRing(
-                                      size: 12,
-                                      color: timeColor,
-                                      trackColor: timeColor.withValues(
-                                        alpha: timeColor.a * 0.25,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                          Flexible(
-                            child: Text(
-                              failed ? labels.error : labels.loading,
-                              style: small,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  // The waveform already says where playback is.
-                  : ExcludeSemantics(
-                      child: Text(
-                        '${clockText(elapsed)} / ${clockText(length)}',
-                        textDirection: TextDirection.ltr,
-                        style: small,
-                      ),
-                    ),
+              ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  /// The loading or the error words, after their mark.
+  Widget _message(BuildContext context, TextStyle small, String message) {
+    final theme = context.refractionTheme;
+    final failed = widget.status == RefractionVoiceNoteStatus.error;
+    final color = small.color!;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: theme.spacingXs,
+      children: [
+        // As tall as a line, so it stays on the first one when the words wrap.
+        SizedBox(
+          height:
+              MediaQuery.textScalerOf(context).scale(small.fontSize ?? 12) *
+              (small.height ?? 1.3),
+          child: Center(
+            child: failed
+                ? RefractionIcon(
+                    RefractionIcons.voiceError,
+                    size: 12,
+                    color: color,
+                  )
+                : ThreeQuarterRing(size: 12, strokeWidth: 2, color: color),
+          ),
+        ),
+        Flexible(child: Text(message, style: small)),
+      ],
     );
   }
 }

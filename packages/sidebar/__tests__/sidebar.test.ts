@@ -181,9 +181,9 @@ describe('createSidebar - path matching edge cases', () => {
     expect(api.itemAriaProps('/settings')).toEqual({})
   })
 
-  it('defaults currentPath to "/"', () => {
+  it('marks nothing without a current path, not the home link either', () => {
     const api = createSidebar()
-    expect(api.isActive('/')).toBe(true)
+    expect(api.isActive('/')).toBe(false)
   })
 
   it('defaults sections to empty', () => {

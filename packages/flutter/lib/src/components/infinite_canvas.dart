@@ -2,12 +2,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/canvas_frame.dart';
 import '../internal/card_surface.dart';
 import '../internal/focus_ring.dart';
+import '../internal/line_icons.dart';
 import '../internal/modifier_keys.dart';
+import '../internal/pressable.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
@@ -255,10 +259,17 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
   bool get _controlled =>
       widget.zoom != null || widget.x != null || widget.y != null;
 
+  /// A browser draws a dot of radius 1 with half a pixel of soft edge.
+  static const double _dotRadius = 1.25;
+
   /// How far an arrow key moves the canvas.
   static const double _keyStep = 40;
 
   double _startZoom = 1.0;
+
+  /// Where the last pointer went down: a drag starts there, not where it was
+  /// first told apart from a press.
+  Offset _downAt = Offset.zero;
 
   /// The point of the content that was under the fingers at the start.
   Offset _startPoint = Offset.zero;
@@ -266,13 +277,16 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
   bool _panning = false;
   bool _showFocus = false;
 
+  /// Whether a press gave the focus: no ring shows then.
+  bool _pressed = false;
+
   /// Measured by the fit button.
   final GlobalKey _contentKey = GlobalKey();
 
   late final FocusNode _focusNode = FocusNode(
     debugLabel: 'RefractionInfiniteCanvas',
     onKeyEvent: _handleKey,
-  );
+  )..addListener(() => setState(() {}));
 
   @override
   void dispose() {
@@ -293,7 +307,8 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
 
   void _handleScaleStart(ScaleStartDetails details) {
     _startZoom = zoom;
-    _startPoint = (details.localFocalPoint - Offset(x, y)) / zoom;
+    final from = details.pointerCount > 1 ? details.localFocalPoint : _downAt;
+    _startPoint = (from - Offset(x, y)) / zoom;
     setState(() => _panning = true);
   }
 
@@ -332,6 +347,7 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (node.hasPrimaryFocus && _pressed) setState(() => _pressed = false);
     if (event is KeyUpEvent ||
         !node.hasPrimaryFocus ||
         shortcutModifierHeld()) {
@@ -351,12 +367,52 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
     return KeyEventResult.handled;
   }
 
-  /// The box of the child, which starts at 0, 0.
+  /// The box around what the child draws, which may lie left of or above 0, 0.
   CanvasBounds? _measured() {
-    final size = _contentKey.currentContext?.size;
-    return size == null
-        ? null
-        : CanvasBounds(minX: 0, minY: 0, maxX: size.width, maxY: size.height);
+    final root = _contentKey.currentContext?.findRenderObject();
+    if (root is! RenderBox || !root.hasSize) return null;
+    // A ColoredBox's render object has no public type, and a release build
+    // renames the private one, so it is told by its widget.
+    final colored = <RenderObject>{};
+    void findColored(Element element) {
+      if (element.widget is ColoredBox) colored.add(element.renderObject!);
+      element.visitChildren(findColored);
+    }
+
+    _contentKey.currentContext!.visitChildElements(findColored);
+    Rect? drawn;
+    void visit(RenderObject object) {
+      // What has a look of its own counts as one piece; the rest only holds
+      // other things.
+      if (object is RenderBox &&
+          object.hasSize &&
+          (object is RenderDecoratedBox ||
+              object is RenderPhysicalModel ||
+              object is RenderPhysicalShape ||
+              object is RenderParagraph ||
+              object is RenderImage ||
+              object is RenderEditable ||
+              object is RenderCustomPaint && object.child != null ||
+              colored.contains(object))) {
+        if (object.size.isEmpty) return;
+        final box = MatrixUtils.transformRect(
+          object.getTransformTo(root),
+          Offset.zero & object.size,
+        );
+        drawn = drawn?.expandToInclude(box) ?? box;
+        return;
+      }
+      object.visitChildren(visit);
+    }
+
+    visit(root);
+    final box = drawn ?? Offset.zero & root.size;
+    return CanvasBounds(
+      minX: box.left,
+      minY: box.top,
+      maxX: box.right,
+      maxY: box.bottom,
+    );
   }
 
   void _handleFit(Size viewportSize) {
@@ -413,7 +469,7 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
                           style?.gridColor ??
                           colors.mutedForeground.withValues(alpha: 0.35),
                       spacing: style?.gridSpacing ?? 24,
-                      radius: style?.gridDotRadius ?? 1,
+                      radius: style?.gridDotRadius ?? _dotRadius,
                       zoom: zoom,
                       x: x,
                       y: y,
@@ -428,7 +484,11 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
                   alignment: Alignment.topLeft,
                   child: KeyedSubtree(
                     key: _contentKey,
-                    child: widget.child ?? const SizedBox.shrink(),
+                    // Tab goes to the canvas, then to what is on it.
+                    child: FocusTraversalOrder(
+                      order: const NumericFocusOrder(1),
+                      child: widget.child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),
@@ -442,19 +502,33 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
             cursor: _panning
                 ? SystemMouseCursors.grabbing
                 : SystemMouseCursors.grab,
-            child: GestureDetector(
-              onScaleStart: _handleScaleStart,
-              onScaleUpdate: _handleScaleUpdate,
-              onScaleEnd: (_) => setState(() => _panning = false),
-              child: content,
+            child: Listener(
+              onPointerDown: (event) {
+                _downAt = event.localPosition;
+                if (!_focusNode.hasFocus) setState(() => _pressed = true);
+                // What is pressed on the canvas asks after this, and has it.
+                _focusNode.requestFocus();
+              },
+              child: CanvasDrag(
+                onStart: _handleScaleStart,
+                onUpdate: _handleScaleUpdate,
+                onEnd: (_) => setState(() => _panning = false),
+                child: content,
+              ),
             ),
           );
           content = FocusableActionDetector(
             focusNode: _focusNode,
             onShowFocusHighlight: (shown) => setState(() => _showFocus = shown),
-            onFocusChange: (_) => setState(() {}),
+            onFocusChange: (focused) => setState(() {
+              if (!focused) _pressed = false;
+            }),
             // Told below, with the name.
             includeFocusSemantics: false,
+            child: content,
+          );
+          content = FocusTraversalOrder(
+            order: const NumericFocusOrder(0),
             child: content,
           );
         }
@@ -464,7 +538,8 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
           child: Stack(
             children: [
               Positioned.fill(child: content),
-              if (_showFocus)
+              // Not for what has the focus on the canvas, which rings itself.
+              if (_showFocus && !_pressed && _focusNode.hasPrimaryFocus)
                 Positioned.fill(
                   child: IgnorePointer(
                     child: DecoratedBox(
@@ -488,7 +563,7 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
             ],
           ),
         );
-        return Semantics(
+        final group = Semantics(
           container: true,
           label: widget.semanticLabel,
           focusable: moves ? true : null,
@@ -497,6 +572,10 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
           child: _still
               ? canvas
               : Listener(onPointerSignal: _handlePointerSignal, child: canvas),
+        );
+        return FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: group,
         );
       },
     );
@@ -509,18 +588,20 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
     final lineWidth = CanvasFrame.lineWidth(context);
     final labels = widget.labels;
 
-    Widget button(String label, IconData icon, VoidCallback? onPressed) =>
-        RefractionIconButton(
-          icon: Icon(icon),
-          label: label,
-          onPressed: onPressed,
-          size: RefractionIconButtonSize.xs,
-          // Together the buttons are one bar; only a finger needs more room.
-          minTapTarget: touch ? 44 : 0,
-          style:
-              style?.controlButton?.merge(_controlButton(style)) ??
-              _controlButton(style),
-        );
+    Widget button(
+      String label,
+      RefractionIconShape icon,
+      VoidCallback? onPressed,
+    ) => _ControlButton(
+      label: label,
+      icon: icon,
+      onPressed: onPressed,
+      style:
+          style?.controlButton?.merge(_controlButton(style)) ??
+          _controlButton(style),
+      // Together the buttons are one bar; only a finger needs more room.
+      tapTarget: touch ? 44 : 0,
+    );
 
     final panel = DecoratedBox(
       decoration: cardSurface(
@@ -534,28 +615,29 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
         shadow: style?.controlsShadow ?? theme.elevationSm,
       ),
       child: Padding(
-        padding: EdgeInsets.all(lineWidth + 2),
+        // A finger gets 44 pixels for each button, and none of them overlap.
+        padding: EdgeInsets.all(lineWidth + (touch ? 10 : 2)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          spacing: touch ? 0 : 2,
+          spacing: touch ? 16 : 2,
           children: [
             button(
               labels.zoomOut,
-              Icons.remove,
+              RefractionIcons.canvasZoomOut,
               zoom <= widget.minZoom
                   ? null
                   : () => _zoomTo(zoom / 1.25, middle),
             ),
             button(
               labels.zoomIn,
-              Icons.add,
+              RefractionIcons.canvasZoomIn,
               zoom >= widget.maxZoom
                   ? null
                   : () => _zoomTo(zoom * 1.25, middle),
             ),
             button(
               labels.fit,
-              Icons.fit_screen,
+              RefractionIcons.canvasFit,
               () => _handleFit(viewportSize),
             ),
           ],
@@ -591,6 +673,99 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
         borderRadius: BorderRadius.circular(
           math.max(0, theme.borderRadius - 3),
         ),
+      ),
+    );
+  }
+}
+
+/// A zoom button. One at the end of its range keeps the focus, and its ring
+/// lies on the button, inside the panel.
+class _ControlButton extends StatefulWidget {
+  final String label;
+  final RefractionIconShape icon;
+  final VoidCallback? onPressed;
+  final RefractionIconButtonStyle style;
+  final double tapTarget;
+
+  const _ControlButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    required this.style,
+    required this.tapTarget,
+  });
+
+  @override
+  State<_ControlButton> createState() => _ControlButtonState();
+}
+
+class _ControlButtonState extends State<_ControlButton> {
+  static const double _size = 28;
+
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.refractionTheme;
+    final look = widget.style.button;
+    final enabled = widget.onPressed != null;
+    final dimension = widget.style.dimension ?? _size;
+    final radius = look?.borderRadius ?? BorderRadius.circular(theme.radiusSm);
+    return TouchArea(
+      least: widget.tapTarget,
+      mouse: true,
+      child: Pressable(
+        onPressed: widget.onPressed,
+        busy: !enabled,
+        onPressedChanged: (down) => setState(() => _down = down),
+        builder: (context, hovered, focused) {
+          final lit = enabled && hovered;
+          final ink = lit ? look?.hoverForeground : look?.foreground;
+          return MouseRegion(
+            cursor: enabled ? MouseCursor.defer : SystemMouseCursors.forbidden,
+            child: Semantics(
+              label: widget.label,
+              child: Opacity(
+                opacity: enabled
+                    ? 1
+                    : look?.disabledOpacity ?? theme.disabledOpacity,
+                child: Container(
+                  width: dimension,
+                  height: dimension,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    // Under the finger or the button it is a little darker.
+                    color: enabled && _down
+                        ? Color.alphaBlend(
+                            theme.colors.foreground.withValues(alpha: 0.06),
+                            theme.colors.muted,
+                          )
+                        : lit
+                        ? look?.hoverBackground
+                        : look?.background,
+                    borderRadius: radius,
+                  ),
+                  foregroundDecoration: focusRing(
+                    shown: focused,
+                    color: look?.focusRingColor ?? theme.colors.ring,
+                    width: theme.focusRingWidth,
+                    borderRadius: radius,
+                    gap: -theme.focusRingWidth,
+                  ),
+                  child: ExcludeSemantics(
+                    child: IconTheme.merge(
+                      data: IconThemeData(
+                        size: widget.style.iconSize,
+                        color: ink,
+                      ),
+                      child: RefractionIcon(widget.icon),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

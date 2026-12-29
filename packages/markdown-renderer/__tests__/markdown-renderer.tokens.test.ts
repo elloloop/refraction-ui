@@ -49,3 +49,11 @@ describe('markdown look', () => {
     expect(rule).toContain(hljs)
   })
 })
+
+describe('markdown look on both sides', () => {
+  it('draws the box of a task itself and the bar of a quote at its start', () => {
+    expect(classes).toContain('[&_.task-list-item_input]:appearance-none')
+    expect(classes).toContain('prose-blockquote:border-s-')
+    expect(classes).not.toContain('prose-blockquote:border-l-')
+  })
+})

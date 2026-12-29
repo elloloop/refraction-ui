@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -254,6 +256,164 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('keeps what was written until it is sent', (tester) async {
+    final sent = <String>[];
+    var sending = Completer<void>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => RefractionFeedbackDialog.show(
+                  context: context,
+                  onSubmit: (data) {
+                    sent.add(data.comment);
+                    return sending.future;
+                  },
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> show() async {
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    String written() => tester
+        .widget<EditableText>(
+          find.descendant(of: comment, matching: find.byType(EditableText)),
+        )
+        .controller
+        .text;
+
+    await show();
+    await tester.enterText(comment, 'Search is slow');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(comment, findsNothing);
+    await show();
+    expect(written(), 'Search is slow');
+
+    // It can be left while it is sent, and says so when shown again.
+    await tester.tap(submit);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('feedback-cancel-button')));
+    await tester.pumpAndSettle();
+    expect(comment, findsNothing);
+    await show();
+    expect(find.text('Submitting...'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('feedback-cancel-button')));
+    await tester.pumpAndSettle();
+
+    // It fails while nothing shows it: the words are still there.
+    sending.completeError(StateError('offline'));
+    await tester.pumpAndSettle();
+    await show();
+    expect(written(), 'Search is slow');
+    // And that it could not be sent.
+    expect(find.byKey(const Key('feedback-error-message')), findsOneWidget);
+
+    sending = Completer<void>()..complete();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    await show();
+    expect(written(), isEmpty);
+    expect(sent, ['Search is slow', 'Search is slow']);
+
+    // Who leaves while it is sent gets the thanks all the same.
+    sending = Completer<void>();
+    await tester.enterText(comment, 'Thanks');
+    await tester.pump();
+    await tester.tap(submit);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('feedback-cancel-button')));
+    await tester.pumpAndSettle();
+    sending.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Thank you for your feedback!'), findsOneWidget);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    await show();
+    expect(written(), isEmpty);
+  });
+
+  testWidgets('a send that ends while the dialog closes still says thanks', (
+    tester,
+  ) async {
+    final sending = Completer<void>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => RefractionFeedbackDialog.show(
+                  context: context,
+                  onSubmit: (_) => sending.future,
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(comment, 'Thanks');
+    await tester.pump();
+    await tester.tap(submit);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('feedback-cancel-button')));
+    // The closing has begun and the dialog is still in the tree: it goes with
+    // the next frame, as on the web.
+    expect(comment, findsOneWidget);
+    sending.complete();
+    await tester.idle();
+    await tester.pumpAndSettle();
+    expect(find.text('Thank you for your feedback!'), findsOneWidget);
+  });
+
+  testWidgets('a screen reader is told how it ended', (tester) async {
+    final handle = tester.ensureSemantics();
+    var tries = 0;
+    await open(
+      tester,
+      onSubmit: (_) => tries++ == 0 ? throw StateError('offline') : null,
+    );
+    await tester.enterText(comment, 'Search is slow');
+    await tester.pump();
+    Iterable<SemanticsRole?> rolesAround(Finder of) => tester
+        .widgetList<Semantics>(
+          find.ancestor(of: of, matching: find.byType(Semantics)),
+        )
+        .map((around) => around.properties.role);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(
+      rolesAround(find.byKey(const Key('feedback-error-message'))),
+      contains(SemanticsRole.alert),
+    );
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(
+      rolesAround(find.byKey(const Key('feedback-success-message'))),
+      contains(SemanticsRole.status),
+    );
+    // The form's name has gone with its title.
+    expect(find.bySemanticsLabel('Send Feedback'), findsNothing);
+    handle.dispose();
+  });
+
   testWidgets('its measures are those of its style', (tester) async {
     await open(tester);
     expect(tester.getSize(comment).height, 112);
@@ -317,7 +477,7 @@ void main() {
           ),
         ),
       );
-      final textarea = tester.widget<RefractionInput>(
+      final textarea = tester.widget<RefractionTextarea>(
         find.byKey(const Key('feedback-comment-input')),
       );
       expect(textarea.placeholder, 'Type comment here');
@@ -426,7 +586,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('feedback-submit-button')));
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      // The button says so in words, and no spinner does.
+      expect(find.text('Sending...'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       completer.complete();
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('feedback-success-message')), findsOneWidget);

@@ -46,10 +46,12 @@ export function createAuth(
     )
   }
 
-  // Initialize
-  if (testMode && testUser) {
-    setUser(testUser)
-  } else {
+  const fixedUser = testMode ? testUser : undefined
+
+  // Listens to the adapter. Also after `destroy`, for whoever subscribes again:
+  // React in strict mode takes an effect down and sets it up once more.
+  function connect() {
+    if (fixedUser || unsubAuth) return
     unsubAuth = adapter.onAuthStateChange((user) => {
       setUser(user)
       if (user) {
@@ -60,6 +62,9 @@ export function createAuth(
       }
     })
   }
+
+  if (fixedUser) setUser(fixedUser)
+  else connect()
 
   return {
     getState() {
@@ -106,14 +111,17 @@ export function createAuth(
 
     subscribe(fn) {
       listeners.add(fn)
+      connect()
       return () => { listeners.delete(fn) }
     },
 
     destroy() {
       listeners.clear()
       unsubAuth?.()
+      unsubAuth = null
       if (tokenRefreshTimer) {
         clearInterval(tokenRefreshTimer)
+        tokenRefreshTimer = null
       }
     },
   }

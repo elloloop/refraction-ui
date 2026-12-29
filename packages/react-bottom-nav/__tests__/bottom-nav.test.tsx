@@ -97,3 +97,30 @@ describe('BottomNav – count, position and router links', () => {
     expect(html).toContain('Home')
   })
 })
+
+describe('BottomNav static, and with two tabs to one place', () => {
+  const tabs = [
+    { label: 'One', href: '/same' },
+    { label: 'Two', href: '/same' },
+  ]
+
+  it('stands in a wide window too', () => {
+    const html = renderToString(<BottomNav tabs={tabs} position="static" />)
+    expect(html).not.toContain('md:hidden')
+    expect(html.match(/href="\/same"/g)).toHaveLength(2)
+  })
+})
+
+describe('BottomNav as a header', () => {
+  it('has its line below and stands at the start of the screen', () => {
+    const header = renderToString(<BottomNav isHeader />)
+    expect(header).toContain('border-b-[length:')
+    expect(header).not.toContain('border-t-[length:')
+    expect(header).toContain('top-0')
+
+    const docked = renderToString(<BottomNav />)
+    expect(docked).toContain('border-t-[length:')
+    expect(docked).not.toContain('border-b-[length:')
+    expect(docked).toContain('bottom-0')
+  })
+})

@@ -25,7 +25,11 @@ void main() {
       buildApp(
         Column(
           children: [
-            RefractionComposer(emojiRenderer: renderer, onSubmit: (_) {}),
+            RefractionComposer(
+              emojiArtwork: true,
+              emojiRenderer: renderer,
+              onSubmit: (_) {},
+            ),
             Text.rich(
               TextSpan(
                 children: refractionEmojiTextSpans(
@@ -87,6 +91,7 @@ void main() {
           RepaintBoundary(
             key: boundaryKey,
             child: RefractionComposer(
+              emojiArtwork: true,
               emojiRenderer: (context, entry, size) =>
                   const ColoredBox(color: artworkColor),
               onSubmit: (_) {},
@@ -148,6 +153,7 @@ void main() {
         await tester.pumpWidget(
           buildApp(
             RefractionComposer(
+              emojiArtwork: true,
               emojiRenderer: native
                   ? defaultEmojiRenderer
                   : twemojiEmojiRenderer,
@@ -270,7 +276,13 @@ void main() {
       final controller = RefractionComposerController();
       addTearDown(controller.dispose);
       await tester.pumpWidget(
-        buildApp(RefractionComposer(controller: controller, onSubmit: (_) {})),
+        buildApp(
+          RefractionComposer(
+            emojiArtwork: true,
+            controller: controller,
+            onSubmit: (_) {},
+          ),
+        ),
       );
       await focusField(tester);
       const draft = 'Hi 🔥 🇬🇧 👨‍👩‍👧‍👦 👍🏽';

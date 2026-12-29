@@ -48,10 +48,20 @@ export const LinkCard = React.forwardRef<HTMLAnchorElement, LinkCardProps>(
       ...api.dataAttributes,
       href: disabled ? undefined : href,
     }
+    // The pointer reaches a disabled card, for its cursor, so its presses stop here:
+    // neither the caller's handlers nor an address an `asChild` child brings may act.
+    const held = disabled
+      ? {
+          onClickCapture: (event: React.MouseEvent) => {
+            event.preventDefault()
+            event.stopPropagation()
+          },
+        }
+      : undefined
 
     if (asChild) {
       return (
-        <Slot ref={ref as React.Ref<HTMLElement>} {...shared} title={title} {...props}>
+        <Slot ref={ref as React.Ref<HTMLElement>} {...shared} title={title} {...props} {...held}>
           {children}
         </Slot>
       )
@@ -59,14 +69,14 @@ export const LinkCard = React.forwardRef<HTMLAnchorElement, LinkCardProps>(
 
     if (children != null) {
       return (
-        <a ref={ref} {...shared} title={title} {...props}>
+        <a ref={ref} {...shared} title={title} {...props} {...held}>
           {children}
         </a>
       )
     }
 
     return (
-      <a ref={ref} {...shared} {...props}>
+      <a ref={ref} {...shared} {...props} {...held}>
         <span className={linkCardContentClass}>
           {icon != null && (
             <span className={linkCardIconClass} aria-hidden="true">

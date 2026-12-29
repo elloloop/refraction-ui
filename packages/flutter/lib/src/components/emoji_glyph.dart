@@ -71,7 +71,8 @@ class RefractionEmojiGlyph extends StatelessWidget {
   /// The emoji. Anything but one emoji is drawn by the platform.
   final String emoji;
 
-  /// Its width and height. By default the font size of the text around it.
+  /// Its width and height at the normal text size; it grows with the reader's.
+  /// By default the font size of the text around it.
   final double? size;
 
   /// Whether it moves, where there is a picture that does and the person did
@@ -110,9 +111,13 @@ class RefractionEmojiGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = RefractionComponentStyle.resolve(context, this.style);
     final given = size;
-    final side = given != null && given > 0
+    final asked = given != null && given > 0
         ? given
         : DefaultTextStyle.of(context).style.fontSize ?? 14;
+    // It grows with the reader's text size, as the words beside it do. A line
+    // of text that holds it grows it with the line.
+    final inLine = context.findAncestorWidgetOfExactType<RichText>() != null;
+    final side = inLine ? asked : MediaQuery.textScalerOf(context).scale(asked);
     return ExcludeSemantics(
       child: _OnTheLine(
         offset: style?.offset ?? -0.125,

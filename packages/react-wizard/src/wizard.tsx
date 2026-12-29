@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   createWizard,
+  clampStepIndex,
   getStepState,
   getNextIndex,
   getPrevIndex,
@@ -137,7 +138,8 @@ export const Wizard = React.forwardRef<HTMLDivElement, WizardProps>(
   ) {
     const isControlled = stepProp !== undefined
     const [internal, setInternal] = React.useState(defaultStep)
-    const currentIndex = isControlled ? stepProp : internal
+    const currentIndex = clampStepIndex(isControlled ? stepProp : internal, steps.length)
+    const id = React.useId()
 
     const goTo = (index: number) => {
       if (index === currentIndex) return
@@ -199,6 +201,7 @@ export const Wizard = React.forwardRef<HTMLDivElement, WizardProps>(
                   })}
                 >
                   <span
+                    id={`${id}-${i}-number`}
                     data-slot="step-indicator"
                     aria-current={opens ? undefined : current}
                     className={wizardStepIndicatorVariants({ status: state.status })}
@@ -216,6 +219,13 @@ export const Wizard = React.forwardRef<HTMLDivElement, WizardProps>(
                       {opens ? (
                         <button
                           type="button"
+                          id={`${id}-${i}-name`}
+                          // Its number and whether it is optional are part of its name.
+                          aria-labelledby={[
+                            `${id}-${i}-number`,
+                            `${id}-${i}-name`,
+                            state.step.optional ? `${id}-${i}-optional` : '',
+                          ].join(' ').trim()}
                           data-slot="step-trigger"
                           aria-current={current}
                           disabled={loading}
@@ -229,7 +239,7 @@ export const Wizard = React.forwardRef<HTMLDivElement, WizardProps>(
                       )}
                     </span>
                     {state.step.optional && (
-                      <span className={wizardStepOptionalClass}>{optionalLabel}</span>
+                      <span id={`${id}-${i}-optional`} className={wizardStepOptionalClass}>{optionalLabel}</span>
                     )}
                   </div>
                   {!isLast && (

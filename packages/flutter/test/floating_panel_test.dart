@@ -7,6 +7,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 typedef _Corner = RefractionFloatingPanelCorner;
 
 void main() {
@@ -159,7 +161,7 @@ void main() {
         matching: find.byType(Material),
       )
       .first;
-  final handle = find.byIcon(Icons.drag_indicator);
+  final handle = findLineIcon(RefractionIcons.panelGrip);
 
   Rect rect(WidgetTester tester) => tester.getRect(window);
 
@@ -274,22 +276,29 @@ void main() {
         .color!;
 
     await tester.pumpWidget(app(panel(child: const Text('body'))));
-    expect(tester.getSize(drawnIcon(Icons.drag_indicator)), const Size(16, 16));
-    expect(tester.widget<Icon>(handle).color, colors.mutedForeground);
-    expect(fill().color, isNull);
+    expect(
+      tester.getSize(drawnLineIcon(RefractionIcons.panelGrip)),
+      const Size(16, 16),
+    );
+    expect(tester.widget<RefractionIcon>(handle).color, colors.mutedForeground);
+    expect(fill().color!.a, 0);
     expect(ink('Ada Lovelace'), colors.cardForeground);
     expect(
       rect(tester).right -
           tester.getRect(find.byType(RefractionIconButton)).right,
-      6,
+      // The room after the button, and the outline.
+      7,
     );
     // The header is as high as the handle, over its line and its outline.
     expect(
       tester.getCenter(handle) - rect(tester).topLeft,
-      const Offset(22, 22),
+      const Offset(23, 23),
     );
     await hover(tester, handle);
-    expect(tester.widget<Icon>(handle).color, colors.accentForeground);
+    expect(
+      tester.widget<RefractionIcon>(handle).color,
+      colors.accentForeground,
+    );
     expect(fill().color, colors.accent);
 
     await tester.pumpWidget(
@@ -309,7 +318,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(ink('Ada Lovelace'), words);
     expect(ink('body'), words);
-    expect(tester.widget<Icon>(handle).color, dots);
+    expect(tester.widget<RefractionIcon>(handle).color, dots);
     expect(fill().borderRadius, corners);
   });
 
@@ -375,16 +384,50 @@ void main() {
     expect(moves, [_Corner.topLeft]);
   });
 
+  testWidgets('is as high as the web panel, outline and lines counted', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(panel(child: const Text('body'))));
+    final body = tester.getSize(find.text('body')).height;
+    // Outline, header, line under it, body, outline.
+    expect(rect(tester).height, 1 + 44 + 1 + body + 1);
+    expect(rect(tester).width, 288);
+    await tester.tap(findLineIcon(RefractionIcons.panelChevronDown));
+    await tester.pumpAndSettle();
+    expect(rect(tester).height, 1 + 44 + 1);
+  });
+
+  testWidgets('is a region whose button says whether it is open', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(app(panel()));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(RegExp('^Call'))),
+      isSemantics(role: SemanticsRole.region),
+    );
+    expect(
+      tester.getSemantics(find.byType(RefractionIconButton)),
+      isSemantics(
+        label: 'Collapse panel',
+        isButton: true,
+        hasExpandedState: true,
+        isExpanded: true,
+      ),
+    );
+    handle.dispose();
+  });
+
   testWidgets('collapses and expands, keeping the body', (tester) async {
     await tester.pumpWidget(app(panel()));
     await tester.enterText(find.byType(TextField), 'kept');
     final open = rect(tester);
-    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await tester.tap(findLineIcon(RefractionIcons.panelChevronDown));
     await tester.pumpAndSettle();
     expect(rect(tester).height, lessThan(open.height));
     expect(rect(tester).bottomRight, open.bottomRight);
     expect(find.text('kept'), findsNothing);
-    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.tap(findLineIcon(RefractionIcons.panelChevronUp));
     await tester.pumpAndSettle();
     expect(find.text('kept'), findsOneWidget);
     expect(folds, [true, false]);
@@ -394,7 +437,7 @@ void main() {
     await tester.pumpWidget(
       app(panel(corner: _Corner.topLeft, collapsed: true, header: null)),
     );
-    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.tap(findLineIcon(RefractionIcons.panelChevronUp));
     await tester.tap(handle);
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(folds, [false]);

@@ -23,23 +23,31 @@ import { cn, createKeyboardHandler, createLiveRegion, Keys, devWarn, type LiveRe
 
 /** What a mounted CommandItem tells the root about itself. */
 interface RegisteredItem {
-  domId: string
+  value: string
   disabled: boolean
   select: () => void
 }
 
+/** A row on the page, in the order it stands there. */
+interface Row {
+  id: string
+  disabled: boolean
+}
+
 interface CommandContextValue {
   search: string
-  onSearch: (query: string) => void
-  /** Index of the highlighted item in `filteredItems`; -1 when none can be. */
-  selectedIndex: number
-  onSelect: (index: number) => void
+  /** `follows` says whether the list then scrolls to the highlighted row. */
+  onSearch: (query: string, follows?: boolean) => void
+  /** Whether the row with this DOM id and value is the highlighted one. */
+  isHighlighted: (domId: string, value: string) => boolean
+  /** Highlights the row with this DOM id. */
+  highlight: (domId: string) => void
   items: CommandItemData[]
   filteredItems: CommandItemData[]
   /** Whether a value passes the current search. */
   matches: (value: string) => boolean
-  registerItem: (value: string, item: RegisteredItem) => void
-  unregisterItem: (value: string) => void
+  registerItem: (domId: string, item: RegisteredItem) => void
+  unregisterItem: (domId: string) => void
   /** DOM id of the highlighted item, for aria-activedescendant. */
   activeDescendant: string | undefined
   listId: string
@@ -60,11 +68,17 @@ function useCommandContext(): CommandContextValue {
   return ctx
 }
 
-/** An item's searchable value: its `value` prop, else its text children. */
+/** The words in `node`, without the keys a `CommandShortcut` shows. */
+function textOf(node: React.ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  if (!React.isValidElement<{ children?: React.ReactNode }>(node) || node.type === CommandShortcut) return ''
+  return textOf(node.props.children)
+}
+
+/** An item's searchable value: its `value` prop, else the text of its children. */
 function itemValueOf(value: string | undefined, children: React.ReactNode): string {
-  if (value !== undefined) return value
-  if (typeof children === 'string' || typeof children === 'number') return String(children)
-  return ''
+  return value ?? textOf(children).trim()
 }
 
 /**
@@ -86,7 +100,7 @@ function collectItems(node: React.ReactNode, into: CommandItemData[]): CommandIt
 }
 
 /** The next enabled item `step` places from `from`, around the ends; -1 when there is none. */
-function nextEnabled(items: readonly CommandItemData[], from: number, step: 1 | -1): number {
+function nextEnabled(items: readonly { disabled?: boolean }[], from: number, step: 1 | -1): number {
   for (let i = 1; i <= items.length; i++) {
     const index = (from + step * i + items.length * i) % items.length
     if (!items[index].disabled) return index
@@ -95,9 +109,12 @@ function nextEnabled(items: readonly CommandItemData[], from: number, step: 1 | 
 }
 
 /** The highlighted item: the chosen one, or the first enabled one when that cannot be chosen. */
-function highlightedIndex(items: readonly CommandItemData[], index: number): number {
+function highlightedIndex(items: readonly { disabled?: boolean }[], index: number): number {
   return items[index] && !items[index].disabled ? index : nextEnabled(items, -1, 1)
 }
+
+/** A layout effect in the browser; the server has no layout and warns about one. */
+const useBrowserLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect
 
 const defaultFilter = (value: string, search: string) =>
   value.toLowerCase().includes(search.toLowerCase())
@@ -130,8 +147,8 @@ export function Command({
   /** Set when the keyboard moved the highlight: only then does the list follow it. */
   const follow = React.useRef(false)
   const rootRef = React.useRef<HTMLDivElement>(null)
-  /** The values as they stand on the page; read only when the element tree does not tell. */
-  const [shownOrder, setShownOrder] = React.useState<readonly string[]>([])
+  /** The rows as they stand on the page: two may have the same value. */
+  const [rows, setRows] = React.useState<readonly Row[]>([])
 
   // Stable across renders and SSR-safe; keeps the rfr-cmd-* prefixes.
   const uid = React.useId().replace(/:/g, '')
@@ -143,41 +160,52 @@ export function Command({
   const items = React.useMemo(() => {
     const all = [...collected]
     const known = new Set(all.map((i) => i.value))
-    for (const [value, item] of registered) {
-      if (!known.has(value)) all.push({ id: value, value, label: value, disabled: item.disabled })
+    for (const { value, disabled } of registered.values()) {
+      if (!known.has(value)) all.push({ id: value, value, label: value, disabled })
     }
     return all
   }, [collected, registered])
-  const itemsInComponents = items.length > collected.length
 
   const matches = React.useCallback((value: string) => !search || filter(value, search), [filter, search])
-  const filteredItems = React.useMemo(() => {
-    const kept = items.filter((i) => matches(i.value))
-    if (!itemsInComponents) return kept
-    const place = new Map(shownOrder.map((value, index) => [value, index]))
-    const placeOf = (item: CommandItemData) => place.get(item.value) ?? shownOrder.length
-    return kept.sort((a, b) => placeOf(a) - placeOf(b))
-  }, [items, matches, itemsInComponents, shownOrder])
-  const selectedIndex = highlightedIndex(filteredItems, chosenIndex)
-  const highlighted = filteredItems[selectedIndex]
-  const activeDescendant = highlighted ? registered.get(highlighted.value)?.domId : undefined
+  const filteredItems = React.useMemo(() => items.filter((i) => matches(i.value)), [items, matches])
+  const selectedIndex = highlightedIndex(rows, chosenIndex)
+  const activeDescendant = rows[selectedIndex]?.id
+  // Before the page has rows to read, as on a server, the element tree tells.
+  const firstValue = filteredItems.find((i) => !i.disabled)?.value
 
-  const handleSearch = React.useCallback((query: string) => {
+  const isHighlighted = React.useCallback(
+    (domId: string, value: string) => (rows.length ? domId === activeDescendant : value === firstValue),
+    [rows, activeDescendant, firstValue],
+  )
+
+  const handleSearch = React.useCallback((query: string, follows = true) => {
     setSearch(query)
     setChosenIndex(0)
-    follow.current = true
+    if (follows) follow.current = true
   }, [])
 
-  const handleSelect = React.useCallback((index: number) => {
-    setChosenIndex(index)
-  }, [])
+  const highlight = (domId: string) => {
+    const index = rows.findIndex((row) => row.id === domId)
+    if (index !== -1) setChosenIndex(index)
+  }
 
   const move = (step: 1 | -1) => {
     follow.current = true
-    setChosenIndex((prev) => nextEnabled(filteredItems, highlightedIndex(filteredItems, prev), step))
+    setChosenIndex((prev) => nextEnabled(rows, highlightedIndex(rows, prev), step))
   }
 
-  React.useEffect(() => {
+  useBrowserLayoutEffect(() => {
+    const shown = Array.from(rootRef.current?.querySelectorAll('[data-rfr-command-item]') ?? [], (row) => ({
+      id: row.id,
+      disabled: row.getAttribute('aria-disabled') === 'true',
+    }))
+    const same =
+      shown.length === rows.length &&
+      shown.every((row, i) => row.id === rows[i].id && row.disabled === rows[i].disabled)
+    if (!same) {
+      setRows(shown)
+      return
+    }
     if (!follow.current || !activeDescendant) return
     follow.current = false
     const row = document.getElementById(activeDescendant)
@@ -185,32 +213,17 @@ export function Command({
     // The first row brings the heading above it along.
     const list = row?.closest('[role="listbox"]')
     if (list && selectedIndex === 0) list.scrollTop = 0
-  }, [activeDescendant, search, selectedIndex])
-
-  // Items inside components report themselves as they mount, which says nothing of where they stand.
-  React.useEffect(() => {
-    if (!itemsInComponents || !rootRef.current) return
-    const order = Array.from(rootRef.current.querySelectorAll<HTMLElement>('[role="option"]'), (row) => row.dataset.value ?? '')
-    setShownOrder((prev) =>
-      prev.length === order.length && prev.every((value, index) => value === order[index]) ? prev : order,
-    )
   })
 
-  const registerItem = React.useCallback((value: string, item: RegisteredItem) => {
-    setRegistered((prev) => {
-      const current = prev.get(value)
-      if (current && current.domId === item.domId && current.disabled === item.disabled) return prev
-      const next = new Map(prev)
-      next.set(value, item)
-      return next
-    })
+  const registerItem = React.useCallback((domId: string, item: RegisteredItem) => {
+    setRegistered((prev) => new Map(prev).set(domId, item))
   }, [])
 
-  const unregisterItem = React.useCallback((value: string) => {
+  const unregisterItem = React.useCallback((domId: string) => {
     setRegistered((prev) => {
-      if (!prev.has(value)) return prev
+      if (!prev.has(domId)) return prev
       const next = new Map(prev)
-      next.delete(value)
+      next.delete(domId)
       return next
     })
   }, [])
@@ -230,7 +243,8 @@ export function Command({
       [Keys.Enter]: (ev) => {
         if (isCommandFieldKey(ev)) return
         ev.preventDefault()
-        if (highlighted && !highlighted.disabled) registered.get(highlighted.value)?.select()
+        const row = rows[selectedIndex]
+        if (row && !row.disabled) registered.get(row.id)?.select()
       },
       [Keys.Escape]: (ev) => {
         if (ev.isComposing || !onOpenChange) return
@@ -244,8 +258,8 @@ export function Command({
   const ctx: CommandContextValue = {
     search,
     onSearch: handleSearch,
-    selectedIndex,
-    onSelect: handleSelect,
+    isHighlighted,
+    highlight,
     items,
     filteredItems,
     matches,
@@ -301,11 +315,19 @@ function SearchIcon() {
 export interface CommandInputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
 
 export const CommandInput = React.forwardRef<HTMLInputElement, CommandInputProps>(
-  function CommandInput({ className, placeholder = 'Type a command or search...', onChange, ...props }, ref) {
+  function CommandInput({ className, placeholder = 'Type a command or search...', onChange, value, ...props }, ref) {
     const { search, onSearch, inputId, listId, activeDescendant } = useCommandContext()
 
+    // With a `value` the list is narrowed to that, so only once the caller has taken a change.
+    // A value nobody has typed, as the first one, must not scroll the page to the list.
+    const typed = React.useRef(false)
+    useBrowserLayoutEffect(() => {
+      if (value !== undefined) onSearch(String(value), typed.current)
+    }, [value, onSearch])
+
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      onSearch(e.target.value)
+      typed.current = true
+      if (value === undefined) onSearch(e.target.value)
       onChange?.(e)
     }
 
@@ -323,7 +345,7 @@ export const CommandInput = React.forwardRef<HTMLInputElement, CommandInputProps
           autoComplete="off"
           spellCheck={false}
           placeholder={placeholder}
-          value={search}
+          value={value ?? search}
           onChange={handleChange}
           className={cn(commandInputVariants(), className)}
           {...props}
@@ -456,24 +478,23 @@ export const CommandItem = React.forwardRef<HTMLDivElement, CommandItemProps>(
     { className, value, disabled = false, onSelect: onItemSelect, onClick, onMouseMove, children, ...props },
     ref,
   ) {
-    const { matches, filteredItems, selectedIndex, onSelect, registerItem, unregisterItem } =
-      useCommandContext()
+    const { matches, isHighlighted, highlight, registerItem, unregisterItem } = useCommandContext()
     const itemValue = itemValueOf(value, children)
-    const domId = `rfr-cmd-item-${React.useId().replace(/:/g, '')}`
+    const ownId = `rfr-cmd-item-${React.useId().replace(/:/g, '')}`
+    const domId = props.id ?? ownId
 
     // Latest onSelect without re-registering on every render.
     const onSelectRef = React.useRef(onItemSelect)
     onSelectRef.current = onItemSelect
 
     React.useEffect(() => {
-      registerItem(itemValue, { domId, disabled, select: () => onSelectRef.current?.() })
+      registerItem(domId, { value: itemValue, disabled, select: () => onSelectRef.current?.() })
     }, [registerItem, itemValue, domId, disabled])
-    React.useEffect(() => () => unregisterItem(itemValue), [unregisterItem, itemValue])
+    React.useEffect(() => () => unregisterItem(domId), [unregisterItem, domId])
 
     if (!matches(itemValue)) return null
 
-    const index = filteredItems.findIndex((i) => i.value === itemValue)
-    const isSelected = index !== -1 && index === selectedIndex
+    const isSelected = !disabled && isHighlighted(domId, itemValue)
     const state = disabled ? 'disabled' : isSelected ? 'selected' : 'default'
 
     return React.createElement(
@@ -485,6 +506,7 @@ export const CommandItem = React.forwardRef<HTMLDivElement, CommandItemProps>(
         'aria-selected': isSelected,
         'aria-disabled': disabled,
         'data-value': itemValue,
+        'data-rfr-command-item': '',
         'data-selected': isSelected ? '' : undefined,
         className: cn(commandItemVariants({ state }), className),
         onClick: (e: React.MouseEvent<HTMLDivElement>) => {
@@ -495,7 +517,7 @@ export const CommandItem = React.forwardRef<HTMLDivElement, CommandItemProps>(
           onMouseMove?.(e)
           // A list that scrolls under a still pointer also reports a move, by nothing.
           if (e.nativeEvent.movementX === 0 && e.nativeEvent.movementY === 0) return
-          if (index !== -1 && index !== selectedIndex) onSelect(index)
+          if (!disabled && !isSelected) highlight(domId)
         },
         ...props,
       },

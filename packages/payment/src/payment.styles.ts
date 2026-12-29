@@ -1,6 +1,6 @@
 import { cva } from '@refraction-ui/shared'
 import type { TokenContract } from '@refraction-ui/shared'
-import { buttonVariants } from '@refraction-ui/button'
+import { buttonLoadingClass, buttonVariants } from '@refraction-ui/button'
 
 /**
  * Every custom property a payment reads. Each falls back to the theme's tokens.
@@ -86,13 +86,16 @@ export const paymentDescriptionClass =
 
 /** The fields, or the summary and the payment methods, which stand further apart. */
 export const paymentContentClass =
-  'flex flex-col gap-[var(--rfr-payment-content-gap,1rem)] has-[>[data-slot^=payment]]:gap-[var(--rfr-payment-section-gap,1.5rem)]'
+  'flex flex-col text-[length:var(--font-size-sm,0.875rem)] leading-[var(--line-height-normal,1.5)] gap-[var(--rfr-payment-content-gap,1rem)] has-[>[data-slot^=payment]]:gap-[var(--rfr-payment-section-gap,1.5rem)]'
 
 /** The button that pays, and what stands under it. */
 export const paymentFooterClass = 'flex flex-col gap-[var(--rfr-payment-footer-gap,0.75rem)] [:where(&)]:mt-[var(--rfr-payment-gap,1.5rem)]'
 
 /** The button that pays: our button, as wide as the card. */
 export const paymentButtonClass = `${buttonVariants()} w-full tabular-nums`
+
+/** The button that pays while it pays: the spinner in the place of its words, and no hover. */
+export const paymentButtonLoadingClass = `${buttonVariants({ pressable: 'false' })} relative w-full tabular-nums ${buttonLoadingClass}`
 
 /** What is bought and what it costs. */
 export const paymentSummaryClass =

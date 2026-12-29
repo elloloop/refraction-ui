@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../internal/choice_mark.dart';
 import '../internal/corrected_style.dart';
@@ -170,7 +171,7 @@ class RefractionChecklist extends StatefulWidget {
   final bool disabled;
 
   /// What the list is, for a screen reader, such as the title above it.
-  final String semanticLabel;
+  final String? semanticLabel;
 
   /// The look of this one checklist, before the theme's own checklist style.
   final RefractionChecklistStyle? style;
@@ -184,7 +185,7 @@ class RefractionChecklist extends StatefulWidget {
     this.onItemToggle,
     this.showProgress = false,
     this.disabled = false,
-    this.semanticLabel = 'Checklist',
+    this.semanticLabel,
     this.style,
   });
 
@@ -238,6 +239,7 @@ class _RefractionChecklistState extends State<RefractionChecklist> {
     return Semantics(
       container: true,
       explicitChildNodes: true,
+      role: SemanticsRole.list,
       label: widget.semanticLabel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,8 +250,9 @@ class _RefractionChecklistState extends State<RefractionChecklist> {
             mainAxisSize: MainAxisSize.min,
             spacing: style?.itemGap ?? 2,
             children: [
-              for (final item in items)
+              for (final (key, item) in _keyed(items))
                 _ChecklistItem(
+                  key: key,
                   item: item,
                   style: style,
                   padding: padding,
@@ -280,10 +283,27 @@ class _RefractionChecklistState extends State<RefractionChecklist> {
   }
 }
 
+/// Each item with a key by its id, so that a row keeps its focus when the
+/// list changes. Ids that repeat get a number each.
+Iterable<(Key, RefractionChecklistItemData)> _keyed(
+  List<RefractionChecklistItemData> items,
+) sync* {
+  final seen = <String, int>{};
+  for (final item in items) {
+    final again = seen.update(item.id, (n) => n + 1, ifAbsent: () => 0);
+    yield (ValueKey((item.id, again)), item);
+  }
+}
+
+/// The line heights of the web's list, in the sizes of its texts.
+const double _labelLine = 20 / 14;
+const double _descriptionLine = 16 / 12;
+
 TextStyle _descriptionStyle(
   RefractionThemeData data,
   RefractionChecklistStyle? style,
 ) => data.resolvedTypography.caption
+    .copyWith(height: _descriptionLine)
     .merge(style?.descriptionStyle)
     .copyWith(color: style?.descriptionColor ?? data.colors.mutedForeground);
 
@@ -295,6 +315,7 @@ class _ChecklistItem extends StatefulWidget {
   final VoidCallback onTap;
 
   const _ChecklistItem({
+    super.key,
     required this.item,
     required this.style,
     required this.padding,
@@ -334,7 +355,7 @@ class _ChecklistItemState extends State<_ChecklistItem> {
         ? style?.checkedForeground ?? colors.mutedForeground
         : style?.foreground ?? colors.foreground;
     final labelStyle = type.body
-        .copyWith(fontWeight: type.label.fontWeight)
+        .copyWith(fontWeight: type.label.fontWeight, height: _labelLine)
         .merge(style?.textStyle)
         .copyWith(
           color: ink,
@@ -347,61 +368,64 @@ class _ChecklistItemState extends State<_ChecklistItem> {
       child: Semantics(
         checked: checked,
         enabled: !widget.disabled,
-        child: ChoiceLook(
-          disabled: widget.disabled,
-          focusNode: _focusNode,
-          onPressed: widget.onTap,
-          builder: (context, hovered, focused, pressed) => Opacity(
-            opacity: widget.disabled
-                ? style?.disabledOpacity ?? data.disabledOpacity
-                : 1,
-            child: AnimatedContainer(
-              duration: motionOf(context, style?.duration),
-              curve: data.motionCurve,
-              padding: widget.padding,
-              decoration: BoxDecoration(
-                color: hovered || pressed
-                    ? style?.hoverBackground ?? colors.muted
-                    : Colors.transparent,
-                borderRadius: radius,
-              ),
-              foregroundDecoration: focusRing(
-                shown: focused,
-                color: style?.focusRingColor ?? colors.ring,
-                width: data.focusRingWidth,
-                borderRadius: radius,
-                // Inside the item: a list is often clipped at its edges.
-                gap: -data.focusRingWidth,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: style?.gap ?? 10,
-                children: [
-                  OnFirstLine(
-                    style: labelStyle,
-                    child: CheckMark(
-                      checked: checked,
-                      hovered: hovered,
-                      style: box,
+        child: SpaceOnce(
+          child: ChoiceLook(
+            disabled: widget.disabled,
+            focusNode: _focusNode,
+            onPressed: widget.onTap,
+            builder: (context, hovered, focused, pressed) => Opacity(
+              opacity: widget.disabled
+                  ? style?.disabledOpacity ?? data.disabledOpacity
+                  : 1,
+              child: AnimatedContainer(
+                duration: motionOf(context, style?.duration),
+                curve: data.motionCurve,
+                padding: widget.padding,
+                decoration: BoxDecoration(
+                  color: hovered || pressed
+                      ? style?.hoverBackground ?? colors.muted
+                      : Colors.transparent,
+                  borderRadius: radius,
+                ),
+                foregroundDecoration: focusRing(
+                  shown: focused,
+                  color: style?.focusRingColor ?? colors.ring,
+                  width: data.focusRingWidth,
+                  borderRadius: radius,
+                  // Inside the item: a list is often clipped at its edges.
+                  gap: -data.focusRingWidth,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: style?.gap ?? 10,
+                  children: [
+                    OnFirstLine(
+                      style: labelStyle,
+                      child: CheckMark(
+                        checked: checked,
+                        // Only an empty box answers to the pointer on its row.
+                        hovered: hovered && !checked,
+                        style: box,
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 2,
-                      children: [
-                        Text(widget.item.label, style: labelStyle),
-                        if (widget.item.description case final description?
-                            when description.isNotEmpty)
-                          Text(
-                            description,
-                            style: _descriptionStyle(data, style),
-                          ),
-                      ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 2,
+                        children: [
+                          Text(widget.item.label, style: labelStyle),
+                          if (widget.item.description case final description?
+                              when description.isNotEmpty)
+                            Text(
+                              description,
+                              style: _descriptionStyle(data, style),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

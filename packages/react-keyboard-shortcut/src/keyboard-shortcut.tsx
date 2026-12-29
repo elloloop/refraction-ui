@@ -5,6 +5,8 @@ import {
   getAriaKeyShortcuts,
   getShortcutKeys,
   isMacPlatform,
+  isBehindDialog,
+  openModalDialogs,
   shortcutBadgeStyles,
   shortcutComboStyles,
   shortcutKeyStyles,
@@ -42,7 +44,10 @@ interface PageShortcut {
   preventDefault: boolean
 }
 
-/** Calls `onTrigger` whenever the keys are pressed together, anywhere on the page. */
+/**
+ * Calls `onTrigger` whenever the keys are pressed together, anywhere on the page.
+ * While a modal dialog is open, only what came with that dialog or after it listens.
+ */
 function usePageShortcut({ keys, onTrigger, enabled, isReady, preventDefault }: PageShortcut) {
   const apiRef = React.useRef(createKeyboardShortcut({ keys, onTrigger, enabled, isReady, preventDefault }))
 
@@ -55,7 +60,10 @@ function usePageShortcut({ keys, onTrigger, enabled, isReady, preventDefault }: 
   React.useEffect(() => {
     if (!listens) return
 
+    // The dialogs that were there when this began to listen: it is in one of them, or above them all.
+    const around = new Set(openModalDialogs(document))
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isBehindDialog(document, around)) return
       apiRef.current.handler(e)
     }
 

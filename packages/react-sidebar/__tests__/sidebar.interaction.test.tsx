@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -208,5 +208,43 @@ describe('Sidebar interaction – the children of an item', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/en/projects', '/en/projects/archive', '/en/templates', '/en/people'])
     expect(links.every((link) => link.hasAttribute('data-router') && link.className !== '')).toBe(true)
     expect(activeLinks().map((link) => link.textContent)).toEqual(['MPeople'])
+  })
+})
+
+describe('Sidebar entries', () => {
+  it('shows the label of a collapsed entry in a tooltip on keyboard focus', () => {
+    render(React.createElement(Sidebar, { sections, collapsed: true }))
+    const link = container.querySelector<HTMLAnchorElement>('a[href="/dashboard"]')!
+    expect(link.getAttribute('aria-label')).toBe('Dashboard')
+    expect(link.hasAttribute('title')).toBe(false)
+    expect(document.querySelector('[data-slot="tooltip"]')).toBeNull()
+    vi.useFakeTimers()
+    // jsdom does not know that a focus from the keyboard shows its ring.
+    const matches = link.matches.bind(link)
+    link.matches = (selector: string) => selector === ':focus-visible' || matches(selector)
+    act(() => {
+      link.focus()
+    })
+    act(() => {
+      vi.runAllTimers()
+    })
+    expect(document.querySelector('[data-slot="tooltip"]')?.textContent).toBe('Dashboard')
+    // The name is said once: the tooltip does not describe the link with it again.
+    expect(link.hasAttribute('aria-describedby')).toBe(false)
+    vi.useRealTimers()
+  })
+
+  it('keeps entries with one address apart', () => {
+    const errors: unknown[] = []
+    const original = console.error
+    console.error = (...args: unknown[]) => errors.push(args)
+    render(
+      React.createElement(Sidebar, {
+        sections: [{ items: [{ label: 'Home', href: '/' }, { label: 'Start', href: '/' }] }],
+      }),
+    )
+    console.error = original
+    expect(errors).toEqual([])
+    expect(container.querySelectorAll('a')).toHaveLength(2)
   })
 })

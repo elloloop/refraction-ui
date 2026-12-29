@@ -49,7 +49,7 @@ const partProps = [
     name: 'CodeBlockContent',
     type: 'HTMLAttributes<HTMLPreElement>',
     description:
-      'The `pre` that holds the code. It is a tab stop, so that the arrow keys scroll long lines; `tabIndex={undefined}` takes that away. It runs from left to right on every page.',
+      'The `pre` that holds the code. It is a tab stop while its lines are longer than it, so that the arrow keys scroll them; `tabIndex={undefined}` takes that away. It runs from left to right on every page.',
   },
 ]
 

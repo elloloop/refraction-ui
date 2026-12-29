@@ -74,3 +74,38 @@ it('holds back a link that loads', () => {
   expect(heard).not.toHaveBeenCalled()
   expect(window.location.hash).toBe('')
 })
+
+it('does not answer the pointer while it loads or is turned off', () => {
+  for (const state of [{ loading: true }, { disabled: true }]) {
+    show(<Button {...state}>Save</Button>)
+    expect(host.querySelector('button')!.className).not.toContain('hover:')
+  }
+  show(<Button>Save</Button>)
+  expect(host.querySelector('button')!.className).toContain('hover:')
+})
+
+it('cuts off words for the time it loads that find no room', () => {
+  show(
+    <Button loading loadingLabel="Saving every one of your changes">
+      Save
+    </Button>,
+  )
+  expect(host.querySelector('.truncate')!.textContent).toBe('Saving every one of your changes')
+})
+
+it('neither follows the link of a turned-off asChild button nor calls a press', () => {
+  const onClick = vi.fn()
+  const own = vi.fn()
+  show(
+    <Button asChild disabled onClick={onClick}>
+      <a href="/docs" onClick={own}>Docs</a>
+    </Button>,
+  )
+  const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+  act(() => {
+    host.querySelector('a')!.dispatchEvent(event)
+  })
+  expect(event.defaultPrevented).toBe(true)
+  expect(onClick).not.toHaveBeenCalled()
+  expect(own).not.toHaveBeenCalled()
+})

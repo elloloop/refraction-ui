@@ -1,3 +1,4 @@
+import 'dart:ui' show SemanticsRole;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -81,10 +82,11 @@ void main() {
     final semantics = tester.ensureSemantics();
     Future<void> expectSaid(Widget bar, String label, String value) async {
       await tester.pumpWidget(buildTestApp(bar));
-      expect(
-        tester.getSemantics(find.byType(RefractionMasteryBar)),
-        isSemantics(label: label, value: value),
-      );
+      final node = tester.semantics
+          .simulatedAccessibilityTraversal()
+          .singleWhere((node) => node.role == SemanticsRole.progressBar);
+      expect(node.label, label);
+      expect(node.value, value);
     }
 
     await expectSaid(
@@ -99,7 +101,7 @@ void main() {
     await expectSaid(
       const RefractionMasteryBar(value: 60, label: 'Level 3'),
       'Mastery progress',
-      'Level 3, 60%',
+      '60%',
     );
     await expectSaid(
       const RefractionMasteryBar(
@@ -231,4 +233,97 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('a long label at the end takes three fifths at most', (
+    tester,
+  ) async {
+    const long = 'four of ten lessons are done and six are still to do today';
+    await tester.pumpWidget(
+      buildTestApp(
+        const Center(
+          child: SizedBox(
+            width: 200,
+            child: RefractionMasteryBar(
+              value: 40,
+              leadingLabel: 'Fractions and decimals of every sort',
+              label: long,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text(long)).width, 120);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        const Center(
+          child: SizedBox(
+            width: 200,
+            child: RefractionMasteryBar(
+              value: 40,
+              leadingLabel: 'Fractions and decimals of every sort',
+              label: '4',
+            ),
+          ),
+        ),
+      ),
+    );
+    // A short one takes its own width, and the leading one the rest.
+    expect(
+      tester.getSize(find.textContaining('Fractions')).width,
+      200 - tester.getSize(find.text('4')).width - 12,
+    );
+  });
+
+  testWidgets('right to left the leading label is on the right', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const Directionality(
+          textDirection: TextDirection.rtl,
+          child: RefractionMasteryBar(
+            value: 40,
+            leadingLabel: 'Fractions',
+            label: '40%',
+          ),
+        ),
+      ),
+    );
+    final bar = tester.getRect(find.byType(RefractionMasteryBar));
+    expect(tester.getRect(find.text('Fractions')).right, bar.right);
+    expect(tester.getRect(find.text('40%')).left, bar.left);
+  });
+
+  testWidgets('large text in little room is shown without overflow', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(3)),
+          // The labels wrap as on the web, where the page scrolls to them.
+          child: SingleChildScrollView(
+            child: Center(
+              child: SizedBox(
+                width: 200,
+                child: RefractionMasteryBar(
+                  value: 40,
+                  leadingLabel: 'Fractions and decimals',
+                  label: '4 of 10 lessons',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final bar = tester.getRect(find.byType(RefractionMasteryBar));
+    for (final words in ['Fractions and decimals', '4 of 10 lessons']) {
+      final rect = tester.getRect(find.text(words));
+      expect(rect.left, greaterThanOrEqualTo(bar.left), reason: words);
+      expect(rect.right, lessThanOrEqualTo(bar.right), reason: words);
+    }
+  });
 }

@@ -6,6 +6,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'widget_test_helper.dart';
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 const _items = [
   RefractionPinnedItem(id: 'a', author: 'Ada', snippet: 'First'),
   RefractionPinnedItem(id: 'b', author: 'Ben', snippet: 'Second'),
@@ -13,6 +15,49 @@ const _items = [
 ];
 
 void main() {
+  testWidgets('Tab comes to the toggle last', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionPinnedBar(items: _items, onOpen: (_) {}, onUnpin: (_) {}),
+        width: 320,
+      ),
+    );
+    String at() {
+      final context = primaryFocus!.context!;
+      return context
+              .findAncestorWidgetOfExactType<RefractionIconButton>()
+              ?.label ??
+          'message';
+    }
+
+    final order = <String>[];
+    for (var i = 0; i < 5; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      order.add(at());
+    }
+    expect(order, [
+      'message',
+      'Previous pinned message',
+      'Next pinned message',
+      'Unpin message',
+      'Collapse pinned messages',
+    ]);
+  });
+
+  testWidgets('the toggle keeps one name after it is pressed', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(themed(const RefractionPinnedBar(items: _items)));
+    // Previous, next, the toggle.
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.semantics.byLabel('Expand pinned messages'), findsOne);
+    handle.dispose();
+  });
+
   final previous = find.byTooltip('Previous pinned message');
   final next = find.byTooltip('Next pinned message');
 
@@ -192,7 +237,7 @@ void main() {
     await tester.pumpWidget(bar(600));
     expect(
       tester.getCenter(next).dy,
-      closeTo(tester.getCenter(find.byIcon(Icons.push_pin_outlined)).dy, 1),
+      closeTo(tester.getCenter(findLineIcon(RefractionIcons.pin)).dy, 1),
     );
     await tester.pumpWidget(bar(300));
     expect(
@@ -201,7 +246,7 @@ void main() {
     );
     // The pin and the toggle stay beside the message.
     final toggle = find.byTooltip('Collapse pinned messages');
-    for (final beside in [find.byIcon(Icons.push_pin_outlined), toggle]) {
+    for (final beside in [findLineIcon(RefractionIcons.pin), toggle]) {
       expect(
         tester.getCenter(beside).dy,
         lessThan(tester.getBottomLeft(find.text('First')).dy),
@@ -214,7 +259,7 @@ void main() {
     );
     expect(
       tester.getCenter(next).dy,
-      closeTo(tester.getCenter(find.byIcon(Icons.push_pin_outlined)).dy, 1),
+      closeTo(tester.getCenter(findLineIcon(RefractionIcons.pin)).dy, 1),
     );
   });
 
@@ -225,8 +270,8 @@ void main() {
         themed(width: 600, const RefractionPinnedBar(items: _items)),
       );
       final bar = tester.getRect(find.byType(RefractionPinnedBar));
-      final pin = tester.getRect(find.byIcon(Icons.push_pin_outlined));
-      final toggle = tester.getRect(find.byIcon(Icons.expand_less));
+      final pin = tester.getRect(findLineIcon(RefractionIcons.pin));
+      final toggle = tester.getRect(findLineIcon(RefractionIcons.chevronUp));
       expect(pin.left - bar.left, 16);
       expect(bar.right - toggle.right, 16);
     },
@@ -291,7 +336,7 @@ void main() {
       ),
     );
     Color? pin() =>
-        tester.widget<Icon>(find.byIcon(Icons.push_pin_outlined)).color;
+        tester.widget<RefractionIcon>(findLineIcon(RefractionIcons.pin)).color;
     TextStyle snippet() => tester.widget<Text>(find.text('First')).style!;
 
     await show();

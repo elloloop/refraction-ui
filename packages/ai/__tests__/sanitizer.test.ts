@@ -236,6 +236,24 @@ describe('sanitizeForSpeech', () => {
     it('strips HTML comments', () => {
       expect(sanitizeForSpeech('visible <!-- hidden --> text')).toBe('visible text')
     })
+
+    it('strips a comment with a tag in it, and one that is all there is', () => {
+      expect(sanitizeForSpeech('a <!-- <b> 2 > 1 --> b')).toBe('a b')
+      expect(sanitizeForSpeech('<!-- hidden -->')).toBe('')
+    })
+
+    it('leaves brackets that open no tag', () => {
+      expect(sanitizeForSpeech('1 < 2 and <b>3</b> < 4')).toBe('1 < 2 and 3 < 4')
+      expect(sanitizeForSpeech('a <!-- never closed')).toContain('never closed')
+    })
+
+    it('takes a long fence without an end', () => {
+      expect(sanitizeForSpeech('```' + '0'.repeat(50_000))).toContain('000')
+    })
+
+    it('takes a long text of openings without an end', () => {
+      expect(sanitizeForSpeech('<!--'.repeat(50_000) + '<b>x</b>')).toContain('x')
+    })
   })
 
   // --- Whitespace normalization ---
@@ -301,5 +319,15 @@ Visit [our site](https://example.com) for more.`
       const result = sanitizeForSpeech('I need to **emphasize** this _important_ word.')
       expect(result).toBe('I need to emphasize this important word.')
     })
+  })
+})
+
+describe('sanitizeForSpeech with signs that are not markup', () => {
+  it('keeps two prices', () => {
+    expect(sanitizeForSpeech('It costs $5 and $10.')).toBe('It costs $5 and $10.')
+  })
+
+  it('keeps a comparison with both signs', () => {
+    expect(sanitizeForSpeech('a < b and c > d')).toBe('a < b and c > d')
   })
 })

@@ -100,7 +100,7 @@ void main() {
               .borderRadius;
       final theme = RefractionThemeData.light();
       for (final (shape, radius) in [
-        (null, BorderRadius.circular(theme.radiusSm)),
+        (null, BorderRadius.circular(theme.radiusMd / 2)),
         (SkeletonShape.rounded, BorderRadius.circular(theme.radiusSm)),
         (SkeletonShape.rectangular, null),
       ]) {
@@ -234,7 +234,10 @@ void main() {
             as BoxDecoration;
 
     await tester.pumpWidget(
-      themed(const RefractionSkeleton(animate: false), theme: theme),
+      themed(
+        const RefractionSkeleton(shape: SkeletonShape.rounded, animate: false),
+        theme: theme,
+      ),
     );
     expect(box().color, brand);
     expect(box().borderRadius, BorderRadius.zero);
@@ -242,6 +245,7 @@ void main() {
     await tester.pumpWidget(
       themed(
         const RefractionSkeleton(
+          shape: SkeletonShape.rounded,
           animate: false,
           style: RefractionSkeletonStyle(color: own),
         ),
@@ -262,5 +266,33 @@ void main() {
     const old = RefractionSkeletonStyle(lineGap: 4);
     expect(old.textGap, 4);
     expect(const RefractionSkeletonStyle().merge(old).textGap, 4);
+  });
+
+  testWidgets('without a shape it is a line of text, as on the web', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(const RefractionSkeleton(animate: false), width: 320),
+    );
+    expect(
+      tester.getSize(find.byType(RefractionSkeleton)),
+      const Size(320, 16),
+    );
+  });
+
+  testWidgets('a circle of no size is as high as it is wide', (tester) async {
+    const circle = RefractionSkeleton(
+      shape: SkeletonShape.circular,
+      animate: false,
+    );
+    await tester.pumpWidget(themed(circle, width: 120));
+    expect(
+      tester.getSize(find.byType(RefractionSkeleton)),
+      const Size(120, 120),
+    );
+
+    await tester.pumpWidget(themed(const Row(children: [circle])));
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(RefractionSkeleton)), Size.zero);
   });
 }

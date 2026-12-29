@@ -18,6 +18,7 @@ import {
   gaugeSublabelClass,
   gaugeSublabelSizeVariants,
   GAUGE_SIZE_PX,
+  GAUGE_DEFAULT_NAME,
   GAUGE_LABEL_FONT_SIZE,
   GAUGE_SUBLABEL_FONT_SIZE,
   type GaugeSize,
@@ -99,6 +100,7 @@ const fit = (text: string, fontSize: number, dy: number) =>
     'aria-valuemin': ariaProps['aria-valuemin'],
     'aria-valuemax': ariaProps['aria-valuemax'],
     'aria-valuetext': gaugeValueText(clamped, label, sublabel),
+    'aria-label': rest['aria-labelledby'] ? undefined : GAUGE_DEFAULT_NAME,
     ...dataAttributes,
     ...rest,
   }}

@@ -58,8 +58,14 @@ void main() {
       );
     });
 
-    test('primaryGradient defaults to a flat [primary, primary]', () {
-      expect(_bare.primaryGradient, <Color>[_bare.primary, _bare.primary]);
+    test('primaryGradient runs from primary to primaryActive', () {
+      expect(_bare.primaryGradient, <Color>[
+        _bare.primary,
+        _bare.primaryActive,
+      ]);
+      const own = Color(0xFF0F766E);
+      final changed = _bare.copyWith(primary: own) as RefractionColors;
+      expect(changed.primaryGradient, <Color>[own, changed.primaryActive]);
     });
 
     test('tertiary falls back to the secondary hue and its soft tint', () {

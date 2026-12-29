@@ -1,3 +1,4 @@
+import 'package:refraction_ui/src/internal/link_address.dart';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
@@ -245,4 +246,139 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets('with an address it is a link that the browser follows', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final browser = _Followed();
+    debugLinkBrowser = browser;
+    addTearDown(() => debugLinkBrowser = null);
+    await _pump(
+      tester,
+      const RefractionLinkCard(title: 'Docs', href: '/docs'),
+      RefractionThemeData.light(),
+    );
+    final node = tester.getSemantics(find.text('Docs'));
+    expect(node, isSemantics(isLink: true, isEnabled: true));
+    expect(node.getSemanticsData().linkUrl, Uri.parse('/docs'));
+    await tester.tap(find.text('Docs'));
+    expect(browser.followed, ['/docs']);
+    handle.dispose();
+  });
+
+  testWidgets('an empty address takes no line', (tester) async {
+    await _pump(
+      tester,
+      RefractionLinkCard(title: 'Docs', url: '', onTap: () {}),
+      RefractionThemeData.light(),
+    );
+    expect(find.byType(RefractionIcon), findsNothing);
+  });
+
+  testWidgets('a title beside content of its own says where it leads', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      RefractionLinkCard(
+        title: 'The guide',
+        onTap: () {},
+        child: const Text('Own'),
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(
+      tester.getSemantics(find.text('Own')),
+      isSemantics(label: 'Own', hint: 'The guide'),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('its icon stands where the reader starts', (tester) async {
+    await tester.pumpWidget(
+      _small(
+        RefractionLinkCard(
+          title: 'Docs',
+          icon: const SizedBox(key: Key('icon'), width: 20, height: 20),
+          onTap: () {},
+        ),
+        direction: TextDirection.rtl,
+      ),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const Key('icon'))).dx,
+      greaterThan(tester.getTopRight(find.text('Docs')).dx),
+    );
+  });
+
+  testWidgets('long words stay inside at twice the text size', (tester) async {
+    await tester.pumpWidget(
+      _small(
+        RefractionLinkCard(
+          title: 'Donaudampfschifffahrtsgesellschaftskapitaensmuetze',
+          description: 'Donaudampfschifffahrtsgesellschaftskapitaensmuetze',
+          url: 'example.com/a/very/long/address/that/does/not/fit',
+          onTap: () {},
+        ),
+        scale: 2,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('changes at once for a person who wants less motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _small(RefractionLinkCard(title: 'Docs', onTap: () {}), still: true),
+    );
+    expect(
+      tester.widget<AnimatedContainer>(find.byType(AnimatedContainer)).duration,
+      Duration.zero,
+    );
+  });
 }
+
+class _Followed implements LinkBrowser {
+  final followed = <String>[];
+
+  @override
+  void follow(Uri address, {required bool newTab}) => followed.add('$address');
+
+  @override
+  void holdClicks() {}
+
+  @override
+  void pressedByKey() {}
+}
+
+Widget _small(
+  Widget child, {
+  TextDirection direction = TextDirection.ltr,
+  double width = 320,
+  double scale = 1,
+  bool still = false,
+}) => MaterialApp(
+  home: RefractionTheme(
+    data: RefractionThemeData.light(),
+    child: MediaQuery(
+      data: MediaQueryData(
+        textScaler: TextScaler.linear(scale),
+        disableAnimations: still,
+      ),
+      child: Directionality(
+        textDirection: direction,
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: SizedBox(width: width, child: child),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);

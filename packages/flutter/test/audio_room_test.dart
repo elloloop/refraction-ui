@@ -4,6 +4,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -46,10 +48,10 @@ void main() {
       expect(find.text('CC'), findsOneWidget);
 
       // Muted icon (mic_off) should render for Bob Marley
-      expect(find.byIcon(Icons.mic_off), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.roomMicOff), findsOneWidget);
 
       // Hand raised icon should render for Charlie Chaplin
-      expect(find.byIcon(Icons.back_hand_outlined), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.roomHand), findsOneWidget);
     },
   );
 
@@ -228,7 +230,7 @@ void main() {
                 )
                 .decoration!
             as BoxDecoration;
-    final badge = find.byIcon(Icons.mic_off);
+    final badge = findLineIcon(RefractionIcons.roomMicOff);
 
     await pump(light);
     expect(tester.getSize(orb), const Size(80, 80));
@@ -250,5 +252,41 @@ void main() {
     expect(tester.getSize(orb), const Size(60, 60));
     expect(boxOf(badge).color, light.colors.primary);
     expect(boxOf(find.text('E')).borderRadius, BorderRadius.circular(8));
+  });
+
+  testWidgets('a room in a column that scrolls is as high as its people', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const SingleChildScrollView(
+          child: RefractionAudioRoom(
+            participants: [
+              RefractionAudioParticipant(id: 'a', name: 'Ada'),
+              RefractionAudioParticipant(id: 'a', name: 'Grace'),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Ada'), findsOneWidget);
+    expect(find.text('Grace'), findsOneWidget);
+  });
+
+  testWidgets('a long name stands on two lines of about one length', (
+    tester,
+  ) async {
+    const name = 'Ada Augusta King Countess';
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionAudioRoom(
+          participants: [RefractionAudioParticipant(id: 'a', name: name)],
+        ),
+      ),
+    );
+    final room = tester.getSize(find.byType(RefractionAudioRoom)).width;
+    expect(tester.getSize(find.text(name)).width, lessThan(room * 0.75));
+    expect(tester.getSize(find.text(name)).height, 40);
   });
 }

@@ -8,6 +8,8 @@ import type { AnalyticsProperties } from './types.js'
  * case-insensitive and substring-based so `userEmail`, `email_address`,
  * `phoneNumber`, `fullName`, etc. are all caught. Redaction recurses into
  * nested objects and arrays so PII cannot hide one level down.
+ *
+ * The same walk makes a bag safe to send as JSON (see {@link jsonSafe}).
  */
 
 /**
@@ -51,6 +53,47 @@ function normalize(key: string): string {
 }
 
 /**
+ * A copy of `value` that JSON carries as meant: `toJSON()` is honoured (so a
+ * date stays ISO-8601 text), a `Map` becomes an object and a `Set` an array, a
+ * `BigInt` becomes text, and a cycle becomes null instead of losing the batch.
+ * `open` holds the objects being walked.
+ */
+function walk(
+  value: unknown,
+  hidden: (key: string) => boolean,
+  open: Set<object>,
+): unknown {
+  if (typeof value === 'bigint') return String(value)
+  if (!value || typeof value !== 'object') return value
+  if (open.has(value)) return null
+  open.add(value)
+  const { toJSON } = value as { toJSON?: unknown }
+  let out: unknown
+  if (typeof toJSON === 'function') {
+    out = walk(toJSON.call(value), hidden, open)
+  } else if (Array.isArray(value) || value instanceof Set) {
+    out = Array.from(value as Iterable<unknown>, (v) => walk(v, hidden, open))
+  } else {
+    out = Object.fromEntries(
+      (value instanceof Map
+        ? Array.from(value)
+        : Object.entries(value)
+      ).map(([k, v]) => [
+        k,
+        hidden(String(k)) ? REDACTED : walk(v, hidden, open),
+      ]),
+    )
+  }
+  open.delete(value)
+  return out
+}
+
+/** Make a bag safe to send as JSON, hiding nothing. */
+export function jsonSafe<T extends object>(values: T): T {
+  return walk(values, () => false, new Set()) as T
+}
+
+/**
  * Build a key matcher from the deny-list + extra keys. `extra` entries match
  * exactly (case-insensitive, normalised); deny-list entries match as
  * substrings.
@@ -68,24 +111,15 @@ export function createRedactor(extraKeys: string[] = []) {
     return deny.some((d) => n.includes(d))
   }
 
-  const walk = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(walk)
-    if (value && typeof value === 'object') {
-      const out: Record<string, unknown> = {}
-      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-        out[k] = shouldRedact(k) ? REDACTED : walk(v)
-      }
-      return out
-    }
-    return value
-  }
-
   return {
     shouldRedact,
-    /** Redact a properties/traits bag (returns a new object). */
+    /**
+     * Redact a properties/traits bag (returns a new object that is safe to
+     * send as JSON).
+     */
     redact(props?: AnalyticsProperties): AnalyticsProperties | undefined {
       if (!props) return props
-      return walk(props) as AnalyticsProperties
+      return walk(props, shouldRedact, new Set()) as AnalyticsProperties
     },
   }
 }

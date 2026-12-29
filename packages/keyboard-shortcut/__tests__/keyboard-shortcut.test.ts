@@ -4,6 +4,7 @@ import {
   formatShortcut,
   getAriaKeyShortcuts,
   getShortcutKeys,
+  isBehindDialog,
   SANE_DEFAULTS,
 } from '../src/keyboard-shortcut.js'
 import {
@@ -360,5 +361,45 @@ describe('styles', () => {
     for (const { variable, fallback } of Object.values(keyboardShortcutTokens.tokens)) {
       expect(everyClass).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
     }
+  })
+})
+
+describe('createKeyboardShortcut - one press, one listener', () => {
+  it('lets only the older of two act, also without preventDefault', () => {
+    const older = vi.fn()
+    const newer = vi.fn()
+    const event = createKeyEvent({ key: 'Escape' })
+    for (const onTrigger of [older, newer]) {
+      createKeyboardShortcut({ keys: ['Escape'], onTrigger, preventDefault: false }).handler(event)
+    }
+    expect([older.mock.calls.length, newer.mock.calls.length]).toEqual([1, 0])
+  })
+
+  it('leaves what writes or moves in a text to the field', () => {
+    const field = { tagName: 'INPUT', type: 'text' } as unknown as EventTarget
+    for (const key of ['ArrowUp', 'Enter', 'Backspace', 'Home']) {
+      const onTrigger = vi.fn()
+      createKeyboardShortcut({ keys: [key], onTrigger }).handler(createKeyEvent({ key, target: field }))
+      expect(onTrigger, key).not.toHaveBeenCalled()
+      createKeyboardShortcut({ keys: ['Ctrl', key], onTrigger }).handler(createKeyEvent({ key, ctrlKey: true, target: field }))
+      expect(onTrigger, key).toHaveBeenCalledTimes(1)
+    }
+  })
+})
+
+describe('isBehindDialog', () => {
+  const own = {} as Node
+  const dialog = (holds: boolean) =>
+    ({ closest: () => null, contains: (node: Node) => holds && node === own }) as unknown as Element
+  const page = (...open: Element[]) => ({ querySelectorAll: () => open }) as unknown as Document
+
+  it('is behind a dialog that opened later', () => {
+    expect(isBehindDialog(page(dialog(false)), new Set(), own)).toBe(true)
+  })
+
+  it('is not behind one that was open when it began, or that it stands in', () => {
+    const before = dialog(false)
+    expect(isBehindDialog(page(before), new Set([before]), own)).toBe(false)
+    expect(isBehindDialog(page(dialog(true)), new Set(), own)).toBe(false)
   })
 })

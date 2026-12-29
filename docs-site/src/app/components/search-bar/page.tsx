@@ -15,7 +15,7 @@ const searchBarProps = [
   { name: 'size', type: "'sm' | 'default' | 'lg'", default: "'default'", description: 'The height and the text size, as those of an `Input`. The results have its text size.' },
   { name: 'recentSearches', type: 'string[]', default: '[]', description: 'What was searched for before, the newest first. They open below the bar while the focus is in it and it is empty. Choosing one puts it in the field and searches for it at once. Your page keeps the list.' },
   { name: 'recentLabel', type: 'string', default: "'Recent searches'", description: 'The words above them.' },
-  { name: 'placeholder', type: 'string', description: 'Shown while the field is empty. Other attributes of an `input` go to the field too: `aria-label`, `name`, `disabled`, `readOnly`.' },
+  { name: 'placeholder', type: 'string', default: "'Search...'", description: 'Shown while the field is empty. Other attributes of an `input` go to the field too: `aria-label`, `name`, `disabled`, `readOnly`.' },
   { name: 'children', type: 'ReactNode', description: '`SearchResults`, which opens right below the bar. It shows once there is some text and at least one row.' },
   { name: 'SearchResults', type: 'HTMLAttributes<HTMLUListElement>', description: 'The list. Give it an `aria-label`. With one, or with recent searches, the field is a `combobox` for a screen reader; without, a plain `searchbox`.' },
   { name: 'SearchResultItem', type: 'LiHTMLAttributes<HTMLLIElement>', description: 'One result. Its `onClick` is also called on Enter; `aria-disabled` lets the arrow keys pass it by.' },

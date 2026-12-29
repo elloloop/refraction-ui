@@ -3,14 +3,22 @@ import { createCodeBlockContent, codeBlockContentVariants } from '@refraction-ui
 import { cn } from '@refraction-ui/shared'
 
 /**
- * The code. It is a tab stop, so that the arrow keys can scroll long lines;
- * `tabindex={undefined}` takes that away. It runs from left to right on every
+ * The code. While lines are longer than it is wide it is a tab stop, so that
+ * the arrow keys can scroll them; a `tabindex` of your own, `undefined` too,
+ * takes the place of that. It runs from left to right on every
  * page.
  */
 interface Props extends astroHTML.JSX.HTMLAttributes {}
 
 const { class: className, ...props } = { tabindex: 0, dir: 'ltr', ...Astro.props }
 const api = createCodeBlockContent()
+const whileScrolls = !('tabindex' in Astro.props)
 ---
 
-<pre class={cn(codeBlockContentVariants(), className)} {...{ ...api.dataAttributes, ...props }}><slot /></pre>
+<pre class={cn(codeBlockContentVariants(), className)} data-rfr-code-tabstop={whileScrolls ? '' : undefined} {...{ ...api.dataAttributes, ...props }}><slot /></pre>
+
+<script>
+  import { initTabStops } from './code-tabstop-client.js'
+
+  initTabStops()
+</script>

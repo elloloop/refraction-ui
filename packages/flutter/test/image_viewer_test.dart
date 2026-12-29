@@ -10,6 +10,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 /// An image that never comes.
 class _Never extends ImageProvider<_Never> {
   @override
@@ -131,8 +133,8 @@ void main() {
     for (final a in tester.takeAnnouncements()) a.message,
   ];
 
-  Future<void> press(WidgetTester tester, IconData icon) async {
-    await tester.tap(find.byIcon(icon));
+  Future<void> press(WidgetTester tester, RefractionIconShape icon) async {
+    await tester.tap(findLineIcon(icon));
     await tester.pumpAndSettle();
   }
 
@@ -172,7 +174,7 @@ void main() {
     // And the close button.
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    await press(tester, Icons.close);
+    await press(tester, RefractionIcons.close);
     expect(find.byType(RefractionImageViewer), findsNothing);
   });
 
@@ -247,14 +249,14 @@ void main() {
     await tester.pumpWidget(app(viewer()));
     await tester.pumpAndSettle();
     expect(find.text('The first one'), findsOneWidget);
-    await press(tester, Icons.chevron_left);
+    await press(tester, RefractionIcons.chevronLeft);
     expect(indexes, isEmpty);
-    await press(tester, Icons.zoom_in);
-    await press(tester, Icons.chevron_right);
+    await press(tester, RefractionIcons.zoomIn);
+    await press(tester, RefractionIcons.chevronRight);
     expect(find.text('Image 2 of 3'), findsOneWidget);
     expect(zoom(tester), 1);
     expect(find.text('The first one'), findsNothing);
-    await press(tester, Icons.chevron_right);
+    await press(tester, RefractionIcons.chevronRight);
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(indexes, [1, 2]);
     await key(tester, LogicalKeyboardKey.arrowLeft);
@@ -266,7 +268,7 @@ void main() {
   ) async {
     await tester.pumpWidget(app(viewer(index: 0, loop: true)));
     await tester.pumpAndSettle();
-    await press(tester, Icons.chevron_left);
+    await press(tester, RefractionIcons.chevronLeft);
     expect(indexes, [2]);
     expect(find.text('Image 1 of 3'), findsOneWidget);
     said(tester);
@@ -284,7 +286,7 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(indexes, [1]);
     expect(
-      tester.getCenter(find.byIcon(Icons.chevron_left)).dx,
+      tester.getCenter(findLineIcon(RefractionIcons.chevronLeft)).dx,
       greaterThan(400),
     );
   });
@@ -294,8 +296,8 @@ void main() {
   ) async {
     await tester.pumpWidget(app(viewer(images: pictures(1))));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.chevron_left), findsNothing);
-    await press(tester, Icons.zoom_in);
+    expect(findLineIcon(RefractionIcons.chevronLeft), findsNothing);
+    await press(tester, RefractionIcons.zoomIn);
     // Tab to zoom out, and use it until it turns itself off.
     await key(tester, LogicalKeyboardKey.tab);
     await key(tester, LogicalKeyboardKey.tab);
@@ -308,9 +310,9 @@ void main() {
     }
     expect(zoom(tester), 8);
     expect(find.text('800%'), findsOneWidget);
-    await press(tester, Icons.zoom_out);
+    await press(tester, RefractionIcons.zoomOut);
     expect(zoom(tester), closeTo(8 / 1.5, 0.001));
-    await press(tester, Icons.restart_alt);
+    await press(tester, RefractionIcons.resetZoom);
     expect(zoom(tester), 1);
   });
 
@@ -343,7 +345,7 @@ void main() {
     await drag.up();
     await tester.pumpAndSettle();
 
-    await press(tester, Icons.zoom_in);
+    await press(tester, RefractionIcons.zoomIn);
     final again = await tester.startGesture(middle(tester));
     await again.moveBy(const Offset(40, 0));
     await again.moveBy(const Offset(40, 0));
@@ -358,7 +360,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(cursor(tester), SystemMouseCursors.grab);
 
-    await press(tester, Icons.restart_alt);
+    await press(tester, RefractionIcons.resetZoom);
     final one = await tester.startGesture(middle(tester) - const Offset(50, 0));
     final two = await tester.startGesture(middle(tester) + const Offset(50, 0));
     await one.moveBy(const Offset(-50, 0));
@@ -397,12 +399,12 @@ void main() {
     for (final still in [false, true]) {
       await tester.pumpWidget(app(viewer(), still: still));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.zoom_in));
+      await tester.tap(findLineIcon(RefractionIcons.zoomIn));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(zoom(tester), still ? 1.5 : lessThan(1.5));
       await tester.pumpAndSettle();
-      await press(tester, Icons.restart_alt);
+      await press(tester, RefractionIcons.resetZoom);
     }
   });
 
@@ -418,7 +420,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('A map'), findsOneWidget);
-    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.brokenPicture), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -463,7 +465,10 @@ void main() {
     await tester.pumpWidget(app(viewer(), scale: 3));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byIcon(Icons.restart_alt).hitTestable(), findsOneWidget);
+    expect(
+      findLineIcon(RefractionIcons.resetZoom).hitTestable(),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an image that cannot load is not zoomed', (tester) async {
@@ -482,14 +487,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await press(tester, Icons.zoom_in);
+    await press(tester, RefractionIcons.zoomIn);
     await key(tester, LogicalKeyboardKey.equal);
     expect(zoom(tester), 1);
     expect(find.text('100%'), findsOneWidget);
     expect(tester.takeException(), isNull);
     // The next one is.
-    await press(tester, Icons.chevron_right);
-    await press(tester, Icons.zoom_in);
+    await press(tester, RefractionIcons.chevronRight);
+    await press(tester, RefractionIcons.zoomIn);
     expect(zoom(tester), 1.5);
   });
 
@@ -515,10 +520,7 @@ void main() {
       expect(seen(), still ? 1 : 0);
       await tester.pump(const Duration(seconds: 1));
       expect(seen(), 1);
-      expect(
-        tester.widget<CircularProgressIndicator>(ring).value,
-        still ? isNotNull : isNull,
-      );
+      expect(tester.hasRunningAnimations, !still);
       expect(find.bySemanticsLabel('A map'), findsOneWidget);
     }
   });
@@ -555,7 +557,7 @@ void main() {
       expect(shape.borderRadius, BorderRadius.zero);
       expect(shape.side, BorderSide.none);
       expect(tester.getSize(find.byType(RefractionImageViewer)), size);
-      await press(tester, Icons.close);
+      await press(tester, RefractionIcons.close);
     }
   });
 
@@ -565,7 +567,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final data = RefractionThemeData.minimalLight();
-    double at(IconData icon) => tester.getCenter(find.byIcon(icon)).dx;
+    double at(RefractionIconShape icon) =>
+        tester.getCenter(findLineIcon(icon)).dx;
     for (final (width, figures, inset) in [
       (390.0, findsNothing, 8.0),
       (900.0, findsOneWidget, 16.0),
@@ -576,8 +579,8 @@ void main() {
       expect(find.text('100%'), figures, reason: '$width');
       // The button itself is smaller than the room it takes for a finger.
       final edge = inset + data.controlHeightMd / 2;
-      expect(at(Icons.chevron_left), edge);
-      expect(at(Icons.chevron_right), width - edge);
+      expect(at(RefractionIcons.chevronLeft), edge);
+      expect(at(RefractionIcons.chevronRight), width - edge);
     }
   });
 
@@ -660,10 +663,9 @@ void main() {
               .first,
         )
         .color;
-    double? caption() =>
-        DefaultTextStyle.of(tester.element(find.text('The first one')))
-            .style
-            .fontSize;
+    double? caption() => DefaultTextStyle.of(
+      tester.element(find.text('The first one')),
+    ).style.fontSize;
 
     await show(null);
     expect(bar(), data.colors.background);
@@ -691,4 +693,105 @@ void main() {
       child: RefractionImageViewer(images: pictures(), onClose: () {}),
     ),
   );
+
+  testWidgets('knows the size of an image it shows again', (tester) async {
+    final one = _Picture(wide);
+    RefractionImageViewerImage entry(String alt) =>
+        RefractionImageViewerImage(image: one, alt: alt);
+    await tester.pumpWidget(app(viewer(images: [entry('First')], index: 0)));
+    await tester.pumpAndSettle();
+    final size = tester.getSize(picture);
+    await tester.pumpWidget(
+      app(viewer(images: [entry('First'), entry('Again')], index: 1)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(picture), size);
+    expect(size.isEmpty, isFalse);
+  });
+
+  testWidgets('shows nothing without images', (tester) async {
+    await tester.pumpWidget(app(viewer(images: const [])));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(RefractionIconButton), findsNothing);
+    await tester.pumpWidget(app(viewer(images: pictures(1))));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Picture 1'), findsOneWidget);
+  });
+
+  testWidgets('opens with the focus on the close button', (tester) async {
+    await tester.pumpWidget(
+      app(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                RefractionImageViewer.show(context, images: pictures()),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final focused = FocusManager.instance.primaryFocus!.context!;
+    expect(
+      find.ancestor(
+        of: find.byElementPredicate((e) => e == focused),
+        matching: find.ancestor(
+          of: findLineIcon(RefractionIcons.close),
+          matching: find.byType(RefractionIconButton),
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('does not drag with the right button', (tester) async {
+    await tester.pumpWidget(app(viewer(images: pictures(1))));
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.equal);
+    await tester.dragFrom(
+      middle(tester),
+      const Offset(60, 0),
+      buttons: kSecondaryButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(offset(tester), Offset.zero);
+  });
+
+  testWidgets('keeps its end buttons at the end of a narrow bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(viewer()));
+    await tester.pumpAndSettle();
+    final close = tester.getCenter(findLineIcon(RefractionIcons.close));
+    final reset = tester.getCenter(findLineIcon(RefractionIcons.resetZoom));
+    expect(reset.dy, greaterThan(close.dy));
+    expect(reset.dx, greaterThan(270));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mirrors the bar right-to-left, also at large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      app(viewer(), direction: TextDirection.rtl, scale: 2),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(findLineIcon(RefractionIcons.close)).dx,
+      greaterThan(160),
+    );
+    expect(
+      tester.getCenter(findLineIcon(RefractionIcons.resetZoom)).dx,
+      lessThan(50),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

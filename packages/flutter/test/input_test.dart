@@ -7,6 +7,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 final _light = RefractionThemeData.light();
 
 Future<void> _pump(
@@ -286,7 +288,7 @@ void main() {
       expect(tester.getSize(find.byType(RefractionInput)).height, height);
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.style!.fontSize, fontSize);
-      expect(field.decoration!.hintStyle!.fontSize, fontSize);
+      expect(tester.widget<Text>(find.text('Name')).style!.fontSize, fontSize);
     }
   });
 
@@ -347,7 +349,7 @@ void main() {
       ),
     );
     final icon = tester.getRect(find.byIcon(Icons.info_outline));
-    final check = tester.getRect(find.byIcon(Icons.check));
+    final check = tester.getRect(findLineIcon(RefractionIcons.check));
     final input = tester.getRect(find.byType(RefractionInput));
     expect(icon.size, const Size.square(16));
     expect(icon.left - check.right, _light.spacingSm);
@@ -379,11 +381,7 @@ void main() {
 
   testWidgets('its hint is as clear as other quiet text on the fill of one '
       'that is only read', (tester) async {
-    Color? hint() => tester
-        .widget<TextField>(find.byType(TextField))
-        .decoration!
-        .hintStyle!
-        .color;
+    Color? hint() => tester.widget<Text>(find.text('Nothing yet')).style!.color;
     await _pump(tester, const RefractionInput(placeholder: 'Nothing yet'));
     expect(hint(), _light.colors.placeholder);
 
@@ -438,7 +436,7 @@ void main() {
       ),
     );
     expect(_outline(tester), _light.colors.destructiveText);
-    expect(find.byIcon(Icons.check), findsNothing);
+    expect(findLineIcon(RefractionIcons.check), findsNothing);
   });
 
   testWidgets('starts at the right in a language read from the right', (
@@ -457,6 +455,100 @@ void main() {
     expect(
       tester.getCenter(find.byIcon(Icons.mail_outline)).dx,
       greaterThan(tester.getCenter(find.byIcon(Icons.info_outline)).dx),
+    );
+  });
+
+  testWidgets('a screen reader has its placeholder as a hint, not as a name', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await _pump(
+      tester,
+      Semantics(
+        label: 'Name',
+        child: RefractionInput(
+          controller: controller,
+          placeholder: 'Your name',
+        ),
+      ),
+    );
+    final node = find.byType(EditableText);
+    expect(
+      tester.getSemantics(node),
+      isSemantics(isTextField: true, label: 'Name', hint: 'Your name'),
+    );
+    controller.text = 'Ada';
+    await tester.pump();
+    expect(tester.getSemantics(node), isSemantics(label: 'Name', hint: ''));
+    handle.dispose();
+  });
+
+  testWidgets('takes the focus as it appears where it is asked to', (
+    tester,
+  ) async {
+    await _pump(tester, const RefractionInput(autofocus: true));
+    await tester.pump();
+    expect(
+      tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .widget
+          .focusNode
+          .hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('Enter leaves the focus where it is on a computer', (
+    tester,
+  ) async {
+    final submitted = <String>[];
+    await _pump(tester, RefractionInput(onSubmitted: submitted.add));
+    await tester.enterText(find.byType(TextField), 'Ada');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(submitted, ['Ada']);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('Enter in a field of one line submits the form around it', (
+    tester,
+  ) async {
+    var sent = 0;
+    for (final (action, sends) in [
+      (null, 1),
+      (TextInputAction.search, 1),
+      (TextInputAction.next, 0),
+    ]) {
+      sent = 0;
+      await _pump(
+        tester,
+        RefractionForm(
+          key: UniqueKey(),
+          onSubmit: () async => sent++,
+          child: RefractionInput(textInputAction: action),
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), 'Ada');
+      await tester.testTextInput.receiveAction(action ?? TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(sent, sends, reason: '$action');
+    }
+  });
+
+  testWidgets('its caret has the colour of its text', (tester) async {
+    const own = Color(0xff0f766e);
+    await _pump(
+      tester,
+      const RefractionInput(style: RefractionInputStyle(foreground: own)),
+    );
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).cursorColor,
+      own,
     );
   });
 }

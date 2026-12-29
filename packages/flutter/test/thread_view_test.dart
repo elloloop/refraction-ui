@@ -6,6 +6,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   group('RefractionThreadView', () {
     testWidgets('renders empty state without error', (
@@ -273,7 +275,7 @@ void main() {
       );
 
       expect(find.text('document.pdf'), findsOneWidget);
-      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.paperclip), findsOneWidget);
     });
 
     testWidgets('supports deep nesting of replies', (
@@ -459,8 +461,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(shown(), 0);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pumpAndSettle();
+    // It comes after what is in the message, as on the web.
+    for (var press = 0; press < 4 && shown() == 0; press++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
     expect(shown(), 1);
   });
 
@@ -565,5 +570,142 @@ void main() {
       tester.getTopLeft(find.byType(RefractionAvatar).last).dx,
       tester.getTopLeft(find.text('The plans')).dx,
     );
+  });
+
+  RefractionThreadMessageData file(String url, {String type = 'text/plain'}) =>
+      RefractionThreadMessageData(
+        id: 'm',
+        author: const RefractionThreadMessageAuthor(id: 'u1', name: 'Ada'),
+        content: 'See this',
+        timestamp: DateTime.utc(2026, 1, 1, 10),
+        reactions: const [
+          RefractionThreadMessageReaction(
+            emoji: '👍',
+            count: 1,
+            userReacted: false,
+          ),
+        ],
+        attachments: [
+          RefractionThreadMessageAttachment(
+            id: 'a',
+            name: 'notes.txt',
+            url: url,
+            type: type,
+            size: 2048,
+          ),
+        ],
+      );
+
+  testWidgets('a time given in UTC is shown on the reader\'s clock', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(RefractionThreadView(messages: [file('')])));
+    final local = DateTime.utc(2026, 1, 1, 10).toLocal();
+    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final minute = '${local.minute}'.padLeft(2, '0');
+    expect(
+      find.text('$hour:$minute ${local.hour < 12 ? 'AM' : 'PM'}'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a file is a link only where its address is safe', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    Future<void> show(String url) => tester.pumpWidget(
+      themed(
+        RefractionThreadView(messages: [file(url)], onAttachmentTap: (_) {}),
+      ),
+    );
+    await show('https://example.com/notes.txt');
+    expect(find.text('2 KB'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('notes.txt')),
+      isSemantics(isLink: true),
+    );
+
+    await tester.pumpWidget(
+      themed(RefractionThreadView(messages: [file('javascript:alert(1)')])),
+    );
+    expect(
+      tester.getSemantics(find.text('notes.txt')),
+      isSemantics(isLink: false, hasTapAction: false),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('Reply takes no room, and the keyboard reaches it last', (
+    tester,
+  ) async {
+    Future<double> high({required bool reply}) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionThreadView(
+            messages: [file('')],
+            onReply: reply ? (_) {} : null,
+            onReact: (_, _) {},
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(RefractionThreadView)).height;
+    }
+
+    final without = await high(reply: false);
+    expect(await high(reply: true), without);
+    expect(tester.getSize(find.text('See this')).height, 20);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final first = FocusManager.instance.primaryFocus!.rect;
+    expect(first.top, greaterThan(tester.getBottomLeft(find.text('Ada')).dy));
+  });
+
+  testWidgets('an empty thread is still named', (tester) async {
+    await tester.pumpWidget(themed(const RefractionThreadView(messages: [])));
+    expect(find.bySemanticsLabel('Message thread'), findsOneWidget);
+  });
+
+  testWidgets('the words of a message can be selected', (tester) async {
+    await tester.pumpWidget(themed(RefractionThreadView(messages: [file('')])));
+    expect(
+      find.ancestor(
+        of: find.text('See this'),
+        matching: find.byType(SelectionArea),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('fits a narrow place, right to left, with large text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        direction: TextDirection.rtl,
+        width: 320,
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: SingleChildScrollView(
+            child: RefractionThreadView(
+              onReply: (_) {},
+              messages: [
+                RefractionThreadMessageData(
+                  id: 'long',
+                  author: RefractionThreadMessageAuthor(
+                    id: 'u',
+                    name: 'Antidisestablishmentarianism' * 3,
+                  ),
+                  content: 'Antidisestablishmentarianism' * 3,
+                  timestamp: DateTime(2026, 1, 1, 10),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

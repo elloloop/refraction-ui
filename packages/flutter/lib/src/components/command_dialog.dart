@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show SemanticsRole;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,6 +14,7 @@ import '../internal/menu_look.dart';
 import '../internal/overlay_surface.dart';
 import '../internal/palette.dart';
 import '../internal/pressable.dart';
+import '../internal/selectable_words.dart';
 import '../internal/theme_measures.dart';
 import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
@@ -22,6 +25,7 @@ import 'dialog.dart';
 import 'dropdown_menu.dart';
 import 'highlight_text.dart';
 import 'keycap.dart';
+import '../internal/line_icons.dart';
 
 /// One result of a [RefractionCommandDialog].
 class RefractionCommandDialogItem {
@@ -120,6 +124,9 @@ class RefractionCommandDialogMessages {
   /// The name of the row of chips.
   final String filtersLabel;
 
+  /// The name of the list of results.
+  final String listLabel;
+
   /// Said once a search has its results.
   final String Function(int count) resultCount;
 
@@ -133,6 +140,7 @@ class RefractionCommandDialogMessages {
     this.recentHeading = 'Recent',
     this.allFilter = 'All',
     this.filtersLabel = 'Filter results',
+    this.listLabel = paletteListLabel,
     this.resultCount = _count,
   });
 
@@ -172,6 +180,10 @@ class RefractionCommandDialog extends StatefulWidget {
   /// otherwise. An id that no chip has means the same.
   final String initialActiveFilter;
 
+  /// The chip that is chosen, when you keep it yourself: it stays until you
+  /// give another, so take [onActiveFilterChanged].
+  final String? activeFilter;
+
   /// Called with the id of the chip that was chosen. The next time the palette
   /// opens, that one still is.
   final ValueChanged<String>? onActiveFilterChanged;
@@ -189,6 +201,17 @@ class RefractionCommandDialog extends StatefulWidget {
 
   /// How many recent items are kept and shown.
   final int maxRecentItems;
+
+  /// Whether the palette is shown, when you keep that yourself: the key, Escape,
+  /// a press outside and a chosen item then only ask, in [onOpenChanged].
+  final bool? open;
+
+  /// Whether it is shown at first, where [open] is not given.
+  final bool defaultOpen;
+
+  /// Called with whether the palette should be shown, when the key of this
+  /// widget opens it and when it closes. Not for one that [show] opened.
+  final ValueChanged<bool>? onOpenChanged;
 
   /// Whether a key opens it.
   final bool openShortcut;
@@ -217,11 +240,15 @@ class RefractionCommandDialog extends StatefulWidget {
     required this.onSelected,
     this.filters = const [],
     this.initialActiveFilter = allFilter,
+    this.activeFilter,
     this.onActiveFilterChanged,
     this.recentItems,
     this.initialRecentItems = const [],
     this.onRecentItemsChanged,
     this.maxRecentItems = 5,
+    this.open,
+    this.defaultOpen = false,
+    this.onOpenChanged,
     this.openShortcut = true,
     this.shortcut,
     this.platform,
@@ -234,22 +261,99 @@ class RefractionCommandDialog extends StatefulWidget {
   /// takes its place.
   static const String allFilter = allFilterId;
 
-  /// Opens the palette. [closeShortcut] closes it again from inside.
+  /// Opens the palette. Under a [RefractionCommandDialog] it shares what that
+  /// one remembers, the recent items and the chip, and takes its callbacks for
+  /// those where none is given here.
+  ///
+  /// [closeShortcut] closes it again from inside. Without one it is the key of
+  /// the [RefractionCommandDialog] around, or ⌘K on an Apple keyboard and
+  /// Ctrl+K elsewhere.
   static Future<void> show(
     BuildContext context, {
     required RefractionCommandSearch onSearch,
     required ValueChanged<RefractionCommandDialogItem> onSelected,
     List<RefractionCommandDialogFilter> filters = const [],
-    String initialActiveFilter = allFilter,
+    String? initialActiveFilter,
     ValueChanged<String>? onActiveFilterChanged,
-    List<RefractionCommandDialogItem> recentItems = const [],
+    List<RefractionCommandDialogItem>? recentItems,
     ValueChanged<List<RefractionCommandDialogItem>>? onRecentItemsChanged,
-    int maxRecentItems = 5,
+    int? maxRecentItems,
     ShortcutActivator? closeShortcut,
     RefractionCommandDialogMessages messages =
         const RefractionCommandDialogMessages(),
     RefractionCommandStyle? style,
     RefractionMenuStyle? menuStyle,
+  }) {
+    final around = context
+        .findAncestorStateOfType<_RefractionCommandDialogState>();
+    if (initialActiveFilter != null) around?._startIn(initialActiveFilter);
+    final filter =
+        around?._filter ?? ValueNotifier(initialActiveFilter ?? allFilter);
+    return _push(
+      context,
+      onSearch: onSearch,
+      onSelected: onSelected,
+      filters: filters,
+      filter: filter,
+      onPickFilter: (id) {
+        if (around == null) {
+          filter.value = id;
+          onActiveFilterChanged?.call(id);
+        } else {
+          around._pickFilter(id, onActiveFilterChanged);
+        }
+      },
+      recentItems: () => recentItems ?? around?._recentItems ?? const [],
+      onRecent: (items) {
+        if (around != null && recentItems == null) {
+          around._remember(items, onRecentItemsChanged);
+        } else {
+          onRecentItemsChanged?.call(items);
+        }
+      },
+      maxRecentItems: maxRecentItems ?? around?.widget.maxRecentItems ?? 5,
+      closeShortcut:
+          closeShortcut ??
+          (around == null
+              ? _shortcutOf(null)
+              : around.widget.openShortcut
+              ? around._activator
+              : null),
+      messages: messages,
+      style: style,
+      menuStyle: menuStyle,
+    );
+  }
+
+  static ShortcutActivator _shortcutOf(RefractionKeyPlatform? platform) {
+    final apple =
+        (platform ?? RefractionKeyPlatform.current) ==
+        RefractionKeyPlatform.apple;
+    return SingleActivator(
+      LogicalKeyboardKey.keyK,
+      meta: apple,
+      control: !apple,
+    );
+  }
+
+  /// Puts the palette on the screen. With [onCloseRequest] it only asks to be
+  /// closed, and stays until the app takes it away.
+  static Future<void> _push(
+    BuildContext context, {
+    required RefractionCommandSearch onSearch,
+    required ValueChanged<RefractionCommandDialogItem> onSelected,
+    required List<RefractionCommandDialogFilter> filters,
+    required ValueListenable<String> filter,
+    required ValueChanged<String> onPickFilter,
+    required ValueGetter<List<RefractionCommandDialogItem>> recentItems,
+    required ValueChanged<List<RefractionCommandDialogItem>> onRecent,
+    required int maxRecentItems,
+    required ShortcutActivator? closeShortcut,
+    required RefractionCommandDialogMessages messages,
+    required RefractionCommandStyle? style,
+    required RefractionMenuStyle? menuStyle,
+    ValueChanged<Route<dynamic>>? onRoute,
+    VoidCallback? onCloseRequest,
   }) async {
     final theme = RefractionTheme.of(context).data;
     final look = RefractionComponentStyle.resolve(context, style);
@@ -257,6 +361,11 @@ class RefractionCommandDialog extends StatefulWidget {
       context,
       null,
     );
+    void deliver(_Chosen chosen) {
+      onRecent(mergeRecent(recentItems(), chosen.recent, maxRecentItems));
+      onSelected(chosen.item);
+    }
+
     final chosen = await showOverlaySurface<_Chosen>(
       context: context,
       scrimColor: panel?.scrimColor,
@@ -264,37 +373,52 @@ class RefractionCommandDialog extends StatefulWidget {
       duration: panel?.duration,
       transition: (animation, child) =>
           dialogTransition(theme, animation, child),
-      builder: (context) => TopDialogPanel(
-        style: panel,
-        maxWidth: look?.dialogWidth ?? 576,
-        top: look?.dialogTop,
-        share: 0.14,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: look?.dialogHeight ?? double.infinity,
-          ),
-          child: MenuStyleScope(
-            style: menuStyle,
-            child: _Palette(
-              onSearch: onSearch,
-              filters: filters,
-              initialActiveFilter: initialActiveFilter,
-              onActiveFilterChanged: onActiveFilterChanged,
-              recentItems: recentItems,
-              maxRecentItems: maxRecentItems,
-              closeShortcut: closeShortcut,
-              messages: messages,
-              style: look,
+      builder: (context) {
+        onRoute?.call(ModalRoute.of(context)!);
+        final box = TopDialogPanel(
+          style: panel,
+          maxWidth: look?.dialogWidth ?? 576,
+          top: look?.dialogTop,
+          share: 0.14,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: look?.dialogHeight ?? double.infinity,
+            ),
+            child: MenuStyleScope(
+              style: menuStyle,
+              child: _Palette(
+                onSearch: onSearch,
+                filters: filters,
+                filter: filter,
+                onPickFilter: onPickFilter,
+                recentItems: recentItems(),
+                maxRecentItems: maxRecentItems,
+                closeShortcut: closeShortcut,
+                onChoose: (context, chosen) {
+                  if (onCloseRequest == null) {
+                    Navigator.of(context).pop<_Chosen>(chosen);
+                  } else {
+                    deliver(chosen);
+                    onCloseRequest();
+                  }
+                },
+                messages: messages,
+                style: look,
+              ),
             ),
           ),
-        ),
-      ),
+        );
+        if (onCloseRequest == null) return box;
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (popped, _) {
+            if (!popped) onCloseRequest();
+          },
+          child: box,
+        );
+      },
     );
-    if (chosen == null) return;
-    onRecentItemsChanged?.call(
-      mergeRecent(recentItems, chosen.recent, maxRecentItems),
-    );
-    onSelected(chosen.item);
+    if (chosen != null) deliver(chosen);
   }
 
   @override
@@ -304,63 +428,139 @@ class RefractionCommandDialog extends StatefulWidget {
 
 class _RefractionCommandDialogState extends State<RefractionCommandDialog> {
   // Kept from one opening to the next.
-  late String _activeFilter = widget.initialActiveFilter;
+  late final _filter = ValueNotifier(
+    widget.activeFilter ?? widget.initialActiveFilter,
+  );
   late List<RefractionCommandDialogItem> _recent = widget.initialRecentItems;
+
+  /// Whether the palette that this widget opened is on the screen, or about to
+  /// be.
+  bool _shown = false;
+  Route<dynamic>? _route;
+
+  List<RefractionCommandDialogItem> get _recentItems =>
+      widget.recentItems ?? _recent;
 
   @override
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
+    if (widget.open ?? widget.defaultOpen) _afterFrame(_present);
+  }
+
+  @override
+  void didUpdateWidget(RefractionCommandDialog old) {
+    super.didUpdateWidget(old);
+    if (widget.open != old.open) _afterFrame(_follow);
+    final filter = widget.activeFilter;
+    // The palette is not below this widget, so it cannot be rebuilt from here.
+    if (filter != null && filter != old.activeFilter) {
+      _afterFrame(() => _filter.value = filter);
+    }
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    final route = _route;
+    if (route != null) {
+      // The tree is locked while its widgets go.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _remove(route));
+    }
     super.dispose();
   }
 
-  ShortcutActivator get _activator {
-    final apple =
-        (widget.platform ?? RefractionKeyPlatform.current) ==
-        RefractionKeyPlatform.apple;
-    return widget.shortcut ??
-        SingleActivator(LogicalKeyboardKey.keyK, meta: apple, control: !apple);
+  /// A route cannot be pushed or taken away while the tree is being built.
+  void _afterFrame(VoidCallback act) {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) act();
+      })
+      ..scheduleFrame();
   }
 
-  bool _onKey(KeyEvent event) {
-    final activator = _activator;
-    if (!widget.openShortcut ||
-        !activator.accepts(event, HardwareKeyboard.instance) ||
-        !(ModalRoute.of(context)?.isCurrent ?? true)) {
-      return false;
-    }
-    RefractionCommandDialog.show(
+  /// Does what [RefractionCommandDialog.open] says.
+  void _follow() {
+    final open = widget.open;
+    if (open == true && !_shown) _present();
+    final route = _route;
+    if (open == false && route != null) _remove(route);
+  }
+
+  static void _remove(Route<dynamic> route) {
+    if (route.isActive) route.navigator?.removeRoute(route);
+  }
+
+  /// The chip an opening asks for, unless the app says which one it is.
+  void _startIn(String filter) {
+    if (widget.activeFilter == null) _filter.value = filter;
+  }
+
+  void _pickFilter(String filter, ValueChanged<String>? onChanged) {
+    if (widget.activeFilter == null) _filter.value = filter;
+    (onChanged ?? widget.onActiveFilterChanged)?.call(filter);
+  }
+
+  void _remember(
+    List<RefractionCommandDialogItem> items,
+    ValueChanged<List<RefractionCommandDialogItem>>? onChanged,
+  ) {
+    _recent = items;
+    (onChanged ?? widget.onRecentItemsChanged)?.call(items);
+  }
+
+  void _present() {
+    if (_shown) return;
+    _shown = true;
+    RefractionCommandDialog._push(
       context,
       onSearch: widget.onSearch,
       onSelected: widget.onSelected,
       filters: widget.filters,
-      initialActiveFilter: _activeFilter,
-      onActiveFilterChanged: (filter) {
-        _activeFilter = filter;
-        widget.onActiveFilterChanged?.call(filter);
-      },
-      recentItems: widget.recentItems ?? _recent,
-      onRecentItemsChanged: (items) {
-        _recent = items;
-        widget.onRecentItemsChanged?.call(items);
-      },
+      filter: _filter,
+      onPickFilter: (filter) => _pickFilter(filter, null),
+      recentItems: () => _recentItems,
+      onRecent: (items) => _remember(items, null),
       maxRecentItems: widget.maxRecentItems,
-      closeShortcut: activator,
+      closeShortcut: widget.openShortcut ? _activator : null,
       messages: widget.messages,
       style: widget.style,
       menuStyle: widget.menuStyle,
-    );
+      onRoute: (route) => _route = route,
+      onCloseRequest: widget.open == null
+          ? null
+          : () => widget.onOpenChanged?.call(false),
+    ).whenComplete(() {
+      _shown = false;
+      _route = null;
+      // Where the app says what is shown and took it away itself, there is
+      // nothing to tell. Where something else closed it, such as a
+      // `Navigator.popUntil`, the app still has it as open.
+      if (mounted && widget.open != false) widget.onOpenChanged?.call(false);
+    });
+  }
+
+  ShortcutActivator get _activator =>
+      widget.shortcut ?? RefractionCommandDialog._shortcutOf(widget.platform);
+
+  bool _onKey(KeyEvent event) {
+    // Not over a dialog, its own included: that one closes itself.
+    if (!widget.openShortcut ||
+        !_activator.accepts(event, HardwareKeyboard.instance) ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return false;
+    }
+    if (widget.open == null) _present();
+    widget.onOpenChanged?.call(true);
     return true;
   }
 
   @override
   Widget build(BuildContext context) => widget.child;
 }
+
+/// The lines of the small texts: 16 pixels for their 12.
+const _smallLine = 16 / 12;
 
 /// What the palette closes with: the chosen item, and the same one as it is
 /// remembered.
@@ -374,22 +574,26 @@ class _Palette extends StatefulWidget {
   const _Palette({
     required this.onSearch,
     required this.filters,
-    required this.initialActiveFilter,
-    required this.onActiveFilterChanged,
+    required this.filter,
+    required this.onPickFilter,
     required this.recentItems,
     required this.maxRecentItems,
     required this.closeShortcut,
+    required this.onChoose,
     required this.messages,
     required this.style,
   });
 
   final RefractionCommandSearch onSearch;
   final List<RefractionCommandDialogFilter> filters;
-  final String initialActiveFilter;
-  final ValueChanged<String>? onActiveFilterChanged;
+
+  /// The chip that is chosen.
+  final ValueListenable<String> filter;
+  final ValueChanged<String> onPickFilter;
   final List<RefractionCommandDialogItem> recentItems;
   final int maxRecentItems;
   final ShortcutActivator? closeShortcut;
+  final void Function(BuildContext context, _Chosen chosen) onChoose;
   final RefractionCommandDialogMessages messages;
 
   /// A resolved one.
@@ -408,10 +612,14 @@ class _PaletteState extends State<_Palette> {
     widget.filters,
     widget.messages.allFilter,
   );
-  late String _filter =
-      _chips.any((chip) => chip.id == widget.initialActiveFilter)
-      ? widget.initialActiveFilter
+
+  /// The chip that shows, "All" for one that is not there.
+  String get _filter => _chips.any((chip) => chip.id == widget.filter.value)
+      ? widget.filter.value
       : allFilterId;
+
+  /// On the marked row, to scroll to it.
+  final _activeRow = GlobalKey();
   String _query = '';
   List<RefractionCommandDialogGroup> _groups = const [];
   bool _loading = false;
@@ -426,11 +634,13 @@ class _PaletteState extends State<_Palette> {
   @override
   void initState() {
     super.initState();
+    widget.filter.addListener(_onFilter);
     _search('');
   }
 
   @override
   void dispose() {
+    widget.filter.removeListener(_onFilter);
     _text.dispose();
     _field.dispose();
     _scroll.dispose();
@@ -512,57 +722,23 @@ class _PaletteState extends State<_Palette> {
     recentHeading: widget.messages.recentHeading,
   );
 
-  /// The headings, as strings, and the items under them. While the next ones
-  /// load, the last ones stay where they are.
-  List<Object> _rows() => [
-    for (final section in _sections()) ...[section.heading, ...section.items],
-  ];
-
-  /// What the keys can go to: nothing while the results are those of an older
-  /// search, as Enter would choose what nobody asked for.
-  List<RefractionCommandDialogItem> _choosable(List<Object> rows) => [
-    if (!_loading)
-      for (final row in rows.whereType<RefractionCommandDialogItem>())
-        if (!row.disabled) row,
-  ];
+  /// What the keys and the pointer can go to. While the next ones load, the
+  /// last ones stay where they are.
+  List<RefractionCommandDialogItem> _choosable(List<CommandSection> sections) =>
+      [
+        for (final section in sections)
+          for (final item in section.items)
+            if (!item.disabled) item,
+      ];
 
   TextStyle _caption(MenuLook look) => look.theme.resolvedTypography.caption
-      .copyWith(color: look.theme.colors.mutedForeground);
+      .copyWith(color: look.theme.colors.mutedForeground, height: _smallLine);
 
   TextStyle _descriptionStyle(MenuLook look) =>
       _caption(look).merge(widget.style?.descriptionStyle);
 
-  /// The room above every heading but the first, whose list has it.
-  static double _gap(MenuLook look, int index) =>
-      index == 0 ? 0 : look.padding.vertical;
-
-  /// The height of the row at [index], for a list that knows where each one is
-  /// without building them all.
-  double _extent(BuildContext context, List<Object> rows, int index) {
-    final look = MenuLook.of(context);
-    final scaler = MediaQuery.textScalerOf(context);
-    double line(TextStyle style) =>
-        (scaler.scale(style.fontSize ?? 14) * (style.height ?? 1.2))
-            .ceilToDouble();
-    final row = rows[index];
-    if (row is! RefractionCommandDialogItem) {
-      return _gap(look, index) +
-          line(look.labelStyle) +
-          MenuHeading.room(look).vertical;
-    }
-    final words =
-        line(look.itemTextStyle) +
-        (row.description == null ? 0 : line(_descriptionStyle(look)));
-    return math.max(
-      // Room for a picture as well.
-      row.icon == null ? look.itemHeight : math.max(look.itemHeight, 40),
-      words + look.itemPadding.vertical,
-    );
-  }
-
   void _move(int by) {
-    final rows = _rows();
-    final items = _choosable(rows);
+    final items = _choosable(_sections());
     if (items.isEmpty) return;
     setState(() => _active = (_active + by) % items.length);
     // The focus stays in the field, so nothing else tells where the keys are.
@@ -570,26 +746,16 @@ class _PaletteState extends State<_Palette> {
       context,
       [items[_active].label, ?items[_active].description].join(', '),
     );
-    if (!_scroll.hasClients) return;
-    var top = 0.0;
-    var index = 0;
-    while (rows[index] != items[_active]) {
-      top += _extent(context, rows, index++);
-    }
-    // With the room above and below the list, so none stands at its edge.
-    final bottom =
-        top +
-        _extent(context, rows, index) +
-        MenuLook.of(context).padding.vertical;
-    final position = _scroll.position;
-    // The first item brings its heading back with it.
-    if (_active == 0) {
-      _scroll.jumpTo(0);
-    } else if (top < position.pixels) {
-      _scroll.jumpTo(top);
-    } else if (bottom > position.pixels + position.viewportDimension) {
-      _scroll.jumpTo(bottom - position.viewportDimension);
-    }
+    final first = _active == 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      revealPaletteRow(
+        _scroll,
+        _activeRow,
+        first: first,
+        room: MenuLook.of(context).padding,
+      );
+    });
   }
 
   /// Up, Down and Enter are for the results; every other key is the field's.
@@ -619,44 +785,41 @@ class _PaletteState extends State<_Palette> {
   }
 
   void _chooseActive() {
-    final items = _choosable(_rows());
+    // While it searches, the results are those of an older text: Enter would
+    // choose what nobody asked for.
+    if (_loading) return;
+    final items = _choosable(_sections());
     if (items.isNotEmpty) _choose(items[_active]);
   }
 
   void _choose(RefractionCommandDialogItem item) =>
-      Navigator.of(context)
-          .pop<_Chosen>((item: item, recent: withScope(item, _groups)));
+      widget.onChoose(context, (item: item, recent: withScope(item, _groups)));
 
-  void _pickFilter(String filter) {
-    setState(() {
-      _filter = filter;
-      _active = 0;
-    });
+  void _onFilter() {
+    setState(() => _active = 0);
     _toTop();
     _sayCount();
-    widget.onActiveFilterChanged?.call(filter);
   }
 
   @override
   Widget build(BuildContext context) {
     final look = MenuLook.of(context);
     final messages = widget.messages;
-    final rows = _rows();
-    final items = _choosable(rows);
+    final sections = _sections();
+    final items = _choosable(sections);
     final active = items.isEmpty ? null : items[_active];
     final close = widget.closeShortcut;
 
     return Semantics(
-      scopesRoute: true,
-      namesRoute: true,
-      label: messages.title,
       explicitChildNodes: true,
       child: CallbackShortcuts(
-        bindings: {?close: () => Navigator.of(context).pop()},
+        bindings: {?close: () => Navigator.of(context).maybePop()},
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Not shown: a dialog is named by the title of its heading.
+            Offstage(child: SurfaceHeading(title: Text(messages.title))),
             Focus(
               canRequestFocus: false,
               skipTraversal: true,
@@ -668,6 +831,7 @@ class _PaletteState extends State<_Palette> {
                 placeholder: messages.placeholder,
                 style: widget.style,
                 autofocus: true,
+                lineAddsHeight: true,
                 onChanged: _search,
                 // The keyboard's own action key on a phone.
                 onEditingComplete: _chooseActive,
@@ -675,7 +839,7 @@ class _PaletteState extends State<_Palette> {
               ),
             ),
             if (_chips.isNotEmpty) _chipRow(look),
-            if (rows.isNotEmpty)
+            if (sections.isNotEmpty)
               Flexible(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
@@ -685,29 +849,25 @@ class _PaletteState extends State<_Palette> {
                       whole: widget.style?.dialogHeight,
                     ),
                   ),
-                  child: ListView.builder(
-                    controller: _scroll,
-                    shrinkWrap: true,
-                    padding: look.padding,
-                    itemCount: rows.length,
-                    itemExtentBuilder: (index, _) => index < rows.length
-                        ? _extent(context, rows, index)
-                        : null,
-                    itemBuilder: (context, index) => switch (rows[index]) {
-                      final RefractionCommandDialogItem item => _result(
-                        look,
-                        item,
-                        item == active,
+                  child: PaletteList(
+                    label: messages.listLabel,
+                    child: SingleChildScrollView(
+                      controller: _scroll,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final section in sections)
+                            PaletteGroup(
+                              heading: section.heading,
+                              padding: look.padding,
+                              children: [
+                                for (final item in section.items)
+                                  _result(look, item, item == active),
+                              ],
+                            ),
+                        ],
                       ),
-                      final heading => Padding(
-                        padding: EdgeInsets.only(top: _gap(look, index)),
-                        child: DefaultTextStyle.merge(
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          child: MenuHeading('$heading'),
-                        ),
-                      ),
-                    },
+                    ),
                   ),
                 ),
               )
@@ -734,25 +894,17 @@ class _PaletteState extends State<_Palette> {
   /// nothing below it moves.
   Widget _status(MenuLook look) {
     final style = _caption(look).merge(widget.style?.statusStyle);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: look.itemGap,
-      children: [
-        if (!MediaQuery.disableAnimationsOf(context))
-          ExcludeSemantics(
-            child: SizedBox.square(
-              dimension: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: style.color,
-              ),
-            ),
-          ),
-        Semantics(
-          liveRegion: true,
-          child: Text(widget.messages.loading, style: style),
-        ),
-      ],
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: look.itemGap,
+        children: [
+          _StatusRing(color: style.color!),
+          Text(widget.messages.loading, style: style),
+        ],
+      ),
     );
   }
 
@@ -772,6 +924,7 @@ class _PaletteState extends State<_Palette> {
         border: Border(bottom: BorderSide(color: look.separatorColor)),
       ),
       child: Semantics(
+        role: SemanticsRole.radioGroup,
         container: true,
         explicitChildNodes: true,
         label: widget.messages.filtersLabel,
@@ -779,7 +932,7 @@ class _PaletteState extends State<_Palette> {
           onKeyEvent: (node, event) => _chipKeys.onKey(
             event,
             direction: Directionality.of(context),
-            onMove: (index) => _pickFilter(_chips[index].id),
+            onMove: (index) => widget.onPickFilter(_chips[index].id),
           ),
           // The chips are small, the places to touch them are not: the room
           // around the row counts as well.
@@ -797,7 +950,7 @@ class _PaletteState extends State<_Palette> {
                         checked: chip.id == _filter,
                         child: Pressable(
                           focusNode: _chipKeys[index],
-                          onPressed: () => _pickFilter(chip.id),
+                          onPressed: () => widget.onPickFilter(chip.id),
                           builder: (context, hovered, focused) => _chip(
                             theme,
                             chip.label,
@@ -870,11 +1023,18 @@ class _PaletteState extends State<_Palette> {
         spacing: theme.spacingXs,
         children: [
           if (chosen)
-            ExcludeSemantics(child: Icon(Icons.check, size: 12, color: ink)),
+            ExcludeSemantics(
+              child: RefractionIcon(
+                RefractionIcons.pillCheck,
+                size: 12,
+                color: ink,
+              ),
+            ),
           Text(
             label,
             style: theme.resolvedTypography.caption
                 .copyWith(
+                  height: _smallLine,
                   fontWeight: chosen ? FontWeight.w600 : FontWeight.w500,
                 )
                 .merge(style?.chipTextStyle)
@@ -888,58 +1048,121 @@ class _PaletteState extends State<_Palette> {
   Widget _result(MenuLook look, RefractionCommandDialogItem item, bool active) {
     final terms = RefractionHighlightText.splitQuery(_query);
     final description = item.description;
-    Widget line(String text, [TextStyle? style]) => RefractionHighlightText(
-      text,
-      terms: terms,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: style,
-      markStyle: look.matchStyle(active: active),
-    );
+    // The row is pressed, so its words must not take the press to select them.
+    Widget line(String text, {TextStyle? style, int? maxLines}) =>
+        UnselectableWords(
+          child: RefractionHighlightText(
+            text,
+            terms: terms,
+            maxLines: maxLines,
+            overflow: maxLines == null ? null : TextOverflow.ellipsis,
+            style: style,
+            markStyle: look.matchStyle(active: active),
+          ),
+        );
     final second = _descriptionStyle(look);
 
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        selected: active,
-        enabled: !item.disabled,
-        child: MouseRegion(
-          onHover: (_) {
-            if (item.disabled || active || _loading) return;
-            setState(() => _active = _choosable(_rows()).indexOf(item));
-          },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: item.disabled ? null : () => _choose(item),
-            child: MenuRow(
-              active: active,
-              disabled: item.disabled,
-              child: Row(
-                spacing: look.itemGap,
-                children: [
-                  if (item.icon case final icon?) ExcludeSemantics(child: icon),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        line(item.label),
-                        if (description != null)
-                          line(
-                            description,
-                            active
-                                ? second.copyWith(color: look.activeForeground)
-                                : second,
-                          ),
-                      ],
-                    ),
+    return PaletteOption(
+      key: active ? _activeRow : null,
+      selected: active,
+      enabled: !item.disabled,
+      child: MouseRegion(
+        onHover: (_) {
+          if (item.disabled || active) return;
+          setState(() => _active = _choosable(_sections()).indexOf(item));
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: item.disabled ? null : () => _choose(item),
+          child: MenuRow(
+            active: active,
+            disabled: item.disabled,
+            child: Row(
+              spacing: look.itemGap,
+              children: [
+                if (item.icon case final icon?) ExcludeSemantics(child: icon),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      line(item.label),
+                      if (description != null)
+                        line(
+                          description,
+                          style: active
+                              ? second.copyWith(color: look.activeForeground)
+                              : second,
+                          maxLines: 1,
+                        ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The ring beside the status: three quarters of a circle that goes round, and
+/// stands still for a person who asked for less motion.
+class _StatusRing extends StatefulWidget {
+  const _StatusRing({required this.color});
+
+  final Color color;
+
+  @override
+  State<_StatusRing> createState() => _StatusRingState();
+}
+
+class _StatusRingState extends State<_StatusRing>
+    with SingleTickerProviderStateMixin {
+  static const _size = 14.0;
+  static const _stroke = 2.0;
+  static const _part = 0.75;
+
+  late final _turn = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _turn.stop();
+      _turn.value = 0;
+    } else if (!_turn.isAnimating) {
+      _turn.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox.square(
+      dimension: _size,
+      child: RotationTransition(
+        turns: _turn,
+        // The gap is in the middle of the top.
+        child: Transform.rotate(
+          angle: math.pi * (1 - _part),
+          child: CircularProgressIndicator(
+            value: _part,
+            strokeWidth: _stroke,
+            strokeAlign: CircularProgressIndicator.strokeAlignInside,
+            color: widget.color,
+          ),
+        ),
+      ),
+    ),
+  );
 }

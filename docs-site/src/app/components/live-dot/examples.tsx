@@ -47,7 +47,7 @@ export function LiveDotExamples({ section }: LiveDotExamplesProps) {
           </span>
         ))}
         <span className="inline-flex items-center gap-2 text-sm text-foreground">
-          <LiveDot size={1} color="primary" />
+          <LiveDot size={16} color="primary" />
           1rem
         </span>
       </div>

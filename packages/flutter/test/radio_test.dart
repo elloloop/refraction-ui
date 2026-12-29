@@ -205,4 +205,99 @@ void main() {
       expect(line.width, greaterThanOrEqualTo(2), reason: name);
     }
   });
+
+  testWidgets('has the name it is given', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionRadio<int>(
+          value: 1,
+          groupValue: 1,
+          onChanged: null,
+          semanticLabel: 'Ada',
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.byType(AnimatedContainer)),
+      isSemantics(label: 'Ada', isChecked: true),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('in a set they are one Tab stop with arrow, Home and End keys', (
+    tester,
+  ) async {
+    int? chosen = 2;
+    var count = 3;
+    var off = false;
+    late StateSetter redraw;
+    await tester.pumpWidget(
+      themed(
+        StatefulBuilder(
+          builder: (context, setState) {
+            redraw = setState;
+            return Column(
+              children: [
+                RefractionRadioSet(
+                  semanticLabel: 'Owner',
+                  disabled: off,
+                  child: Column(
+                    children: [
+                      for (var i = 1; i <= count; i++)
+                        RefractionRadio<int>(
+                          value: i,
+                          groupValue: chosen,
+                          onChanged: (value) => setState(() => chosen = value),
+                          semanticLabel: '$i',
+                        ),
+                    ],
+                  ),
+                ),
+                TextButton(onPressed: () {}, child: const Text('after')),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(chosen, 3);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(chosen, 1, reason: 'around the end');
+    await press(tester, LogicalKeyboardKey.end);
+    expect(chosen, 3);
+    await press(tester, LogicalKeyboardKey.home);
+    expect(chosen, 1);
+    // One Tab leaves the set.
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.space);
+    expect(chosen, 1);
+
+    redraw(() => count = 2);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    redraw(() => off = true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(RefractionRadio<int>).last);
+    expect(chosen, 1);
+  });
+
+  testWidgets('a set says that it is a group, and its name', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionRadioSet(
+          semanticLabel: 'Owner',
+          child: RefractionRadio<int>(value: 1, groupValue: 1, onChanged: null),
+        ),
+      ),
+    );
+    final node = tester.getSemantics(find.bySemanticsLabel('Owner'));
+    expect(node.role, SemanticsRole.radioGroup);
+    handle.dispose();
+  });
 }

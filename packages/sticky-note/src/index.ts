@@ -9,7 +9,7 @@ export {
 
 export {
   stickyNoteVariants,
-  stickyNoteTextClass,
+  stickyNoteTextClass, stickyNoteFieldClass,
   stickyNoteAuthorClass,
   stickyNoteTokens,
 } from './sticky-note.styles.js'

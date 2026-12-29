@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:flutter/services.dart';
@@ -678,5 +679,87 @@ void main() {
     expect(fill(), findsOneWidget);
     await tester.pumpWidget(text(RefractionMarkdownRendererSize.lg));
     expect(fill(), findsNothing);
+  });
+
+  group('as the React one', () {
+    testWidgets('its words can be selected', (tester) async {
+      await tester.pumpWidget(
+        buildTestApp(const RefractionMarkdownRenderer(content: 'Two loaves')),
+      );
+      expect(
+        find.ancestor(
+          of: find.textContaining('Two loaves', findRichText: true),
+          matching: find.byType(SelectionArea),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a task has a drawn box, not an icon', (tester) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          const RefractionMarkdownRenderer(content: '- [x] one\n- [ ] two'),
+        ),
+      );
+      expect(find.byType(Icon), findsNothing);
+    });
+  });
+
+  testWidgets('Code in a sentence takes its room beside it', (tester) async {
+    await tester.pumpWidget(
+      themed(const RefractionMarkdownRenderer(content: 'a `c` b')),
+    );
+    final spans = <String, TextStyle>{};
+    var spaces = 0;
+    for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
+      text.text.visitChildren((span) {
+        if (span is TextSpan && span.text != null) {
+          spans[span.text!] = span.style ?? const TextStyle();
+          if (span.text == ' ' && (span.style?.letterSpacing ?? 0) > 4) {
+            spaces++;
+          }
+        }
+        return true;
+      });
+    }
+    expect(spaces, 2);
+    expect(spans, contains('c'));
+  });
+
+  testWidgets('Columns of a table share the width as their words ask', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionMarkdownRenderer(
+          content:
+              '| A | B |\n| --- | --- |\n| x | a much longer cell of words |',
+          shrinkWrap: false,
+        ),
+      ),
+    );
+    final table = tester.renderObject<RenderTable>(find.byType(Table));
+    final first = table.column(0).first.size.width;
+    final second = table.column(1).first.size.width;
+    // Shared out equally, the first would get half of what is left.
+    expect(second, greaterThan(first * 4));
+  });
+
+  testWidgets('Emoji are drawn as pictures where that is asked, not in code', (
+    tester,
+  ) async {
+    final drawn = <String>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionMarkdownRenderer(
+          content: 'Done \u{1F389} and `\u{1F525}`',
+          emojiRenderer: (context, entry, size) {
+            drawn.add(entry.emoji);
+            return SizedBox.square(dimension: size);
+          },
+        ),
+      ),
+    );
+    expect(drawn.toSet(), {'\u{1F389}'});
   });
 }

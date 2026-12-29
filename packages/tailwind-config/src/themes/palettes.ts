@@ -8,15 +8,15 @@
  */
 
 import { categoryTokens } from './categories.js'
+import { monoFonts, sansFonts } from './fonts.js'
 import type { ThemeDefinition } from './glassa.js'
 
 /** Everything but the colours is alike in the five. */
 const shared = {
-  // The font of the platform, in Flutter as here.
   fonts: {
-    sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    heading: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    mono: "ui-monospace, SFMono-Regular, Menlo, monospace",
+    sans: sansFonts,
+    heading: sansFonts,
+    mono: monoFonts,
   },
   headingWeight: '600',
   headingLetterSpacing: '-0.02em',

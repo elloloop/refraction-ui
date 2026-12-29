@@ -18,6 +18,8 @@ export function initThreadViews(root: ParentNode = document): void {
     if (thread.hasAttribute(INIT)) return
     thread.setAttribute(INIT, '')
     thread.addEventListener('click', (event) => onClick(thread, event))
+    // A picture that does not load says so to itself alone: heard on the way down.
+    thread.addEventListener('error', showInitial, true)
   })
 }
 
@@ -55,6 +57,17 @@ function onClick(thread: HTMLElement, event: MouseEvent): void {
     )
     if (!open) event.preventDefault()
   }
+}
+
+/** The author's initial stands in for a picture that does not load. */
+function showInitial(event: Event): void {
+  const picture = event.target as Element
+  const initial = picture.getAttribute('data-rfr-thread-avatar')
+  if (initial === null) return
+  const fallback = document.createElement('span')
+  fallback.className = picture.getAttribute('data-initial-class') ?? ''
+  fallback.textContent = initial
+  picture.replaceWith(fallback)
 }
 
 function toggleReplies(button: HTMLElement): void {

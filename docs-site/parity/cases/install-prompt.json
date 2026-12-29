@@ -1,0 +1,128 @@
+{
+  "default": {
+    "shown": [
+      [
+        "wait",
+        400
+      ]
+    ],
+    "hover-install": [
+      [
+        "wait",
+        400
+      ],
+      [
+        "hover",
+        "button",
+        "Install"
+      ]
+    ],
+    "hover-dismiss": [
+      [
+        "wait",
+        400
+      ],
+      [
+        "hover",
+        "button",
+        "Dismiss"
+      ]
+    ],
+    "focus": [
+      [
+        "wait",
+        400
+      ],
+      [
+        "key",
+        "Tab"
+      ]
+    ],
+    "focus-next": [
+      [
+        "wait",
+        400
+      ],
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "Tab"
+      ]
+    ],
+    "dismissed": [
+      [
+        "wait",
+        400
+      ],
+      [
+        "click",
+        "button",
+        "Dismiss"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "installed": [
+      [
+        "wait",
+        400
+      ],
+      [
+        "click",
+        "button",
+        "Install"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "escape": [
+      [
+        "wait",
+        400
+      ],
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "Escape"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ]
+  },
+  "long": {
+    "shown": [
+      [
+        "wait",
+        400
+      ]
+    ]
+  },
+  "words": {
+    "shown": [
+      [
+        "wait",
+        400
+      ]
+    ]
+  },
+  "rtl": {
+    "shown": [
+      [
+        "wait",
+        400
+      ]
+    ]
+  }
+}

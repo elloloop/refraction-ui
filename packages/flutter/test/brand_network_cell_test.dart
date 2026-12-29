@@ -258,10 +258,8 @@ void main() {
       ),
       RefractionThemeData.light(),
     );
-    expect(
-      tester.getSemantics(find.text('Body')).label,
-      'studio.example\nBody',
-    );
+    expect(find.bySemanticsLabel(RegExp('studio')), findsOneWidget);
+    expect(tester.getSemantics(find.text('Body')).label, 'Body');
     semantics.dispose();
   });
 
@@ -290,5 +288,69 @@ void main() {
       tester.widget<AnimatedContainer>(find.byType(AnimatedContainer)).duration,
       const Duration(milliseconds: 20),
     );
+  });
+
+  testWidgets('a cell that loses its link while hovered is left as it was', (
+    tester,
+  ) async {
+    RefractionBrandNetworkCell cell(VoidCallback? onTap) =>
+        RefractionBrandNetworkCell(
+          glyph: 'S',
+          domain: 'studio.example',
+          body: 'Body',
+          onTap: onTap,
+          style: const RefractionBrandNetworkCellStyle(hoverBackground: _own),
+        );
+    await tester.pumpWidget(themed(cell(() {}), width: 320));
+    await hover(tester, find.text('Body'));
+    expect(_box(tester).color, _own);
+    await tester.pumpWidget(themed(cell(null), width: 320));
+    await tester.pump();
+    expect(_box(tester).color, isNot(_own));
+  });
+
+  testWidgets('is a group named after the product, with one link', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      const RefractionBrandNetworkCell(
+        glyph: 'N',
+        domain: 'notes.example',
+        body: 'Notes',
+        href: 'https://notes.example',
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Visit → notes.example')),
+      isSemantics(label: 'Visit → notes.example'),
+    );
+    expect(
+      tester.widget<Text>(find.text('notes.example')).style?.letterSpacing,
+      0,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the keyboard reaches the cell and opens the product', (
+    tester,
+  ) async {
+    var opened = 0;
+    await _pump(
+      tester,
+      RefractionBrandNetworkCell(
+        glyph: 'N',
+        domain: 'notes.example',
+        body: 'Notes',
+        onTap: () => opened++,
+      ),
+      RefractionThemeData.light(),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(opened, 1);
   });
 }

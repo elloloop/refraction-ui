@@ -1,0 +1,51 @@
+{
+ "refraction": {
+  "focus": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ]
+  ]
+ },
+ "luxe": {
+  "focus": [
+   [
+    "key",
+    "Tab"
+   ],
+   [
+    "key",
+    "Tab"
+   ]
+  ]
+ },
+ "warm": {
+  "hover": [
+   [
+    "hover",
+    "button",
+    "Save"
+   ]
+  ]
+ },
+ "signal": {},
+ "pulse": {},
+ "mono": {
+  "hover": [
+   [
+    "hover",
+    "button",
+    "Save"
+   ]
+  ]
+ },
+ "minimal": {},
+ "fintech": {},
+ "wellness": {},
+ "creative": {},
+ "productivity": {}
+}

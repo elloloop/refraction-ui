@@ -3,6 +3,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'filled_text.dart';
+
 /// Where a [TextPart] leads.
 class TextLink {
   /// What a press on it does, or Enter while it has the focus.
@@ -11,7 +13,10 @@ class TextLink {
   /// Its look under the pointer, on top of its own.
   final TextStyle? hoverStyle;
 
-  TextLink({required this.onPressed, this.hoverStyle});
+  /// Where it leads, for a web page to say so.
+  final Uri? address;
+
+  TextLink({required this.onPressed, this.hoverStyle, this.address});
 }
 
 /// A stretch of a [LinkedText] that looks the same from end to end.
@@ -30,12 +35,22 @@ class TextPart {
   /// A fill behind the [text], with round corners.
   final Color? fill;
 
-  const TextPart(this.text, {required this.style, this.link, this.fill})
-    : child = null;
+  /// How far the [fill] reaches past the letters on each side, in their size.
+  /// Plain words beside them make that room, as they do on a web page.
+  final double room;
+
+  const TextPart(
+    this.text, {
+    required this.style,
+    this.link,
+    this.fill,
+    this.room = 0,
+  }) : child = null;
 
   const TextPart.widget(Widget this.child, {required this.style, this.link})
     : text = '\uFFFC',
-      fill = null;
+      fill = null,
+      room = 0;
 }
 
 /// Text with links in it that wrap with the words around them, and that Tab
@@ -130,8 +145,25 @@ class _LinkedTextState extends State<LinkedText> {
     return KeyEventResult.handled;
   }
 
-  InlineSpan _span(TextPart part, int? link) {
+  InlineSpan _span(
+    TextPart part,
+    int? link, {
+    double before = 0,
+    double after = 0,
+  }) {
     final child = part.child;
+    // A link is one stretch of text, so that it is read as one.
+    if (child == null && link == null && (before > 0 || after > 0)) {
+      return TextSpan(
+        children: textWithRoom(
+          part.text,
+          style: part.style,
+          spacing: part.style.letterSpacing ?? widget.style.letterSpacing ?? 0,
+          before: before,
+          after: after,
+        ),
+      );
+    }
     if (child == null) {
       return TextSpan(
         text: part.text,
@@ -149,6 +181,7 @@ class _LinkedTextState extends State<LinkedText> {
           ? child
           : Semantics(
               link: true,
+              linkUrl: _links[link].address,
               child: MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: GestureDetector(onTap: () => _press(link), child: child),
@@ -164,16 +197,39 @@ class _LinkedTextState extends State<LinkedText> {
     final fills = <_Mark>[];
     final focused = <_Mark>[];
     var offset = 0;
-    for (final part in widget.parts) {
+    double room(TextPart part) =>
+        part.room == 0 ? 0 : scaler.scale(part.style.fontSize!) * part.room;
+    // What a part beside a filled one gives it.
+    double given(int index) {
+      if (index < 0 || index >= widget.parts.length) return 0;
+      return room(widget.parts[index]);
+    }
+
+    for (final (index, part) in widget.parts.indexed) {
       final range = TextRange(start: offset, end: offset + part.text.length);
       final link = part.link == null ? null : _links.indexOf(part.link!);
       offset = range.end;
-      spans.add(_span(part, link));
+      final plain = part.fill == null;
+      spans.add(
+        _span(
+          part,
+          link,
+          before: plain ? given(index - 1) : 0,
+          after: plain ? given(index + 1) : 0,
+        ),
+      );
       final height = part.child == null && part.style.fontSize != null
           ? scaler.scale(part.style.fontSize!) * 1.42
           : null;
       if (part.fill case final fill?) {
-        fills.add(_Mark(range, height, Paint()..color = fill));
+        fills.add(
+          _Mark(
+            range,
+            height,
+            Paint()..color = fill,
+            reach: part.room == 0 ? null : room(part),
+          ),
+        );
       }
       if (link != null && link == _focused) {
         focused.add(
@@ -253,7 +309,10 @@ class _Mark {
   final double? height;
   final Paint paint;
 
-  const _Mark(this.range, this.height, this.paint);
+  /// In place of the reach of its painter.
+  final double? reach;
+
+  const _Mark(this.range, this.height, this.paint, {this.reach});
 }
 
 class _Marks extends CustomPainter {
@@ -294,7 +353,7 @@ class _Marks extends CustomPainter {
           radius.toRRect(
             Rect.fromCenter(
               center: line.center,
-              width: line.width + 2 * reach,
+              width: line.width + 2 * (mark.reach ?? reach),
               height: mark.height ?? line.height,
             ),
           ),

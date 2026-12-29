@@ -82,6 +82,17 @@ const isSame = (one: readonly boolean[], other: readonly boolean[]) =>
   one.every((closed, index) => closed === (other[index] ?? false))
 
 /**
+ * How many panes stand in a layout, where that can be told: an element of
+ * another kind may draw a pane of its own, and then the number is not known.
+ */
+function countPanes(children: React.ReactNode): number | undefined {
+  const elements = React.Children.toArray(children).filter(React.isValidElement)
+  const panes = elements.filter((child) => child.type === ResizablePane).length
+  const dividers = elements.filter((child) => child.type === ResizableDivider).length
+  return panes + dividers === elements.length ? panes || undefined : undefined
+}
+
+/**
  * ResizableLayout — flex container with resizable panes separated by draggable dividers.
  * Uses pointer events for cross-platform drag support.
  */
@@ -112,6 +123,7 @@ export const ResizableLayout = React.forwardRef<HTMLDivElement, ResizableLayoutP
       minSizes,
       maxSizes,
       panes,
+      paneCount: countPanes(children),
       defaultCollapsed: collapsed ?? defaultCollapsed,
       dividerLabel,
     }

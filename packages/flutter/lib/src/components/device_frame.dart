@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -166,6 +169,12 @@ const double _notchDepth = 30;
 const double _notchRadius = 16;
 const double _indicatorHeight = 5;
 
+/// [width] as a browser draws an outline that wide: on whole device pixels,
+/// rounded down, and never gone.
+double _onWholePixels(double width, double pixelRatio) => width <= 0
+    ? 0
+    : math.max(1.0, (width * pixelRatio).floorToDouble()) / pixelRatio;
+
 /// A phone or a tablet around its content.
 ///
 /// It is as large as a real one, and so is what is on its screen;
@@ -217,9 +226,16 @@ class RefractionDeviceFrame extends StatelessWidget {
 
     // token-check: allow the body of a phone is black in every theme
     final body = look?.borderColor ?? Colors.black;
-    final bodyWidth = look?.borderWidth ?? spec.borderWidth;
     final radius = look?.radius ?? spec.radius;
     final scale = look?.scale ?? 1;
+    final ownWidth = look?.borderWidth ?? spec.borderWidth;
+    final bodyWidth = scale == 1
+        ? ownWidth
+        : _onWholePixels(
+                ownWidth * scale,
+                MediaQuery.devicePixelRatioOf(context),
+              ) /
+              scale;
     final foreground = look?.foreground ?? colors.foreground;
     // The notch and the bar are parts of the screen, not of the whole device.
     final notchLength = (spec.width - bodyWidth * 2) * 0.4;
@@ -321,7 +337,16 @@ class RefractionDeviceFrame extends StatelessWidget {
       container: true,
       excludeSemantics: true,
       child: scale == 1
-          ? frame
+          // As large as a real one also where there is less room.
+          ? OverflowBox(
+              fit: OverflowBoxFit.deferToChild,
+              alignment: AlignmentDirectional.topStart,
+              minWidth: 0,
+              maxWidth: double.infinity,
+              minHeight: 0,
+              maxHeight: double.infinity,
+              child: frame,
+            )
           : SizedBox(
               width: frameWidth * scale,
               height: frameHeight * scale,

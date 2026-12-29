@@ -381,33 +381,42 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
       vi.restoreAllMocks()
     })
 
-    it('lines up with the pill start when it fits', () => {
+    it('is centred over the pill, and kept on screen at the start', () => {
       layout(20)
       render(<ReactionBar reactions={[AGREE]} onToggle={() => {}} />)
       const pill = pills()[0]
       act(() => {
         pill.focus()
       })
-      expect(tooltipOf(pill).getAttribute('data-align')).toBe('start')
+      // Centred it would begin off screen: it begins at the margin of 8 instead.
+      expect(tooltipOf(pill).style.left).toBe('-12px')
     })
 
-    it('flips to the pill end near the far edge of the viewport', () => {
+    it('stays on screen near the far edge of the viewport', () => {
       layout(300)
       render(<ReactionBar reactions={[AGREE]} onToggle={() => {}} />)
       const pill = pills()[0]
       pointer(pill, 'pointerover')
       expect(tooltipOf(pill).hidden).toBe(false)
-      expect(tooltipOf(pill).getAttribute('data-align')).toBe('end')
+      expect(tooltipOf(pill).style.left).toBe('-108px')
     })
 
-    it('marks only the open tooltip', () => {
+    it('stands over the middle of its pill where there is room', () => {
+      layout(180)
+      render(<ReactionBar reactions={[AGREE]} onToggle={() => {}} />)
+      const pill = pills()[0]
+      pointer(pill, 'pointerover')
+      expect(tooltipOf(pill).style.left).toBe('-80px')
+    })
+
+    it('places only the open tooltip', () => {
       layout(20)
       render(<ReactionBar reactions={[AGREE, PARTY]} onToggle={() => {}} />)
       const [agree, party] = pills()
       act(() => {
         agree.focus()
       })
-      expect(tooltipOf(party).hasAttribute('data-align')).toBe(false)
+      expect(tooltipOf(party).style.left).toBe('')
     })
   })
 })

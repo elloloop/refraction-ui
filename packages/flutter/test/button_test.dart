@@ -1,7 +1,12 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/button_look.dart';
+import 'package:refraction_ui/src/internal/button_parts.dart';
+import 'package:refraction_ui/src/internal/link_address.dart';
 import 'package:refraction_ui/src/theme/hsl_color.dart';
 
 import 'theme_sweep.dart';
@@ -467,7 +472,17 @@ void main() {
               child: const Text('Save'),
             ),
           );
-          expect(_box(tester).color!.a, closeTo(fill.a * opacity, 0.01));
+          // The whole button fades, fill and words together.
+          expect(_box(tester).color, fill);
+          final faded = tester.widget<Opacity>(
+            find
+                .ancestor(
+                  of: find.byType(ButtonBox),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          );
+          expect(faded.opacity, opacity);
         }
       }
     });
@@ -546,4 +561,225 @@ void main() {
     );
     expect(presses, 1);
   });
+
+  testWidgets('a label of two lines is centred', (tester) async {
+    await _pump(
+      tester,
+      SizedBox(
+        width: 140,
+        child: RefractionButton(
+          onPressed: () {},
+          child: const Text('Save all of the changes now'),
+        ),
+      ),
+    );
+    final words = tester.renderObject<RenderParagraph>(
+      find.text('Save all of the changes now'),
+    );
+    expect(words.textAlign, TextAlign.center);
+  });
+
+  testWidgets('a link is underlined under the pointer, 4 below its baseline', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      RefractionButton(
+        variant: RefractionButtonVariant.link,
+        onPressed: () {},
+        child: const Text('More'),
+      ),
+    );
+    LinkUnderline line() =>
+        tester.widget<LinkUnderline>(find.byType(LinkUnderline));
+    expect(line().color, isNull);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('More')));
+    await tester.pumpAndSettle();
+    expect(line().color, RefractionThemeData.light().colors.primaryText);
+    expect(
+      find.byType(LinkUnderline),
+      paints..something((method, arguments) => method == #drawRect),
+    );
+  });
+
+  testWidgets('Space presses it as it comes up, Enter as it goes down', (
+    tester,
+  ) async {
+    var presses = 0;
+    await _pump(
+      tester,
+      RefractionButton(onPressed: () => presses++, child: const Text('Save')),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    expect(presses, 0);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    expect(presses, 1);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+    expect(presses, 2);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    expect(presses, 2);
+  });
+
+  testWidgets('a name given to it stands for the words in it', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      RefractionButton(
+        onPressed: () {},
+        semanticLabel: 'Close the window',
+        child: const Text('Close'),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.byType(RefractionButton)).label,
+      'Close the window',
+    );
+    handle.dispose();
+  });
+
+  testWidgets('its words change colour as slowly as its box', (tester) async {
+    await _pump(
+      tester,
+      RefractionButton(
+        variant: RefractionButtonVariant.outline,
+        onPressed: () {},
+        child: const Text('Save'),
+      ),
+    );
+    Color color() => tester
+        .renderObject<RenderParagraph>(find.text('Save'))
+        .text
+        .style!
+        .color!;
+    final rest = color();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('Save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    final early = color();
+    await tester.pumpAndSettle();
+    final hovered = RefractionThemeData.light().colors.accentForeground;
+    expect(color(), hovered);
+    expect(early, isNot(hovered));
+    expect(rest, isNot(hovered));
+  });
+
+  testWidgets('its focus ring can lie inside its edge', (tester) async {
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(
+      () => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic,
+    );
+    await _pump(
+      tester,
+      RefractionButton(
+        style: const RefractionButtonStyle(focusRingInside: true),
+        onPressed: () {},
+        child: const Text('Bold'),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final sides = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(RefractionButton),
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .map((box) => (box.decoration as BoxDecoration).border)
+        .whereType<Border>()
+        .map((border) => border.top)
+        .where((side) => side.color == RefractionThemeData.light().colors.ring);
+    expect(sides.single.strokeAlign, BorderSide.strokeAlignInside);
+  });
+
+  testWidgets('with an address it is a link to it, which Enter follows', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final browser = _Browser();
+    debugLinkBrowser = browser;
+    addTearDown(() => debugLinkBrowser = null);
+    await _pump(
+      tester,
+      const RefractionButton(
+        href: '/billing',
+        onPressed: null,
+        child: Text('Billing'),
+      ),
+    );
+    final node = tester.getSemantics(find.text('Billing'));
+    expect(node, isSemantics(label: 'Billing', isLink: true, isButton: false));
+    expect(node.getSemanticsData().linkUrl, Uri.parse('/billing'));
+    await tester.tap(find.text('Billing'));
+    expect(browser.followed, ['/billing']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(browser.followed, hasLength(1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(browser.followed, ['/billing', '/billing']);
+    handle.dispose();
+  });
+
+  testWidgets('the keys of its shortcut follow a link in the same tab', (
+    tester,
+  ) async {
+    final browser = _Browser();
+    debugLinkBrowser = browser;
+    addTearDown(() => debugLinkBrowser = null);
+    await _pump(
+      tester,
+      const RefractionButton(
+        href: '/search',
+        shortcut: 'Ctrl+K',
+        onPressed: null,
+        child: Text('Search'),
+      ),
+    );
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(browser.followed, ['/search']);
+    expect(browser.newTabs, 0);
+  });
+
+  testWidgets('a style can set how far the focus ring stands off', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      RefractionButton(
+        onPressed: () {},
+        style: const RefractionButtonStyle(ringGap: 0),
+        child: const Text('Copy'),
+      ),
+    );
+    expect(tester.widget<ButtonBox>(find.byType(ButtonBox)).ringGap, 0);
+  });
+}
+
+class _Browser implements LinkBrowser {
+  final followed = <String>[];
+  var newTabs = 0;
+
+  @override
+  void follow(Uri address, {required bool newTab}) {
+    followed.add('$address');
+    if (newTab) newTabs++;
+  }
+
+  @override
+  void holdClicks() {}
+
+  @override
+  void pressedByKey() {}
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -395,6 +396,7 @@ class RefractionFlowEditor extends StatelessWidget {
                 // and go.
                 key: ValueKey(node.id),
                 child: _FlowNodeBox(
+                  order: 1 + nodes.indexOf(node) / nodes.length,
                   node: node,
                   selected: node.selected || node.id == selectedId,
                   style: style,
@@ -415,6 +417,8 @@ class RefractionFlowEditor extends StatelessWidget {
 }
 
 class _FlowNodeBox extends StatefulWidget {
+  /// Its place in the order of Tab: that of [RefractionFlowEditor.nodes].
+  final double order;
   final FlowNode node;
   final bool selected;
   final RefractionFlowEditorStyle? style;
@@ -425,6 +429,7 @@ class _FlowNodeBox extends StatefulWidget {
   final Widget? child;
 
   const _FlowNodeBox({
+    required this.order,
     required this.node,
     required this.selected,
     required this.style,
@@ -441,8 +446,40 @@ class _FlowNodeBoxState extends State<_FlowNodeBox> {
   /// How far an arrow key moves a node.
   static const double _keyStep = 8;
 
-  Offset _place = Offset.zero;
+  /// Where the node and the pointer were when it was pressed.
+  Offset _from = Offset.zero;
+  Offset _down = Offset.zero;
+
+  /// How large a pixel of the canvas is on the screen.
+  double _zoom = 1;
   bool _dragging = false;
+
+  /// Whether a press gave the focus: no ring shows then.
+  bool _pressed = false;
+
+  late final FocusNode _focusNode = FocusNode(debugLabel: 'FlowNode')
+    ..addListener(() {
+      if (!_focusNode.hasFocus && _pressed) setState(() => _pressed = false);
+    });
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _handleDown(PointerDownEvent event) {
+    _from = _now;
+    _down = event.position;
+    _zoom = (context.findRenderObject()! as RenderBox)
+        .getTransformTo(null)
+        .getMaxScaleOnAxis();
+    if (!_focusNode.hasFocus) setState(() => _pressed = true);
+    // After the canvas, which asks for the focus on the same press.
+    scheduleMicrotask(() {
+      if (mounted) _focusNode.requestFocus();
+    });
+  }
 
   Offset get _now => Offset(widget.node.x, widget.node.y);
 
@@ -458,6 +495,7 @@ class _FlowNodeBoxState extends State<_FlowNodeBox> {
       _ => null,
     };
     if (step == null) return KeyEventResult.ignored;
+    if (_pressed) setState(() => _pressed = false);
     widget.onMove?.call(_now + step);
     return KeyEventResult.handled;
   }
@@ -474,29 +512,34 @@ class _FlowNodeBoxState extends State<_FlowNodeBox> {
       return MergeSemantics(child: _box(context, false, false));
     }
 
-    final box = Pressable(
+    Widget box = Pressable(
       onPressed: onPressed ?? () {},
+      focusNode: _focusNode,
       builder: (context, hovered, focused) => MouseRegion(
         cursor: _dragging ? SystemMouseCursors.grabbing : MouseCursor.defer,
-        child: _box(context, hovered, focused),
+        child: _box(context, hovered, focused && !_pressed),
       ),
     );
-    if (onMove == null) return box;
-    return Focus(
-      // The node inside holds the focus; this one only hears its keys.
-      canRequestFocus: false,
-      skipTraversal: true,
-      onKeyEvent: _handleKey,
-      child: GestureDetector(
-        onPanStart: (_) => setState(() {
-          _place = _now;
-          _dragging = true;
-        }),
-        onPanUpdate: (details) => onMove(_place += details.delta),
-        onPanEnd: (_) => _drop(),
-        onPanCancel: _drop,
-        child: box,
-      ),
+    // A press gives it the focus, as in a browser, so the arrows move it.
+    box = Listener(onPointerDown: _handleDown, child: box);
+    if (onMove != null) {
+      box = Focus(
+        // The node inside holds the focus; this one only hears its keys.
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _handleKey,
+        child: CanvasDrag(
+          onStart: (_) => setState(() => _dragging = true),
+          onUpdate: (details) =>
+              onMove(_from + (details.focalPoint - _down) / _zoom),
+          onEnd: (_) => _drop(),
+          child: box,
+        ),
+      );
+    }
+    return FocusTraversalOrder(
+      order: NumericFocusOrder(widget.order),
+      child: box,
     );
   }
 
@@ -513,17 +556,28 @@ class _FlowNodeBoxState extends State<_FlowNodeBox> {
     final chosen = style?.nodeBorderColorSelected ?? colors.primary;
     final size = _sizeOf(widget.node);
 
+    final custom = widget.child;
+    final button = widget.onPressed != null || widget.onMove != null;
+    final labelStyle = theme.resolvedTypography.body
+        .copyWith(color: colors.cardForeground, fontWeight: FontWeight.w500)
+        .merge(style?.nodeTextStyle);
     return Semantics(
-      selected: widget.selected,
+      // A button that is on is a pressed button on the web.
+      toggled: button ? widget.selected : null,
+      selected: button ? null : widget.selected,
+      label: button && custom != null ? widget.node.label : null,
       child: AnimatedContainer(
         duration: motionOf(context, style?.duration),
         curve: theme.motionCurve,
         width: size.width,
         height: size.height,
         alignment: Alignment.center,
+        // Content of your own has the whole box.
         padding:
             style?.nodePadding ??
-            EdgeInsets.symmetric(horizontal: theme.spacingMd),
+            (custom == null
+                ? EdgeInsets.symmetric(horizontal: theme.spacingMd)
+                : EdgeInsets.zero),
         decoration: BoxDecoration(
           color: style?.nodeBackground ?? colors.card,
           borderRadius: radius,
@@ -556,20 +610,25 @@ class _FlowNodeBoxState extends State<_FlowNodeBox> {
           borderRadius: radius,
           gap: 3,
         ),
-        child:
-            widget.child ??
-            Text(
-              widget.node.label,
-              style: theme.resolvedTypography.body
-                  .copyWith(
-                    color: colors.cardForeground,
-                    fontWeight: FontWeight.w500,
-                  )
-                  .merge(style?.nodeTextStyle),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-            ),
+        child: custom == null
+            ? Text(
+                widget.node.label,
+                style: labelStyle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              )
+            : ExcludeSemantics(
+                excluding: button,
+                child: DefaultTextStyle.merge(
+                  style: labelStyle,
+                  textAlign: TextAlign.center,
+                  child: IconTheme.merge(
+                    data: IconThemeData(color: labelStyle.color),
+                    child: custom,
+                  ),
+                ),
+              ),
       ),
     );
   }

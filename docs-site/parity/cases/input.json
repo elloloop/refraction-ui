@@ -1,0 +1,16 @@
+{
+  "states": {
+    "hover": [["hover", "textbox", "Empty"]],
+    "focus": [["key", "Tab"]],
+    "focus-invalid": [["click", "textbox", "Invalid"]],
+    "typed": [["click", "textbox", "Empty"], ["type", "Grace Hopper"]],
+    "focus-valid": [["click", "textbox", "Valid"]],
+    "focus-readonly": [["click", "textbox", "Read-only"]],
+    "focus-long": [["click", "textbox", "Long"]]
+  },
+  "sizes": {},
+  "icons": {},
+  "rtl": {
+    "focus": [["key", "Tab"]]
+  }
+}

@@ -172,12 +172,14 @@ export const TypewriterText = React.forwardRef<HTMLSpanElement, TypewriterTextPr
 
     React.useEffect(() => {
       const still = prefersReducedMotion()
+      // A whole character as a reader sees it: an emoji can be several code points.
+      const characters = Array.from(new Intl.Segmenter().segment(text), (part) => part.segment)
+      let next = still ? characters.length : 0
       let count = still ? text.length : 0
       let timer: ReturnType<typeof setTimeout>
       const type = () => {
         if (count < text.length) {
-          // A whole character: an emoji is two or more units long.
-          count += String.fromCodePoint(text.codePointAt(count)!).length
+          count += characters[next++]!.length
           setTyped(count)
         }
         if (count < text.length) timer = setTimeout(type, speed)

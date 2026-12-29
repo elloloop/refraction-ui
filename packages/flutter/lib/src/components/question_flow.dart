@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/refraction_component_style.dart';
@@ -13,6 +14,8 @@ import 'keyboard_shortcut.dart';
 import 'progress_display.dart';
 import 'question_flow_definition.dart';
 import '../internal/question_flow_field.dart';
+import '../internal/overlay_surface.dart';
+import '../internal/line_icons.dart';
 
 export '../internal/question_flow_field.dart'
     show QuestionFlowContext, QuestionFlowLoadOptions, QuestionFlowPickedFile;
@@ -25,6 +28,9 @@ enum RefractionQuestionFlowProgress { bar, count, none }
 enum RefractionQuestionFlowMotion { slide, fade, none }
 
 enum RefractionQuestionFlowAlign { start, center }
+
+/// Room between progress, question and buttons.
+const _gap = 24.0;
 
 /// The look of a question flow. What is left out comes from the tokens.
 class RefractionQuestionFlowStyle
@@ -239,6 +245,9 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
   late final String _ownResponseId = createQuestionFlowResponseId();
   final Map<String, String> _errors = {};
   final Map<String, List<QuestionFlowOption>> _known = {};
+
+  /// What the letter keys do at each question, in the order on screen.
+  final Map<String, List<VoidCallback>> _letters = {};
   final Map<String, List<_Upload>> _uploads = {};
   final Map<String, FocusNode> _fields = {};
   final FocusNode _node = FocusNode(debugLabel: 'question flow');
@@ -581,11 +590,11 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
     if (!mounted || picked.isEmpty) return;
     final list = _filesOf(question);
     final most = question.maxFiles ?? 1;
-    // One file: the new one takes its place.
-    if (most == 1) list.clear();
-    for (final file in picked.take(most - list.length)) {
+    final room = most == 1 ? 1 : math.max(0, most - list.length);
+    for (final file in picked.take(room)) {
       final limit = question.maxSizeBytes;
-      if (limit != null && file.size > limit) {
+      if (!_accepts(question.accept, file) ||
+          (limit != null && file.size > limit)) {
         _fail(question.id, '${file.name}: ${_labels.invalid}');
         continue;
       }
@@ -598,9 +607,26 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
         ),
         file: file,
       );
+      // One file: the new one takes its place.
+      if (most == 1) list.clear();
       list.add(upload);
       unawaited(_upload(question.id, upload));
     }
+  }
+
+  /// As the web's file field reads `accept`: endings, `type/*` and types.
+  static bool _accepts(String? accept, QuestionFlowPickedFile file) {
+    if (accept == null || accept.isEmpty) return true;
+    return accept
+        .split(',')
+        .map((type) => type.trim())
+        .any(
+          (type) => type.startsWith('.')
+              ? file.name.toLowerCase().endsWith(type.toLowerCase())
+              : type.endsWith('/*')
+              ? file.type.startsWith(type.substring(0, type.length - 2))
+              : file.type == type,
+        );
   }
 
   Future<void> _upload(String id, _Upload upload) async {
@@ -699,7 +725,8 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
         editing != null ||
         !widget.shortcuts ||
         _page ||
-        !_started ||
+        // Without a welcome the first question shows at once.
+        (!_started && widget.definition?.welcome != null) ||
         question == null) {
       return KeyEventResult.ignored;
     }
@@ -721,24 +748,10 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
       }
     } else if (question.type == 'single-choice' ||
         question.type == 'multiple-choice') {
-      final options = question.optionsKey == null
-          ? question.options ?? const []
-          : _known[question.id] ?? const [];
+      // The list as it is on screen, the "Other" row too.
+      final shown = _letters[question.id] ?? const [];
       final at = char.codeUnitAt(0) - 97;
-      if (at >= 0 && at < options.length) {
-        final value = options[at].value;
-        if (question.type == 'single-choice') {
-          return done(() => _choose(question, value));
-        }
-        final chosen = (_answers[question.id] as List?) ?? const [];
-        return done(
-          () => _setAnswer(question.id, [
-            for (final each in chosen)
-              if (each != value) each,
-            if (!chosen.contains(value)) value,
-          ]),
-        );
-      }
+      if (at >= 0 && at < shown.length) return done(shown[at]);
     }
     return KeyEventResult.ignored;
   }
@@ -749,7 +762,7 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
     final data = RefractionTheme.of(context).data;
     final style = RefractionComponentStyle.resolve(context, widget.style);
     final type = data.resolvedTypography;
-    final gap = style?.gap ?? data.spacingLg;
+    final gap = style?.gap ?? _gap;
     // One question at a time, the question is the screen: larger where there
     // is room.
     final large = !_page && MediaQuery.sizeOf(context).width >= 640;
@@ -757,13 +770,22 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
         .copyWith(
           color: data.colors.foreground,
           fontSize: large ? (type.title.fontSize ?? 20) * 1.2 : null,
+          letterSpacing: 0,
         )
         .merge(style?.titleStyle);
     final muted = type.label
-        .copyWith(color: data.colors.mutedForeground)
+        .copyWith(
+          color: data.colors.mutedForeground,
+          fontWeight: FontWeight.w400,
+          height: 1.5,
+        )
         .merge(style?.descriptionStyle);
     final wrong = type.label
-        .copyWith(color: data.colors.destructiveText)
+        .copyWith(
+          color: data.colors.destructiveText,
+          fontWeight: FontWeight.w400,
+          height: 1.5,
+        )
         .merge(style?.errorStyle);
     final centre = widget.align == RefractionQuestionFlowAlign.center;
     final textAlign = centre ? TextAlign.center : TextAlign.start;
@@ -771,7 +793,12 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
     Widget words(String text, TextStyle look) =>
         Text(text, style: look, textAlign: textAlign);
     Widget alert(String text) =>
-        Semantics(liveRegion: true, child: words(text, wrong));
+        Semantics(role: SemanticsRole.alert, child: words(text, wrong));
+    Widget titled(Widget child, {int? level}) => Semantics(
+      header: true,
+      headingLevel: level ?? 2,
+      child: BalancedLines(child: child),
+    );
     Widget column(List<Widget> children, double spacing) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -826,7 +853,7 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
       final heading = welcome == null
           ? const <Widget>[]
           : [
-              Semantics(header: true, child: words(welcome.title, titleStyle)),
+              titled(words(welcome.title, titleStyle)),
               if (welcome.description != null)
                 words(welcome.description!, muted),
             ];
@@ -839,9 +866,8 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
             Semantics(
               liveRegion: true,
               child: column([
-                Semantics(
-                  header: true,
-                  child: words(
+                titled(
+                  words(
                     ending == null ? _labels.done : recall(ending.title),
                     titleStyle,
                   ),
@@ -910,6 +936,7 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
                     submitted: () => unawaited(_advance()),
                     loadOptions: widget.loadOptions,
                     known: _known,
+                    letters: _letters,
                     rows: !_page,
                     choiceStyle: style?.choiceStyle,
                     choiceBorderColor: style?.choiceBorderColor,
@@ -923,9 +950,8 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
             field = widget.renderQuestion!(flowContext, field);
           }
           return column([
-            Semantics(
-              header: true,
-              child: Text.rich(
+            titled(
+              Text.rich(
                 TextSpan(
                   text: recall(question.title),
                   style: titleStyle,
@@ -936,6 +962,7 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
                 ),
                 textAlign: textAlign,
               ),
+              level: _page ? 3 : 2,
             ),
             if (question.description != null)
               words(recall(question.description!), muted),
@@ -964,28 +991,32 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
             _page;
 
         if (!_page) {
+          final bar =
+              widget.headerBuilder == null &&
+              widget.progress == RefractionQuestionFlowProgress.bar;
           top = Semantics(
+            container: true,
+            explicitChildNodes: true,
             liveRegion: true,
             label: where,
-            child: ExcludeSemantics(
-              child:
-                  widget.headerBuilder?.call(
-                    context,
-                    position.current,
-                    position.total,
-                  ) ??
-                  switch (widget.progress) {
-                    RefractionQuestionFlowProgress.bar =>
-                      RefractionProgressDisplay(
-                        value: (position.current - 1).toDouble(),
-                        max: position.total.toDouble(),
-                        size: ProgressDisplaySize.sm,
-                      ),
-                    RefractionQuestionFlowProgress.count => words(where, muted),
-                    RefractionQuestionFlowProgress.none =>
-                      const SizedBox.shrink(),
-                  },
-            ),
+            child: bar
+                ? RefractionProgressDisplay(
+                    value: (position.current - 1).toDouble(),
+                    max: position.total.toDouble(),
+                    size: ProgressDisplaySize.sm,
+                    semanticLabel: where,
+                  )
+                : ExcludeSemantics(
+                    child:
+                        widget.headerBuilder?.call(
+                          context,
+                          position.current,
+                          position.total,
+                        ) ??
+                        (widget.progress == RefractionQuestionFlowProgress.count
+                            ? words(where, muted)
+                            : const SizedBox.shrink()),
+                  ),
           );
         }
         final questions = <Widget>[
@@ -1080,6 +1111,8 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
       },
       child: Focus(
         focusNode: _node,
+        // Takes the focus where there is no field, but is no Tab stop.
+        skipTraversal: true,
         onKeyEvent: _onKey,
         child: full
             ? _screen(data, style, top: top, body: body, bottom: bottom)
@@ -1152,7 +1185,9 @@ class _RefractionQuestionFlowState extends State<RefractionQuestionFlow>
                                     touchTarget: true,
                                     semanticLabel: _labels.close,
                                     onPressed: onClose,
-                                    child: const Icon(Icons.close),
+                                    child: const RefractionIcon(
+                                      RefractionIcons.close,
+                                    ),
                                   ),
                               ],
                             ),

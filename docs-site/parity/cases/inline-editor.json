@@ -1,0 +1,23 @@
+{
+  "viewing": {},
+  "one": {
+    "hover": [["hover", "button", "Click to edit"]],
+    "focus": [["key", "Tab"]],
+    "editing": [["click", "button", "Click to edit"]],
+    "editing-by-enter": [["key", "Tab"], ["key", "Enter"]],
+    "typed": [["click", "button", "Click to edit"], ["type", " Ship on Friday."]],
+    "bold": [["click", "button", "Click to edit"], ["click", "button", "Bold"]],
+    "hover-bold": [["click", "button", "Click to edit"], ["hover", "button", "Bold"]],
+    "hover-save": [["click", "button", "Click to edit"], ["hover", "button", "Save"]],
+    "focus-toolbar": [["click", "button", "Click to edit"], ["key", "Shift+Tab"]],
+    "saved": [["click", "button", "Click to edit"], ["type", " Ship on Friday."], ["click", "button", "Save"]],
+    "cancelled": [["click", "button", "Click to edit"], ["type", " Ship on Friday."], ["click", "button", "Cancel"]],
+    "escape": [["click", "button", "Click to edit"], ["type", " Ship on Friday."], ["key", "Escape"]]
+  },
+  "markdown": {
+    "editing": [["click", "button", "Click to edit"]]
+  },
+  "rtl": {
+    "editing": [["click", "button", "Click to edit"]]
+  }
+}

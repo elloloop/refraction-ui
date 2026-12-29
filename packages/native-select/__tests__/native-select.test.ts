@@ -33,7 +33,9 @@ describe('nativeSelectVariants', () => {
   })
 
   it('has its chevron at the end of the text, on the left in right-to-left', () => {
-    expect(tokens(nativeSelectIconClass)).toContain('end-[var(--rfr-native-select-padding-x,0.75rem)]')
+    expect(tokens(nativeSelectIconClass)).toContain(
+      'end-[calc(var(--rfr-native-select-padding-x,0.75rem)+var(--rfr-native-select-border-width,max(1px,var(--border-width,1px))))]',
+    )
     expect(tokens(nativeSelectVariants())).toEqual(
       expect.arrayContaining([
         'ps-[var(--rfr-native-select-padding-x,0.75rem)]',

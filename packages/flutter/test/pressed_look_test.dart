@@ -5,6 +5,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 /// A widget that is pressed, and what it shows only while it is held down.
 typedef _Case = ({
   Widget child,
@@ -75,7 +77,7 @@ void main() {
           child: const SizedBox.expand(),
         ),
       ),
-      target: find.byIcon(Icons.arrow_back_ios_new),
+      target: findLineIcon(RefractionIcons.railBack),
       held: held,
     );
   }
@@ -121,7 +123,7 @@ void main() {
     'a jump to the newest message': () => (
       child: jump(),
       target: find.text('Jump to latest'),
-      held: (colors) => Color.lerp(colors.primary, colors.background, 0.2)!,
+      held: (colors) => Color.lerp(colors.primary, colors.foreground, 0.2)!,
     ),
     'the toggle of a rail': () => railOf(RefractionRailTone.normal, fill),
     'the toggle of a tertiary rail': () => railOf(

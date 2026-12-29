@@ -480,7 +480,8 @@ void main() {
     expect(yes.top, no.bottom + 12);
     expect(yes.left, no.left);
     expect(yes.width, no.width);
-    expect(yes.width, 352 - 2 * 24);
+    // The card's room at both sides, and its outline of one.
+    expect(yes.width, 352 - 2 * 24 - 2 * 1);
     expect(tester.takeException(), isNull);
   });
 
@@ -555,5 +556,57 @@ void main() {
     expect(surface().color, light.colors.muted);
     expect(accept().color, light.colors.primary);
     expect(tester.getSize(cardFinder).width, 300);
+  });
+
+  testWidgets('is named after the caller, and its texts are read', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: RefractionIncomingCallCard(
+                callerName: 'Ada Lovelace',
+                detail: 'Design review',
+                layout: RefractionIncomingCallLayout.window,
+                onAccept: () {},
+                onDecline: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSemantics(find.text('Ada Lovelace')),
+      isSemantics(isHeader: true, label: 'Ada Lovelace'),
+    );
+    expect(find.bySemanticsLabel('Design review'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('the card itself is no stop for the Tab key', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: Scaffold(
+            body: RefractionIncomingCallCard(
+              callerName: 'Ada',
+              onAccept: () {},
+              onDecline: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final card = FocusManager.instance.primaryFocus!;
+    expect(card.debugLabel, 'incoming call');
+    expect(card.skipTraversal, isTrue);
   });
 }

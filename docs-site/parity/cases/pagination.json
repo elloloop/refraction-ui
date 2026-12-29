@@ -1,0 +1,17 @@
+{
+  "basic": {
+    "hover": [["hover", "button", "Page 2"]],
+    "hover-next": [["hover", "button", "Next page"]],
+    "hover-current": [["hover", "button", "Page 1"]],
+    "pressed": [["down", "button", "Page 2"]],
+    "focus": [["key", "Tab"]],
+    "chosen": [["click", "button", "Page 3"]],
+    "next": [["click", "button", "Next page"]]
+  },
+  "middle": { "next": [["click", "button", "Next page"]] },
+  "last": {},
+  "disabled": { "hover": [["hover", "button", "Page 3"]] },
+  "arrows": { "focus": [["key", "Tab"]] },
+  "words": {},
+  "rtl": {}
+}

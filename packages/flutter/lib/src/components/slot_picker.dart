@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 
 import '../internal/choice_area.dart';
 import '../internal/choice_keys.dart';
+import '../internal/even_grid.dart';
 import '../internal/focus_ring.dart';
 import '../internal/room_for_ring.dart';
 import '../internal/theme_measures.dart';
@@ -64,7 +65,7 @@ class RefractionSlotPickerStyle
   final double? slotWidth;
 
   /// The least height of a time. Text that is scaled up may need more, and on
-  /// a phone or a tablet it is higher by default.
+  /// a phone or a tablet it is never under 44.
   final double? slotHeight;
 
   /// The room inside a time.
@@ -307,7 +308,14 @@ class RefractionSlotPicker extends StatefulWidget {
 }
 
 class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
+  /// The least height of what a finger presses, as in a web page.
+  static const double _fingerHeight = 44;
+
+  /// The thickness of a browser's thin scrollbar.
+  static const double _scrollbar = 6;
+
   SlotSelection? _internalSelection;
+  final _dayScroll = ScrollController();
 
   /// The day whose times are shown, for the selection [_openedFor]. Without a
   /// time it is no selection yet, so it is held here until that changes.
@@ -328,6 +336,7 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
   void dispose() {
     _dayKeys.dispose();
     _slotKeys.dispose();
+    _dayScroll.dispose();
     super.dispose();
   }
 
@@ -388,14 +397,17 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
     );
 
     final label = type.label
-        .copyWith(color: data.colors.foreground, fontWeight: FontWeight.w600)
+        .copyWith(
+          color: data.colors.foreground,
+          fontWeight: FontWeight.w600,
+          height: 1.5,
+        )
         .merge(style?.labelStyle);
     final spacing = style?.spacing ?? data.spacingSm;
-    final slotHeight =
-        style?.slotHeight ??
-        (TouchArea.byFinger(context)
-            ? data.controlHeightLg
-            : data.controlHeightMd);
+    final height = style?.slotHeight ?? data.controlHeightMd;
+    final slotHeight = TouchArea.byFinger(context)
+        ? math.max(height, _fingerHeight)
+        : height;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -406,85 +418,107 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
           label: widget.dayLabel,
           keys: _dayKeys,
           onMove: (index) => _selectDay(days[index].id),
-          // The row may scroll, and a focus ring lies around its days.
-          child: ClipRect(
-            clipper: const RoomForRing(),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              child: Row(
-                spacing: spacing,
-                children: [
-                  for (final (index, day) in days.indexed)
-                    _Item(
-                      style: style,
-                      focusNode: _dayKeys[index],
-                      label: '${day.weekday} ${day.dayNum}',
-                      selected: day.id == dayId,
-                      onPressed: () => _selectDay(day.id),
-                      borderRadius:
-                          style?.dayBorderRadius ??
-                          BorderRadius.circular(data.radiusMd),
-                      constraints: BoxConstraints(
-                        minWidth: style?.dayWidth ?? 56,
-                      ),
-                      padding:
-                          style?.dayPadding ??
-                          EdgeInsets.symmetric(
-                            horizontal: data.spacingMd,
-                            vertical: 10,
+          // The row may scroll, and a focus ring lies around its days. The
+          // thumb lets a mouse without a sideways wheel reach the later ones.
+          child: RawScrollbar(
+            controller: _dayScroll,
+            thumbVisibility: !TouchArea.byFinger(context),
+            thickness: _scrollbar,
+            radius: const Radius.circular(_scrollbar / 2),
+            thumbColor: muted.withValues(alpha: 0.4),
+            child: ScrollConfiguration(
+              // The thumb above is the only one.
+              behavior: ScrollConfiguration.of(
+                context,
+              ).copyWith(scrollbars: false),
+              child: ClipRect(
+                clipper: const RoomForRing(),
+                child: SingleChildScrollView(
+                  controller: _dayScroll,
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  child: Row(
+                    spacing: spacing,
+                    children: [
+                      for (final (index, day) in days.indexed)
+                        _Item(
+                          style: style,
+                          focusNode: _dayKeys[index],
+                          label: '${day.weekday} ${day.dayNum}',
+                          selected: day.id == dayId,
+                          onPressed: () => _selectDay(day.id),
+                          borderRadius:
+                              style?.dayBorderRadius ??
+                              BorderRadius.circular(data.radiusMd),
+                          constraints: BoxConstraints(
+                            minWidth: style?.dayWidth ?? 56,
                           ),
-                      builder: (color) => Column(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: data.spacingXs,
-                        children: [
-                          Text(
-                            day.weekday,
-                            style: type.caption
-                                .copyWith(color: muted, height: 1)
-                                .merge(style?.weekdayStyle)
-                                .copyWith(
-                                  color: day.id == dayId ? color : null,
-                                ),
+                          padding:
+                              style?.dayPadding ??
+                              EdgeInsets.symmetric(
+                                horizontal: data.spacingMd,
+                                vertical: 10,
+                              ),
+                          builder: (color) => Column(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: data.spacingXs,
+                            children: [
+                              Text(
+                                day.weekday,
+                                style: type.caption
+                                    .copyWith(color: muted, height: 1)
+                                    .merge(style?.weekdayStyle)
+                                    .copyWith(
+                                      color: day.id == dayId ? color : null,
+                                    ),
+                              ),
+                              Text(
+                                '${day.dayNum}',
+                                style: _digits(type.body)
+                                    .copyWith(
+                                      fontSize: type.body.fontSize! + 2,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1,
+                                    )
+                                    .merge(style?.dayStyle)
+                                    .copyWith(color: color),
+                              ),
+                            ],
                           ),
-                          Text(
-                            '${day.dayNum}',
-                            style: _digits(type.title)
-                                .copyWith(
-                                  fontSize: type.body.fontSize! + 2,
-                                  height: 1,
-                                )
-                                .merge(style?.dayStyle)
-                                .copyWith(color: color),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
         ),
         if (dayId != null) ...[
           SizedBox(height: style?.sectionSpacing ?? 20),
-          Wrap(
-            spacing: data.spacingSm,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(widget.timeLabel, style: label),
-              if (widget.timezoneLabel case final timezone?)
-                Text(
-                  timezone,
-                  style: type.caption
-                      .copyWith(color: muted)
-                      .merge(style?.timezoneStyle),
-                ),
-            ],
+          // Read as one line: the heading, then the time zone.
+          Semantics(
+            label: [widget.timeLabel, ?widget.timezoneLabel].join(' '),
+            excludeSemantics: true,
+            child: Wrap(
+              spacing: data.spacingSm,
+              // Near to standing on one baseline.
+              crossAxisAlignment: WrapCrossAlignment.end,
+              children: [
+                Text(widget.timeLabel, style: label),
+                if (widget.timezoneLabel case final timezone?)
+                  Text(
+                    timezone,
+                    style: type.caption
+                        .copyWith(color: muted, height: 1.5)
+                        .merge(style?.timezoneStyle),
+                  ),
+              ],
+            ),
           ),
           SizedBox(height: data.spacingSm),
           if (slots.isEmpty)
             Container(
-              constraints: BoxConstraints(minHeight: slotHeight),
+              constraints: BoxConstraints(minHeight: height),
               alignment: AlignmentDirectional.centerStart,
               child: Text(
                 widget.emptyLabel,
@@ -498,56 +532,42 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
               label: widget.timeLabel,
               keys: _slotKeys,
               onMove: selectSlot,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  final least = MediaQuery.textScalerOf(context)
-                      .scale(style?.slotWidth ?? 88);
-                  final columns = math.max(
-                    1,
-                    (width + spacing) ~/ (least + spacing),
-                  );
-                  return Wrap(
-                    spacing: spacing,
-                    runSpacing: spacing,
-                    children: [
-                      for (final (index, slot) in slots.indexed)
-                        SizedBox(
-                          // A hair less, or rounding could push the last one
-                          // of a row to the next.
-                          width:
-                              (width - spacing * (columns - 1)) / columns -
-                              0.01,
-                          child: _Item(
-                            style: style,
-                            focusNode: _slotKeys[index],
-                            label: slot,
-                            selected: slot == chosenSlot,
-                            disabled: !free(index),
-                            onPressed: () => selectSlot(index),
-                            borderRadius:
-                                style?.slotBorderRadius ??
-                                BorderRadius.circular(data.buttonRadius),
-                            constraints: BoxConstraints(minHeight: slotHeight),
-                            padding:
-                                style?.slotPadding ??
-                                EdgeInsets.symmetric(
-                                  horizontal: data.spacingSm,
-                                  vertical: data.spacingXs,
-                                ),
-                            builder: (color) => Text(
-                              slot,
-                              textAlign: TextAlign.center,
-                              style: _digits(type.body)
-                                  .copyWith(fontWeight: FontWeight.w500)
-                                  .merge(style?.slotStyle)
-                                  .copyWith(color: color),
-                            ),
+              child: EvenGrid(
+                columns: EvenGrid.asManyAsFit,
+                minWidth: MediaQuery.textScalerOf(
+                  context,
+                ).scale(style?.slotWidth ?? 88),
+                columnGap: spacing,
+                rowGap: spacing,
+                children: [
+                  for (final (index, slot) in slots.indexed)
+                    _Item(
+                      style: style,
+                      focusNode: _slotKeys[index],
+                      label: slot,
+                      selected: slot == chosenSlot,
+                      disabled: !free(index),
+                      onPressed: () => selectSlot(index),
+                      borderRadius:
+                          style?.slotBorderRadius ??
+                          BorderRadius.circular(data.buttonRadius),
+                      constraints: BoxConstraints(minHeight: slotHeight),
+                      padding:
+                          style?.slotPadding ??
+                          EdgeInsets.symmetric(
+                            horizontal: data.spacingSm,
+                            vertical: data.spacingXs,
                           ),
-                        ),
-                    ],
-                  );
-                },
+                      builder: (color) => Text(
+                        slot,
+                        textAlign: TextAlign.center,
+                        style: _digits(type.body)
+                            .copyWith(fontWeight: FontWeight.w500)
+                            .merge(style?.slotStyle)
+                            .copyWith(color: color),
+                      ),
+                    ),
+                ],
               ),
             ),
         ],

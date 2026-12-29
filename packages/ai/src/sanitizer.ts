@@ -1,4 +1,28 @@
 /**
+ * Text without its HTML comments and tags. It goes through the text once, so
+ * a long text of open brackets takes no longer than any other.
+ */
+function withoutMarkup(text: string): string {
+  let result = ''
+  let from = 0
+  let start = text.indexOf('<')
+  const lastComment = text.lastIndexOf('-->')
+  const lastTag = text.lastIndexOf('>')
+  while (start !== -1 && start < lastTag) {
+    let end = -1
+    if (text.startsWith('<!--', start) && start + 4 <= lastComment) end = text.indexOf('-->', start + 4) + 3
+    // A tag starts with a name right after "<": "a < b" is not one.
+    else if (/^<\/?[a-zA-Z]/.test(text.slice(start, start + 3))) end = text.indexOf('>', start) + 1
+    if (end !== -1) {
+      result += text.slice(from, start)
+      from = end
+    }
+    start = text.indexOf('<', end === -1 ? start + 1 : end)
+  }
+  return result + text.slice(from)
+}
+
+/**
  * sanitizeForSpeech — converts AI-generated text (with markdown, LaTeX, HTML)
  * into clean, speakable plain text suitable for TTS engines.
  *
@@ -11,16 +35,13 @@ export function sanitizeForSpeech(text: string): string {
 
   // === HTML ===
 
-  // 1. Strip HTML comments
-  result = result.replace(/<!--[\s\S]*?-->/g, '')
-
-  // 2. Strip HTML tags (including self-closing)
-  result = result.replace(/<[^>]+>/g, '')
+  // 1. and 2. Strip HTML comments and tags (including self-closing)
+  result = withoutMarkup(result)
 
   // === Code blocks (before other markdown to avoid interference) ===
 
   // 3. Strip fenced code blocks (``` with optional language)
-  result = result.replace(/```[\w]*\n?([\s\S]*?)```/g, '$1')
+  result = result.replace(/```([\s\S]*?)```/g, (_, code: string) => code.replace(/^\w*\n?/, ''))
 
   // 4. Strip inline code backticks
   result = result.replace(/`([^`]+)`/g, '$1')
@@ -31,7 +52,9 @@ export function sanitizeForSpeech(text: string): string {
   result = result.replace(/\$\$([\s\S]*?)\$\$/g, '$1')
 
   // 6. Strip inline math $...$
-  result = result.replace(/\$([^$]+)\$/g, '$1')
+  // No space inside the signs and no digit after the closing one, so that two
+  // prices ("$5 and $10") are not taken for a formula.
+  result = result.replace(/\$(?!\s)([^$]*[^$\s])\$(?!\d)/g, '$1')
 
   // 7. Common fractions
   result = result.replace(/\\frac\{1\}\{2\}/g, 'one half')

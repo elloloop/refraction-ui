@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -310,4 +311,155 @@ void main() {
       lessThan(tester.getTopLeft(find.text(long)).dy),
     );
   });
+
+  testWidgets('the price stands on the side the reader starts at', (
+    tester,
+  ) async {
+    Future<void> show(TextDirection direction) => _pump(
+      tester,
+      Directionality(
+        textDirection: direction,
+        child: const RefractionPricingCard(
+          name: 'Pro',
+          price: r'$29',
+          period: '/ month',
+          features: [],
+        ),
+      ),
+      RefractionThemeData.light(),
+    );
+    await show(TextDirection.ltr);
+    expect(
+      tester.getTopLeft(find.text('/ month')).dx,
+      tester.getTopRight(find.text(r'$29')).dx + 6,
+    );
+    await show(TextDirection.rtl);
+    expect(
+      tester.getTopRight(find.text('/ month')).dx,
+      tester.getTopLeft(find.text(r'$29')).dx - 6,
+    );
+  });
+
+  testWidgets('its features are a list, read apart from the price', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      const RefractionPricingCard(
+        name: 'Pro',
+        price: r'$29',
+        description: 'For teams',
+        features: ['One', 'Two'],
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(tester.getSemantics(find.text('For teams')).label, 'For teams');
+    expect(
+      tester.getSemantics(find.text('One')),
+      isSemantics(label: 'One', role: SemanticsRole.listItem),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('a label on two lines keeps room above and below it', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      RefractionPricingCard(
+        name: 'Pro',
+        price: r'$29',
+        features: const [],
+        cta: 'Talk to us about a plan that fits your whole organisation',
+        onCtaPressed: () {},
+      ),
+      RefractionThemeData.light(),
+    );
+    final label = find.text(
+      'Talk to us about a plan that fits your whole organisation',
+    );
+    expect(
+      tester.getSize(find.byType(RefractionButton)).height,
+      tester.getSize(label).height + 16,
+    );
+  });
+
+  testWidgets('long words stay inside at twice the text size', (tester) async {
+    await tester.pumpWidget(
+      _small(
+        const RefractionPricingCard(
+          name: 'Donaudampfschifffahrtsgesellschaftskapitaensmuetze',
+          badge: 'Most popular',
+          price: r'$1,000,000,000',
+          period: 'for each person and month',
+          description: 'Donaudampfschifffahrtsgesellschaftskapitaensmuetze',
+          features: ['Donaudampfschifffahrtsgesellschaftskapitaensmuetze'],
+        ),
+        scale: 2,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    // What does not fit beside the price stands below it.
+    expect(
+      tester.getTopLeft(find.text('for each person and month')).dy,
+      greaterThanOrEqualTo(
+        tester.getBottomLeft(find.text(r'$1,000,000,000')).dy,
+      ),
+    );
+  });
+
+  testWidgets('a call to action with an address is a link', (tester) async {
+    final handle = tester.ensureSemantics();
+    var pressed = 0;
+    await _pump(
+      tester,
+      RefractionPricingCard(
+        name: 'Pro',
+        price: r'$29',
+        features: const [],
+        cta: 'Subscribe',
+        ctaHref: '/subscribe',
+        onCtaPressed: () => pressed++,
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(
+      tester.getSemantics(find.text('Subscribe')),
+      isSemantics(label: 'Subscribe', isLink: true, isButton: false),
+    );
+    // Outside of a browser the app opens the address.
+    await tester.tap(find.text('Subscribe'));
+    expect(pressed, 1);
+    handle.dispose();
+  });
 }
+
+Widget _small(
+  Widget child, {
+  TextDirection direction = TextDirection.ltr,
+  double width = 320,
+  double scale = 1,
+  bool still = false,
+}) => MaterialApp(
+  home: RefractionTheme(
+    data: RefractionThemeData.light(),
+    child: MediaQuery(
+      data: MediaQueryData(
+        textScaler: TextScaler.linear(scale),
+        disableAnimations: still,
+      ),
+      child: Directionality(
+        textDirection: direction,
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: SizedBox(width: width, child: child),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);

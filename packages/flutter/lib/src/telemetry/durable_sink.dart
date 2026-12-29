@@ -18,6 +18,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'collector.dart' show batchDelay;
 import 'durable_store.dart';
 import 'types.dart';
 
@@ -84,7 +85,8 @@ Map<String, Object?> _spanToJson(SpanRecord r) => <String, Object?>{
 /// A [TelemetrySink] backed by a durable offline queue with retry/backoff.
 /// Returned by [createDurableSink]; [pending] exposes the queue depth for
 /// diagnostics/tests.
-abstract class DurableSink implements TelemetrySink {
+abstract class DurableSink
+    implements TelemetrySink, ExceptionSink, EventSink, StoppableSink {
   /// Number of envelopes still queued (not yet delivered).
   int get pending;
 }
@@ -104,6 +106,7 @@ class _DurableSink implements DurableSink {
   int _consecutiveFailures = 0;
   DateTime _nextAttemptAfter = DateTime.fromMillisecondsSinceEpoch(0);
   bool _flushing = false;
+  Timer? _drain;
 
   @override
   String get name => 'durable';
@@ -153,6 +156,51 @@ class _DurableSink implements DurableSink {
     _queue.add(envelope);
     _trim();
     _persist();
+    _drainLater(batchDelay);
+  }
+
+  /// Flushes after [delay], so records do not wait for the app to leave.
+  void _drainLater(Duration delay) {
+    _drain ??= Timer(delay, () {
+      _drain = null;
+      unawaited(flush());
+    });
+  }
+
+  @override
+  void stop() {
+    _drain?.cancel();
+    _drain = null;
+  }
+
+  @override
+  void exception(ExceptionRecord record) {
+    _enqueue(<String, Object?>{
+      'kind': 'exception',
+      'record': <String, Object?>{
+        'type': record.type,
+        'value': record.value,
+        'frames': <Object>[for (final f in record.frames) f.toJson()],
+        'context': record.context,
+        'timestamp': record.timestamp,
+        'app': record.app,
+        'env': record.env.wireName,
+      },
+    });
+  }
+
+  @override
+  void event(EventRecord record) {
+    _enqueue(<String, Object?>{
+      'kind': 'event',
+      'record': <String, Object?>{
+        'name': record.name,
+        'attributes': record.attributes,
+        'timestamp': record.timestamp,
+        'app': record.app,
+        'env': record.env.wireName,
+      },
+    });
   }
 
   @override
@@ -182,18 +230,12 @@ class _DurableSink implements DurableSink {
     if (_queue.isEmpty) return;
     _flushing = true;
     try {
-      // Drain a snapshot; failures are re-queued at the front in order.
-      final batch = List<Map<String, Object?>>.from(_queue);
-      _queue.clear();
-      final failed = <Map<String, Object?>>[];
-      var anyFailed = false;
-      for (var i = 0; i < batch.length; i++) {
-        final env = batch[i];
-        if (anyFailed) {
-          // Once one fails, keep ordering: don't reorder later envelopes.
-          failed.add(env);
-          continue;
-        }
+      // A record leaves the queue, and with it the store, only once delivered:
+      // records that arrive meanwhile rewrite the store, and an app that dies
+      // during a delivery still has the rest. The first failure ends the pass,
+      // which keeps their order.
+      var failed = false;
+      for (final env in List<Map<String, Object?>>.of(_queue)) {
         bool ok;
         try {
           final record = (env['record'] as Map).cast<String, Object?>();
@@ -205,19 +247,18 @@ class _DurableSink implements DurableSink {
           ok = false;
         }
         if (!ok) {
-          anyFailed = true;
-          failed.add(env);
+          failed = true;
+          break;
         }
+        _queue.remove(env);
       }
-      if (failed.isEmpty) {
-        _consecutiveFailures = 0;
-        _nextAttemptAfter = DateTime.fromMillisecondsSinceEpoch(0);
-      } else {
-        _queue.insertAll(0, failed);
+      if (failed) {
         _consecutiveFailures++;
         _nextAttemptAfter = DateTime.now().add(_backoff());
+      } else {
+        _consecutiveFailures = 0;
+        _nextAttemptAfter = DateTime.fromMillisecondsSinceEpoch(0);
       }
-      _trim();
       _persist();
     } finally {
       _flushing = false;

@@ -30,8 +30,9 @@ void main() {
         textDirection: direction,
         child: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
             child: Scaffold(
               body: SingleChildScrollView(
                 child: Center(
@@ -94,10 +95,11 @@ void main() {
     expect(find.text('25.0% of top'), findsOneWidget);
     expect(find.text('25.0% continue'), findsOneWidget);
     expect(find.text('−750 dropped'), findsOneWidget);
-    expect(fill(tester, 0).width, 400);
-    expect(fill(tester, 1).width, 100);
-    expect(fill(tester, 2).width, 24);
-    expect(fill(tester, 1).left, 200);
+    // Inside the outline, a pixel on each side.
+    expect(fill(tester, 0).width, 398);
+    expect(fill(tester, 1).width, 99.5);
+    expect(fill(tester, 2).width, moreOrLessEquals(398 * 0.06, epsilon: 0.01));
+    expect(fill(tester, 1).left, 201);
   });
 
   testWidgets('fills from the right in right-to-left', (tester) async {
@@ -107,8 +109,8 @@ void main() {
         direction: TextDirection.rtl,
       ),
     );
-    expect(fill(tester, 1).right, 600);
-    expect(fill(tester, 1).width, 100);
+    expect(fill(tester, 1).right, 599);
+    expect(fill(tester, 1).width, 99.5);
   });
 
   testWidgets('takes its own words and number formats, and shows growth', (
@@ -351,7 +353,7 @@ void main() {
       BorderDirectional(end: BorderSide(color: primary, width: 3)),
     );
     // The line takes no room of its own.
-    expect(fill(tester, 1).width, 100);
+    expect(fill(tester, 1).width, 99.5);
   });
 
   testWidgets(
@@ -429,6 +431,33 @@ void main() {
       dot.right,
       lessThanOrEqualTo(tester.getRect(find.text('−750 dropped')).left),
     );
+  });
+
+  testWidgets('keeps a figure on one line, and leaves out an empty '
+      'description', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const RefractionFunnelChart(
+          steps: [
+            RefractionFunnelStep(
+              label: 'A label that is far longer than the room there is for it',
+              value: 1234567890,
+              description: '',
+            ),
+          ],
+        ),
+        width: 320,
+      ),
+    );
+    expect(tester.widget<Text>(find.text('1,234,567,890')).softWrap, isFalse);
+    expect(find.text(''), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('a value that is no number has no share', () {
+    final figures = funnelFigures([10, double.nan], 8);
+    expect(figures[1].shareOfTop, 0);
+    expect(figures[1].barPercent, 8);
   });
 
   testWidgets('the figures of every step end at the edge', (tester) async {

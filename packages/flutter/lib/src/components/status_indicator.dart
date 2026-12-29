@@ -1,3 +1,6 @@
+import 'dart:ui' show SemanticsRole;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/refraction_colors.dart';
@@ -175,7 +178,10 @@ class RefractionStatusIndicator extends StatelessWidget {
 
     return Semantics(
       label: ariaLabel,
-      liveRegion: true,
+      // A status is live by itself on the web, and refuses to be told so as
+      // well; elsewhere the live region is what gets it announced.
+      role: kIsWeb ? SemanticsRole.status : null,
+      liveRegion: !kIsWeb,
       container: true,
       child: ExcludeSemantics(
         child: Row(
@@ -234,11 +240,14 @@ class _PulseAnimator extends StatefulWidget {
 
 class _PulseAnimatorState extends State<_PulseAnimator>
     with SingleTickerProviderStateMixin {
+  /// The curve of each half of a pulse, the one a web page pulses with.
+  static const _curve = Cubic(0.4, 0, 0.6, 1);
+
   late final _controller = AnimationController(vsync: this);
   late final _animation = Tween<double>(
     begin: 1.0,
     end: 0.5,
-  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  ).animate(CurvedAnimation(parent: _controller, curve: _curve));
 
   @override
   void didChangeDependencies() {

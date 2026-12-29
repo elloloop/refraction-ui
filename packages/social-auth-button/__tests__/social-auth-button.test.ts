@@ -105,6 +105,6 @@ describe('variants', () => {
   })
 
   it('button wrapper is relatively positioned', () => {
-    expect(socialAuthButtonVariants()).toContain('relative')
+    expect(socialAuthButtonVariants().split(' ')).toEqual(expect.arrayContaining(['relative', 'flex']))
   })
 })

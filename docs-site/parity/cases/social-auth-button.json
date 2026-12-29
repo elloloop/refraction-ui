@@ -1,0 +1,13 @@
+{
+  "providers": {
+    "hover": [["hover", "button", "Continue with Google"]],
+    "focus": [["key", "Tab"]],
+    "pressed": [["down", "button", "Continue with GitHub"]]
+  },
+  "sizes": {},
+  "last-used": {},
+  "states": {},
+  "row": {},
+  "narrow": {},
+  "rtl": {}
+}

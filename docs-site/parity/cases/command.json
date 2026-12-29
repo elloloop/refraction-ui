@@ -1,0 +1,24 @@
+{
+  "grouped": {
+    "hover": [["hover", "option", "Calculator"]],
+    "hover-disabled": [["hover", "option", "Billing"]],
+    "focus": [["key", "Tab"]],
+    "arrows": [["key", "Tab"], ["key", "ArrowDown"], ["key", "ArrowDown"]],
+    "arrow-up-wraps": [["key", "Tab"], ["key", "ArrowUp"]],
+    "search": [["key", "Tab"], ["type", "cal"]],
+    "no-match": [["key", "Tab"], ["type", "zzz"]]
+  },
+  "plain": {},
+  "separators": {
+    "search": [["key", "Tab"], ["type", "re"]]
+  },
+  "scrolls": {
+    "last": [["key", "Tab"], ["key", "ArrowUp"]]
+  },
+  "long-text": {},
+  "empty": {},
+  "in-box": {},
+  "rtl": {
+    "arrows": [["key", "Tab"], ["key", "ArrowDown"]]
+  }
+}

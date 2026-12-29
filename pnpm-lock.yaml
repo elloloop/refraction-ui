@@ -119,6 +119,12 @@ importers:
       lost-pixel:
         specifier: 3.22.0
         version: 3.22.0(@types/node@24.1.0)(playwright-core@1.59.1)(typescript@5.8.3)
+      pixelmatch:
+        specifier: 5.3.0
+        version: 5.3.0
+      pngjs:
+        specifier: 7.0.0
+        version: 7.0.0
       postcss:
         specifier: 8.5.23
         version: 8.5.23
@@ -2544,6 +2550,9 @@ importers:
 
   packages/astro-sidebar:
     dependencies:
+      '@refraction-ui/astro-tooltip':
+        specifier: workspace:*
+        version: link:../astro-tooltip
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
@@ -4822,6 +4831,9 @@ importers:
       '@refraction-ui/collapsible-rail':
         specifier: workspace:*
         version: link:../collapsible-rail
+      '@refraction-ui/react-tooltip':
+        specifier: workspace:*
+        version: link:../react-tooltip
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
@@ -5630,6 +5642,9 @@ importers:
       '@refraction-ui/footer':
         specifier: workspace:*
         version: link:../footer
+      '@refraction-ui/react-tooltip':
+        specifier: workspace:*
+        version: link:../react-tooltip
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
@@ -5768,6 +5783,9 @@ importers:
       '@types/react-dom':
         specifier: 19.0.0
         version: 19.0.0
+      jsdom:
+        specifier: 29.0.2
+        version: 29.0.2
       react:
         specifier: 19.0.0
         version: 19.0.0
@@ -8057,6 +8075,9 @@ importers:
 
   packages/react-sidebar:
     dependencies:
+      '@refraction-ui/react-tooltip':
+        specifier: workspace:*
+        version: link:../react-tooltip
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared

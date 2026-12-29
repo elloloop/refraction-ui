@@ -9,6 +9,8 @@ import {
   emojiPickerSearchRowStyles,
   emojiPickerSearchIconStyles,
   emojiPickerSearchStyles,
+  emojiPickerSearchClearRoomStyles,
+  emojiPickerSearchClearStyles,
   emojiPickerCategoryBarStyles,
   emojiPickerCategoryTabVariants,
   emojiPickerPanelStyles,
@@ -84,7 +86,7 @@ const recent = recentEmojis.slice(0, maxRecent)
       value={search || undefined}
       autocomplete={autoComplete}
       data-rfr-emoji-search
-      class={emojiPickerSearchStyles}
+      class={cn(emojiPickerSearchStyles, search !== '' && emojiPickerSearchClearRoomStyles)}
     />
     <svg
       aria-hidden="true"
@@ -99,6 +101,18 @@ const recent = recentEmojis.slice(0, maxRecent)
       <circle cx="11" cy="11" r="8"></circle>
       <path d="m21 21-4.3-4.3"></path>
     </svg>
+    <button
+      type="button"
+      aria-label="Clear search"
+      class={emojiPickerSearchClearStyles}
+      data-rfr-emoji-clear
+      data-rfr-emoji-clear-room={emojiPickerSearchClearRoomStyles}
+      hidden={search === ''}
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 6 6 18M6 6l12 12"></path>
+      </svg>
+    </button>
   </div>
 
   <div

@@ -1,0 +1,20 @@
+{
+  "popular": {
+    "hover": [["hover", "button", "Waving hand"]],
+    "tile-arrow": [["click", "button", "Waving hand"], ["key", "ArrowDown"]],
+    "title-hover": [["hover", "button", "Party parrot"], ["wait", 900]],
+    "focus": [["key", "Tab"]],
+    "focus-grid": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"]],
+    "arrow": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "ArrowDown"], ["key", "ArrowRight"]],
+    "tab": [["click", "text", "Recent"]],
+    "tab-hover": [["hover", "text", "Yours"]],
+    "typed": [["key", "Tab"], ["type", "cat"]]
+  },
+  "more": { "hover-more": [["hover", "button", "Load more"]] },
+  "loading-more": {},
+  "loading": {},
+  "error": { "focus": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"]] },
+  "empty": {},
+  "no-matches": {},
+  "rtl": { "arrow": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "ArrowLeft"]] }
+}

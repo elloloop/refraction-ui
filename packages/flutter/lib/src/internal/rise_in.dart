@@ -7,18 +7,23 @@ import 'focus_ring.dart';
 /// A negative [from] comes from above.
 ///
 /// A distance, not a share of its height: something tall would start off the
-/// screen, where it cannot be pressed yet.
+/// screen, where it cannot be pressed yet. With a [scaleFrom] under one it
+/// grows into its size as it comes.
 Widget riseTransition(
   Animation<double> animation,
   Widget child, {
   double from = 16,
+  double scaleFrom = 1,
 }) => FadeTransition(
   opacity: animation,
   child: AnimatedBuilder(
     animation: animation,
     builder: (context, child) => Transform.translate(
       offset: Offset(0, from * (1 - animation.value)),
-      child: child,
+      child: Transform.scale(
+        scale: scaleFrom + (1 - scaleFrom) * animation.value,
+        child: child,
+      ),
     ),
     child: child,
   ),
@@ -28,13 +33,22 @@ Widget riseTransition(
 /// for a person who asked for less motion.
 class RiseIn extends StatefulWidget {
   /// Creates the entrance of [child].
-  const RiseIn({super.key, this.from = 16, this.duration, required this.child});
+  const RiseIn({
+    super.key,
+    this.from = 16,
+    this.duration,
+    this.curve,
+    required this.child,
+  });
 
   /// How far below its place it starts, in pixels.
   final double from;
 
   /// How long it takes. Defaults to the theme's motion.
   final Duration? duration;
+
+  /// The curve it comes on. Defaults to the theme's.
+  final Curve? curve;
 
   final Widget child;
 
@@ -62,9 +76,23 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) => riseTransition(
     _entrance.drive(
-      CurveTween(curve: RefractionTheme.of(context).data.motionCurve),
+      CurveTween(
+        curve: widget.curve ?? RefractionTheme.of(context).data.motionCurve,
+      ),
     ),
     widget.child,
     from: widget.from,
   );
 }
+
+/// How long a notice that pops up over the page takes to come in.
+const noticeEntrance = Duration(milliseconds: 250);
+
+/// How a notice that pops up over the page comes in: it rises and grows into
+/// its place, as the web's does.
+Widget noticeTransition(Animation<double> entrance, Widget child) =>
+    riseTransition(
+      entrance.drive(CurveTween(curve: Curves.easeOut)),
+      child,
+      scaleFrom: 0.95,
+    );

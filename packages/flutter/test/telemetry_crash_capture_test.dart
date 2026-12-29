@@ -32,18 +32,17 @@ void main() {
         ),
       );
 
-      expect(mock.logs, hasLength(1));
-      expect(mock.logs.single.level, LogLevel.error);
-      expect(mock.logs.single.message, contains('render boom'));
-      expect(mock.logs.single.context['error.source'], 'FlutterError.onError');
+      final error = mock.exceptions.single;
+      expect(error.value, contains('render boom'));
+      expect(error.context['source'], 'FlutterError.onError');
       expect(priorCalled, isTrue, reason: 'previous handler chained');
 
       guard.dispose();
       FlutterError.onError = saved;
     });
 
-    test('PlatformDispatcher.onError -> fatal record AND persists '
-        'crash-on-next-launch', () {
+    test('PlatformDispatcher.onError: the crash is saved, scrubbed, until the '
+        'sinks have flushed it', () async {
       final t = createTelemetry(
         const TelemetryConfig(app: 'svc', env: TelemetryEnv.development),
       );
@@ -58,16 +57,20 @@ void main() {
       );
 
       final handled = PlatformDispatcher.instance.onError!(
-        StateError('async boom'),
+        StateError('async boom for pat@example.com'),
         StackTrace.current,
       );
 
       expect(handled, isTrue);
-      expect(mock.logs.single.level, LogLevel.fatal);
-      expect(mock.logs.single.message, contains('async boom'));
-      // Persisted for next launch BEFORE the live emit.
-      expect(store.read('telemetry.crash'), isNotNull);
+      expect(mock.exceptions.single.type, 'StateError');
+      expect(mock.exceptions.single.value, contains('async boom for redacted'));
+      // Saved before the flush, so a process that dies now does not lose it.
       expect(store.read('telemetry.crash'), contains('async boom'));
+      expect(store.read('telemetry.crash'), isNot(contains('pat@example.com')));
+
+      await Future<void>.delayed(Duration.zero);
+      // Flushed: the next run must not report it a second time.
+      expect(store.read('telemetry.crash'), isNull);
 
       guard.dispose();
     });
@@ -95,10 +98,10 @@ void main() {
       );
 
       // Replayed immediately on install.
-      expect(mock.logs, hasLength(1));
-      expect(mock.logs.single.level, LogLevel.fatal);
-      expect(mock.logs.single.message, contains('died last launch'));
-      expect(mock.logs.single.context['error.source'], 'crash-on-next-launch');
+      final error = mock.exceptions.single;
+      expect(error.type, 'OutOfMemoryError');
+      expect(error.value, 'died last launch');
+      expect(error.context['source'], 'crash-on-next-launch');
       // Cleared so it is not re-sent on the run after.
       expect(store.read('telemetry.crash'), isNull);
 
@@ -142,7 +145,7 @@ void main() {
 
       expect(transport.delivered, hasLength(1));
       expect(
-        (transport.delivered.single['record'] as Map)['message'],
+        (transport.delivered.single['record'] as Map)['value'],
         contains('pipeline'),
       );
       guard.dispose();

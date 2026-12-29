@@ -211,6 +211,16 @@ describe('VoiceNote (interaction, jsdom)', () => {
     expect(media.currentTime).toBe(0)
   })
 
+  it('leaves a key with a modifier to the browser', () => {
+    renderReady()
+    const event = new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true, cancelable: true })
+    act(() => {
+      slider().dispatchEvent(event)
+    })
+    expect(event.defaultPrevented).toBe(false)
+    expect(media.currentTime).toBe(0)
+  })
+
   it('runs from right to left in a right-to-left language', () => {
     renderReady()
     slider().style.direction = 'rtl'

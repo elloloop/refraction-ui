@@ -106,7 +106,7 @@ const patternId = generateId('rfr-watermark')
             patternTransform={`rotate(${watermark.angle})`}
           >
             {watermark.texts.map(({ x, y }) => (
-              <text x={`${x}em`} y={`${y}em`} fill="currentColor">{watermark.text}</text>
+              <text x={`${x}em`} y={`${y}em`} fill="currentColor" direction="ltr">{watermark.text}</text>
             ))}
           </pattern>
         </defs>

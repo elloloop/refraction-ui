@@ -52,7 +52,7 @@ void main() {
   });
 
   group('installMobileTelemetry — context attached on every record', () {
-    test('device sub-context rides on every emitted record', () {
+    test('device fields ride on every emitted record', () {
       final base = createTelemetry(
         const TelemetryConfig(app: 'svc', env: TelemetryEnv.development),
       );
@@ -71,15 +71,14 @@ void main() {
 
       mt.telemetry.error('boom', <String, Object?>{'route': '/x'});
       final ctx = mock.logs.single.context;
-      final device = ctx['device'] as Map<String, Object?>;
-      expect(device['appVersion'], '3.1.0');
-      expect(device['appBuild'], '99');
+      expect(ctx['device.appVersion'], '3.1.0');
+      expect(ctx['device.appBuild'], '99');
       expect(ctx['route'], '/x'); // per-call context still merged
 
       // child() keeps the device context.
       mt.telemetry.child(<String, Object?>{'sessionId': 's1'}).warn('w');
       final c2 = mock.logs.last.context;
-      expect((c2['device'] as Map)['appVersion'], '3.1.0');
+      expect(c2['device.appVersion'], '3.1.0');
       expect(c2['sessionId'], 's1');
 
       mt.crashGuard.dispose();

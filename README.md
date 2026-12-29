@@ -93,10 +93,19 @@ Run it with `npx refraction`, or `pnpm refraction`. In a Flutter app run it with
 ```css
 :root {
   --primary: 250 50% 50%;
-  --font-sans: 'Inter', sans-serif;
+  --font-sans: 'Figtree', sans-serif;
+  --font-heading: 'Figtree', sans-serif;
   --radius: 0.375rem;
 }
 ```
+
+### Fonts
+
+Inter for text and JetBrains Mono for code come with the packages, and every theme uses them.
+Set `--font-sans`, `--font-heading` and `--font-mono` for fonts of your own; in Flutter,
+`fontFamily` and `typography` of `RefractionThemeData`. See the
+[React](packages/react-meta/README.md#fonts), [Astro](packages/astro-meta/README.md#fonts) and
+[Flutter](packages/flutter/README.md#fonts) notes.
 
 ### Advanced (full brand control)
 

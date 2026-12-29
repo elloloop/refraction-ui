@@ -11,6 +11,7 @@ export {
   tableContainerClass,
   tableRootVariants,
   tableCaptionClass,
+  tableCaptionTextClass,
   tableRowClass,
   tableRowVariants,
   tableHeadVariants,

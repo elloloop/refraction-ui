@@ -49,6 +49,10 @@ const methodsProps = [
   { name: 'labels', type: '{ paymentMethod?: string }', description: 'The heading.' },
 ]
 
+const buttonProps = [
+  { name: 'loading', type: 'boolean', default: 'false', description: 'While it pays: a spinner in the place of the words, which stay its name, and a press does nothing.' },
+]
+
 const orderCode = `<Payment>
   <PaymentContent>
     <PaymentSummary
@@ -107,7 +111,7 @@ export function Checkout({ onPay, paying }) {
           </div>
         </PaymentContent>
         <PaymentFooter>
-          <PaymentButton>{paying ? 'Paying…' : 'Pay $49.00'}</PaymentButton>
+          <PaymentButton loading={paying}>Pay $49.00</PaymentButton>
           <PaymentDescription className="text-center">You can cancel at any time.</PaymentDescription>
         </PaymentFooter>
       </Payment>
@@ -252,6 +256,8 @@ export default function PaymentPage() {
         <PropsTable props={summaryProps} />
         <h3 className="text-base font-semibold text-foreground">PaymentMethods</h3>
         <PropsTable props={methodsProps} />
+        <h3 className="text-base font-semibold text-foreground">PaymentButton</h3>
+        <PropsTable props={buttonProps} />
       </section>
     </div>
   )

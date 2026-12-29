@@ -106,7 +106,7 @@ describe('createFooter - ARIA', () => {
 
   it('ariaProps does not include extra unexpected keys', () => {
     const keys = Object.keys(createFooter().ariaProps)
-    expect(keys).toEqual(['role'])
+    expect(keys).toEqual(['role', 'aria-label'])
   })
 })
 

@@ -2,7 +2,7 @@
 /// opt-in entry point that wires the Wave-1 internals together behind the
 /// existing surface:
 ///
-///  - native device/app context auto-attach (a `device` sub-context on every
+///  - native device/app context auto-attach (`device.*` fields on every
 ///    record, via a [Telemetry.child]),
 ///  - crash capture (`FlutterError` + `PlatformDispatcher` + isolate) with
 ///    crash-on-next-launch persistence,
@@ -10,8 +10,7 @@
 ///
 /// The base [createTelemetry] already handles engine wiring, the durable
 /// queue (when a [createDurableSink] is registered) and lifecycle flush
-/// (`AppLifecycleState.paused/inactive/detached` via the conditional
-/// `lifecycle_io.dart`). This helper is additive and **does not change the
+/// (the app leaving the screen, via the conditional `lifecycle_io.dart`). This helper is additive and **does not change the
 /// public API**: it returns a `Telemetry` that is used exactly like the one
 /// from `createTelemetry`, identical across web / android / ios / desktop.
 library;
@@ -67,7 +66,8 @@ MobileTelemetry installMobileTelemetry(
   // empty until ATT authorization, enforcing "no IDs before consent".
   final native = NativeContext.resolve(overrides);
   final boundCtx = <String, Object?>{
-    if (native.isNotEmpty) 'device': native.values,
+    for (final MapEntry(:key, :value) in native.values.entries)
+      'device.$key': value,
     ...gate.trackingContext(),
   };
   final enriched = boundCtx.isEmpty ? base : base.child(boundCtx);

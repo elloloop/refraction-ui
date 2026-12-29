@@ -42,6 +42,8 @@ export function initWizards(): void {
       if (trigger) return trigger
       const button = document.createElement('button')
       button.type = 'button'
+      button.id = label.dataset.rfrWizardNameId ?? ''
+      button.setAttribute('aria-labelledby', label.dataset.rfrWizardNamedBy ?? '')
       button.dataset.slot = 'step-trigger'
       button.className = wizardStepTriggerVariants()
       button.append(...label.childNodes)

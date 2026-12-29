@@ -75,3 +75,15 @@ describe('initThreadViews', () => {
     expect(heard).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('an author picture that does not load', () => {
+  it('gives way to the initial', () => {
+    thread.insertAdjacentHTML(
+      'beforeend',
+      '<img data-rfr-thread-avatar="G" data-initial-class="initial" src="/missing.png" alt="Grace">',
+    )
+    thread.querySelector('img')!.dispatchEvent(new Event('error'))
+    expect(thread.querySelector('img')).toBeNull()
+    expect(thread.querySelector('.initial')?.textContent).toBe('G')
+  })
+})

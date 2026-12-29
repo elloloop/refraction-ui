@@ -24,6 +24,7 @@ export const incomingCallCardTokens: TokenContract = {
     'title-font-weight': { variable: '--rfr-incoming-call-card-title-font-weight', fallback: '600', description: "Weight of the caller's name" },
     'description-fg': { variable: '--rfr-incoming-call-card-description-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Kind of call, where it comes from, and the seconds left' },
     'description-font-size': { variable: '--rfr-incoming-call-card-description-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the kind and of where the call comes from' },
+    'avatar-size': { variable: '--rfr-incoming-call-card-avatar-size', fallback: 'var(--rfr-avatar-size-xl,4rem)', description: 'Width and height of the avatar' },
     'halo-border': { variable: '--rfr-incoming-call-card-halo-border', fallback: 'hsl(var(--primary)/0.3)', description: 'Ring around the avatar while it rings' },
     'halo-border-idle': { variable: '--rfr-incoming-call-card-halo-border-idle', fallback: 'hsl(var(--border))', description: 'Ring around the avatar once it has stopped' },
     'halo-border-width': { variable: '--rfr-incoming-call-card-halo-border-width', fallback: '4px', description: 'Width of that ring while it rings' },
@@ -78,7 +79,7 @@ export const incomingCallCardVariants = cva({
  * margin is the room the halo takes, so the halo does not eat into the gap.
  */
 export const incomingCallCardAvatarRingVariants = cva({
-  base: 'relative m-1.5 inline-flex shrink-0 rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))]',
+  base: 'relative m-1.5 inline-flex shrink-0 rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))] [&>*:last-child]:size-[var(--rfr-incoming-call-card-avatar-size,var(--rfr-avatar-size-xl,4rem))]',
   variants: {
     ringing: {
       true: '[box-shadow:0_0_0_2px_var(--rfr-incoming-call-card-bg,hsl(var(--card))),0_0_0_calc(2px+var(--rfr-incoming-call-card-halo-border-width,4px))_var(--rfr-incoming-call-card-halo-border,hsl(var(--primary)/0.3))]',

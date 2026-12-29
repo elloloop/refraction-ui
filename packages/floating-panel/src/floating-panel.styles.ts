@@ -29,12 +29,12 @@ export const floatingPanelTokens: TokenContract = {
  * dragging and under reduced motion (the `motion-reduce:` class is the CSS
  * backstop for the JS check). `dragging` stops text selection mid-drag.
  * Position is a `transform` from `left: 0; top: 0`, so the panel's
- * shrink-to-fit width never depends on where it sits. Width is left to the
- * consumer's `className` (e.g. `w-72`); it never grows past the screen, and a
- * class that sets the largest size wins over that.
+ * width never depends on where it sits. It is 18rem wide unless the consumer's
+ * `className` says otherwise, and keeps the margin from every edge of the
+ * screen; a class that sets the largest size wins over that.
  */
 export const floatingPanelVariants = cva({
-  base: 'fixed z-50 flex flex-col overflow-hidden rounded-[var(--rfr-floating-panel-radius,var(--card-radius,var(--radius)))] border-[length:var(--rfr-floating-panel-border-width,var(--border-width,1px))] border-solid border-[color:var(--rfr-floating-panel-border,hsl(var(--border)))] bg-[var(--rfr-floating-panel-bg,hsl(var(--card)))] text-[color:var(--rfr-floating-panel-fg,hsl(var(--card-foreground)))] [box-shadow:var(--rfr-floating-panel-shadow,var(--dialog-shadow,var(--shadow-lg)))] [:where(&)]:max-h-[calc(100%-2rem)] [:where(&)]:max-w-[calc(100%-2rem)]',
+  base: 'fixed z-50 flex flex-col overflow-hidden rounded-[var(--rfr-floating-panel-radius,var(--card-radius,var(--radius)))] border-[length:var(--rfr-floating-panel-border-width,var(--border-width,1px))] border-solid border-[color:var(--rfr-floating-panel-border,hsl(var(--border)))] bg-[var(--rfr-floating-panel-bg,hsl(var(--card)))] text-[color:var(--rfr-floating-panel-fg,hsl(var(--card-foreground)))] [box-shadow:var(--rfr-floating-panel-shadow,var(--dialog-shadow,var(--shadow-lg)))] [:where(&)]:w-72 [:where(&)]:max-h-[calc(100%-2*var(--floating-panel-margin,1rem))] [:where(&)]:max-w-[calc(100%-2*var(--floating-panel-margin,1rem))]',
   variants: {
     motion: {
       animated:
@@ -81,7 +81,7 @@ export const floatingPanelHeaderContentClass =
 
 /** The collapsible body. It scrolls when it is taller than the screen. */
 export const floatingPanelBodyClass =
-  'min-h-0 overflow-y-auto overscroll-contain border-t border-solid border-[color:var(--rfr-floating-panel-border,hsl(var(--border)))]'
+  'min-h-0 overflow-y-auto overscroll-contain text-[length:var(--font-size-sm,0.875rem)] leading-normal border-t border-solid border-[color:var(--rfr-floating-panel-border,hsl(var(--border)))]'
 
 /** Visually hidden text (handle hint, live announcements). */
 export const floatingPanelSrOnlyClass = 'sr-only'

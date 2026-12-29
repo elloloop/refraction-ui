@@ -143,7 +143,9 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(live(0.5));
-      await tester.pumpWidget(live(1, interval: Duration.zero));
+      await tester.pumpWidget(
+        live(1, interval: const Duration(milliseconds: 1)),
+      );
       await tester.pump(const Duration(milliseconds: 15));
       expect(heights(tester), [3, 3, 5]);
       await tester.pump(const Duration(milliseconds: 1));
@@ -229,5 +231,51 @@ void main() {
           .color,
       own,
     );
+  });
+
+  testWidgets('a size that cannot be drawn is as if it were left out', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const RefractionLevelBars(
+          levels: [1],
+          height: -1,
+          barWidth: double.nan,
+          gap: -2,
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(RefractionLevelBars)), const Size(3, 24));
+  });
+
+  testWidgets('no interval and no bars fall back to the defaults', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const RefractionLiveLevelBars(
+          level: 1,
+          bars: 0,
+          interval: Duration.zero,
+          height: 20,
+        ),
+      ),
+    );
+    expect(heights(tester), hasLength(16));
+    await tester.pumpWidget(
+      app(
+        const RefractionLiveLevelBars(
+          level: 0.5,
+          bars: 0,
+          interval: Duration.zero,
+          height: 20,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(heights(tester).last, 20);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(heights(tester).last, 10);
   });
 }

@@ -45,7 +45,7 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
 
       // A screen reader says the tip with what has the focus: the button in the trigger.
       const control = trigger && getFocusableElements(trigger)[0]
-      if (control && !control.hasAttribute('aria-describedby') && content?.id) control.setAttribute('aria-describedby', content.id)
+      if (control && !trigger.hasAttribute('data-rfr-tooltip-undescribed') && !control.hasAttribute('aria-describedby') && content?.id) control.setAttribute('aria-describedby', content.id)
 
       function cancelTimer() {
         if (timer !== null) {
@@ -57,7 +57,7 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
       // The content is absolute in the root, so it scrolls along with its trigger.
       function place() {
         if (!content || !trigger) return
-        const at = root.getBoundingClientRect()
+        const at = getComputedStyle(content).position === 'fixed' ? { left: 0, top: 0 } : root.getBoundingClientRect()
         const boxes = [trigger, ...Array.from(trigger.children)].map((el) => el.getBoundingClientRect())
         const position = computeTooltipPosition({
           // A span is only as tall as a line of text, less than the button in it.
@@ -119,13 +119,46 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
         setState(false)
       }
 
-      // Mouse events on trigger
-      trigger?.addEventListener('mouseenter', () => showWithDelay())
-      trigger?.addEventListener('mouseleave', () => hide())
+      // How long the pointer has to get from the trigger to the content, across the gap between them.
+      const crossingMs = 100
+      let pressed = false
 
-      // The focus is mostly on a button inside the trigger.
-      trigger?.addEventListener('focusin', () => showWithDelay())
-      trigger?.addEventListener('focusout', () => hide())
+      function leave() {
+        pressed = false
+        hide()
+      }
+
+      // Mouse events on trigger
+      trigger?.addEventListener('mouseenter', () => {
+        cancelTimer()
+        if (root.dataset.state !== 'open' && !pressed) showWithDelay()
+      })
+      trigger?.addEventListener('mouseleave', () => {
+        pressed = false
+        cancelTimer()
+        if (root.dataset.state === 'open') timer = setTimeout(leave, crossingMs)
+      })
+      content?.addEventListener('mouseenter', () => cancelTimer())
+      // The way back to the trigger crosses the same gap.
+      content?.addEventListener('mouseleave', () => {
+        cancelTimer()
+        timer = setTimeout(leave, crossingMs)
+      })
+
+      // What the press does is what there is to see.
+      trigger?.addEventListener('pointerdown', () => {
+        pressed = true
+        hide()
+      })
+
+      // The focus is mostly on a button inside the trigger. Only the keyboard's shows the tip, at once.
+      trigger?.addEventListener('focusin', (event) => {
+        if (!pressed && (event.target as Element).matches(':focus-visible')) {
+          cancelTimer()
+          setState(true)
+        }
+      })
+      trigger?.addEventListener('focusout', () => leave())
 
       // One that is about to open: an open one listens on the document.
       if (closeOnEscape) trigger?.addEventListener('keydown', onEscape)

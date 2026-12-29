@@ -1,0 +1,16 @@
+{
+  "plain": {
+    "hover": [["hover", "button", "grinning face"]],
+    "focus": [["key", "Tab"]],
+    "focus-tab": [["key", "Tab"], ["key", "Tab"]],
+    "focus-grid": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowDown"]],
+    "category": [["click", "tab", "Animals & Nature"]],
+    "tab-hover": [["hover", "tab", "Food & Drink"]],
+    "typed": [["key", "Tab"], ["type", "cat"]]
+  },
+  "stickers": { "open": [["click", "tab", "Stickers"]] },
+  "recent": {},
+  "search": {},
+  "none": {},
+  "rtl": { "focus-tab": [["key", "Tab"], ["key", "Tab"], ["key", "ArrowLeft"]] }
+}

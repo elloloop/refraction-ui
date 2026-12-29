@@ -1,4 +1,4 @@
-import 'dart:ui' show PointerDeviceKind;
+import 'dart:ui' show PointerDeviceKind, SemanticsFlag;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -94,16 +94,18 @@ void main() {
         ),
       ),
     );
+    // A button in a heading, not the two as one.
     expect(
       tester.getSemantics(find.text('Priya Shah')),
       isSemantics(
         label: 'Priya Shah\nOnline',
         hint: 'Show contact details',
-        isHeader: true,
+        isHeader: false,
         isButton: true,
         hasTapAction: true,
       ),
     );
+    expect(find.semantics.byFlag(SemanticsFlag.isHeader), findsOne);
     await tester.tap(find.text('Online'));
     expect(presses, 1);
 

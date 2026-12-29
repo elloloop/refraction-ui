@@ -1,0 +1,22 @@
+{
+  "states": {
+    "hover": [["hover", "combobox", "Role"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "combobox", "Role"]],
+    "open-with-choice": [["click", "combobox", "Reviewer"]],
+    "open-option-hover": [["click", "combobox", "Role"], ["hover", "option", "Commenter"]],
+    "chosen": [["click", "combobox", "Role"], ["click", "option", "Commenter"]],
+    "open-by-keyboard": [["key", "Tab"], ["key", "ArrowDown"]],
+    "keyboard-next": [["key", "Tab"], ["key", "ArrowDown"], ["key", "ArrowDown"]],
+    "closed-by-escape": [["key", "Tab"], ["key", "Enter"], ["wait", 300], ["key", "Escape"]],
+    "closed-by-outside": [["click", "combobox", "Role"], ["click", "at", [350, 600]]]
+  },
+  "sizes": {},
+  "long": {
+    "open-long": [["click", "combobox", "Team"]],
+    "open-many": [["click", "combobox", "Room"]]
+  },
+  "rtl": {
+    "open": [["click", "combobox", "Reviewer"]]
+  }
+}

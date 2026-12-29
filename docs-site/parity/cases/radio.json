@@ -1,0 +1,19 @@
+{
+  "states": {
+    "hover": [["hover", "radio", "Grace"]],
+    "hover-chosen": [["hover", "radio", "Ada"]],
+    "down": [["down", "radio", "Grace"]],
+    "focus": [["key", "Tab"]],
+    "arrow": [["key", "Tab"], ["key", "ArrowDown"]],
+    "clicked": [["click", "radio", "Grace"]]
+  },
+  "disabled": {
+    "hover": [["hover", "radio", "Off"]]
+  },
+  "invalid": {
+    "focus": [["key", "Tab"]]
+  },
+  "rtl": {
+    "focus": [["key", "Tab"]]
+  }
+}

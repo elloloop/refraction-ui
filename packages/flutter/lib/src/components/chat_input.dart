@@ -169,10 +169,14 @@ class _RefractionRichChatInputState extends State<RefractionRichChatInput> {
   late TextEditingController _controller;
   final FocusNode _focusNode = FocusNode();
 
+  /// The text last told to `onChanged`: a caret that moves changes none.
+  late String _text;
+
   @override
   void initState() {
     super.initState();
     _controller = widget.controller ?? TextEditingController();
+    _text = _controller.text;
     _controller.addListener(_handleTextChange);
     _focusNode.addListener(_handleFocusChange);
   }
@@ -185,6 +189,7 @@ class _RefractionRichChatInputState extends State<RefractionRichChatInput> {
     // Only the field's own controller is the field's to dispose of.
     if (oldWidget.controller == null) _controller.dispose();
     _controller = widget.controller ?? TextEditingController();
+    _text = _controller.text;
     _controller.addListener(_handleTextChange);
   }
 
@@ -202,10 +207,13 @@ class _RefractionRichChatInputState extends State<RefractionRichChatInput> {
   void _handleFocusChange() => setState(() {});
 
   void _handleTextChange() {
-    if (widget.onChanged != null) {
-      widget.onChanged!(_controller.text);
+    if (_controller.text != _text) {
+      _text = _controller.text;
+      widget.onChanged?.call(_text);
     }
-    setState(() {}); // Rebuild for suffix icon state (e.g., enable/disable submit button based on text)
+    setState(
+      () {},
+    ); // Rebuild for suffix icon state (e.g., enable/disable submit button based on text)
   }
 
   void _submit() {
@@ -242,7 +250,11 @@ class _RefractionRichChatInputState extends State<RefractionRichChatInput> {
             event.logicalKey == LogicalKeyboardKey.enter &&
             !_controller.value.composing.isValid &&
             !HardwareKeyboard.instance.isShiftPressed) {
-          _submit();
+          // With Control or Command it is kept free, as in the composer.
+          if (!HardwareKeyboard.instance.isControlPressed &&
+              !HardwareKeyboard.instance.isMetaPressed) {
+            _submit();
+          }
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
@@ -282,29 +294,34 @@ class _RefractionRichChatInputState extends State<RefractionRichChatInput> {
                     selectionColor: colors.primary.withValues(alpha: 0.2),
                     selectionHandleColor: colors.primary,
                   ),
-                  child: TextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    minLines: widget.minLines,
-                    maxLines: widget.maxLines,
-                    enabled: !widget.disabled,
-                    textInputAction: TextInputAction.newline,
-                    cursorColor: colors.primary,
-                    style: text.copyWith(
-                      color: style?.foreground ?? colors.foreground,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: widget.placeholder,
-                      hintStyle: text.copyWith(
-                        color: style?.placeholderColor ?? colors.placeholder,
+                  // The placeholder names the field until there is text in
+                  // it; then this does.
+                  child: Semantics(
+                    label: _controller.text.isEmpty ? null : widget.placeholder,
+                    child: TextField(
+                      controller: _controller,
+                      focusNode: _focusNode,
+                      minLines: widget.minLines,
+                      maxLines: widget.maxLines,
+                      enabled: !widget.disabled,
+                      textInputAction: TextInputAction.newline,
+                      cursorColor: colors.primary,
+                      style: text.copyWith(
+                        color: style?.foreground ?? colors.foreground,
                       ),
-                      isDense: true,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      disabledBorder: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(
-                        vertical: theme.spacingSm,
+                      decoration: InputDecoration(
+                        hintText: widget.placeholder,
+                        hintStyle: text.copyWith(
+                          color: style?.placeholderColor ?? colors.placeholder,
+                        ),
+                        isDense: true,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        contentPadding: EdgeInsets.symmetric(
+                          vertical: theme.spacingSm,
+                        ),
                       ),
                     ),
                   ),

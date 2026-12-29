@@ -2,6 +2,7 @@
 import {
   composerActionsClass,
   composerBannerVariants,
+  composerFieldBoxClass,
   composerFieldClass,
   composerNoticeVariants,
   composerPrimaryActionVariants,
@@ -34,9 +35,9 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   submitOnEnter?: boolean
 }
 const {
-  defaultValue = '', emojiArtwork = false, twemojiBaseUrl, placeholder = 'Send a message…', label = 'Message composer',
+  defaultValue = '', emojiArtwork = false, twemojiBaseUrl, placeholder = 'Message', label = 'Message composer',
   messageLabel = 'Message', sendLabel = 'Send', removeLabel = 'Remove attachment',
-  pasteFailedNotice = 'Could not paste images. Try attaching the file instead.',
+  pasteFailedNotice = 'Could not paste the clipboard. Try again or attach a file.',
   trimmedNotice = 'Pasted text was trimmed to fit the length limit',
   disabled = false, readOnly = false, busy = false, submitOnEnter,
   maxLength, maxAttachments, maxAttachmentSizeBytes, class: className, ...rest
@@ -58,10 +59,10 @@ const {
     <div data-error role="alert" class={cn(composerBannerVariants({ tone: 'error' }), 'empty:hidden')}></div>
     <div data-notice role="status" aria-live="polite" class={cn(composerNoticeVariants(), 'empty:hidden')}></div>
     <div data-tray class={cn(composerTrayClass, 'empty:hidden')}></div>
-    <div class="relative">
+    <div class={composerFieldBoxClass}>
       <div data-emoji-mirror aria-hidden="true" class={cn(composerFieldClass, 'absolute inset-0 pointer-events-none overflow-hidden whitespace-pre-wrap break-words [scrollbar-gutter:stable]')}></div>
       <textarea aria-label={messageLabel} placeholder={placeholder} disabled={disabled} readonly={readOnly}
-        rows="3" class={cn(composerFieldClass, 'relative block w-full resize-y [scrollbar-gutter:stable]')}>{defaultValue}</textarea>
+        rows="3" class={cn(composerFieldClass, 'relative block w-full max-h-[40vh] resize-y [scrollbar-gutter:stable]')}>{defaultValue}</textarea>
     </div>
     <div class={composerActionsClass}>
       <slot name="leading" />

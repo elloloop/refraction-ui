@@ -44,4 +44,8 @@ describe('datePickerTokens', () => {
     const read = [...classes.matchAll(/var\((--rfr-[\w-]+)/g)].map(([, name]) => name)
     expect(read.filter((name) => !declared.has(name!))).toEqual([])
   })
+
+  it('paints selected text in the colour of the theme', () => {
+    expect(datePickerFieldStyles.split(' ')).toContain('selection:bg-[hsl(var(--primary)/0.2)]')
+  })
 })

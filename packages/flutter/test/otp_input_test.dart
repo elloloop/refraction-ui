@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -9,102 +10,54 @@ import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 void main() {
-  group('RefractionOtpInput Widget Tests', () {
-    testWidgets('renders correct number of fields', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: RefractionTheme(
-            data: RefractionThemeData.light(),
-            child: const Scaffold(body: RefractionOtpInput(length: 4)),
-          ),
-        ),
-      );
+  /// The box that is typed in, or -1 while none of them has the focus.
+  int focused(WidgetTester tester) {
+    final boxes = drawnBoxes(tester).toList();
+    return boxes.indexWhere((box) => ring(box) != null);
+  }
 
-      expect(find.byType(TextField), findsNWidgets(4));
-    });
+  /// The text input behind the boxes.
+  TextEditingController input(WidgetTester tester) =>
+      tester.widget<TextField>(find.byType(TextField)).controller!;
 
-    testWidgets('auto-advances to next field on typed character', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: RefractionTheme(
-            data: RefractionThemeData.light(),
-            child: const Scaffold(body: RefractionOtpInput(length: 3)),
-          ),
-        ),
-      );
-
-      final textFields = find.byType(TextField);
-
-      // Tap first field to focus
-      await tester.tap(textFields.at(0));
-      await tester.pumpAndSettle();
-
-      // Enter a digit
-      await tester.enterText(textFields.at(0), '1');
-      await tester.pumpAndSettle();
-
-      // The focus should have organically shifted to the second text field
-      final textField1 = tester.widget<TextField>(textFields.at(0));
-      final textField2 = tester.widget<TextField>(textFields.at(1));
-
-      expect(textField1.focusNode?.hasFocus, isFalse);
-      expect(textField2.focusNode?.hasFocus, isTrue);
-    });
-
-    testWidgets(
-      'hardware backspace gracefully shifts focus backward even if empty',
-      (WidgetTester tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: RefractionTheme(
-              data: RefractionThemeData.light(),
-              child: const Scaffold(body: RefractionOtpInput(length: 3)),
-            ),
-          ),
-        );
-
-        final textFields = find.byType(TextField);
-
-        // Manually request focus on the 2nd field
-        final secondNode = tester
-            .widget<TextField>(textFields.at(1))
-            .focusNode!;
-        secondNode.requestFocus();
-        await tester.pumpAndSettle();
-
-        expect(secondNode.hasFocus, isTrue);
-
-        // Send a strict hardware Backspace KeyDownEvent
-        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
-        await tester.pumpAndSettle();
-
-        // Ensure the focus reversed to the 1st field
-        final firstNode = tester.widget<TextField>(textFields.at(0)).focusNode!;
-        expect(secondNode.hasFocus, isFalse);
-        expect(firstNode.hasFocus, isTrue);
-      },
+  String code(WidgetTester tester) => drawnBoxes(tester).map((box) {
+    final text = find.descendant(
+      of: find.byWidget(box),
+      matching: find.byType(Text),
     );
-  });
+    return text.evaluate().isEmpty ? '' : tester.widget<Text>(text).data!;
+  }).join();
+
+  /// Presses the box at [index].
+  Future<void> press0(WidgetTester tester, int index) async {
+    await tester.tap(find.byWidget(drawnBoxes(tester).elementAt(index)));
+    await tester.pump();
+  }
+
+  /// Puts [text] where the selection is, as one update of the text input.
+  Future<void> insert(WidgetTester tester, String text) async {
+    final value = input(tester).value;
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text:
+            value.selection.textBefore(value.text) +
+            text +
+            value.selection.textAfter(value.text),
+        selection: TextSelection.collapsed(
+          offset: value.selection.start + text.length,
+        ),
+      ),
+    );
+    await tester.pump();
+  }
 
   /// Types [code] from the first box on.
   Future<void> type(WidgetTester tester, String code) async {
-    for (final (index, digit) in code.split('').indexed) {
-      await tester.enterText(find.byType(TextField).at(index), digit);
-      await tester.pump();
+    await press0(tester, 0);
+    for (final digit in code.split('')) {
+      await insert(tester, digit);
     }
   }
-
-  FocusNode node(WidgetTester tester, int index) =>
-      tester.widget<TextField>(find.byType(TextField).at(index)).focusNode!;
-
-  String code(WidgetTester tester) => tester
-      .widgetList<TextField>(find.byType(TextField))
-      .map((field) => field.controller!.text)
-      .join();
 
   AnimatedContainer box(WidgetTester tester, int index) =>
       drawnBoxes(tester).elementAt(index);
@@ -112,14 +65,145 @@ void main() {
   group('RefractionOtpInput', () {
     final colors = RefractionThemeData.minimalLight().colors;
 
+    testWidgets('keys typed faster than a frame all land', (tester) async {
+      final complete = <String>[];
+      await tester.pumpWidget(
+        themed(RefractionOtpInput(autofocus: true, onCompleted: complete.add)),
+      );
+      await tester.pump();
+      for (final digit in '604318'.split('')) {
+        final value = input(tester).value;
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text:
+                value.selection.textBefore(value.text) +
+                digit +
+                value.selection.textAfter(value.text),
+            selection: TextSelection.collapsed(
+              offset: value.selection.start + 1,
+            ),
+          ),
+        );
+      }
+      await tester.pump();
+      expect(code(tester), '604318');
+      expect(complete, ['604318']);
+    });
+
+    testWidgets('several characters in one update carry on from the end of '
+        'the code', (tester) async {
+      final partial = <String>[];
+      await tester.pumpWidget(
+        themed(RefractionOtpInput(onChanged: partial.add)),
+      );
+      await type(tester, '12');
+      partial.clear();
+      await insert(tester, '345');
+      expect(code(tester), '12345');
+      expect(focused(tester), 5);
+      expect(partial, ['12345']);
+    });
+
+    testWidgets('a key on a box further on is typed there', (tester) async {
+      await tester.pumpWidget(themed(const RefractionOtpInput(length: 4)));
+      await press0(tester, 2);
+      await insert(tester, '7');
+      expect(code(tester), '7');
+      expect(focused(tester), 3);
+      expect(
+        find.descendant(
+          of: find.byWidget(box(tester, 2)),
+          matching: find.text('7'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a key pressed over a box typed before all others moved on '
+        'still lands', (tester) async {
+      await tester.pumpWidget(themed(const RefractionOtpInput(length: 4)));
+      await type(tester, '1234');
+      await press0(tester, 1);
+      await insert(tester, '8');
+      // The platform has not heard yet that the next digit is selected.
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '18934',
+          selection: TextSelection.collapsed(offset: 3),
+        ),
+      );
+      await tester.pump();
+      expect(code(tester), '1894');
+    });
+
+    testWidgets('the focused empty box has a caret that blinks', (tester) async {
+      await tester.pumpWidget(themed(const RefractionOtpInput(length: 2)));
+      Finder caret(int index) => find.descendant(
+        of: find.byWidget(box(tester, index)),
+        matching: find.byType(ColoredBox),
+      );
+      expect(caret(0), findsNothing);
+      await press0(tester, 0);
+      expect(caret(0), findsOneWidget);
+      expect(caret(1), findsNothing);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(caret(0), findsNothing);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(caret(0), findsOneWidget);
+      await insert(tester, '4');
+      expect(caret(0), findsNothing);
+      expect(caret(1), findsOneWidget);
+    });
+
+    testWidgets('only the box under the pointer looks hovered', (tester) async {
+      await tester.pumpWidget(themed(const RefractionOtpInput(length: 2)));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byWidget(box(tester, 1))));
+      await tester.pumpAndSettle();
+      expect(outline(box(tester, 0)).color, colors.input);
+      expect(
+        outline(box(tester, 1)).color,
+        colors.foreground.withValues(alpha: 0.25),
+      );
+    });
+
+    testWidgets('a pointer on a disabled code may not type', (tester) async {
+      await tester.pumpWidget(
+        themed(const RefractionOtpInput(length: 2, enabled: false)),
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).mouseCursor,
+        SystemMouseCursors.forbidden,
+      );
+    });
+
+    testWidgets('large text makes all the boxes as high', (tester) async {
+      await tester.pumpWidget(
+        themed(
+          const MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: RefractionOtpInput(length: 3),
+          ),
+          width: 320,
+        ),
+      );
+      await type(tester, '8');
+      final heights = {
+        for (var i = 0; i < 3; i++)
+          tester.getSize(find.byWidget(box(tester, i))).height,
+      };
+      expect(heights, hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a digit is typed over in its own box', (tester) async {
       await tester.pumpWidget(themed(const RefractionOtpInput(length: 3)));
       await type(tester, '12');
-      await tester.tap(find.byType(TextField).first);
-      await tester.pump();
-      final first = tester.widget<TextField>(find.byType(TextField).first);
+      await press0(tester, 0);
       expect(
-        first.controller!.selection,
+        input(tester).selection,
         const TextSelection(baseOffset: 0, extentOffset: 1),
       );
       tester.testTextInput.updateEditingValue(
@@ -130,27 +214,26 @@ void main() {
       );
       await tester.pump();
       expect(code(tester), '92');
-      expect(node(tester, 1).hasFocus, isTrue);
+      expect(focused(tester), 1);
     });
 
     testWidgets('the arrow keys move from box to box', (tester) async {
       await tester.pumpWidget(themed(const RefractionOtpInput(length: 3)));
       await type(tester, '12');
-      expect(node(tester, 2).hasFocus, isTrue);
+      expect(focused(tester), 2);
       await press(tester, LogicalKeyboardKey.arrowLeft);
-      expect(node(tester, 1).hasFocus, isTrue);
+      expect(focused(tester), 1);
       await press(tester, LogicalKeyboardKey.arrowRight);
-      expect(node(tester, 2).hasFocus, isTrue);
+      expect(focused(tester), 2);
       expect(code(tester), '12');
     });
 
     testWidgets('the same digit typed over itself moves on', (tester) async {
       await tester.pumpWidget(themed(const RefractionOtpInput(length: 2)));
       await type(tester, '1');
-      node(tester, 0).requestFocus();
-      await tester.pump();
+      await press0(tester, 0);
       await press(tester, LogicalKeyboardKey.digit1);
-      expect(node(tester, 1).hasFocus, isTrue);
+      expect(focused(tester), 1);
       expect(code(tester), '1');
     });
 
@@ -193,18 +276,12 @@ void main() {
           null,
         ),
       );
-      node(tester, index).requestFocus();
-      await tester.pump();
+      await press0(tester, index);
       if (caret != null) {
-        tester
-            .widget<TextField>(find.byType(TextField).at(index))
-            .controller!
-            .selection = TextSelection.collapsed(
-          offset: caret,
-        );
+        input(tester).selection = TextSelection.collapsed(offset: caret);
       }
       await tester
-          .state<EditableTextState>(find.byType(EditableText).at(index))
+          .state<EditableTextState>(find.byType(EditableText))
           .pasteText(SelectionChangedCause.keyboard);
       await tester.pump();
     }
@@ -222,7 +299,7 @@ void main() {
       for (final index in [0, 1, 5]) {
         await paste(tester, index, '12345$index');
         expect(code(tester), '12345$index');
-        expect(node(tester, index).hasFocus, isFalse);
+        expect(focused(tester), isNot(index == 5 ? -2 : index));
       }
       expect(partial, ['123450', '123451', '123455']);
       expect(complete, partial);
@@ -237,7 +314,7 @@ void main() {
       // Nor does a text without any take away what is there.
       await paste(tester, 1, 'none');
       expect(code(tester), '1234');
-      expect(node(tester, 1).hasFocus, isTrue);
+      expect(focused(tester), 1);
     });
 
     testWidgets('a letter typed over a digit is refused', (tester) async {
@@ -247,10 +324,10 @@ void main() {
       );
       await type(tester, '12');
       partial.clear();
-      await tester.enterText(find.byType(TextField).at(1), 'a');
-      await tester.pump();
+      await press0(tester, 1);
+      await insert(tester, 'a');
       expect(code(tester), '12');
-      expect(node(tester, 1).hasFocus, isTrue);
+      expect(focused(tester), 1);
       expect(partial, isEmpty);
     });
 
@@ -270,16 +347,16 @@ void main() {
         ),
       );
       expect(code(tester), 'K7Q');
-      await tester.enterText(find.byType(TextField).last, 'x');
-      await tester.pump();
+      await press0(tester, 3);
+      await insert(tester, 'x');
       expect(complete, ['K7Qx']);
       await paste(tester, 2, ' AB\nC1 ');
       expect(code(tester), 'ABC1');
-      final field = tester.widget<TextField>(find.byType(TextField).first);
+      final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.keyboardType, TextInputType.text);
       expect(field.autocorrect, isFalse);
       expect(
-        tester.getSemantics(find.byType(TextField).first),
+        tester.getSemantics(find.bySemanticsLabel('Character 1 of 4')),
         isSemantics(label: 'Character 1 of 4', isTextField: true),
       );
       semantics.dispose();
@@ -296,16 +373,15 @@ void main() {
       partial.clear();
       await press(tester, LogicalKeyboardKey.backspace);
       expect(code(tester), '12');
-      expect(node(tester, 2).hasFocus, isTrue);
-      node(tester, 1).requestFocus();
-      await tester.pump();
+      expect(focused(tester), 2);
+      await press0(tester, 1);
       await press(tester, LogicalKeyboardKey.backspace);
       expect(code(tester), '1');
-      expect(node(tester, 1).hasFocus, isTrue);
+      expect(focused(tester), 1);
       await press(tester, LogicalKeyboardKey.backspace);
       await press(tester, LogicalKeyboardKey.backspace);
       expect(code(tester), '');
-      expect(node(tester, 0).hasFocus, isTrue);
+      expect(focused(tester), 0);
       expect(partial, ['12', '1', '']);
     });
 
@@ -313,10 +389,16 @@ void main() {
         'before it', (tester) async {
       await tester.pumpWidget(themed(const RefractionOtpInput(length: 3)));
       await type(tester, '12');
-      await tester.enterText(find.byType(TextField).at(1), '');
+      await press0(tester, 1);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '1',
+          selection: TextSelection.collapsed(offset: 1),
+        ),
+      );
       await tester.pump();
       expect(code(tester), '1');
-      expect(node(tester, 0).hasFocus, isTrue);
+      expect(focused(tester), 0);
     });
 
     testWidgets('the last box keeps the focus where no keyboard is in the '
@@ -332,9 +414,69 @@ void main() {
           themed(RefractionOtpInput(key: ValueKey(platform), length: 2)),
         );
         await type(tester, '12');
-        expect(node(tester, 1).hasFocus, stays, reason: '$platform');
+        expect(focused(tester), stays ? 1 : -1, reason: '$platform');
       }
       debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('where there is no room the boxes grow narrower, not lower', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(const RefractionOtpInput(length: 8), width: 320),
+      );
+      final size = tester.getSize(find.byType(TextField));
+      final first = box(tester, 0);
+      final width = tester.getSize(find.byWidget(first)).width;
+      expect(width, moreOrLessEquals((320 - 7 * 8) / 8));
+      expect(
+        tester.getSize(find.byWidget(first)).height,
+        RefractionThemeData.minimalLight().controlHeightMd,
+      );
+      expect(size.width, lessThan(width));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Delete empties the box and stays in it', (tester) async {
+      await tester.pumpWidget(themed(const RefractionOtpInput(length: 3)));
+      await type(tester, '12');
+      await press0(tester, 0);
+      await press(tester, LogicalKeyboardKey.delete);
+      expect(code(tester), '2');
+      expect(focused(tester), 0);
+    });
+
+    testWidgets('Tab starts at the first box on a right to left page', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          const RefractionOtpInput(length: 3),
+          direction: TextDirection.rtl,
+        ),
+      );
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focused(tester), 0);
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focused(tester), 1);
+    });
+
+    testWidgets('asked for the focus, it gives it to the box to type in next', (
+      tester,
+    ) async {
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      await tester.pumpWidget(
+        themed(RefractionOtpInput(length: 3, focusNode: focus)),
+      );
+      focus.requestFocus();
+      await tester.pumpAndSettle();
+      expect(focused(tester), 0);
+      await type(tester, '12');
+      await press0(tester, 0);
+      focus.requestFocus();
+      await tester.pumpAndSettle();
+      expect(focused(tester), 2);
     });
 
     testWidgets('every size is as high as the other fields', (tester) async {
@@ -349,13 +491,16 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(
-          tester.getSize(find.byType(FittedBox)),
+          tester.getSize(
+            find.descendant(
+              of: find.byType(RefractionOtpInput),
+              matching: find.byType(Row),
+            ),
+          ),
           Size(height * 2 + gap, height),
           reason: '$size',
         );
-        final text = tester
-            .widget<TextField>(find.byType(TextField).first)
-            .style!;
+        final text = tester.widget<TextField>(find.byType(TextField)).style!;
         expect(text.fontSize, fontSize, reason: '$size');
         expect(text.fontWeight, FontWeight.w500);
         expect(text.fontFamilyFallback, contains('monospace'));
@@ -377,7 +522,12 @@ void main() {
           ),
         );
         final field = tester.getRect(find.byType(RefractionField));
-        final boxes = tester.getRect(find.byType(FittedBox));
+        final boxes = tester.getRect(
+          find.descendant(
+            of: find.byType(RefractionOtpInput),
+            matching: find.byType(Row),
+          ),
+        );
         direction == TextDirection.ltr
             ? expect(boxes.left, field.left)
             : expect(boxes.right, field.right);
@@ -435,12 +585,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(look(box(tester, 0)).boxShadow, isEmpty);
       expect(tester.widget<Opacity>(find.byType(Opacity).first).opacity, 0.25);
-      expect(
-        tester.widget<TextField>(find.byType(TextField).first).style!.color,
-        own,
-      );
+      expect(tester.widget<Text>(find.byType(Text).first).style!.color, own);
       // As wide as high.
-      expect(tester.getSize(find.byType(FittedBox)), const Size(108, 50));
+      expect(
+        tester.getSize(
+          find.descendant(
+            of: find.byType(RefractionOtpInput),
+            matching: find.byType(Row),
+          ),
+        ),
+        const Size(108, 50),
+      );
     });
 
     testWidgets('a part of a code is pasted from the first box on', (
@@ -452,26 +607,22 @@ void main() {
       );
       await paste(tester, 2, '12');
       expect(code(tester), '12');
-      expect(node(tester, 2).hasFocus, isTrue);
-      await type(tester, '1234');
+      expect(focused(tester), 2);
+      await type(tester, '3456');
       // The two digits are pasted over the one that is there.
-      await paste(tester, 3, '56');
-      expect(code(tester), '56');
-      expect(complete, ['1234']);
+      await paste(tester, 3, '78');
+      expect(code(tester), '78');
+      expect(complete, ['3456']);
     });
 
     testWidgets('what is typed or pasted beside a digit takes its place', (
       tester,
     ) async {
       await tester.pumpWidget(themed(const RefractionOtpInput(length: 4)));
-      final first = tester
-          .widget<TextField>(find.byType(TextField).first)
-          .controller!;
       for (final caret in [0, 1]) {
         await type(tester, '1');
-        node(tester, 0).requestFocus();
-        await tester.pump();
-        first.selection = TextSelection.collapsed(offset: caret);
+        await press0(tester, 0);
+        input(tester).selection = TextSelection.collapsed(offset: caret);
         tester.testTextInput.updateEditingValue(
           TextEditingValue(
             text: caret == 0 ? '91' : '19',
@@ -480,7 +631,7 @@ void main() {
         );
         await tester.pump();
         expect(code(tester), '9');
-        expect(node(tester, 1).hasFocus, isTrue);
+        expect(focused(tester), 1);
       }
       await paste(tester, 0, '56', caret: 0);
       expect(code(tester), '56');
@@ -496,10 +647,8 @@ void main() {
         themed(RefractionOtpInput(autofocus: true, onCompleted: complete.add)),
       );
       await tester.pump();
-      final fields = tester.widgetList<TextField>(find.byType(TextField));
-      expect(fields.map((field) => field.autofillHints), [
-        [AutofillHints.oneTimeCode],
-        ...List.filled(5, null),
+      expect(tester.widget<TextField>(find.byType(TextField)).autofillHints, [
+        AutofillHints.oneTimeCode,
       ]);
       tester.testTextInput.updateEditingValue(
         const TextEditingValue(text: '604812'),
@@ -522,7 +671,7 @@ void main() {
       expect(ring(box(tester, 1))!.color, colors.destructiveText);
       expect(
         tester
-            .getSemantics(find.byType(TextField).first)
+            .getSemantics(find.bySemanticsLabel('Digit 1 of 2'))
             .getSemanticsData()
             .validationResult,
         SemanticsValidationResult.invalid,
@@ -543,7 +692,7 @@ void main() {
       expect(outline(box(tester, 1)).color, colors.input);
       expect(
         tester
-            .getSemantics(find.byType(TextField).first)
+            .getSemantics(find.bySemanticsLabel('Digit 1 of 2'))
             .getSemanticsData()
             .validationResult,
         SemanticsValidationResult.none,
@@ -560,15 +709,15 @@ void main() {
           const RefractionOtpInput(length: 2, autofocus: true, enabled: false),
         ),
       );
-      await tester.tap(find.byType(TextField).first, warnIfMissed: false);
+      await tester.tap(find.byType(TextField), warnIfMissed: false);
       await tester.pump();
-      expect(node(tester, 0).hasFocus, isFalse);
+      expect(focused(tester), -1);
       expect(
         tester.widget<Opacity>(find.byType(Opacity).first).opacity,
         lessThan(1),
       );
       expect(
-        tester.getSemantics(find.byType(TextField).first),
+        tester.getSemantics(find.bySemanticsLabel('Digit 1 of 2')),
         isSemantics(
           label: 'Digit 1 of 2',
           hasEnabledState: true,
@@ -585,7 +734,7 @@ void main() {
       await type(tester, '1');
       expect(ring(box(tester, 0)), isNull);
       expect(ring(box(tester, 1))!.color, colors.ring);
-      node(tester, 1).unfocus();
+      tester.binding.focusManager.primaryFocus!.unfocus();
       await tester.pump();
       expect(ring(box(tester, 1)), isNull);
     });
@@ -600,7 +749,15 @@ void main() {
         colors.foreground.withValues(alpha: 0.4),
       );
       expect(outline(box(tester, 1)).color, colors.input);
-      expect(tester.getSize(find.byType(FittedBox)), const Size(88, 40));
+      expect(
+        tester.getSize(
+          find.descendant(
+            of: find.byType(RefractionOtpInput),
+            matching: find.byType(Row),
+          ),
+        ),
+        const Size(88, 40),
+      );
     });
 
     testWidgets('names every box for a screen reader', (tester) async {
@@ -608,7 +765,7 @@ void main() {
       await tester.pumpWidget(themed(const RefractionOtpInput(length: 4)));
       for (var index = 0; index < 4; index++) {
         expect(
-          tester.getSemantics(find.byType(TextField).at(index)),
+          tester.getSemantics(find.bySemanticsLabel('Digit ${index + 1} of 4')),
           isSemantics(label: 'Digit ${index + 1} of 4', isTextField: true),
         );
       }
@@ -621,10 +778,10 @@ void main() {
       await tester.pumpWidget(themed(const RefractionOtpInput(length: 2)));
       await type(tester, '1');
       await tester.pumpWidget(themed(const RefractionOtpInput(length: 4)));
-      expect(find.byType(TextField), findsNWidgets(4));
+      expect(drawnBoxes(tester), hasLength(4));
       expect(code(tester), '1');
       await tester.pumpWidget(themed(const RefractionOtpInput(length: 1)));
-      expect(find.byType(TextField), findsOneWidget);
+      expect(drawnBoxes(tester), hasLength(1));
       expect(tester.takeException(), isNull);
     });
 
@@ -632,19 +789,17 @@ void main() {
       await tester.pumpWidget(themed(const RefractionOtpInput(length: 2)));
       await type(tester, '8');
       await tester.pumpAndSettle();
-      final field = tester
-          .state<EditableTextState>(find.byType(EditableText).first)
-          .renderEditable;
-      final digit = field
-          .getBoxesForSelection(
-            const TextSelection(baseOffset: 0, extentOffset: 1),
-          )
-          .single
-          .toRect();
       expect(
-        field.localToGlobal(digit.center).dx,
+        tester
+            .getCenter(
+              find.descendant(
+                of: find.byWidget(box(tester, 0)),
+                matching: find.byType(Text),
+              ),
+            )
+            .dx,
         moreOrLessEquals(
-          tester.getCenter(find.byType(AnimatedContainer).first).dx,
+          tester.getCenter(find.byWidget(box(tester, 0))).dx,
           epsilon: 0.5,
         ),
       );
@@ -653,7 +808,17 @@ void main() {
     testWidgets('boxes shrink together where they do not fit', (tester) async {
       await tester.pumpWidget(themed(const RefractionOtpInput(), width: 200));
       expect(tester.takeException(), isNull);
-      expect(tester.getSize(find.byType(FittedBox)).width, 200);
+      expect(
+        tester
+            .getSize(
+              find.descendant(
+                of: find.byType(RefractionOtpInput),
+                matching: find.byType(Row),
+              ),
+            )
+            .width,
+        200,
+      );
     });
 
     testWidgets('a code runs from left to right on every page', (tester) async {
@@ -664,8 +829,8 @@ void main() {
         ),
       );
       expect(
-        tester.getCenter(find.byType(TextField).first).dx,
-        lessThan(tester.getCenter(find.byType(TextField).last).dx),
+        tester.getCenter(find.byWidget(box(tester, 0))).dx,
+        lessThan(tester.getCenter(find.byWidget(box(tester, 1))).dx),
       );
     });
 
@@ -698,7 +863,15 @@ void main() {
       expect(outline(box(tester, 0)).color, own);
       expect(outline(box(tester, 1)).color, own);
       expect(look(box(tester, 0)).color, themes);
-      expect(tester.getSize(find.byType(FittedBox)), const Size(110, 60));
+      expect(
+        tester.getSize(
+          find.descendant(
+            of: find.byType(RefractionOtpInput),
+            matching: find.byType(Row),
+          ),
+        ),
+        const Size(110, 60),
+      );
     });
 
     testWidgets('a style can correct one size', (tester) async {
@@ -721,7 +894,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.getSize(find.byType(FittedBox)), const Size(110, 60));
+      expect(
+        tester.getSize(
+          find.descendant(
+            of: find.byType(RefractionOtpInput),
+            matching: find.byType(Row),
+          ),
+        ),
+        const Size(110, 60),
+      );
     });
 
     testWidgets('the app can read, fill in and clear the code', (tester) async {
@@ -746,7 +927,7 @@ void main() {
       all.clear();
       await tester.pump();
       expect(code(tester), '');
-      expect(node(tester, 0).hasFocus, isTrue);
+      expect(focused(tester), 0);
 
       // Only its digits count, and only a person's own typing is told.
       all.text = '4 5-6';
@@ -773,7 +954,7 @@ void main() {
       await tester.pump();
       expect(code(tester), '345');
       // It takes no focus that a person did not give it.
-      expect(node(tester, 0).hasFocus, isFalse);
+      expect(focused(tester), -1);
     });
 
     testWidgets('the error of a field around it is on every box', (

@@ -173,6 +173,10 @@ class RefractionCommandInput extends StatefulWidget {
   /// The hint text shown when empty.
   final String? placeholder;
 
+  /// What a screen reader calls the field. A placeholder is gone as soon as
+  /// somebody types.
+  final String? semanticLabel;
+
   /// When true, the field is dimmed and takes neither the focus nor text.
   final bool disabled;
 
@@ -199,7 +203,8 @@ class RefractionCommandInput extends StatefulWidget {
   /// line. Null is as wide as the field, and below that.
   final double? popoverWidth;
 
-  /// Called on every text change.
+  /// Called with the text when somebody changes it, not when you set it on the
+  /// [controller].
   final ValueChanged<String>? onChanged;
 
   /// Called when Enter is pressed while a word that starts with a trigger is
@@ -223,6 +228,7 @@ class RefractionCommandInput extends StatefulWidget {
     this.controller,
     this.focusNode,
     this.placeholder,
+    this.semanticLabel,
     this.disabled = false,
     this.invalid = false,
     this.triggers = const [],
@@ -257,6 +263,12 @@ class RefractionCommandInput extends StatefulWidget {
 
 const _size = RefractionInputSize.defaultSize;
 
+/// The height of a line of the text, as a share of the text size.
+const _lineHeight = 20 / 14;
+
+/// More lines than anyone writes here: the field grows with all of its text.
+const _growsTo = 1000;
+
 /// A word that starts with a trigger, from there to the caret.
 typedef _Word = ({String trigger, String search, int start, int end});
 
@@ -268,6 +280,9 @@ class _RefractionCommandInputState extends State<RefractionCommandInput>
 
   /// The text the field knows of, to tell typing from a caret that moves.
   late String _text;
+
+  /// Set while a change that somebody typed is on its way to the controller.
+  bool _typing = false;
 
   /// The word that is being typed, until it is chosen or given up.
   _Word? _word;
@@ -297,12 +312,13 @@ class _RefractionCommandInputState extends State<RefractionCommandInput>
   @override
   void textChanged() {
     super.textChanged();
-    final typed = controller.text != _text;
-    if (typed) {
-      _text = controller.text;
-      widget.onChanged?.call(_text);
-    }
+    final changed = controller.text != _text;
+    final typed = changed && _typing;
+    _typing = false;
+    if (changed) _text = controller.text;
+    if (typed) widget.onChanged?.call(_text);
     // A caret that moves changes the word or leaves it, but opens nothing.
+    // Text that the app puts there opens nothing either.
     if (typed || _word != null) _show(_wordAtCaret());
   }
 
@@ -390,6 +406,7 @@ class _RefractionCommandInputState extends State<RefractionCommandInput>
     final word = _word;
     if (word == null ||
         typed.text != old.text.replaceRange(word.end, word.end, '\n')) {
+      _typing = typed.text != old.text;
       return typed;
     }
     _commit();
@@ -447,11 +464,13 @@ class _RefractionCommandInputState extends State<RefractionCommandInput>
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final style = RefractionCommandInputStyle._of(context, widget.style);
-    final text = _size.textIn(data).merge(style?.textStyle);
+    final textStyle = const TextStyle(
+      height: _lineHeight,
+    ).merge(style?.textStyle);
+    final text = _size.textIn(data).merge(textStyle);
     final height = style?.height ?? _size.heightIn(data);
     final line =
-        MediaQuery.textScalerOf(context).scale(text.fontSize!) *
-        (text.height ?? 1);
+        MediaQuery.textScalerOf(context).scale(text.fontSize!) * text.height!;
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -466,40 +485,44 @@ class _RefractionCommandInputState extends State<RefractionCommandInput>
         child: OverlayPortal.overlayChildLayoutBuilder(
           controller: _panel,
           overlayChildBuilder: _buildPopover,
-          child: RefractionTextarea(
-            controller: controller,
-            focusNode: focusNode,
-            placeholder: widget.placeholder,
-            disabled: widget.disabled,
-            invalid: widget.invalid,
-            minLines: 1,
-            textCapitalization: widget.textCapitalization,
-            inputFormatters: [TextInputFormatter.withFunction(_onTyped)],
-            style: RefractionTextareaStyle(
-              background: style?.background,
-              foreground: style?.foreground,
-              placeholderColor: style?.placeholderColor,
-              borderColor: style?.borderColor,
-              hoverBorderColor: style?.hoverBorderColor,
-              invalidColor: style?.invalidColor,
-              focusRingColor: style?.focusRingColor,
-              borderWidth: style?.borderWidth,
-              borderRadius: style?.borderRadius,
-              minHeight: height,
-              padding:
-                  style?.padding ??
-                  EdgeInsets.symmetric(
-                    horizontal: data.spacingMd,
-                    // A single line is in the middle.
-                    vertical: math.max(
-                      data.spacingXs,
-                      (height - line) / 2 -
-                          (style?.borderWidth ?? data.lineWidth),
+          child: Semantics(
+            label: widget.semanticLabel,
+            child: RefractionTextarea(
+              maxLines: _growsTo,
+              controller: controller,
+              focusNode: focusNode,
+              placeholder: widget.placeholder,
+              disabled: widget.disabled,
+              invalid: widget.invalid,
+              minLines: 1,
+              textCapitalization: widget.textCapitalization,
+              inputFormatters: [TextInputFormatter.withFunction(_onTyped)],
+              style: RefractionTextareaStyle(
+                background: style?.background,
+                foreground: style?.foreground,
+                placeholderColor: style?.placeholderColor,
+                borderColor: style?.borderColor,
+                hoverBorderColor: style?.hoverBorderColor,
+                invalidColor: style?.invalidColor,
+                focusRingColor: style?.focusRingColor,
+                borderWidth: style?.borderWidth,
+                borderRadius: style?.borderRadius,
+                minHeight: height,
+                padding:
+                    style?.padding ??
+                    EdgeInsets.symmetric(
+                      horizontal: data.spacingMd,
+                      // A single line is in the middle.
+                      vertical: math.max(
+                        data.spacingXs,
+                        (height - line) / 2 -
+                            (style?.borderWidth ?? data.lineWidth),
+                      ),
                     ),
-                  ),
-              textStyle: style?.textStyle,
-              shadow: style?.shadow,
-              disabledOpacity: style?.disabledOpacity,
+                textStyle: textStyle,
+                shadow: style?.shadow,
+                disabledOpacity: style?.disabledOpacity,
+              ),
             ),
           ),
         ),

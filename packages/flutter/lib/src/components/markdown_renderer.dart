@@ -6,14 +6,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import '../data/emoji_renderers.dart';
+import '../data/emoji_types.dart';
 import '../internal/code_scroll.dart';
 import '../internal/code_text.dart';
+import '../internal/link_address.dart';
 import '../internal/linked_text.dart';
+import '../internal/selectable_words.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_syntax_colors.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import 'emoji_text.dart';
 
 /// The look of a [RefractionMarkdownRenderer], down to the pixel.
 ///
@@ -269,6 +274,14 @@ class RefractionMarkdownRenderer extends StatefulWidget {
   /// What a screen reader calls the whole text.
   final String semanticLabel;
 
+  /// Whether the emoji in the words are drawn as pictures, so that they look
+  /// the same everywhere. Those in code stay as they are.
+  final bool emojiArtwork;
+
+  /// Draws the emoji as pictures. By default the Twemoji pictures that come
+  /// with the package. Giving one turns [emojiArtwork] on.
+  final EmojiRenderer? emojiRenderer;
+
   /// The look of this text. It comes before the theme's
   /// [RefractionMarkdownRendererStyle].
   final RefractionMarkdownRendererStyle? style;
@@ -285,6 +298,8 @@ class RefractionMarkdownRenderer extends StatefulWidget {
     this.shrinkWrap = true,
     this.onTapLink,
     this.semanticLabel = 'Rendered markdown content',
+    this.emojiArtwork = false,
+    this.emojiRenderer,
     this.style,
   });
 
@@ -354,7 +369,9 @@ class _RefractionMarkdownRendererState
       widget.style,
       widget.size,
     );
-    final text = _Writer(context, widget, style).write(_nodes);
+    final text = SelectableWords(
+      child: _Writer(context, widget, style).write(_nodes),
+    );
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -399,6 +416,9 @@ class _Measures {
 
   /// Around a rule, and around a table.
   static const double rule = 2;
+
+  /// Between the box of a task and its words.
+  static const double taskGap = 0.4;
 
   /// Around an item of a list.
   static const double item = 0.375;
@@ -485,6 +505,21 @@ class _Block {
   /// [child] in place of this block's, with at least the room given.
   _Block around(Widget child, double room) =>
       _Block(child, above: math.max(above, room), below: math.max(below, room));
+}
+
+/// The columns of a table as a browser lays them out: what is left, or what is
+/// missing, is shared in the measure of what their words ask for.
+class _SharedByWords extends IntrinsicColumnWidth {
+  const _SharedByWords();
+
+  @override
+  double? flex(Iterable<RenderBox> cells) {
+    var widest = 0.0;
+    for (final cell in cells) {
+      widest = math.max(widest, cell.getMaxIntrinsicWidth(double.infinity));
+    }
+    return widest > 0 ? widest : null;
+  }
 }
 
 /// Draws the blocks of a text.
@@ -718,11 +753,16 @@ class _Writer {
       final mark = switch (done) {
         final done? => SizedBox(
           height: em * (text.height ?? 1.625),
-          child: Icon(
-            done ? Icons.check_box : Icons.check_box_outline_blank,
-            // The drawing leaves an eighth of it free on each side.
-            size: em * 1.25,
-            color: markStyle.color,
+          child: Center(
+            widthFactor: 1,
+            child: CustomPaint(
+              size: Size.square(em),
+              painter: _TaskBox(
+                done: done,
+                color: markStyle.color ?? data.colors.mutedForeground,
+                tick: data.colors.background,
+              ),
+            ),
           ),
         ),
         null => Text(
@@ -732,6 +772,8 @@ class _Writer {
         ),
       };
       final content = _column(blocks);
+      // The box of a task stands nearer its words than a bullet does.
+      final beside = done == null ? 0.625 : _Measures.taskGap;
       // A paragraph of its own keeps the room of one, in the outer list.
       final loose =
           depth == 0 &&
@@ -752,13 +794,13 @@ class _Writer {
               children: [
                 Container(
                   width: indent,
-                  padding: EdgeInsetsDirectional.only(end: em * 0.625),
+                  padding: EdgeInsetsDirectional.only(end: em * beside),
                   child: Align(
                     alignment: AlignmentDirectional.topEnd,
                     heightFactor: 1,
-                    child: ordered && done == null
-                        ? mark
-                        : ExcludeSemantics(child: mark),
+                    child: ExcludeSemantics(
+                      child: UnselectableWords(child: mark),
+                    ),
                   ),
                 ),
                 Flexible(
@@ -837,6 +879,7 @@ class _Writer {
               padding: style?.codeBlockPadding,
               syntaxColors: style?.syntaxColors,
               ringColor: style?.focusRingColor,
+              borderRadius: radius - BorderRadius.circular(width),
             ),
           ),
         ),
@@ -851,8 +894,7 @@ class _Writer {
         .copyWith(color: data.colors.foreground, fontWeight: FontWeight.w600)
         .merge(style?.tableHeaderStyle);
     return Table(
-      // As wide as its words ask for, and the rest shared out.
-      defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+      defaultColumnWidth: const _SharedByWords(),
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       border: TableBorder(horizontalInside: line, bottom: line),
       children: [
@@ -866,24 +908,34 @@ class _Writer {
                       if (cell is md.Element)
                         Padding(
                           padding: EdgeInsets.all(data.spacingSm),
-                          child:
-                              _line(
-                                cell.children,
-                                cell.tag == 'th' ? head : around,
-                                align: switch (cell.attributes['align']) {
-                                  'left' => TextAlign.left,
-                                  'center' => TextAlign.center,
-                                  'right' => TextAlign.right,
-                                  _ => TextAlign.start,
-                                },
-                              ) ??
-                              const SizedBox.shrink(),
+                          child: _cell(
+                            cell.tag == 'th',
+                            _line(
+                                  cell.children,
+                                  cell.tag == 'th' ? head : around,
+                                  align: switch (cell.attributes['align']) {
+                                    'left' => TextAlign.left,
+                                    'center' => TextAlign.center,
+                                    'right' => TextAlign.right,
+                                    _ => TextAlign.start,
+                                  },
+                                ) ??
+                                const SizedBox.shrink(),
+                          ),
                         ),
                   ],
                 ),
       ],
     );
   }
+
+  static Widget _cell(bool heads, Widget words) => heads
+      ? Semantics(
+          role: SemanticsRole.columnHeader,
+          container: true,
+          child: words,
+        )
+      : words;
 
   /// The words of [nodes] in one text that wraps; null if there are none.
   Widget? _line(List<md.Node>? nodes, TextStyle around, {TextAlign? align}) {
@@ -912,16 +964,14 @@ class _Writer {
   ) {
     for (final node in nodes ?? const <md.Node>[]) {
       if (node is! md.Element) {
-        var words = node.textContent.replaceAll(
-          RegExp(' *\n *'),
-          widget.lineBreaks ? '\n' : ' ',
-        );
+        var words = node.textContent
+            .replaceAll(RegExp(' *\n *'), widget.lineBreaks ? '\n' : ' ')
+            // The arrow back from a footnote is a sign, not an emoji.
+            .replaceAll('\u21a9', '\u21a9\ufe0e');
         if (parts.isEmpty || parts.last.text.endsWith('\n')) {
           words = words.trimLeft();
         }
-        if (words.isNotEmpty) {
-          parts.add(TextPart(words, style: around, link: link));
-        }
+        if (words.isNotEmpty) _words(words, around, link, parts);
         continue;
       }
       switch (node.tag) {
@@ -966,6 +1016,34 @@ class _Writer {
     }
   }
 
+  void _words(
+    String words,
+    TextStyle around,
+    TextLink? link,
+    List<TextPart> parts,
+  ) {
+    final renderer = widget.emojiRenderer;
+    if (!widget.emojiArtwork && renderer == null) {
+      parts.add(TextPart(words, style: around, link: link));
+      return;
+    }
+    final size = around.fontSize!;
+    for (final span in refractionEmojiTextSpans(
+      words,
+      size: size,
+      renderer: renderer ?? twemojiEmojiRenderer,
+    )) {
+      parts.add(switch (span) {
+        WidgetSpan(:final child) => TextPart.widget(
+          child,
+          style: around,
+          link: link,
+        ),
+        _ => TextPart((span as TextSpan).text!, style: around, link: link),
+      });
+    }
+  }
+
   /// Gives [add] the style and the press of a link to [href].
   void _link(
     String? href,
@@ -975,7 +1053,7 @@ class _Writer {
     void Function(TextStyle style, TextLink? link) add,
   ) {
     // No app should run it, so nobody is led to it.
-    if (href != null && _script.hasMatch(href)) return add(around, null);
+    if (href != null && _runs(href)) return add(around, null);
     final look = around
         .copyWith(
           color: data.colors.primaryText,
@@ -986,7 +1064,16 @@ class _Writer {
           ]),
         )
         .merge(style?.linkStyle);
-    final open = widget.onTapLink;
+    final tap = widget.onTapLink;
+    final to = href == null ? null : widget.linkResolver?.call(href) ?? href;
+    final address = linkAddress(to);
+    final browser = linkBrowser;
+    // Without a callback a web page goes there by itself.
+    final VoidCallback? open = tap != null
+        ? () => tap(words, to, title)
+        : browser == null || address == null
+        ? null
+        : () => browser.follow(address, newTab: opensElsewhere);
     final own = TextStyle(decorationColor: look.color);
     add(
       look.copyWith(
@@ -998,19 +1085,19 @@ class _Writer {
           ? null
           : TextLink(
               hoverStyle: own.merge(style?.linkHoverStyle),
-              onPressed: () => open(
-                words,
-                href == null ? null : widget.linkResolver?.call(href) ?? href,
-                title,
-              ),
+              address: address,
+              onPressed: open,
             ),
     );
   }
 
-  static final _script = RegExp(
-    r'^\s*(?:java|vb)script:',
-    caseSensitive: false,
-  );
+  static final _script = RegExp(r'^(?:java|vb)script:', caseSensitive: false);
+
+  /// What a browser leaves out of an address before it reads its scheme.
+  static final _ignored = RegExp(r'[\x00-\x20\x7f-\x9f]');
+
+  static bool _runs(String address) =>
+      _script.hasMatch(address.replaceAll(_ignored, ''));
 
   TextPart _code(String code, TextStyle around, TextLink? link) {
     final own = codeText(
@@ -1027,6 +1114,7 @@ class _Writer {
         backgroundColor: Colors.transparent,
       ),
       link: link,
+      room: 0.375,
       // A tint, so that it also shows on a muted surface.
       fill:
           own.backgroundColor ?? data.colors.foreground.withValues(alpha: 0.07),
@@ -1041,7 +1129,7 @@ class _Writer {
   ) {
     final source = node.attributes['src'] ?? '';
     final words = node.attributes['alt'] ?? '';
-    if (_script.hasMatch(source)) {
+    if (_runs(source)) {
       parts.add(TextPart(words, style: around, link: link));
       return;
     }
@@ -1095,4 +1183,46 @@ class _Writer {
         return null;
     }
   }
+}
+
+/// The box of a task, ticked where it is done. It cannot be pressed.
+class _TaskBox extends CustomPainter {
+  final bool done;
+  final Color color;
+  final Color tick;
+
+  const _TaskBox({required this.done, required this.color, required this.tick});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final em = size.width;
+    const line = 2.0;
+    final box = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(3),
+    );
+    if (done) canvas.drawRRect(box, Paint()..color = color);
+    canvas.drawRRect(
+      box.deflate(line / 2),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = line,
+    );
+    if (!done) return;
+    canvas.drawPath(
+      Path()
+        ..moveTo(em * 0.22, em * 0.52)
+        ..lineTo(em * 0.42, em * 0.72)
+        ..lineTo(em * 0.78, em * 0.3),
+      Paint()
+        ..color = tick
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = line,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TaskBox old) =>
+      done != old.done || color != old.color || tick != old.tick;
 }

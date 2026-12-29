@@ -1,10 +1,15 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/src/components/field.dart';
 import 'package:refraction_ui/src/internal/choice_area.dart';
+import 'package:refraction_ui/src/internal/field_frame.dart';
 import 'package:refraction_ui/src/internal/press_look.dart';
 import 'package:refraction_ui/src/internal/pressable.dart';
+
+import 'widget_test_helper.dart';
 
 void main() {
   late List<String> log;
@@ -154,4 +159,108 @@ void main() {
       });
     });
   }
+
+  testWidgets('what is turned off shows that it cannot be pressed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        Pressable(
+          onPressed: null,
+          builder: (context, hovered, focused) => const Text('Off'),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: tester.getCenter(find.text('Off')));
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.forbidden,
+    );
+  });
+
+  testWidgets('a part with its own node stays apart when not merged', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    for (final merges in [true, false]) {
+      await tester.pumpWidget(
+        themed(
+          Pressable(
+            onPressed: () {},
+            merges: merges,
+            builder: (context, hovered, focused) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Payment'),
+                Semantics(container: true, child: const Text('Card or bank')),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Payment')).getSemanticsData().label,
+        merges ? 'Payment\nCard or bank' : 'Payment',
+      );
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('the pointer on a field label hovers its control, not a button '
+      'beside its text', (tester) async {
+    final hovered = <String, bool>{};
+    Widget button(String name) => Pressable(
+      onPressed: () {},
+      builder: (context, isHovered, focused) {
+        hovered[name] = isHovered;
+        return const SizedBox(width: 20, height: 20);
+      },
+    );
+    await tester.pumpWidget(
+      themed(
+        RefractionField(
+          label: 'Name',
+          child: RefractionFieldControl(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                button('control'),
+                BesideFieldText(child: button('beside')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.text('Name')));
+    await tester.pumpAndSettle();
+    expect(hovered, {'control': true, 'beside': false});
+    await mouse.removePointer();
+  });
+
+  testWidgets('a held Space presses once', (tester) async {
+    var presses = 0;
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      themed(
+        Pressable(
+          focusNode: focus,
+          onPressed: () => presses++,
+          builder: (context, hovered, focused) =>
+              const SizedBox(width: 20, height: 20),
+        ),
+      ),
+    );
+    focus.requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    expect(presses, 1);
+  });
 }

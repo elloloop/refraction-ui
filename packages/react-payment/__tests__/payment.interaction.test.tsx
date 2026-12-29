@@ -115,3 +115,17 @@ describe('PaymentSummary', () => {
     ])
   })
 })
+
+describe('PaymentButton loading', () => {
+  it('shows a spinner, keeps its name and the focus, and takes no press', () => {
+    const press = vi.fn()
+    act(() => root.render(<PaymentButton loading onClick={press}>Pay</PaymentButton>))
+    const button = container.querySelector('button')!
+    act(() => button.click())
+    expect(press).not.toHaveBeenCalled()
+    expect(button.disabled).toBe(false)
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    expect(button.textContent).toBe('Pay')
+    expect(button.querySelector('[data-button-spinner] svg')).not.toBeNull()
+  })
+})

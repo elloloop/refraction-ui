@@ -3,6 +3,7 @@ import {
   createBrandNetworkCell,
   brandNetworkCellVariants,
   brandNetworkCellGlyphClass,
+  brandNetworkCellGlyphTextClass,
   brandNetworkCellDomainRowClass,
   brandNetworkCellDomainClass,
   brandNetworkCellCurrentBadgeClass,
@@ -60,7 +61,7 @@ const glyphStyle = `${glyphBg ? `background:${glyphBg};` : ''}${glyphColor ? `co
     data-brand-colour={glyphStyle ? '' : undefined}
     aria-hidden="true"
   >
-    {glyph}
+    <span class={brandNetworkCellGlyphTextClass} data-rfr-brand-glyph>{glyph}</span>
   </div>
 
   <!-- Domain row -->
@@ -83,3 +84,20 @@ const glyphStyle = `${glyphBg ? `background:${glyphBg};` : ''}${glyphColor ? `co
     </div>
   )}
 </div>
+
+<script>
+  // A glyph that is wider than its box is drawn smaller, as a whole.
+  const fit = () => {
+    for (const text of document.querySelectorAll<HTMLElement>('[data-rfr-brand-glyph]')) {
+      const box = text.parentElement
+      if (!box) continue
+      text.style.transform = ''
+      const style = getComputedStyle(box)
+      const room = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      if (room > 0 && text.offsetWidth > room) text.style.transform = `scale(${room / text.offsetWidth})`
+    }
+  }
+  fit()
+  void document.fonts?.ready.then(fit)
+  document.addEventListener('astro:page-load', fit)
+</script>

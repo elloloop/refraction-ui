@@ -228,7 +228,7 @@ describe('styles', () => {
 
   it('makes the caret a square without the size’s horizontal padding', () => {
     expect(classes(splitButtonTriggerVariants())).toEqual(
-      expect.arrayContaining(['aspect-square', 'ps-0', 'pe-0', 'relative']),
+      expect.arrayContaining(['h-auto', 'shrink-0', 'ps-0', 'pe-0', 'relative']),
     )
   })
 
@@ -312,8 +312,24 @@ describe('styles', () => {
   })
 
   it('layers on Button’s own size classes rather than a second size table', () => {
-    // The caret takes the action's size class, so heights always agree.
+    // The caret takes the action's size class and stretches with the action
+    // where that one needs more lines, so heights always agree.
     expect(buttonVariants({ size: 'lg' })).toContain('h-[var(--rfr-button-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
-    expect(splitButtonTriggerVariants()).not.toMatch(/(?:^|\s)h-/)
+    expect(splitButtonTriggerVariants()).not.toMatch(/(?:^|\s)h-(?!auto(?:\s|$))/)
+  })
+})
+
+describe('a long action on a narrow screen', () => {
+  const classes = (value: string) => value.split(' ')
+
+  it('wraps beside the caret instead of pushing it out', () => {
+    expect(classes(splitButtonGroupClass)).toContain('max-w-full')
+    expect(classes(splitButtonActionClass)).toContain('min-w-0')
+    expect(classes(splitButtonActionClass)).not.toContain('shrink-0')
+  })
+
+  it.each(['xs', 'sm', 'default', 'lg'] as const)('keeps the caret of a %s button as wide as one is high', (size) => {
+    const height = { xs: 'button-height-xs', sm: 'button-height-sm', default: 'button-height,', lg: 'button-height-lg' }[size]
+    expect(splitButtonTriggerVariants({ size })).toContain(height)
   })
 })

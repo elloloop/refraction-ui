@@ -98,7 +98,7 @@ export const eventCalendarNavIconClass = 'relative after:absolute after:-inset-1
 
 /** Visible period title (also a polite live region so paging is announced). */
 export const eventCalendarTitleClass =
-  'min-w-36 flex-1 truncate text-[length:var(--rfr-event-calendar-title-font-size,var(--font-size-base,1rem))] font-semibold tabular-nums'
+  'min-w-36 flex-1 [overflow-wrap:anywhere] text-[length:var(--rfr-event-calendar-title-font-size,var(--font-size-base,1rem))] font-semibold tabular-nums'
 
 /** The time-grid (`role="grid"`) scroll container. The room at its end is for the ring of the last day's events. */
 export const eventCalendarTimeGridClass =
@@ -160,7 +160,7 @@ export const eventCalendarDayNumberVariants = cva({
     /** `pill` fits month-boundary text such as "Nov 1". */
     shape: {
       circle: 'w-7',
-      pill: 'px-2 font-medium',
+      pill: 'min-w-7 px-2 font-medium',
     },
   },
   defaultVariants: {
@@ -222,8 +222,8 @@ export const eventCalendarEventVariants = cva({
     layout: {
       timed:
         'absolute z-10 py-[3px] ps-2.5 pe-1.5 [container-type:size] data-[continues-before]:rounded-t-none data-[continues-after]:rounded-b-none',
-      bar: 'absolute z-10 h-6 items-center gap-1.5 ps-2.5 pe-1.5 data-[continues-before]:rounded-s-none data-[continues-after]:rounded-e-none',
-      chip: 'relative h-6 w-full shrink-0 items-center gap-1.5 ps-2.5 pe-1.5 data-[continues-before]:rounded-s-none data-[continues-after]:rounded-e-none',
+      bar: 'absolute z-10 h-6 [container-type:inline-size] items-center gap-1.5 ps-2.5 pe-1.5 data-[continues-before]:rounded-s-none data-[continues-after]:rounded-e-none',
+      chip: 'relative h-6 w-full shrink-0 [container-type:inline-size] items-center gap-1.5 ps-2.5 pe-1.5 data-[continues-before]:rounded-s-none data-[continues-after]:rounded-e-none',
     },
     /**
      * `solid` fills the block with its colour. `tint` is quiet: a light wash of

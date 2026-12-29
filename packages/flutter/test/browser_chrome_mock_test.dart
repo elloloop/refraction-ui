@@ -165,7 +165,7 @@ void main() {
     );
     expect(find.bySemanticsLabel('The dashboard'), findsOneWidget);
     expect(find.bySemanticsLabel('Browser preview'), findsNothing);
-    expect(find.bySemanticsLabel('LIVE'), findsOneWidget);
+    expect(find.bySemanticsLabel('live'), findsOneWidget);
     handle.dispose();
   });
 
@@ -322,4 +322,40 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('the status is 12 from the address and said in small letters', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const Center(
+          child: SizedBox(
+            width: 340,
+            child: RefractionBrowserChromeMock(
+              url: 'https://app.example/a/very/long/address/indeed',
+              status: RefractionBrowserChromeStatus.rec,
+              child: SizedBox(height: 20),
+            ),
+          ),
+        ),
+      ),
+    );
+    final address = tester.getRect(
+      find
+          .ancestor(
+            of: find.byWidgetPredicate(
+              (widget) =>
+                  widget is RichText &&
+                  widget.maxLines == 1 &&
+                  widget.text.toPlainText().startsWith('https'),
+            ),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final badge = tester.getRect(find.byType(RefractionBadge));
+    expect(badge.left - address.right, moreOrLessEquals(12, epsilon: 0.5));
+    expect(tester.widget<Text>(find.text('REC')).semanticsLabel, 'rec');
+    await tester.pumpWidget(const SizedBox());
+  });
 }

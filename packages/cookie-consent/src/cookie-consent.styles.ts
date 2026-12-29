@@ -66,14 +66,14 @@ export const cookieConsentIconClass =
 
 export const cookieConsentTextClass = 'min-w-0 break-words'
 
-export const cookieConsentTitleClass = '[font-weight:var(--rfr-cookie-consent-title-font-weight,600)] focus:outline-none'
+export const cookieConsentTitleClass = 'm-0 [font-size:inherit] [font-weight:var(--rfr-cookie-consent-title-font-weight,600)] focus:outline-none'
 
 export const cookieConsentDescriptionClass =
-  'mt-0.5 text-pretty text-[color:var(--rfr-cookie-consent-description-fg,hsl(var(--muted-foreground)))]'
+  'mt-0.5 text-[color:var(--rfr-cookie-consent-description-fg,hsl(var(--muted-foreground)))]'
 
 /** The smaller lines of the settings. */
 export const cookieConsentDetailClass =
-  'mt-0.5 block text-pretty text-[length:var(--rfr-cookie-consent-font-size-sm,var(--font-size-xs,0.75rem))] text-[color:var(--rfr-cookie-consent-description-fg,hsl(var(--muted-foreground)))]'
+  'mt-0.5 block text-[length:var(--rfr-cookie-consent-font-size-sm,var(--font-size-xs,0.75rem))] text-[color:var(--rfr-cookie-consent-description-fg,hsl(var(--muted-foreground)))]'
 
 export const cookieConsentLinkClass =
   'whitespace-nowrap rounded-sm font-medium text-[color:var(--rfr-cookie-consent-link-fg,hsl(var(--popover-foreground)))] underline underline-offset-4 decoration-1 hover:decoration-2 focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]'

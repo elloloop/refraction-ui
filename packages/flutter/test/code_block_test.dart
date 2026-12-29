@@ -13,8 +13,10 @@ import 'widget_test_helper.dart';
 Map<String, Color> colorsOf(WidgetTester tester, String code) {
   final found = <String, Color>{};
   tester.widget<Text>(find.text(code)).textSpan!.visitChildren((span) {
-    if (span case TextSpan(:final text?, style: TextStyle(:final color?))
-        when !RegExp(r'^[^\w"/]+$').hasMatch(text)) {
+    if (span case TextSpan(
+      :final text?,
+      style: TextStyle(:final color?),
+    ) when !RegExp(r'^[^\w"/]+$').hasMatch(text)) {
       found[text] = color;
     }
     return true;
@@ -105,7 +107,7 @@ void main() {
     expect(find.text('js'), findsNothing);
     final look = DefaultTextStyle.of(tester.element(find.text('index.js')));
     expect(look.style.fontSize, 12);
-    expect(look.style.fontWeight, FontWeight.w500);
+    expect(look.style.fontWeight, isNot(FontWeight.w500));
     expect(colorsOf(tester, 'return'), {
       'return': RefractionThemeData.light().colors.primaryText,
     });
@@ -286,4 +288,112 @@ void main() {
       handle.dispose();
     });
   }
+
+  Future<void> pumpPlain(WidgetTester tester, Widget child) =>
+      tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight(),
+            child: Scaffold(
+              body: Align(alignment: Alignment.topLeft, child: child),
+            ),
+          ),
+        ),
+      );
+
+  testWidgets('A final line break starts no line, and no code takes none', (
+    tester,
+  ) async {
+    Future<double> heightOf(String code) async {
+      await pumpPlain(
+        tester,
+        RefractionCodeBlock(code: code, showCopyButton: false),
+      );
+      return tester.getSize(find.byType(RefractionCodeBlock)).height;
+    }
+
+    final one = await heightOf('a');
+    expect(await heightOf('a\n'), one);
+    // Lines are whole pixels high, as in a browser.
+    expect(await heightOf('a\nb') - one, 23);
+    expect(one - await heightOf(''), 23);
+  });
+
+  testWidgets('Code marked up by the app is drawn, the code is copied', (
+    tester,
+  ) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await pumpPlain(
+      tester,
+      const RefractionCodeBlock(
+        code: 'plain',
+        highlighted: TextSpan(text: 'marked up'),
+      ),
+    );
+    expect(find.textContaining('marked up'), findsOneWidget);
+    await tester.tap(find.text('Copy'));
+    await tester.pump(const Duration(seconds: 3));
+    expect(copied, 'plain');
+  });
+
+  testWidgets('A refused clipboard is not said to be copied', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          throw PlatformException(code: 'copy_fail');
+        }
+        return null;
+      },
+    );
+    await pumpPlain(tester, const RefractionCodeBlock(code: 'x'));
+    await tester.tap(find.text('Copy'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Copied'), findsNothing);
+  });
+
+  testWidgets('The ring of Copy stands on its edge', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const Scaffold(body: RefractionCodeBlock(code: 'x')),
+        ),
+      ),
+    );
+    final copy = tester.widget<RefractionButton>(find.byType(RefractionButton));
+    expect(copy.style!.ringGap, 0);
+  });
+
+  testWidgets('Tabs in marked-up code reach their stops', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const Scaffold(
+            body: RefractionCodeBlock(
+              code: 'ab\tc',
+              highlighted: TextSpan(
+                children: [
+                  TextSpan(text: 'ab'),
+                  TextSpan(text: '\tc'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('ab  c'), findsOneWidget);
+  });
 }

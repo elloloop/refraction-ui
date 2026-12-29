@@ -123,7 +123,8 @@ void main() {
     );
     expect(
       tester.getSize(find.byType(RefractionInput)).width,
-      320 - addon.width - button.width,
+      // Each of the two lines between them has a pixel of its own.
+      320 - addon.width - button.width - 2 * _light.borderWidth,
     );
   });
 
@@ -162,8 +163,10 @@ void main() {
       paints
         ..drrect(color: _light.colors.input)
         ..drrect(
-          outer: corners.toRRect(whole),
-          inner: inside(_light.focusRingWidth),
+          // Half over the outline and half outside of the group.
+          outer: BorderRadius.circular(
+            _light.radiusSm + 1,
+          ).toRRect(whole.inflate(1)),
           color: _light.colors.ring,
         ),
     );
@@ -259,9 +262,9 @@ void main() {
     final after = tester.getRect(find.text('.com'));
     final typed = tester.getRect(find.byType(EditableText));
     expect(before.left - group.left, _light.spacingMd);
-    // The frame of the input takes the width of its outline.
-    expect(typed.left - before.right, _light.spacingSm + _light.borderWidth);
-    expect(after.left - typed.right, _light.spacingSm + _light.borderWidth);
+    // The input has no outline of its own, so no room for one either.
+    expect(typed.left - before.right, _light.spacingSm);
+    expect(after.left - typed.right, _light.spacingSm);
     expect(group.right - after.right, _light.spacingMd);
     expect(_lines(tester), 0);
     expect(
@@ -289,7 +292,7 @@ void main() {
     expect(
       tester.getRect(find.text('kg')).left -
           tester.getRect(find.byType(EditableText)).right,
-      data.spacingSm + data.borderWidth,
+      data.spacingSm,
     );
   });
 
@@ -346,10 +349,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(presses, 2);
-    expect(_frame(tester), isNot(paints..something(_isRing)));
-    final button = tester.widget<AnimatedContainer>(_buttonBox);
-    final ring = button.foregroundDecoration! as BoxDecoration;
-    expect((ring.border! as Border).top.color, _light.colors.ring);
+    // One ring, a pixel beyond the button and its line, and not the group's.
+    final group = tester.getRect(find.byType(RefractionInputGroup));
+    final button = tester
+        .getRect(find.byType(RefractionInputGroupButton))
+        .shift(-group.topLeft);
+    final around = Rect.fromLTRB(
+      button.left - _light.borderWidth - 1,
+      button.top - 1,
+      button.right + 1,
+      button.bottom + 1,
+    );
+    expect(
+      _frame(tester),
+      paints..something(
+        (method, arguments) =>
+            _isRing(method, arguments) &&
+            _near((arguments.first as RRect).outerRect, around),
+      ),
+    );
   });
 
   testWidgets('its button answers to the pointer, and not when disabled', (
@@ -526,8 +544,14 @@ int _lines(WidgetTester tester) => tester
         matching: find.byWidgetPredicate(
           (widget) =>
               widget is DecoratedBox &&
-              widget.position == DecorationPosition.foreground &&
-              (widget.decoration as BoxDecoration).border != null,
+              switch ((widget.decoration as BoxDecoration).border) {
+                BorderDirectional(:final start) => start.width > 0,
+                Border(:final top, :final bottom) =>
+                  widget.position == DecorationPosition.foreground &&
+                      top.width > 0 &&
+                      bottom.width == 0,
+                _ => false,
+              },
         ),
       ),
     )
@@ -558,6 +582,11 @@ PaintPattern _filledWith(Color color) => paints
         (arguments.last as Paint).color.toARGB32() == color.toARGB32(),
   );
 
+bool _near(Rect a, Rect b) =>
+    (a.topLeft - b.topLeft).distance < 0.01 &&
+    (a.bottomRight - b.bottomRight).distance < 0.01;
+
 bool _isRing(Symbol method, List<dynamic> arguments) =>
     method == #drawDRRect &&
-    (arguments.last as Paint).color == _light.colors.ring;
+    // A paint keeps its color less exactly than the theme does.
+    (arguments.last as Paint).color.toARGB32() == _light.colors.ring.toARGB32();

@@ -32,9 +32,9 @@ class _ProgressSliderPageState extends State<ProgressSliderPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              const RefractionProgressDisplay(value: 0.3),
+              const RefractionProgressDisplay(value: 30),
               const SizedBox(height: 16),
-              const RefractionProgressDisplay(value: 0.8, color: Colors.green),
+              const RefractionProgressDisplay(value: 80, color: Colors.green),
               const SizedBox(height: 48),
               Text(
                 "Slider",
@@ -45,6 +45,8 @@ class _ProgressSliderPageState extends State<ProgressSliderPage> {
               ),
               const SizedBox(height: 16),
               RefractionSlider(
+                max: 1,
+                step: null,
                 value: _sliderValue,
                 onChanged: (val) {
                   setState(() {
@@ -53,7 +55,7 @@ class _ProgressSliderPageState extends State<ProgressSliderPage> {
                 },
               ),
               const SizedBox(height: 16),
-              RefractionProgressDisplay(value: _sliderValue), // Linked progress
+              RefractionProgressDisplay(value: _sliderValue, max: 1), // Linked progress
             ],
           ),
         ),

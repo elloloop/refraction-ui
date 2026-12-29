@@ -1,4 +1,5 @@
 import 'emoji_dataset.g.dart';
+import 'emoji_entry_lookup.dart';
 import 'emoji_types.dart';
 
 export 'emoji_renderers.dart';
@@ -47,57 +48,53 @@ class EmojiData {
   /// Every emoji, flat.
   static List<EmojiEntry> getAllEmojis() => kRefractionEmojiDataset;
 
-  /// Case-insensitive search over shortcodes, name, and keywords.
-  ///
-  /// Ranked by field priority so the most relevant glyph leads (a `:`
-  /// shortcode picker feels instant this way): an exact shortcode match beats
-  /// an exact name, which beats an exact keyword tag; prefix beats substring
-  /// within each. So `joy` surfaces 😂 (shortcode) ahead of 😃 (keyword tag).
-  /// The colons of a `:shortcode:` are left out.
-  static List<EmojiEntry> search(String rawQuery) {
-    final query = rawQuery.toLowerCase().trim().replaceAll(
-      RegExp(r'^:|:$'),
-      '',
-    );
+  /// Case-insensitive search over shortcode, name, keywords and aliases, the
+  /// best match first and at most [limit] of them, ranked as the web picker
+  /// ranks them. Equal matches stand in the order of their names. The colons of
+  /// a `:shortcode:` are left out.
+  static List<EmojiEntry> search(String rawQuery, {int limit = 50}) {
+    final query = rawQuery
+        .toLowerCase()
+        .replaceAll(RegExp(r'^:|:$'), '')
+        .trim();
     if (query.isEmpty) return const [];
-    // Lower score = better. 99 = no match.
-    int rank(
-      String term, {
-      required int exact,
-      required int prefix,
-      required int sub,
-    }) {
-      if (term == query) return exact;
-      if (term.startsWith(query)) return prefix;
-      if (term.contains(query)) return sub;
-      return 99;
-    }
-
-    final scored = <(int, int, EmojiEntry)>[];
-    var order = 0;
+    final scores = <String, (int, EmojiEntry)>{};
     for (final entry in kRefractionEmojiDataset) {
-      var best = 99;
-      for (final s in entry.shortcodes) {
-        final score = rank(s.toLowerCase(), exact: 0, prefix: 3, sub: 6);
-        if (score < best) best = score;
-      }
-      final nameScore = rank(
-        entry.name.toLowerCase(),
-        exact: 1,
-        prefix: 4,
-        sub: 7,
-      );
-      if (nameScore < best) best = nameScore;
-      for (final k in entry.keywords) {
-        final ks = rank(k.toLowerCase(), exact: 2, prefix: 5, sub: 8);
-        if (ks < best) best = ks;
-      }
-      if (best < 99) scored.add((best, order++, entry));
+      final score = _score(entry, query);
+      if (score != null) scores[entry.emoji] = (score, entry);
     }
-    scored.sort((a, b) {
-      final byScore = a.$1.compareTo(b.$1);
-      return byScore != 0 ? byScore : a.$2.compareTo(b.$2);
-    });
-    return [for (final s in scored) s.$3];
+    // An alias can find its emoji better than the emoji's own words do.
+    for (final MapEntry(key: alias, value: emoji)
+        in kRefractionEmojiAliases.entries) {
+      if (!alias.contains(query)) continue;
+      final score = alias == query
+          ? 95
+          : alias.startsWith(query)
+          ? 60
+          : 20;
+      if (score <= (scores[emoji]?.$1 ?? -1)) continue;
+      scores[emoji] = (score, emojiEntryForGrapheme(emoji));
+    }
+    int order(EmojiEntry entry) => kRefractionEmojiNameOrder[entry.emoji] ?? 0;
+    final ranked = scores.values.toList()
+      ..sort((a, b) {
+        final byScore = b.$1.compareTo(a.$1);
+        return byScore != 0 ? byScore : order(a.$2).compareTo(order(b.$2));
+      });
+    return [for (final (_, entry) in ranked.take(limit)) entry];
+  }
+
+  /// How well [entry] matches [query]; null where it does not.
+  static int? _score(EmojiEntry entry, String query) {
+    final code = entry.shortcode;
+    final name = entry.name.toLowerCase();
+    if (code == query) return 100;
+    if (code.startsWith(query)) return 80;
+    if (name.startsWith(query)) return 70;
+    if (code.contains(query)) return 50;
+    if (name.contains(query)) return 40;
+    if (entry.keywords.any((k) => k.startsWith(query))) return 30;
+    if (entry.keywords.any((k) => k.contains(query))) return 15;
+    return null;
   }
 }

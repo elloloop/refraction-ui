@@ -90,13 +90,13 @@ export const reactionOverflowButtonStyles = `${reactionButtonStyles} cursor-poin
 export const reactionChipStyles = 'relative inline-flex'
 
 /**
- * The who-reacted tooltip: sits above the pill, lined up with its start edge
- * or, with `data-align="end"` (see `getReactorsTooltipAlign`), its end edge.
+ * The who-reacted tooltip: sits above the pill, from its start edge until
+ * `getReactorsTooltipOffset` centres it over the pill, on screen.
  * Its bottom padding bridges the gap so the pointer can move onto it without
  * closing it.
  */
 export const reactionTooltipStyles =
-  'absolute bottom-full start-0 z-50 pb-1 w-max max-w-[min(var(--rfr-tooltip-width,20rem),calc(100vw_-_1rem))] data-[align=end]:start-auto data-[align=end]:end-0'
+  'absolute bottom-full start-0 z-50 pb-1 w-max max-w-[min(var(--rfr-tooltip-width,20rem),calc(100vw_-_1rem))]'
 
 /** The look every tooltip has. */
 export const reactionTooltipContentStyles = `block ${tooltipSurfaceClass}`

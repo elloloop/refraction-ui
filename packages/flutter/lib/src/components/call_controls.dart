@@ -15,6 +15,7 @@ import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'dropdown_menu.dart';
 import 'placement.dart';
+import '../internal/line_icons.dart';
 
 /// Visual sizes for [RefractionCallControls] and [RefractionCallControlButton].
 enum RefractionCallControlsSize {
@@ -353,8 +354,9 @@ class RefractionCallControlMenuTrigger extends StatelessWidget {
       child: _Control(
         look: look,
         label: label,
-        icon: icon ?? const Icon(Icons.expand_less),
-        iconSize: 16,
+        icon: icon ?? const RefractionIcon(RefractionIcons.chevronUp),
+        // The size of the chevron the web's examples put in this place.
+        iconSize: 14,
         expanded: expanded ?? MenuController.maybeIsOpenOf(context),
         part: _Part.menu,
         onPressed: onPressed == null ? null : (_) => onPressed!(),
@@ -703,7 +705,7 @@ class RefractionCallControls extends StatelessWidget {
       RefractionCallControlsToggle? control,
       String label,
       Widget? icon,
-      IconData fallback, {
+      RefractionIconShape fallback, {
       RefractionCallControlTone on = lit,
       RefractionCallControlTone off = neutral,
     }) {
@@ -712,7 +714,7 @@ class RefractionCallControls extends StatelessWidget {
       return _Item(
         label: label,
         name: count > 0 ? labels.withCount(label, count) : label,
-        icon: icon ?? Icon(fallback),
+        icon: icon ?? RefractionIcon(fallback),
         tone: control.active ? on : off,
         pressed: control.active,
         pending: control.pending,
@@ -736,7 +738,7 @@ class RefractionCallControls extends StatelessWidget {
           mic,
           labels.mic,
           micOn ? icons.mic : icons.micOff,
-          micOn ? Icons.mic : Icons.mic_off,
+          micOn ? RefractionIcons.mic : RefractionIcons.micOff,
           on: neutral,
           off: red,
         ),
@@ -744,7 +746,7 @@ class RefractionCallControls extends StatelessWidget {
           camera,
           labels.camera,
           cameraOn ? icons.camera : icons.cameraOff,
-          cameraOn ? Icons.videocam : Icons.videocam_off,
+          cameraOn ? RefractionIcons.camera : RefractionIcons.cameraOff,
           on: neutral,
           off: red,
         ),
@@ -754,14 +756,16 @@ class RefractionCallControls extends StatelessWidget {
           screenShare,
           labels.screenShare,
           icons.screenShare,
-          Icons.screen_share_outlined,
+          RefractionIcons.screenShare,
         ),
-        ?toggle(hand, labels.hand, icons.hand, Icons.back_hand_outlined),
+        ?toggle(hand, labels.hand, icons.hand, RefractionIcons.hand),
         if (reactions case final control?)
           _Item(
             label: labels.reactions,
             name: labels.reactions,
-            icon: icons.reactions ?? const Icon(Icons.mood),
+            icon:
+                icons.reactions ??
+                const RefractionIcon(RefractionIcons.reactions),
             tone: control.expanded ?? false ? lit : neutral,
             expanded: control.expanded,
             pending: control.pending,
@@ -771,25 +775,20 @@ class RefractionCallControls extends StatelessWidget {
           captions,
           labels.captions,
           icons.captions,
-          Icons.closed_caption_outlined,
+          RefractionIcons.captions,
         ),
-        ?toggle(
-          pip,
-          labels.pip,
-          icons.pip,
-          Icons.picture_in_picture_alt_outlined,
-        ),
+        ?toggle(pip, labels.pip, icons.pip, RefractionIcons.pictureInPicture),
         ?toggle(
           record,
           labels.record,
           icons.record,
-          Icons.radio_button_checked,
+          RefractionIcons.record,
           on: red,
         ),
       ],
       panels: [
-        ?toggle(chat, labels.chat, icons.chat, Icons.chat_bubble_outline),
-        ?toggle(people, labels.people, icons.people, Icons.group_outlined),
+        ?toggle(chat, labels.chat, icons.chat, RefractionIcons.chat),
+        ?toggle(people, labels.people, icons.people, RefractionIcons.people),
       ],
     );
   }
@@ -1056,6 +1055,9 @@ class _Control extends StatelessWidget {
             child: icon == null
                 ? Text(
                     label,
+                    // One line, as the button is a pill.
+                    maxLines: 1,
+                    softWrap: false,
                     textAlign: TextAlign.center,
                     style: look.textStyle,
                   )
@@ -1073,11 +1075,19 @@ class _Control extends StatelessWidget {
           toggled: pressed,
           expanded: expanded,
           child: ExcludeSemantics(
-            child: Opacity(
-              opacity: onPressed == null || pending ? look.disabledOpacity : 1,
-              child: over == null
-                  ? box
-                  : Stack(clipBehavior: Clip.none, children: [box, over!]),
+            // A button that waits takes no press, and the pointer says so.
+            child: MouseRegion(
+              cursor: pending
+                  ? SystemMouseCursors.forbidden
+                  : MouseCursor.defer,
+              child: Opacity(
+                opacity: onPressed == null || pending
+                    ? look.disabledOpacity
+                    : 1,
+                child: over == null
+                    ? box
+                    : Stack(clipBehavior: Clip.none, children: [box, over!]),
+              ),
             ),
           ),
         );
@@ -1396,7 +1406,9 @@ class _DockState extends State<_Dock> {
           child: _Control(
             look: widget.look.button(RefractionCallControlTone.destructive),
             label: labels.leave,
-            icon: widget.icons.leave ?? const Icon(Icons.call_end),
+            icon:
+                widget.icons.leave ??
+                const RefractionIcon(RefractionIcons.leave),
             width: widget.look.leaveWidth,
             onPressed: (_) => leave(),
           ),
@@ -1514,7 +1526,8 @@ class _DockState extends State<_Dock> {
       groupId: _region,
       child: LabelTooltip(
         label: widget.labels.more,
-        enabled: !open,
+        // Not over the panel, nor over the button that just closed it.
+        enabled: !open && !_quiet,
         child: _Control(
           look: widget.look.button(
             open
@@ -1522,7 +1535,9 @@ class _DockState extends State<_Dock> {
                 : RefractionCallControlTone.defaultTone,
           ),
           label: widget.labels.more,
-          icon: widget.icons.more ?? const Icon(Icons.more_horiz),
+          icon:
+              widget.icons.more ??
+              const RefractionIcon(RefractionIcons.moreSmall),
           expanded: open,
           focusNode: _moreFocus,
           ring: !_quiet,
@@ -1595,18 +1610,21 @@ class _DockState extends State<_Dock> {
                     if (!_byKey) setState(() => _byKey = true);
                     return _moveFocus(panel, event);
                   },
-                  child: Container(
-                    constraints: BoxConstraints(maxHeight: window.height),
-                    decoration: look.surface(),
-                    child: MenuStyleScope(
-                      style: menu,
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: SingleChildScrollView(
-                          padding: look.padding,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [...items.map(_row)],
+                  child: _entrance(
+                    above: above,
+                    child: Container(
+                      constraints: BoxConstraints(maxHeight: window.height),
+                      decoration: look.surface(),
+                      child: MenuStyleScope(
+                        style: menu,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: SingleChildScrollView(
+                            padding: look.padding,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [...items.map(_row)],
+                            ),
                           ),
                         ),
                       ),
@@ -1621,6 +1639,24 @@ class _DockState extends State<_Dock> {
     );
   }
 
+  /// The panel comes on as the other menus do: it fades in and grows from the
+  /// end at which it meets the bar.
+  Widget _entrance({required bool above, required Widget child}) =>
+      TweenAnimationBuilder<double>(
+        duration: motionOf(context),
+        curve: Curves.easeOut,
+        tween: Tween(begin: 0, end: 1),
+        builder: (context, shown, child) => Opacity(
+          opacity: shown,
+          child: Transform.scale(
+            scale: 0.95 + 0.05 * shown,
+            alignment: above ? Alignment.bottomCenter : Alignment.topCenter,
+            child: child,
+          ),
+        ),
+        child: child,
+      );
+
   Widget _row(_Item item) {
     final colors = widget.look.theme.colors;
     final tint = switch (item.tone) {
@@ -1632,27 +1668,35 @@ class _DockState extends State<_Dock> {
       onPressed: () => _choose(item),
       busy: item.pending,
       builder: (context, hovered, focused) {
-        final active = hovered || focused;
+        // The row with the focus is tinted, however the focus came to it.
+        final active =
+            hovered || (Focus.maybeOf(context)?.hasPrimaryFocus ?? false);
         return Semantics(
           label: item.name,
           toggled: item.pressed,
           expanded: item.expanded,
           child: ExcludeSemantics(
-            child: MenuRow(
-              icon: active
-                  ? item.icon
-                  : IconTheme.merge(
-                      data: IconThemeData(color: tint),
-                      child: item.icon,
-                    ),
-              shortcut: item.badge,
-              trailing: item.pressed ?? false
-                  ? widget.icons.check ?? const Icon(Icons.check)
-                  : null,
-              active: active,
-              showFocus: focused && _byKey,
-              disabled: item.pending,
-              child: Text(item.label),
+            child: MouseRegion(
+              cursor: item.pending
+                  ? SystemMouseCursors.forbidden
+                  : MouseCursor.defer,
+              child: MenuRow(
+                icon: active
+                    ? item.icon
+                    : IconTheme.merge(
+                        data: IconThemeData(color: tint),
+                        child: item.icon,
+                      ),
+                shortcut: item.badge,
+                trailing: item.pressed ?? false
+                    ? widget.icons.check ??
+                          const RefractionIcon(RefractionIcons.check)
+                    : null,
+                active: active,
+                showFocus: focused && _byKey,
+                disabled: item.pending,
+                child: Text(item.label),
+              ),
             ),
           ),
         );

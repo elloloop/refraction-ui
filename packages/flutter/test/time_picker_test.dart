@@ -6,10 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/menu_look.dart';
 import 'package:refraction_ui/src/internal/time_text.dart';
+
 import 'choice_helper.dart' as drawn;
 import 'open_sweep.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 TimeOfDay at(int hour, [int minute = 0]) =>
     TimeOfDay(hour: hour, minute: minute);
@@ -154,12 +157,11 @@ void main() {
     return StatefulBuilder(
       builder: (context, setState) => RefractionTimePicker(
         value: current,
-        onChanged: readOnly
-            ? null
-            : (time) {
-                changes.add(time);
-                setState(() => current = time);
-              },
+        onChanged: (time) {
+          changes.add(time);
+          setState(() => current = time);
+        },
+        readOnly: readOnly,
         enabled: enabled,
         min: min,
         max: max,
@@ -232,7 +234,7 @@ void main() {
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
     expect(row('14:00'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.check), findsOneWidget);
     await tester.tap(row('13:45'));
     await tester.pumpAndSettle();
     expect(changes, [at(13, 45)]);
@@ -407,8 +409,9 @@ void main() {
     await tester.pumpWidget(app(picker(start: at(10), step: 30, use24: true)));
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
-    expect(find.text('10:30 (30 min)', findRichText: true), findsOneWidget);
-    expect(find.text('11:30 (1 h 30 min)', findRichText: true), findsOneWidget);
+    expect(find.text('(30 min)'), findsOneWidget);
+    expect(find.text('10:30'), findsWidgets);
+    expect(find.text('(1 h 30 min)'), findsOneWidget);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
@@ -434,7 +437,7 @@ void main() {
     expect(list, findsNothing);
   });
 
-  testWidgets('without onChanged or disabled it does not open or change', (
+  testWidgets('read only or disabled it does not open or change', (
     tester,
   ) async {
     await tester.pumpWidget(app(picker(value: at(9), use24: true)));
@@ -458,6 +461,60 @@ void main() {
     expect(changes, isEmpty);
   });
 
+  testWidgets('without onChanged it still keeps what is chosen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(const RefractionTimePicker(use24HourClock: true)),
+    );
+    await type(tester, '9:30');
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(text(tester), '09:30');
+  });
+
+  testWidgets('takes the focus at once when asked, with the list shut', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const RefractionTimePicker(autofocus: true)));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    expect(list, findsNothing);
+  });
+
+  testWidgets('says the suggestion that the arrows mark', (tester) async {
+    final said = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+      SystemChannels.accessibility,
+      (message) async {
+        final event = message! as Map<Object?, Object?>;
+        if (event['type'] == 'announce') {
+          said.add((event['data']! as Map)['message'] as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<Object?>(
+            SystemChannels.accessibility,
+            null,
+          ),
+    );
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(supportsAnnounce: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(
+      app(picker(value: at(9), start: at(8, 45), use24: true)),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(said.last, '09:15 (30 min)');
+  });
+
   for (final direction in TextDirection.values) {
     testWidgets('the list lines up with the field, $direction', (tester) async {
       await tester.pumpWidget(app(picker(), direction: direction));
@@ -467,7 +524,7 @@ void main() {
       final rect = tester.getRect(list);
       expect(rect.left, moreOrLessEquals(field.left, epsilon: 2));
       expect(rect.width, moreOrLessEquals(field.width, epsilon: 2));
-      expect(rect.height, 240);
+      expect(rect.height, 238);
     });
   }
 
@@ -579,7 +636,8 @@ void main() {
     RefractionTimePickerStyle? style,
   }) => RefractionTimePicker(
     value: at(9, 30),
-    onChanged: readOnly ? null : (_) {},
+    onChanged: (_) {},
+    readOnly: readOnly,
     enabled: enabled,
     style: style,
   );
@@ -635,7 +693,7 @@ void main() {
     expect(drawn.outline(frame).color, theme.colors.input);
     expect(drawn.look(frame).color, theme.colors.background);
     expect(drawn.ring(frame), isNull);
-    expect(find.byIcon(Icons.schedule), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.clock), findsOneWidget);
 
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
@@ -662,7 +720,7 @@ void main() {
 
   testWidgets('a press on the clock opens the list as well', (tester) async {
     await tester.pumpWidget(app(picker(value: at(9))));
-    await tester.tap(find.byIcon(Icons.schedule));
+    await tester.tap(findLineIcon(RefractionIcons.clock));
     await tester.pumpAndSettle();
     expect(list, findsOneWidget);
     expect(
@@ -735,7 +793,7 @@ void main() {
 
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
-    expect(tester.getSize(list).height, 200);
+    expect(tester.getSize(list).height, 198);
     final active = find.byWidgetPredicate((w) => w is MenuRow && w.active);
     expect(tester.getSize(active).height, 50);
     final row = tester.widget<Container>(
@@ -866,13 +924,8 @@ void main() {
     );
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
-    final words = tester.widget<Text>(
-      find.textContaining('plus 15').first,
-    );
-    expect(
-      ((words.textSpan! as TextSpan).children!.single as TextSpan).style!.color,
-      color,
-    );
+    final words = tester.widget<Text>(find.textContaining('plus 15').first);
+    expect(words.style!.color, color);
 
     final old = RefractionTimePicker(
       // The old name still works.

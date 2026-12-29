@@ -67,4 +67,47 @@ void main() {
     revealRow(scroll, 3, extent, padding: padding);
     expect(scroll.hasClients, isFalse);
   });
+
+  testWidgets('a short panel stays below where its most would not fit', (
+    tester,
+  ) async {
+    final panel = OverlayPortalController();
+    late PanelSide side;
+    var height = 80.0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Align(
+          // 600 high: 200 below the child, and 380 above it.
+          alignment: Alignment.topLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 380),
+            child: AnchoredPanel(
+              controller: panel,
+              maxHeight: 300,
+              panelBuilder: (context) {
+                side = PanelSide.maybeOf(context)!;
+                return SizedBox(key: const Key('panel'), height: height);
+              },
+              child: const SizedBox(key: Key('anchor'), width: 100, height: 20),
+            ),
+          ),
+        ),
+      ),
+    );
+    panel.show();
+    await tester.pump();
+    final anchor = tester.getRect(find.byKey(const Key('anchor')));
+    var box = tester.getRect(find.byKey(const Key('panel')));
+    expect((box.top, box.height), (anchor.bottom + 4, 80));
+    expect(side.below, isTrue);
+
+    panel.hide();
+    await tester.pump();
+    height = 500;
+    panel.show();
+    await tester.pump();
+    box = tester.getRect(find.byKey(const Key('panel')));
+    expect((box.bottom, box.height), (anchor.top - 4, 300));
+    expect(side.below, isFalse);
+  });
 }

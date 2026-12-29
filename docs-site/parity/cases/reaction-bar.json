@@ -1,0 +1,19 @@
+{
+  "reactions": {
+    "hover": [["hover", "text", "12"]],
+    "hover-reacted": [["hover", "text", "3"]],
+    "focus": [["key", "Tab"]],
+    "pressed": [["down", "text", "12"]],
+    "hover-add": [["hover", "button", "Add reaction"]]
+  },
+  "named": {
+    "tooltip": [["hover", "text", "8"], ["wait", 900]],
+    "tooltip-focus": [["key", "Tab"], ["wait", 900]],
+    "tooltip-escape": [["key", "Tab"], ["wait", 900], ["key", "Escape"]]
+  },
+  "overflow": { "expanded": [["click", "text", "+3"]], "focus": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "Tab"]] },
+  "no-counts": {},
+  "empty": { "focus": [["key", "Tab"]] },
+  "wrap": {},
+  "rtl": { "focus": [["key", "Tab"]] }
+}

@@ -8,6 +8,7 @@ import '../internal/initials.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'avatar.dart';
+import '../internal/line_icons.dart';
 
 /// Participant model for [RefractionAudioRoom].
 class RefractionAudioParticipant {
@@ -217,7 +218,7 @@ class RefractionSpeakingOrb extends StatelessWidget {
       look?.duration ?? const Duration(milliseconds: 300),
     );
 
-    Widget badge(IconData icon, Color fill, Color ink) {
+    Widget badge(RefractionIconShape icon, Color fill, Color ink) {
       final badgeSize = look?.badgeSize ?? 24;
       return Container(
         width: badgeSize,
@@ -233,7 +234,7 @@ class RefractionSpeakingOrb extends StatelessWidget {
           ),
         ),
         alignment: Alignment.center,
-        child: Icon(icon, size: badgeSize * 0.6, color: ink),
+        child: RefractionIcon(icon, size: badgeSize * 0.6, color: ink),
       );
     }
 
@@ -301,7 +302,7 @@ class RefractionSpeakingOrb extends StatelessWidget {
                   bottom: 0,
                   end: 0,
                   child: badge(
-                    Icons.mic_off,
+                    RefractionIcons.roomMicOff,
                     look?.mutedBadgeColor ?? colors.destructive,
                     look?.mutedBadgeForeground ?? colors.destructiveForeground,
                   ),
@@ -311,7 +312,7 @@ class RefractionSpeakingOrb extends StatelessWidget {
                   top: 0,
                   end: 0,
                   child: badge(
-                    Icons.back_hand_outlined,
+                    RefractionIcons.roomHand,
                     look?.handBadgeColor ?? colors.warning,
                     look?.handBadgeForeground ?? colors.warningForeground,
                   ),
@@ -370,31 +371,37 @@ class RefractionAudioRoom extends StatelessWidget {
                 ))
             .resolve(Directionality.of(context));
 
-    Widget person(RefractionAudioParticipant person, double width) => SizedBox(
-      key: ValueKey(person.id),
+    // An id that comes twice still gives each of the two a key of its own.
+    final seen = <String, int>{};
+    final keys = [
+      for (final one in participants)
+        ValueKey((one.id, seen[one.id] = (seen[one.id] ?? 0) + 1)),
+    ];
+
+    Widget person(int index, double width) => SizedBox(
+      key: keys[index],
       width: width,
       child: Column(
         spacing: theme.spacingLg,
         children: [
           RefractionSpeakingOrb(
-            name: person.name,
-            avatarUrl: person.avatarUrl,
-            speaking: person.speaking,
-            muted: person.muted,
-            handRaised: person.handRaised,
+            name: participants[index].name,
+            avatarUrl: participants[index].avatarUrl,
+            speaking: participants[index].speaking,
+            muted: participants[index].muted,
+            handRaised: participants[index].handRaised,
             style: style,
           ),
           // The orb has said the name.
           ExcludeSemantics(
-            child: Text(
-              person.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
+            child: _Name(
+              participants[index].name,
+              width: width,
               style: type.body
                   .copyWith(
                     fontWeight: type.label.fontWeight,
                     color: theme.colors.foreground,
+                    height: 20 / 14,
                   )
                   .merge(look?.nameStyle),
             ),
@@ -417,6 +424,9 @@ class RefractionAudioRoom extends StatelessWidget {
           );
           return ListView.separated(
             padding: padding,
+            // Where there is no height to fill, as in a column that scrolls, it
+            // is as high as its people.
+            shrinkWrap: !constraints.hasBoundedHeight,
             itemCount: (participants.length / columns).ceil(),
             separatorBuilder: (_, _) =>
                 SizedBox(height: look?.rowGap ?? theme.spacingXl),
@@ -425,9 +435,12 @@ class RefractionAudioRoom extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: gap,
               children: [
-                for (final one
-                    in participants.skip(row * columns).take(columns))
-                  person(one, width),
+                for (
+                  var index = row * columns;
+                  index < math.min((row + 1) * columns, participants.length);
+                  index++
+                )
+                  person(index, width),
               ],
             ),
           );
@@ -435,4 +448,61 @@ class RefractionAudioRoom extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A name under an orb, on two lines at most, which are about as long as each
+/// other.
+class _Name extends StatelessWidget {
+  const _Name(this.name, {required this.width, required this.style});
+
+  final String name;
+
+  /// The room there is for it.
+  final double width;
+  final TextStyle style;
+
+  static const int _lines = 2;
+
+  /// The least width that needs no more lines than [width] does, and breaks no
+  /// word that was whole there.
+  double _balanced(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: name,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: _lines,
+    )..layout(maxWidth: width);
+    final lines = painter.computeLineMetrics().length;
+    var (narrow, wide) = (math.min(painter.minIntrinsicWidth, width), width);
+    if (lines > 1 && !painter.didExceedMaxLines) {
+      // Down to half a pixel.
+      while (wide - narrow > 0.5) {
+        final middle = (narrow + wide) / 2;
+        painter.layout(maxWidth: middle);
+        if (painter.didExceedMaxLines ||
+            painter.computeLineMetrics().length > lines) {
+          narrow = middle;
+        } else {
+          wide = middle;
+        }
+      }
+    }
+    painter.dispose();
+    return wide;
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: _balanced(context),
+    child: Text(
+      name,
+      maxLines: _lines,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: style,
+    ),
+  );
 }

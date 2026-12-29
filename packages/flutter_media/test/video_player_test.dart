@@ -12,6 +12,8 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import 'on_picture.dart';
 
+import 'line_icon_find.dart';
+
 class FakeVideoPlayerPlatform extends VideoPlayerPlatform
     with MockPlatformInterfaceMixin {
   final Map<int, StreamController<VideoEvent>> _streams = {};
@@ -192,16 +194,36 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap play
-      final playIcon = find.byIcon(Icons.play_arrow).first;
+      final playIcon = findLineIcon(RefractionIcons.play).first;
       await tester.tap(playIcon);
       await tester.pump();
       expect(controller.value.isPlaying, isTrue);
 
       // Tap pause
-      final pauseIcon = find.byIcon(Icons.pause).first;
+      final pauseIcon = findLineIcon(RefractionIcons.pause).first;
       await tester.tap(pauseIcon);
       await tester.pump();
       expect(controller.value.isPlaying, isFalse);
+    });
+
+    testWidgets('its middle mark is half of what is inside the edge', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(const RefractionVideoPlayer(src: 'https://test.com/video.mp4')),
+      );
+      await tester.pumpAndSettle();
+      // A button of 56 with an edge of 1 on each side.
+      expect(
+        tester.getSize(
+          find.descendant(
+            of: findLineIcon(RefractionIcons.play).first,
+            matching: find.byType(CustomPaint),
+          ),
+        ),
+        const Size.square(27),
+      );
+      await tester.pump(const Duration(seconds: 4));
     });
 
     for (int i = 0; i < 50; i++) {
@@ -278,6 +300,36 @@ void main() {
           ),
         )
         .every((opacity) => opacity.opacity == 1);
+
+    testWidgets('its middle button grows under the pointer', (tester) async {
+      await ready(tester);
+      double scale() => tester
+          .widget<AnimatedScale>(
+            find
+                .ancestor(
+                  of: findLineIcon(RefractionIcons.play).first,
+                  matching: find.byType(AnimatedScale),
+                )
+                .first,
+          )
+          .scale;
+      expect(scale(), 1);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(
+        tester.getCenter(findLineIcon(RefractionIcons.play).first),
+      );
+      await tester.pump();
+      expect(scale(), 1.05);
+    });
+
+    testWidgets('is a region to a screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      await ready(tester);
+      expect(find.bySemanticsLabel('Video player'), findsOneWidget);
+      handle.dispose();
+    });
 
     testWidgets('names its controls and works by keyboard', (tester) async {
       final handle = tester.ensureSemantics();
@@ -393,7 +445,8 @@ void main() {
       expect(states.last, RefractionVideoState.error);
       expect(
         tester.getSemantics(find.text('This video cannot be played')),
-        isSemantics(label: 'This video cannot be played', isLiveRegion: true),
+        // An alert, which is read out as soon as it is there.
+        isSemantics(label: 'This video cannot be played'),
       );
       handle.dispose();
     });
@@ -416,19 +469,18 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(states, [RefractionVideoState.loading]);
+      // The first load is no news: nothing has been asked to play.
+      expect(states, isEmpty);
       expect(tester.takeException(), isNull);
 
       await controller.initialize();
-      // Loading ends with the platform's word that it does not play yet.
+      // Nor is the end of it: the app knows of no other state than idle.
       await tester.pump();
       await controller.play();
       await tester.pump();
       await controller.pause();
       await tester.pump();
       expect(states, [
-        RefractionVideoState.loading,
-        RefractionVideoState.idle,
         RefractionVideoState.playing,
         RefractionVideoState.paused,
       ]);
@@ -565,10 +617,10 @@ void main() {
       final controller = await ready(tester);
       await controller.setVolume(0.4);
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.volume_up));
+      await tester.tap(findLineIcon(RefractionIcons.sound));
       await tester.pump();
       expect(controller.value.volume, 0);
-      await tester.tap(find.byIcon(Icons.volume_off));
+      await tester.tap(findLineIcon(RefractionIcons.soundOff));
       await tester.pump();
       expect(controller.value.volume, 0.4);
     });
@@ -671,7 +723,8 @@ void main() {
       final player = find.byType(RefractionVideoPlayer);
       expect(tester.getSize(player), const Size(800, 450));
       await tester.pumpAndSettle();
-      expect(tester.getSize(player), const Size(800, 600));
+      // The box stays, with a video of another shape inside it.
+      expect(tester.getSize(player), const Size(800, 450));
       expect(tester.takeException(), isNull);
     });
 
@@ -685,7 +738,7 @@ void main() {
         expect(tester.takeException(), isNull, reason: '$size');
         // The large button goes where only a dot of it would be left.
         expect(
-          find.byIcon(Icons.play_arrow),
+          findLineIcon(RefractionIcons.play),
           findsNWidgets(size.width < 300 ? 1 : 2),
           reason: '$size',
         );
@@ -697,12 +750,12 @@ void main() {
         await ready(tester, theme: theme);
         final colors = theme.colors;
         expect(
-          fillAround(tester, find.byIcon(Icons.play_arrow).first),
+          fillAround(tester, findLineIcon(RefractionIcons.play).first),
           colors.background.withValues(alpha: 0.9),
           reason: name,
         );
         expect(
-          fillAround(tester, find.byIcon(Icons.volume_up)),
+          fillAround(tester, findLineIcon(RefractionIcons.sound)),
           colors.background.withValues(alpha: 0.9),
           reason: name,
         );
@@ -741,7 +794,7 @@ void main() {
                       as BoxDecoration)
                   .borderRadius!
               as BorderRadius;
-      Color bar() => fillAround(tester, find.byIcon(Icons.volume_up));
+      Color bar() => fillAround(tester, findLineIcon(RefractionIcons.sound));
       double play() =>
           tester.getSize(find.byType(RefractionIconButton).first).width;
 
@@ -783,7 +836,7 @@ void main() {
       );
       final bar = find
           .ancestor(
-            of: find.byIcon(Icons.volume_up),
+            of: findLineIcon(RefractionIcons.sound),
             matching: find.byWidgetPredicate(
               (widget) =>
                   widget is Container &&
@@ -813,6 +866,44 @@ void main() {
             .duration,
         const Duration(seconds: 1),
       );
+    });
+  });
+  group('a player as a page sees it', () {
+    testWidgets('takes an empty address for no video', (tester) async {
+      await tester.pumpWidget(wrap(const RefractionVideoPlayer(src: '')));
+      expect(find.text('Coming soon'), findsOneWidget);
+      expect(fakePlatform.sources, isEmpty);
+    });
+
+    testWidgets('stays muted when it is given another video', (tester) async {
+      await tester.pumpWidget(
+        wrap(const RefractionVideoPlayer(src: 'https://test.com/a.mp4')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(findLineIcon(RefractionIcons.sound).first);
+      await tester.pump();
+      expect(fakePlatform.volume, 0);
+      await tester.pumpWidget(
+        wrap(const RefractionVideoPlayer(src: 'https://test.com/b.mp4')),
+      );
+      await tester.pumpAndSettle();
+      expect(fakePlatform.volume, 0);
+    });
+
+    testWidgets('does not tell of loading before it is first played', (
+      tester,
+    ) async {
+      final states = <Object?>[];
+      await tester.pumpWidget(
+        wrap(
+          RefractionVideoPlayer(
+            src: 'https://test.com/a.mp4',
+            onStateChanged: states.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect('$states', isNot(contains('loading')));
     });
   });
 }

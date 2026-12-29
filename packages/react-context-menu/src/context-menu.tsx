@@ -39,6 +39,8 @@ import {
   focusFirstItem,
   useMenuLevel,
   useMenuRoot,
+  focusByPointer,
+  takeDirection,
 } from './menu-host.js'
 
 // ---------------------------------------------------------------------------
@@ -123,6 +125,8 @@ interface ContextMenuContextValue {
   point: ContextMenuPoint
   origin: OpenOrigin
   contentId: string
+  /** What it was opened from, which the focus goes back to. */
+  returnFocusRef: React.RefObject<HTMLElement | null>
   openAt(point: ContextMenuPoint, origin: OpenOrigin, returnFocus: HTMLElement | null): void
 }
 
@@ -186,7 +190,7 @@ export function ContextMenu({ open: controlledOpen, defaultOpen = false, onOpenC
   }, [setOpen])
 
   const ctx = React.useMemo<ContextMenuContextValue>(
-    () => ({ open, point, origin, contentId, openAt }),
+    () => ({ open, point, origin, contentId, returnFocusRef, openAt }),
     [open, point, origin, contentId, openAt],
   )
   const root = React.useMemo(
@@ -348,10 +352,12 @@ interface MenuPanelProps extends React.HTMLAttributes<HTMLDivElement> {
   place(menu: ContextMenuSize, viewport: ContextMenuSize, direction: Direction): ContextMenuPlacement
   /** Handles the arrow back to the parent in a submenu; root menus pass nothing. */
   onCloseLevel?: () => void
+  /** What it was opened from, whose direction of text it takes. */
+  from: React.RefObject<HTMLElement | null>
 }
 
 const MenuPanel = React.forwardRef<HTMLDivElement, MenuPanelProps>(function MenuPanel(
-  { id, initialFocus, start, place, onCloseLevel, className, style, children, onKeyDown, onContextMenu, ...props },
+  { id, initialFocus, start, place, onCloseLevel, from, className, style, children, onKeyDown, onContextMenu, ...props },
   forwardedRef,
 ) {
   const root = useMenuRoot('ContextMenuContent')
@@ -373,12 +379,13 @@ const MenuPanel = React.forwardRef<HTMLDivElement, MenuPanelProps>(function Menu
     const update = () => {
       const menu = menuRef.current
       if (!menu) return
+      takeDirection(menu, from.current)
       setPlacement(place({ width: menu.offsetWidth, height: menu.offsetHeight }, viewportSize(), directionOf(menu)))
     }
     update()
     window.addEventListener('resize', update)
     return () => window.removeEventListener('resize', update)
-  }, [place])
+  }, [place, from])
 
   React.useEffect(() => {
     if (initialFocus === 'first') focusFirstItem(menuRef.current)
@@ -431,7 +438,7 @@ export interface ContextMenuContentProps extends React.HTMLAttributes<HTMLDivEle
 
 export const ContextMenuContent = React.forwardRef<HTMLDivElement, ContextMenuContentProps>(
   function ContextMenuContent({ collisionPadding = CONTEXT_MENU_COLLISION_PADDING_PX, ...props }, ref) {
-    const { open, point, origin, contentId } = useContextMenuContext('ContextMenuContent')
+    const { open, point, origin, contentId, returnFocusRef } = useContextMenuContext('ContextMenuContent')
     const { groupId, close } = useMenuRoot('ContextMenuContent')
 
     const place = React.useCallback(
@@ -462,6 +469,7 @@ export const ContextMenuContent = React.forwardRef<HTMLDivElement, ContextMenuCo
         initialFocus={origin === 'keyboard' ? 'first' : 'menu'}
         start={point}
         place={place}
+        from={returnFocusRef}
         {...props}
       />
     )
@@ -492,7 +500,7 @@ function useItemActivation({ disabled, onActivate }: ActivationOptions) {
     // Hover moves focus but does not notify the level: a pointer crossing
     // sibling rows on its way into an open submenu must not collapse it.
     onPointerEnter: (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!disabled) event.currentTarget.focus(NO_SCROLL)
+      if (!disabled) focusByPointer(event.currentTarget)
     },
   }
 }
@@ -810,7 +818,7 @@ export const ContextMenuSubTrigger = React.forwardRef<HTMLDivElement, ContextMen
 
     const handlePointerEnter = (event: React.PointerEvent<HTMLDivElement>) => {
       if (disabled) return
-      event.currentTarget.focus(NO_SCROLL)
+      focusByPointer(event.currentTarget)
       if (sub.open) sub.cancelTimer()
       else sub.scheduleOpen()
     }
@@ -877,6 +885,7 @@ export const ContextMenuSubContent = React.forwardRef<HTMLDivElement, ContextMen
         initialFocus="none"
         start={{ x: 0, y: 0 }}
         place={place}
+        from={triggerRef}
         onCloseLevel={() => sub.setOpen(false)}
         onPointerEnter={composeHandlers(onPointerEnter, sub.cancelTimer)}
         onPointerLeave={composeHandlers(onPointerLeave, sub.scheduleClose)}

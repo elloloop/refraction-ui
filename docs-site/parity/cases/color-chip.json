@@ -1,0 +1,12 @@
+{
+  "categories": {},
+  "names": {},
+  "hints": {},
+  "editable": {
+    "hover": [["hover", "button", "Edit Design"], ["wait", 700]],
+    "focus": [["key", "Tab"], ["wait", 700]],
+    "pressed": [["down", "button", "Edit Design"], ["wait", 700]]
+  },
+  "long": {},
+  "rtl": {}
+}

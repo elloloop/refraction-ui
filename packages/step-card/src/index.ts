@@ -30,6 +30,7 @@ export {
   stepCardTitleClass,
   stepCardReasonClass,
   stepCardBodyClass,
+  stepCardActionClass,
   stepCardLiveHintClass,
   stepStatusPillVariants,
   stepStatusIconVariants,

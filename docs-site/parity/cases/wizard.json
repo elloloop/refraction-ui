@@ -1,0 +1,28 @@
+{
+  "vertical": {
+    "next": [["click", "button", "Next"]],
+    "optional": [["click", "button", "Next"], ["click", "button", "Next"]],
+    "skipped": [["click", "button", "Next"], ["click", "button", "Next"], ["click", "button", "Skip"]],
+    "back": [["click", "button", "Next"], ["click", "button", "Back"]],
+    "hover": [["hover", "button", "Next"]],
+    "pressed": [["down", "button", "Next"]],
+    "focus": [["key", "Tab"]],
+    "keys": [["key", "Tab"], ["key", "Enter"], ["key", "Tab"]]
+  },
+  "horizontal": {
+    "next": [["click", "button", "Next"]],
+    "back": [["click", "button", "Back"]]
+  },
+  "last": { "completed": [["click", "button", "Complete"]] },
+  "open-finished": {
+    "hover": [["hover", "button", "Account"]],
+    "opened": [["click", "button", "Account"]],
+    "focus": [["key", "Tab"]]
+  },
+  "loading": {},
+  "long": {},
+  "long-vertical": {},
+  "rtl": {
+    "next": [["click", "button", "Next"]]
+  }
+}

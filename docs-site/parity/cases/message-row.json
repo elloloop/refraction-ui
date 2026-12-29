@@ -1,0 +1,24 @@
+{
+  "states": {
+    "hover": [["hover", "text", "The draft is ready for you."]],
+    "hover-next": [["hover", "text", "I put the figures at the end."]],
+    "hover-own": [["hover", "text", "Thank you, reading it now."]],
+    "hover-button": [["hover", "text", "The draft is ready for you."], ["hover", "button", "Reply"]],
+    "focus": [["key", "Tab"]],
+    "focus-arrow": [["key", "Tab"], ["key", "ArrowRight"]],
+    "menu": [["hover", "text", "The draft is ready for you."], ["click", "button", "More actions"]],
+    "menu-keys": [["key", "Tab"], ["key", "End"], ["key", "Enter"]]
+  },
+  "extras": {},
+  "removed": { "faded": [["wait", 2500]] },
+  "tappable": {
+    "hover": [["hover", "text", "Open the minutes"]],
+    "focus": [["key", "Tab"]],
+    "down": [["down", "text", "Open the minutes"]]
+  },
+  "long": { "hover": [["hover", "text", "no avatar here"]] },
+  "rtl": {
+    "hover": [["hover", "text", "المسودة جاهزة."]],
+    "focus": [["key", "Tab"]]
+  }
+}

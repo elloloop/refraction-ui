@@ -167,9 +167,12 @@ class RefractionPageShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = this.nav;
+    final theme = context.refractionTheme;
+    final text = shellText(context, theme, theme.colors.foreground);
     return LayoutBuilder(
       builder: (context, constraints) => _PageScope(
         page: this,
+        text: text,
         width: constraints.maxWidth,
         style: RefractionComponentStyle.resolve(context, style),
         child: CustomScrollView(
@@ -198,8 +201,12 @@ class _PageScope extends InheritedWidget {
   final double width;
   final RefractionPageShellStyle? style;
 
+  /// The text of the page, as it is around the shell.
+  final TextStyle text;
+
   const _PageScope({
     required this.page,
+    required this.text,
     required this.width,
     required this.style,
     required super.child,
@@ -222,6 +229,7 @@ class _PageScope extends InheritedWidget {
   @override
   bool updateShouldNotify(_PageScope oldWidget) =>
       page != oldWidget.page ||
+      text != oldWidget.text ||
       width != oldWidget.width ||
       style != oldWidget.style;
 }
@@ -276,12 +284,7 @@ class RefractionPageShellNav extends StatelessWidget {
               ),
               padding: EdgeInsets.symmetric(horizontal: scope.gutter(context)),
               alignment: AlignmentDirectional.centerStart,
-              child: DefaultTextStyle.merge(
-                style: theme.resolvedTypography.body.copyWith(
-                  color: theme.colors.foreground,
-                ),
-                child: child,
-              ),
+              child: DefaultTextStyle.merge(style: scope.text, child: child),
             ),
           ),
         ),
@@ -366,7 +369,7 @@ class RefractionPageShellSection extends StatelessWidget {
           child: IconTheme.merge(
             data: IconThemeData(color: primary ? foreground : null),
             child: DefaultTextStyle.merge(
-              style: theme.resolvedTypography.body.copyWith(color: foreground),
+              style: scope.text.copyWith(color: foreground),
               child: child,
             ),
           ),
@@ -434,9 +437,7 @@ class RefractionPageShellFooter extends StatelessWidget {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: page.maxWidth),
               child: DefaultTextStyle.merge(
-                style: theme.resolvedTypography.body.copyWith(
-                  color: theme.colors.foreground,
-                ),
+                style: scope.text,
                 child: EvenGrid(
                   columns: width < 768 ? math.min(2, columns) : columns,
                   minWidth: 0,

@@ -1,0 +1,16 @@
+{
+  "basic": {
+    "hover": [["hover", "text", "Draft the plan"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]],
+    "down": [["down", "text", "Book the room"]],
+    "menu": [["click", "button", "Move Draft the plan"]],
+    "dragging": [["down", "text", "Draft the plan"], ["hover", "text", "Write the tests"]],
+    "moved": [["drag", "text", "Draft the plan", 292, 0]]
+  },
+  "more": { "hover-add": [["hover", "button", "Add card to To do"]] },
+  "plain": {},
+  "empty": {},
+  "long": {},
+  "rtl": {}
+}

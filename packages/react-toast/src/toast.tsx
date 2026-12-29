@@ -323,14 +323,14 @@ function ToastAnnouncement({ id, text, onExpire }: ToastAnnouncementProps) {
 }
 
 /**
- * The landmark region (`aria-label="Notifications"` by default) that stacks the
- * active toasts. Two always-present live regions, one polite and one
+ * Stacks the active toasts, and is a landmark region
+ * (`aria-label="Notifications"` by default) while there are any. Two always-present live regions, one polite and one
  * assertive, announce each new toast once: errors interrupt, everything else
  * waits its turn. Live regions that exist before their content changes are
  * the ones screen readers announce reliably.
  */
 export const Toaster = React.forwardRef<HTMLDivElement, ToasterProps>(function Toaster(
-  { className, dismissLabel, onFocus, ...props },
+  { className, dismissLabel, onFocus, 'aria-label': label = DEFAULT_TOASTER_LABEL, ...props },
   ref,
 ) {
   const { toasts, dismiss } = useToast()
@@ -423,8 +423,9 @@ export const Toaster = React.forwardRef<HTMLDivElement, ToasterProps>(function T
       'div',
       {
         ref: setRefs,
-        role: 'region',
-        'aria-label': DEFAULT_TOASTER_LABEL,
+        // A landmark only while it holds something: an empty one is a stop
+        // with nothing at it. The live regions inside are there all along.
+        ...(toasts.length > 0 ? { role: 'region', 'aria-label': label } : undefined),
         className: cn(toasterClass, className),
         'data-rfr-toaster': '',
         ...props,

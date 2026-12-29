@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
-import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 void main() {
   Widget buildTestApp(Widget child) {
@@ -24,7 +26,7 @@ void main() {
     );
 
     expect(find.text('Drop files here or click to upload'), findsOneWidget);
-    expect(find.byIcon(Icons.file_upload_outlined), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.upload), findsOneWidget);
     // No limits, and nothing said of them.
     expect(find.byType(Text), findsOneWidget);
   });
@@ -49,7 +51,7 @@ void main() {
 
     expect(find.text('document.pdf'), findsOneWidget);
     expect(find.text('1.0 KB'), findsOneWidget);
-    expect(find.byIcon(Icons.insert_drive_file_outlined), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.uploadFile), findsOneWidget);
   });
 
   testWidgets('RefractionFileUpload handles errors', (
@@ -74,7 +76,7 @@ void main() {
 
     expect(find.text('video.mp4'), findsOneWidget);
     expect(find.text('File too large'), findsOneWidget);
-    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.uploadError), findsOneWidget);
   });
 
   testWidgets('RefractionFileUpload executes onTapDropZone', (
@@ -122,7 +124,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(findLineIcon(RefractionIcons.removeThin));
     await tester.pumpAndSettle();
 
     expect(removedId, 'xyz-123');
@@ -341,7 +343,7 @@ void main() {
         ),
       );
       return tester
-          .widgetList<Tooltip>(find.byType(Tooltip))
+          .widgetList<Tooltip>(find.bySubtype<Tooltip>())
           .map((tooltip) => tooltip.message);
     }
 
@@ -380,11 +382,17 @@ void main() {
       // 10 above and below, a line of 19.25 and one of 18, and the outline.
       expect(plain.height, moreOrLessEquals(59.25, epsilon: 1));
       expect(
-        fromEdge(plain, tester.getCenter(find.byIcon(Icons.close).first)),
+        fromEdge(
+          plain,
+          tester.getCenter(findLineIcon(RefractionIcons.removeThin).first),
+        ),
         // The outline, 8 of room, and half of the button's 28.
         1 + 8 + 14,
       );
-      expect(tester.getSize(find.byIcon(Icons.close).first).width, 16);
+      expect(
+        tester.getSize(findLineIcon(RefractionIcons.removeThin).first).width,
+        16,
+      );
     });
   }
 
@@ -406,19 +414,21 @@ void main() {
         ),
       ),
     );
-    expect(tester.getSize(drawnIcon(Icons.file_upload_outlined)).width, 28);
+    expect(tester.getSize(drawnLineIcon(RefractionIcons.upload)).width, 28);
     expect(tester.widget<Opacity>(find.byType(Opacity).first).opacity, 0.3);
     final tile = tester.getRect(
       find
           .ancestor(
-            of: find.byIcon(Icons.insert_drive_file_outlined),
+            of: findLineIcon(RefractionIcons.uploadFile),
             matching: find.byType(Container),
           )
           .first,
     );
     expect(tester.getRect(find.text('Plan.pdf')).left - tile.right, 40);
     expect(
-      IconTheme.of(tester.element(find.byIcon(Icons.close))).color,
+      IconTheme.of(
+        tester.element(findLineIcon(RefractionIcons.removeThin)),
+      ).color,
       const Color(0xFF112233),
     );
   });
@@ -447,7 +457,7 @@ void main() {
 
     testWidgets('hears of a removal', (tester) async {
       await tester.pumpWidget(app());
-      await tester.tap(find.byIcon(Icons.close).first);
+      await tester.tap(findLineIcon(RefractionIcons.removeThin).first);
       await tester.pumpAndSettle();
       expect(shown.map((file) => file.id), ['b', 'c', 'd']);
       expect(find.text('Plan.pdf'), findsNothing);
@@ -456,7 +466,7 @@ void main() {
 
     testWidgets('tries a failed file again, from the start', (tester) async {
       await tester.pumpWidget(app());
-      await tester.tap(find.byIcon(Icons.refresh));
+      await tester.tap(findLineIcon(RefractionIcons.uploadRetry));
       await tester.pumpAndSettle();
       expect(calls, ['list of 4', 'retry d']);
       expect(shown.last.name, files.last.name);
@@ -464,20 +474,22 @@ void main() {
       expect(shown.last.status, RefractionFileStatus.pending);
       expect(shown.last.progress, 0);
       expect(shown.last.error, isNull);
-      expect(find.byIcon(Icons.refresh), findsNothing);
+      expect(findLineIcon(RefractionIcons.uploadRetry), findsNothing);
     });
 
     testWidgets('offers no retry when the app cannot', (tester) async {
       await tester.pumpWidget(app(retry: false));
-      expect(find.byIcon(Icons.refresh), findsNothing);
-      expect(find.byIcon(Icons.close), findsNWidgets(4));
+      expect(findLineIcon(RefractionIcons.uploadRetry), findsNothing);
+      expect(findLineIcon(RefractionIcons.removeThin), findsNWidgets(4));
     });
 
     testWidgets('a second press on retry does not remove the file', (
       tester,
     ) async {
       await tester.pumpWidget(app());
-      Focus.of(tester.element(find.byIcon(Icons.refresh))).requestFocus();
+      Focus.of(
+        tester.element(findLineIcon(RefractionIcons.uploadRetry)),
+      ).requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
@@ -492,7 +504,7 @@ void main() {
       await tester.pumpWidget(app());
       Future<void> removeByKey(int index) async {
         Focus.of(
-          tester.element(find.byIcon(Icons.close).at(index)),
+          tester.element(findLineIcon(RefractionIcons.removeThin).at(index)),
         ).requestFocus();
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -520,7 +532,9 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(app());
-      Focus.of(tester.element(find.byIcon(Icons.refresh))).requestFocus();
+      Focus.of(
+        tester.element(findLineIcon(RefractionIcons.uploadRetry)),
+      ).requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
@@ -538,7 +552,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.byIcon(Icons.close).first);
+      await tester.tap(findLineIcon(RefractionIcons.removeThin).first);
       expect(heard, ['list of 3', 'a']);
     });
 
@@ -627,6 +641,38 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     expect(removed, ['a']);
+  });
+
+  testWidgets('a screen reader has the files as a list, and what it takes', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionFileUpload(
+          files: files,
+          accept: '.pdf',
+          onTapDropZone: () {},
+        ),
+      ),
+    );
+    Finder role(SemanticsRole role) => find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.role == role,
+    );
+    expect(role(SemanticsRole.list), findsOneWidget);
+    expect(role(SemanticsRole.listItem), findsNWidgets(files.length));
+    expect(
+      tester.getSemantics(
+        find.bySemanticsLabel('Drop files here or click to upload'),
+      ),
+      isSemantics(hint: 'Accepted: PDF', isButton: true),
+    );
+    // Figures of one width, so that they do not move as they change.
+    expect(tester.widget<Text>(find.text('62%')).style!.fontFeatures, const [
+      FontFeature.tabularFigures(),
+    ]);
+    expect(tester.takeException(), isNull);
+    handle.dispose();
   });
 
   testWidgets('says each file, its progress and its button', (tester) async {

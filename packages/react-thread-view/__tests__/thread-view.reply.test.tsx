@@ -68,3 +68,18 @@ describe('ThreadView Reply', () => {
     expect(host.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('👍 2 reactions, you reacted')
   })
 })
+
+describe('ThreadView author picture', () => {
+  it('gives way to the initial when it does not load', () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const host = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(host)
+    const author = { id: 'u1', name: 'Ada', avatarUrl: '/gone.png' }
+    act(() => root.render(<ThreadView messages={[{ ...message('m1'), author }]} />))
+    act(() => void host.querySelector('img')!.dispatchEvent(new Event('error')))
+    expect(host.querySelector('img')).toBeNull()
+    expect(host.textContent).toContain('A')
+    act(() => root.unmount())
+    host.remove()
+  })
+})

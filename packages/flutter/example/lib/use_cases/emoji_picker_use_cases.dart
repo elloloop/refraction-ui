@@ -10,7 +10,8 @@ Widget emojiText(BuildContext context) => const Center(
     children: [
       RefractionEmojiText('We won 🎉 thank you ❤️ 👩🏽‍💻'),
       RefractionEmojiText(
-        'Large ones 🚀 too',
+        'Large ones 🚀 drawn the same everywhere',
+        emojiArtwork: true,
         style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600),
       ),
     ],

@@ -96,6 +96,10 @@ abstract class ChartPainter extends CustomPainter {
   /// In the order in which the arrow keys go through them.
   List<ChartMark> get marks;
 
+  /// The padding around the drawing, in which the text along its axes may
+  /// stand. The chart sets it before it lays out or paints.
+  EdgeInsets room = EdgeInsets.zero;
+
   /// Where each of the [marks] is in a drawing of [size].
   List<ChartPlace> places(Size size);
 
@@ -145,6 +149,9 @@ class _InteractiveChartState extends State<InteractiveChart> {
     ..addListener(_onFocusChange);
   int? _active;
 
+  /// Whether a press gave the focus: no ring shows then.
+  bool _pressed = false;
+
   /// Where a finger came down.
   Offset? _down;
 
@@ -153,9 +160,15 @@ class _InteractiveChartState extends State<InteractiveChart> {
   EdgeInsets get _padding =>
       widget.padding.resolve(Directionality.maybeOf(context));
 
+  /// Tells [painter] the room around its drawing.
+  void _giveRoom() => widget.painter.room = _padding;
+
   void _onFocusChange() {
     setState(() {
-      if (!_focusNode.hasFocus) _active = null;
+      if (!_focusNode.hasFocus) {
+        _active = null;
+        _pressed = false;
+      }
     });
   }
 
@@ -175,6 +188,7 @@ class _InteractiveChartState extends State<InteractiveChart> {
     final down = _down;
     _down = null;
     if (down == null || (event.position - down).distance > kTouchSlop) return;
+    if (!_focusNode.hasFocus) setState(() => _pressed = true);
     _focusNode.requestFocus();
     _showAt(event.localPosition);
   }
@@ -224,6 +238,7 @@ class _InteractiveChartState extends State<InteractiveChart> {
 
   @override
   Widget build(BuildContext context) {
+    _giveRoom();
     final look = widget.look;
     final active = _active;
     final described = widget.described && _marks.isNotEmpty;
@@ -233,12 +248,15 @@ class _InteractiveChartState extends State<InteractiveChart> {
       child: Focus(
         focusNode: _focusNode,
         canRequestFocus: described,
-        onKeyEvent: (_, event) => onChartKey(
-          event,
-          count: _marks.length,
-          active: _active,
-          show: _show,
-        ),
+        onKeyEvent: (_, event) {
+          if (_pressed) setState(() => _pressed = false);
+          return onChartKey(
+            event,
+            count: _marks.length,
+            active: _active,
+            show: _show,
+          );
+        },
         includeSemantics: false,
         child: MouseRegion(
           hitTestBehavior: HitTestBehavior.translucent,
@@ -253,20 +271,24 @@ class _InteractiveChartState extends State<InteractiveChart> {
               alignment: Alignment.topLeft,
               fit: StackFit.passthrough,
               children: [
-                Padding(
-                  padding: widget.padding,
-                  child: CustomPaint(
-                    size: Size.infinite,
-                    painter: widget.painter,
-                    foregroundPainter: active == null
-                        ? null
-                        : _ActivePoint(widget.painter, active, look),
+                _image(
+                  described,
+                  Padding(
+                    padding: widget.padding,
+                    child: CustomPaint(
+                      size: Size.infinite,
+                      painter: widget.painter,
+                      foregroundPainter: active == null
+                          ? null
+                          : _ActivePoint(widget.painter, active, look),
+                    ),
                   ),
                 ),
                 if (focusRing(
-                      // Not after a touch.
+                      // Only for focus that came from the keyboard.
                       shown:
                           _focusNode.hasFocus &&
+                          !_pressed &&
                           FocusManager.instance.highlightMode ==
                               FocusHighlightMode.traditional,
                       color: look.focusRing,
@@ -285,7 +307,13 @@ class _InteractiveChartState extends State<InteractiveChart> {
       ),
     );
 
-    if (!described && widget.semanticLabel == null) return chart;
+    return chart;
+  }
+
+  /// The drawing as a screen reader gets it. The tooltip is beside this image,
+  /// not in it: one that holds anything is read by its name twice on the web.
+  Widget _image(bool described, Widget drawing) {
+    if (!described && widget.semanticLabel == null) return drawing;
     return Semantics(
       container: true,
       image: true,
@@ -293,7 +321,7 @@ class _InteractiveChartState extends State<InteractiveChart> {
       value: described ? describeChartMarks(_marks) : null,
       focusable: described ? true : null,
       focused: described ? _focusNode.hasFocus : null,
-      child: chart,
+      child: drawing,
     );
   }
 }

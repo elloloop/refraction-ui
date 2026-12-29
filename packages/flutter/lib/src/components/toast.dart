@@ -2,13 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart' show Assertiveness;
+import 'package:flutter/semantics.dart' show Assertiveness, SemanticsRole;
 import 'package:flutter/services.dart';
 
 import '../internal/announce.dart';
 import '../internal/choice_mark.dart';
 import '../internal/focus_ring.dart';
 import '../internal/notice_panel.dart';
+import '../internal/overlay_surface.dart';
 import '../internal/rise_in.dart';
 import '../internal/theme_measures.dart';
 import '../internal/touch_area.dart';
@@ -16,6 +17,7 @@ import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'button.dart';
+import '../internal/line_icons.dart';
 
 /// What a [RefractionToast] tells of: its colors, and the icon that says the
 /// same without color.
@@ -175,9 +177,9 @@ class RefractionToastStyle
     RefractionToastStyle? own,
     RefractionToastVariant variant,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionToastStyle>()
-        ?.of(variant);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionToastStyle>()?.of(variant);
     return own?.of(variant).merge(themed) ?? themed;
   }
 }
@@ -270,6 +272,7 @@ class RefractionToast {
       'A toast needs a title or a description.',
     );
     final overlay = Overlay.of(context);
+    final from = FocusManager.instance.primaryFocus;
     return (_shown[overlay] ??= _Toasts(overlay)).add((
       title: title,
       description: description,
@@ -285,6 +288,7 @@ class RefractionToast {
       // The overlay may sit above the theme, so a toast is given the theme of
       // the place it was shown from.
       theme: RefractionTheme.of(context).data,
+      from: from,
     ));
   }
 }
@@ -300,7 +304,11 @@ typedef _Toast = ({
   String dismissLabel,
   RefractionToastStyle? style,
   RefractionThemeData theme,
+  FocusNode? from,
 });
+
+/// What a screen reader calls the place where the toasts are.
+const _regionName = 'Notifications';
 
 /// The stack of toasts in one overlay. It is in the overlay only while there
 /// are any.
@@ -348,22 +356,28 @@ class _Toasts {
       child: SafeArea(
         child: Padding(
           padding: latest.style?.margin ?? EdgeInsets.all(theme.spacingLg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: theme.spacingSm,
-            children: [
-              for (final MapEntry(:key, value: toast) in _toasts.entries)
-                RefractionTheme(
-                  key: ObjectKey(key),
-                  data: toast.theme,
-                  child: _ToastView(
-                    key: key,
-                    toast: toast,
-                    onClosed: () => _remove(key),
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            role: SemanticsRole.region,
+            label: _regionName,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: theme.spacingSm,
+              children: [
+                for (final MapEntry(:key, value: toast) in _toasts.entries)
+                  RefractionTheme(
+                    key: ObjectKey(key),
+                    data: toast.theme,
+                    child: _ToastView(
+                      key: key,
+                      toast: toast,
+                      onClosed: () => _remove(key),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -396,10 +410,7 @@ NoticeColors _status(Color status, Color text) {
 
 class _ToastViewState extends State<_ToastView>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _entrance = AnimationController(vsync: this)
-    ..addStatusListener((status) {
-      if (status == AnimationStatus.dismissed) widget.onClosed();
-    });
+  late final AnimationController _entrance = AnimationController(vsync: this);
 
   /// How wide a toast is when its style does not say.
   static const double _width = 384;
@@ -425,7 +436,10 @@ class _ToastViewState extends State<_ToastView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _entrance.duration = motionOf(context, widget.toast.style?.duration);
+    _entrance.duration = motionOf(
+      context,
+      widget.toast.style?.duration ?? noticeEntrance,
+    );
     if (!_closing) _entrance.forward();
     if (_interrupts && !_said) {
       _said = true;
@@ -466,7 +480,7 @@ class _ToastViewState extends State<_ToastView>
     _pointedAt = pointedAt ?? _pointedAt;
     _focused = focused ?? _focused;
     _time?.cancel();
-    if (widget.toast.duration == Duration.zero) return;
+    if (widget.toast.duration <= Duration.zero) return;
     if (_closing || _pointedAt || _focused) {
       _shown.stop();
     } else {
@@ -475,11 +489,15 @@ class _ToastViewState extends State<_ToastView>
     }
   }
 
+  /// Leaves the screen at once, as the web's does.
   void _close() {
     if (_closing) return;
-    _closing = true;
+    setState(() => _closing = true);
     _time?.cancel();
-    _entrance.reverse();
+    // After the focus has been given back, which the rebuild does.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => widget.onClosed())
+      ..ensureVisualUpdate();
   }
 
   /// Closes, then does what the action does: once, however often it is pressed
@@ -497,6 +515,8 @@ class _ToastViewState extends State<_ToastView>
     final colors = widget.toast.theme.colors;
     final own = RefractionButtonStyle(
       foreground: ink,
+      // The fill of the toast, its tint too, shows through.
+      background: colors.popover.withValues(alpha: 0),
       borderColor: colors.popoverForeground.withValues(alpha: 0.2),
       hoverBackground: colors.popoverForeground.withValues(alpha: 0.06),
       focusRingColor: style?.focusRingColor,
@@ -546,7 +566,17 @@ class _ToastViewState extends State<_ToastView>
           height: toast.theme.controlHeightSm,
           iconSize: style?.closeSize ?? 20,
         ),
-        child: const Icon(Icons.close),
+        // The web draws the sign of the text here.
+        child: ExcludeSemantics(
+          child: Text(
+            '\u00d7',
+            style: TextStyle(
+              fontSize: style?.closeSize ?? 20,
+              fontWeight: FontWeight.w400,
+              height: 1,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -564,6 +594,7 @@ class _ToastViewState extends State<_ToastView>
       :theme,
       duration: _,
       dismissLabel: _,
+      from: _,
     ) = widget.toast;
     final colors = theme.colors;
     final body = theme.resolvedTypography.body;
@@ -573,24 +604,26 @@ class _ToastViewState extends State<_ToastView>
       RefractionToastVariant.standard => (null, null),
       RefractionToastVariant.success => (
         _status(colors.success, colors.successText),
-        Icons.check_circle_outline,
+        RefractionIcons.successCircle,
       ),
       RefractionToastVariant.warning => (
         _status(colors.warning, colors.warningText),
-        Icons.warning_amber_rounded,
+        RefractionIcons.warningTriangle,
       ),
       RefractionToastVariant.error => (
         _status(colors.destructiveText, colors.destructiveText),
-        Icons.cancel_outlined,
+        RefractionIcons.errorCircle,
       ),
     };
     final foreground =
         style?.foreground ?? status?.foreground ?? colors.popoverForeground;
-    final titleStyle = body
+    // A line of a toast is 20 high where its text is 14.
+    final line = body.copyWith(height: 20 / 14);
+    final titleStyle = line
         .copyWith(fontWeight: FontWeight.w600)
         .merge(style?.titleStyle)
         .copyWith(color: foreground);
-    final textStyle = body
+    final textStyle = line
         .merge(style?.descriptionStyle)
         .copyWith(
           // Alone it is the message itself, not a line under one.
@@ -602,7 +635,7 @@ class _ToastViewState extends State<_ToastView>
     final firstStyle = title == null ? textStyle : titleStyle;
     final mark = !showIcon
         ? null
-        : ownIcon ?? (icon == null ? null : Icon(icon));
+        : ownIcon ?? (icon == null ? null : RefractionIcon(icon));
 
     // The room above and below is the text's. The buttons are taller than a
     // line and stand in that room, the cross beside the first line.
@@ -615,8 +648,8 @@ class _ToastViewState extends State<_ToastView>
       above + (firstLine - theme.controlHeightSm) / 2,
     );
 
-    return riseTransition(
-      _entrance.drive(CurveTween(curve: theme.motionCurve)),
+    return noticeTransition(
+      _entrance,
       Material(
         type: MaterialType.transparency,
         child: Semantics(
@@ -625,9 +658,9 @@ class _ToastViewState extends State<_ToastView>
           child: MouseRegion(
             onEnter: (_) => _hold(pointedAt: true),
             onExit: (_) => _hold(pointedAt: false),
-            child: Focus(
-              canRequestFocus: false,
-              skipTraversal: true,
+            child: FloatingFocus(
+              from: widget.toast.from,
+              leaving: _closing,
               onFocusChange: (focused) => _hold(focused: focused),
               onKeyEvent: (_, event) {
                 if (event is! KeyDownEvent ||

@@ -286,4 +286,67 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('the first stat is at the right from right to left', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _small(
+        RefractionStatGrid(items: stats(2)),
+        direction: TextDirection.rtl,
+        width: 600,
+      ),
+    );
+    expect(
+      tester.getTopLeft(find.text('V0')).dx,
+      greaterThan(tester.getTopLeft(find.text('V1')).dx),
+    );
+  });
+
+  testWidgets('long words stay inside at twice the text size', (tester) async {
+    await tester.pumpWidget(
+      _small(
+        const RefractionStatGrid(
+          variant: RefractionStatGridVariant.card,
+          items: [
+            RefractionStatGridItem(
+              value: Text('Donaudampfschifffahrtsgesellschaftskapitaensmuetze'),
+              label: Text('Donaudampfschifffahrtsgesellschaftskapitaensmuetze'),
+            ),
+          ],
+        ),
+        scale: 2,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }
+
+Widget _small(
+  Widget child, {
+  TextDirection direction = TextDirection.ltr,
+  double width = 320,
+  double scale = 1,
+  bool still = false,
+}) => MaterialApp(
+  home: RefractionTheme(
+    data: RefractionThemeData.light(),
+    child: MediaQuery(
+      data: MediaQueryData(
+        textScaler: TextScaler.linear(scale),
+        disableAnimations: still,
+      ),
+      child: Directionality(
+        textDirection: direction,
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: SizedBox(width: width, child: child),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);

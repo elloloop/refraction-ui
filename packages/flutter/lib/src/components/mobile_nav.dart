@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
+import '../internal/link_address.dart';
 import '../internal/nav_look.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
@@ -20,12 +22,26 @@ class RefractionMobileNavItem<T> {
   /// Arbitrary value or identifier for this item (e.g., an enum, index, or route string).
   final T value;
 
+  /// The address of the page the item leads to: a screen reader then says
+  /// "link", and in a browser it can be opened in a new tab.
+  final String? href;
+
+  /// How many things wait there, in a badge on the icon. Zero or less draws no
+  /// badge; above 99 it reads "99+".
+  final int count;
+
+  /// Words the count for a screen reader. Defaults to "3 unread".
+  final RefractionNavCountLabel countLabel;
+
   /// Creates an item.
   const RefractionMobileNavItem({
     required this.label,
     required this.icon,
     this.activeIcon,
     required this.value,
+    this.href,
+    this.count = 0,
+    this.countLabel = navUnread,
   });
 }
 
@@ -192,13 +208,16 @@ class RefractionMobileNav<T> extends StatelessWidget {
             color: style?.borderColor ?? theme.colors.border,
             width: line,
           );
+    final background = style?.background ?? theme.colors.background;
     return Semantics(
+      role: SemanticsRole.navigation,
       container: true,
       explicitChildNodes: true,
       label: semanticLabel,
-      child: DecoratedBox(
+      // A Container keeps room for its line, so the items stand clear of it.
+      child: Container(
         decoration: BoxDecoration(
-          color: style?.background ?? theme.colors.background,
+          color: background,
           border: Border(
             top: isHeader ? BorderSide.none : side,
             bottom: isHeader ? side : BorderSide.none,
@@ -223,9 +242,12 @@ class RefractionMobileNav<T> extends StatelessWidget {
                           ? item.activeIcon ?? item.icon
                           : item.icon,
                       selected: item.value == selectedValue,
-                      minHeight:
-                          style?.itemHeight ??
-                          (showLabels ? 52 : theme.controlHeightLg),
+                      minHeight: style?.itemHeight ?? 52,
+                      count: item.count,
+                      countLabel: item.countLabel,
+                      surface: background,
+                      link: item.href != null,
+                      linkUrl: linkAddress(item.href),
                       onPressed: onSelect == null
                           ? null
                           : () => onSelect!(item.value),

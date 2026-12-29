@@ -113,13 +113,13 @@ describe('LiveDot (interaction)', () => {
 
   it('forwards its ref to the root span', () => {
     const ref = React.createRef<HTMLSpanElement>()
-    render(<LiveDot ref={ref} size={0.75} />)
+    render(<LiveDot ref={ref} size={12} />)
     expect(ref.current).toBe(dot())
     expect(ref.current!.style.width).toBe('0.75rem')
   })
 
   it('lets a consumer style override the computed size', () => {
-    render(<LiveDot size={0.75} style={{ width: '2rem' }} />)
+    render(<LiveDot size={12} style={{ width: '2rem' }} />)
     expect(dot().style.width).toBe('2rem')
     expect(dot().style.height).toBe('0.75rem')
   })

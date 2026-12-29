@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../internal/at_least_wide.dart';
 import '../internal/card_surface.dart';
 import '../internal/corrected_style.dart';
+import '../internal/overlay_surface.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -155,7 +157,8 @@ class RefractionEmptyStateStyle
 /// A centered column for empty / zero-result states and inline confirmations.
 ///
 /// Renders an optional tone-tinted icon chip, a [title], optional
-/// [description], and an optional [actions] row. Pass [bordered] to wrap the
+/// [description], and an optional [actions] row. It is as wide as what it is
+/// in, and the lines of the title are about as long as each other. Pass [bordered] to wrap the
 /// content in a card surface. Mirrors the React/Astro `EmptyState`.
 ///
 /// ```dart
@@ -271,7 +274,7 @@ class RefractionEmptyState extends StatelessWidget {
                 .apply(fontSizeFactor: 0.9)
                 .merge(style?.titleStyle)
                 .copyWith(color: style?.foreground ?? colors.foreground),
-            child: title,
+            child: BalancedLines(child: title),
           ),
         ),
         if (description != null) ...[
@@ -293,38 +296,47 @@ class RefractionEmptyState extends StatelessWidget {
         ],
         if (actions != null && actions!.isNotEmpty) ...[
           SizedBox(height: style?.actionsGap ?? 20),
-          Wrap(
-            spacing: data.spacingSm,
-            runSpacing: data.spacingSm,
-            alignment: WrapAlignment.center,
-            children: [
-              for (final action in actions!)
-                // Ours fills the width it is offered; here it is as wide as
-                // its text.
-                action is RefractionButton
-                    ? IntrinsicWidth(child: action)
-                    : action,
-            ],
+          // A screen reader takes the buttons in the order the reader sees
+          // them, also where only this part of the app reads right to left.
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            textDirection: Directionality.of(context),
+            child: Wrap(
+              spacing: data.spacingSm,
+              runSpacing: data.spacingSm,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final action in actions!)
+                  // Ours fills the width it is offered; here it is as wide as
+                  // its text.
+                  action is RefractionButton
+                      ? IntrinsicWidth(child: action)
+                      : action,
+              ],
+            ),
           ),
         ],
       ],
     );
 
-    return Container(
-      padding:
-          style?.padding ??
-          EdgeInsets.symmetric(horizontal: data.spacingXl, vertical: 40),
-      decoration: bordered
-          ? cardSurface(
-              data,
-              background: style?.background,
-              borderColor: style?.borderColor,
-              borderWidth: style?.borderWidth ?? data.lineWidth,
-              borderRadius: style?.borderRadius,
-              shadow: style?.shadow ?? const [],
-            )
-          : null,
-      child: content,
+    return FillWidth(
+      child: Container(
+        padding:
+            style?.padding ??
+            EdgeInsets.symmetric(horizontal: data.spacingXl, vertical: 40),
+        decoration: bordered
+            ? cardSurface(
+                data,
+                background: style?.background,
+                borderColor: style?.borderColor,
+                borderWidth: style?.borderWidth ?? data.lineWidth,
+                borderRadius: style?.borderRadius,
+                shadow: style?.shadow ?? const [],
+              )
+            : null,
+        child: content,
+      ),
     );
   }
 }

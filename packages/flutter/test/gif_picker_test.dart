@@ -8,6 +8,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 final _still = MemoryImage(
   base64Decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
 );
@@ -50,8 +52,9 @@ void main() {
     direction: direction,
     Builder(
       builder: (context) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(disableAnimations: still, supportsAnnounce: announces),
+        data: MediaQuery.of(
+          context,
+        ).copyWith(disableAnimations: still, supportsAnnounce: announces),
         child: RefractionGifPicker(
           results: results ?? _gifs(9),
           status: status,
@@ -116,14 +119,12 @@ void main() {
     await tester.tap(find.text('Yours'));
     await tester.pump();
     expect(tabs.last, RefractionGifTab.yours);
-    expect(
-      tester
-          .widget<RefractionSegmentedControl<RefractionGifTab>>(
-            find.byType(RefractionSegmentedControl<RefractionGifTab>),
-          )
-          .value,
-      RefractionGifTab.popular,
+    final control = tester.widget<RefractionSegmentedControl<RefractionGifTab>>(
+      find.byType(RefractionSegmentedControl<RefractionGifTab>),
     );
+    expect(control.value, RefractionGifTab.popular);
+    // A screen reader hears tabs, as on the web, not a choice of radios.
+    expect(control.tabs, isTrue);
   });
 
   testWidgets('one tab needs no tabs', (tester) async {
@@ -295,7 +296,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await tester.pump();
-    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.brokenPicture), findsOneWidget);
   });
 
   testWidgets('it shows what the loading does, and says it', (tester) async {
@@ -398,6 +399,11 @@ void main() {
     await tester.pumpWidget(more(RefractionGifStatus.loading));
     await tester.tap(find.text('Load more'), warnIfMissed: false);
     expect(asked, 1);
+    // The words stand over the button.
+    expect(
+      tester.getBottomLeft(find.text('Loading more GIFs…')).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.text('Load more')).dy),
+    );
   });
 
   testWidgets('the arrow keys move in the grid, however long it is', (
@@ -557,7 +563,9 @@ void main() {
         (surface.decoration! as BoxDecoration).color,
         (tester.getRect(gif('gif 1')).left - tester.getRect(gif('gif 0')).right)
             .round(),
-        IconTheme.of(tester.element(find.byIcon(Icons.search))).color,
+        IconTheme.of(
+          tester.element(findLineIcon(RefractionIcons.pickerSearch)),
+        ).color,
       );
     }
 
@@ -582,5 +590,48 @@ void main() {
       ),
       (own, 10, own),
     );
+  });
+
+  testWidgets('typing is followed by the message, and cleared by Escape', (
+    tester,
+  ) async {
+    final asked = <String>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionGifPicker(
+          results: const [],
+          onSelected: (_) {},
+          onSearch: (query, _) => asked.add(query),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Clear search'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'cat');
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    expect(find.textContaining('cat”'), findsOneWidget);
+    expect(find.bySemanticsLabel('Clear search'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    expect(find.textContaining('cat'), findsNothing);
+    expect(asked, ['cat', '']);
+  });
+
+  testWidgets('fits a narrow place, right to left, with large text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        direction: TextDirection.rtl,
+        width: 320,
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: SingleChildScrollView(
+            child: RefractionGifPicker(results: const [], onSelected: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

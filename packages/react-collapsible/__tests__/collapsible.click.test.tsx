@@ -53,7 +53,7 @@ describe("CollapsibleTrigger with the caller's own onClick", () => {
 
   it('stays closed when it prevents the default', () => {
     expect(click((event) => event.preventDefault())).toEqual(['click'])
-    expect(container.textContent).not.toContain('Content')
+    expect(container.querySelector<HTMLElement>('[role="region"]')!.hidden).toBe(true)
   })
 })
 
@@ -61,41 +61,15 @@ describe('CollapsibleContent that closes', () => {
   const press = () => act(() => container.querySelector('button')!.click())
   const content = () => container.querySelector<HTMLElement>('[role="region"]')
 
-  it('leaves the page at once where nothing moves', () => {
+  it('stays on the page, hidden, with what was done in it', () => {
     click(() => {})
+    const node = content()!
     press()
-    expect(content()).toBeNull()
-  })
-
-  it('stays until it has closed, hidden from a screen reader', async () => {
-    click(() => {})
-    let finish = () => {}
-    const finished = new Promise<void>((resolve) => {
-      finish = resolve
-    })
-    content()!.getAnimations = () => [{ finished }] as unknown as Animation[]
+    expect(content()).toBe(node)
+    expect(node.hidden).toBe(true)
+    expect(container.querySelector('button')!.getAttribute('aria-controls')).toBe(node.id)
     press()
-    expect(content()!.hidden).toBe(true)
-    await act(async () => {
-      finish()
-      await finished
-    })
-    expect(content()).toBeNull()
-  })
-
-  it('stays when it is opened again while it closes', async () => {
-    click(() => {})
-    let finish = () => {}
-    const finished = new Promise<void>((resolve) => {
-      finish = resolve
-    })
-    content()!.getAnimations = () => [{ finished }] as unknown as Animation[]
-    press()
-    press()
-    await act(async () => {
-      finish()
-      await finished
-    })
-    expect(content()!.hidden).toBe(false)
+    expect(content()).toBe(node)
+    expect(node.hidden).toBe(false)
   })
 })

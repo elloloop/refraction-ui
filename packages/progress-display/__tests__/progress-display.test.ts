@@ -205,3 +205,9 @@ describe('progressDisplayTokens', () => {
     expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
 })
+
+describe('a circle and its label', () => {
+  it('centres a label of two lines', () => {
+    expect(progressRootVariants({ type: 'circular' })).toContain('text-center')
+  })
+})

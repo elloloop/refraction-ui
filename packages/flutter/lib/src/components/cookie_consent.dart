@@ -1,8 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
+import '../internal/action_row.dart';
+import '../internal/button_parts.dart';
 import '../internal/focus_ring.dart';
+import '../internal/link_address.dart';
 import '../internal/pressable.dart';
 import '../internal/rise_in.dart';
 import '../internal/theme_measures.dart';
@@ -450,14 +454,15 @@ class RefractionCookieConsent extends StatefulWidget {
   /// The text below it.
   final String description;
 
-  /// Address of the full policy. The package opens no addresses, so the link
-  /// needs an [onPolicyTap] as well.
+  /// Address of the full policy. In a web page a press on the link opens it in
+  /// a new tab. A phone or desktop app cannot open it by itself and shows the
+  /// link only with an [onPolicyTap].
   final String? policyUrl;
 
   /// The text of the link to the policy.
   final String? policyLabel;
 
-  /// Opens the full policy. Without it and [policyUrl] there is no link.
+  /// Opens the full policy, in place of following [policyUrl].
   final VoidCallback? onPolicyTap;
 
   /// The other words of the banner.
@@ -471,7 +476,8 @@ class RefractionCookieConsent extends StatefulWidget {
     required this.controller,
     this.position = RefractionCookieConsentPosition.bottom,
     this.title = 'We use cookies',
-    this.description = 'We use cookies to run the site, remember your preferences, and measure traffic. Choose which to allow.',
+    this.description =
+        'We use cookies to run the site, remember your preferences, and measure traffic. Choose which to allow.',
     this.policyUrl,
     this.policyLabel = 'Cookie policy',
     this.onPolicyTap,
@@ -550,12 +556,17 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
               constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 704),
               child: RiseIn(
                 from: atBottom ? 8 : -8,
+                curve: Curves.easeOut,
                 duration: style?.duration ?? const Duration(milliseconds: 250),
                 child: Material(
                   type: MaterialType.transparency,
                   child: Semantics(
+                    role: SemanticsRole.dialog,
                     container: true,
                     explicitChildNodes: true,
+                    // Flutter web names a dialog only by a label that names
+                    // the route.
+                    namesRoute: true,
                     label: widget.labels.banner,
                     child: Container(
                       decoration: BoxDecoration(
@@ -604,16 +615,46 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
   /// end instead of sharing its width.
   static const double _wide = 568;
 
+  /// The quiet button: narrower at its sides than the others.
+  RefractionButton _quiet(
+    _Look look, {
+    required VoidCallback onPressed,
+    required String label,
+  }) => RefractionButton(
+    variant: RefractionButtonVariant.ghost,
+    style: RefractionButtonStyle(
+      padding: EdgeInsets.symmetric(horizontal: look.theme.spacingMd),
+      foreground: look.style?.foreground,
+    ),
+    onPressed: onPressed,
+    child: Text(label),
+  );
+
+  /// Tab goes through [child] in the order its parts say with [_at]: that of
+  /// the web page, where a narrow view shows the quiet button last.
+  Widget _tabbedAs(Widget child) =>
+      FocusTraversalGroup(policy: OrderedTraversalPolicy(), child: child);
+
+  static Widget _at(int order, Widget child) => FocusTraversalOrder(
+    order: NumericFocusOrder(order.toDouble()),
+    child: child,
+  );
+
   /// [padding] around something that ends in a quiet button: that brings empty
   /// room of its own, below it or, [atStart] of a row, before it.
-  EdgeInsets _aroundQuiet(EdgeInsets padding, {bool atStart = false}) {
+  EdgeInsets _aroundQuiet(
+    _Look look,
+    EdgeInsets padding, {
+    bool atStart = false,
+  }) {
     final own = atStart
-        ? const EdgeInsetsDirectional.only(start: 16)
+        ? EdgeInsetsDirectional.only(start: look.theme.spacingMd)
         : const EdgeInsetsDirectional.only(bottom: 8);
     return (padding - own.resolve(Directionality.of(context))).clamp(
-      EdgeInsets.zero,
-      EdgeInsetsGeometry.infinity,
-    ) as EdgeInsets;
+          EdgeInsets.zero,
+          EdgeInsetsGeometry.infinity,
+        )
+        as EdgeInsets;
   }
 
   /// The first view: the text, with the buttons beside it or, where that is
@@ -623,10 +664,10 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
     final customize = Focus(
       focusNode: _customize,
       includeSemantics: false,
-      child: RefractionButton(
-        variant: RefractionButtonVariant.ghost,
+      child: _quiet(
+        look,
         onPressed: () => _showSettings(true),
-        child: Text(labels.customize),
+        label: labels.customize,
       ),
     );
     final reject = RefractionButton(
@@ -681,23 +722,26 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
       );
     }
     return Padding(
-      padding: _aroundQuiet(padding),
+      padding: _aroundQuiet(look, padding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: look.theme.spacingSm,
         children: [
           text,
-          Padding(
-            padding: EdgeInsets.only(top: look.theme.spacingSm),
-            child: Row(
+          SizedBox(height: look.gap),
+          _tabbedAs(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: look.theme.spacingSm,
               children: [
-                Expanded(child: reject),
-                gap,
-                Expanded(child: accept),
+                ActionRow(
+                  gap: look.theme.spacingSm,
+                  fill: true,
+                  children: [_at(1, reject), _at(2, accept)],
+                ),
+                _at(0, customize),
               ],
             ),
           ),
-          customize,
         ],
       ),
     );
@@ -705,7 +749,14 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
 
   /// The text of the first view, with the link to the policy at its end.
   Widget _description(_Look look) {
-    if (widget.policyUrl == null && widget.onPolicyTap == null) {
+    final address = linkAddress(widget.policyUrl);
+    final browser = linkBrowser;
+    final open =
+        widget.onPolicyTap ??
+        (browser == null || address == null
+            ? null
+            : () => browser.follow(address, newTab: true));
+    if (open == null) {
       return Text(widget.description, style: look.description);
     }
     final color = look.style?.linkColor ?? look.foreground;
@@ -718,7 +769,8 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
             baseline: TextBaseline.alphabetic,
             child: Pressable(
               link: true,
-              onPressed: widget.onPolicyTap,
+              linkUrl: address,
+              onPressed: open,
               builder: (context, hovered, focused) => DecoratedBox(
                 position: DecorationPosition.foreground,
                 decoration:
@@ -729,16 +781,18 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
                       borderRadius: BorderRadius.circular(look.theme.radiusSm),
                     ) ??
                     const BoxDecoration(),
-                child: Text(
-                  widget.policyLabel ?? '',
-                  // The span around it has already scaled the text.
-                  textScaler: TextScaler.noScaling,
-                  style: look.description.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w500,
-                    decoration: TextDecoration.underline,
-                    decorationColor: color,
-                    decorationThickness: hovered ? 2 : 1,
+                child: LinkUnderline(
+                  color: color,
+                  thickness: hovered ? 2 : 1,
+                  child: Text(
+                    widget.policyLabel ?? '',
+                    // The span around it has already scaled the text.
+                    textScaler: TextScaler.noScaling,
+                    softWrap: false,
+                    style: look.description.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ),
@@ -758,10 +812,10 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
     double width,
   ) {
     final labels = widget.labels;
-    final back = RefractionButton(
-      variant: RefractionButtonVariant.ghost,
+    final back = _quiet(
+      look,
       onPressed: () => _showSettings(false),
-      child: Text(labels.back),
+      label: labels.back,
     );
     final accept = RefractionButton(
       variant: RefractionButtonVariant.outline,
@@ -816,27 +870,22 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
           ),
         ),
         Padding(
-          padding: _aroundQuiet(padding, atStart: wide).copyWith(top: 0),
+          padding: _aroundQuiet(look, padding, atStart: wide).copyWith(top: 0),
           child: wide
               ? Row(children: [back, const Spacer(), accept, gap, save])
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: look.theme.spacingSm,
-                  children: [
-                    if (width >= 280)
-                      Row(
-                        children: [
-                          Expanded(flex: 2, child: accept),
-                          gap,
-                          Expanded(flex: 3, child: save),
-                        ],
-                      )
-                    else ...[
-                      save,
-                      accept,
+              : _tabbedAs(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: look.theme.spacingSm,
+                    children: [
+                      ActionRow(
+                        gap: look.theme.spacingSm,
+                        fill: true,
+                        children: [_at(1, accept), _at(2, save)],
+                      ),
+                      _at(0, back),
                     ],
-                    back,
-                  ],
+                  ),
                 ),
         ),
       ],
@@ -850,39 +899,43 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
     required bool first,
   }) {
     final description = category.description;
-    return MergeSemantics(
-      child: Container(
-        padding: EdgeInsets.symmetric(vertical: look.theme.spacingMd),
-        decoration: BoxDecoration(
-          border: first ? null : Border(top: BorderSide(color: look.line)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  Text(category.label, style: look.label),
-                  if (description != null)
-                    Text(description, style: look.caption),
-                ],
-              ),
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: look.theme.spacingMd),
+      decoration: BoxDecoration(
+        border: first ? null : Border(top: BorderSide(color: look.line)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(category.label, style: look.label),
+                if (description != null) Text(description, style: look.caption),
+              ],
             ),
-            SizedBox(width: look.gap),
-            category.required
-                // Its own fill keeps it readable on any other.
-                ? RefractionBadge(
-                    variant: RefractionBadgeVariant.secondary,
-                    child: Text(widget.labels.alwaysOn),
-                  )
-                : RefractionSwitch(
-                    value: preferences[category.id] ?? false,
-                    onChanged: (value) =>
-                        widget.controller.setPreference(category.id, value),
+          ),
+          SizedBox(width: look.gap),
+          category.required
+              // Its own fill keeps it readable on any other.
+              ? RefractionBadge(
+                  variant: RefractionBadgeVariant.secondary,
+                  child: Text(widget.labels.alwaysOn),
+                )
+              // Named by its category; what that does is said after it.
+              : MergeSemantics(
+                  child: Semantics(
+                    label: category.label,
+                    hint: description,
+                    child: RefractionSwitch(
+                      value: preferences[category.id] ?? false,
+                      onChanged: (value) =>
+                          widget.controller.setPreference(category.id, value),
+                    ),
                   ),
-          ],
-        ),
+                ),
+        ],
       ),
     );
   }
@@ -899,7 +952,12 @@ class _Look {
   Color get line => style?.borderColor ?? theme.colors.border;
   double get gap => style?.gap ?? theme.spacingLg;
 
-  late final TextStyle _body = theme.resolvedTypography.body;
+  /// The lines are as high as on the web page, whatever the theme's text.
+  static const _lineHeight = 1.5;
+
+  late final TextStyle _body = theme.resolvedTypography.body.copyWith(
+    height: _lineHeight,
+  );
   late final Color _muted =
       style?.descriptionColor ?? theme.colors.mutedForeground;
 
@@ -915,6 +973,7 @@ class _Look {
       .merge(style?.descriptionStyle)
       .copyWith(color: _muted);
   late final TextStyle caption = theme.resolvedTypography.caption
+      .copyWith(height: _lineHeight)
       .merge(style?.captionStyle)
       .copyWith(color: _muted);
 }

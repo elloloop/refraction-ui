@@ -7,6 +7,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 const _titles = {'a': 'Write', 'b': 'Review', 'c': 'Ship', 'd': 'Plan'};
 
 /// Three tasks of today and one that is done, in a list that keeps them.
@@ -871,7 +873,7 @@ void main() {
 
       await tester.pumpWidget(bar(3));
       expect(said(), ['3 selected']);
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(findLineIcon(RefractionIcons.close));
       expect(cleared, 1);
       await tester.pumpWidget(bar(0));
       await tester.pumpAndSettle();
@@ -954,4 +956,36 @@ void main() {
     ),
     size: const Size(700, 900),
   );
+
+  testWidgets('what stands beside a title stays on one line while it fits', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        _alone(
+          const RefractionTaskRow(
+            taskId: 't',
+            title: 'Call',
+            status: SizedBox(key: Key('status'), width: 80, height: 10),
+            owner: SizedBox(key: Key('owner'), width: 80, height: 10),
+          ),
+        ),
+        width: 600,
+      ),
+    );
+    final status = tester.getRect(find.byKey(const Key('status')));
+    final owner = tester.getRect(find.byKey(const Key('owner')));
+    expect(owner.top, status.top);
+    expect(owner.left - status.right, 12);
+  });
+
+  testWidgets('the words of the rows can be selected', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        _alone(const RefractionTaskRow(taskId: 't', title: 'Call')),
+        width: 600,
+      ),
+    );
+    expect(find.byType(SelectionArea), findsOneWidget);
+  });
 }

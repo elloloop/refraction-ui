@@ -1,10 +1,54 @@
 ---
-import { paymentButtonClass } from '@refraction-ui/payment'
+import {
+  paymentButtonClass,
+  paymentButtonLoadingClass,
+  paymentButtonSpinnerClass,
+  paymentButtonSpinnerIconClass,
+} from '@refraction-ui/payment'
 import { cn } from '@refraction-ui/shared'
 
-interface Props extends astroHTML.JSX.ButtonHTMLAttributes {}
+interface Props extends astroHTML.JSX.ButtonHTMLAttributes {
+  /** While it pays: a spinner in the place of the words, which stay its name, and a press does nothing. */
+  loading?: boolean
+}
 
-const { class: className, ...props } = Astro.props
+const { class: className, loading = false, type, ...props } = Astro.props
 ---
 
-<button class={cn(paymentButtonClass, className)} {...props}><slot /></button>
+<button
+  class={cn(loading ? paymentButtonLoadingClass : paymentButtonClass, className)}
+  data-loading={loading ? '' : undefined}
+  aria-busy={loading ? 'true' : undefined}
+  aria-disabled={loading ? 'true' : undefined}
+  type={loading ? 'button' : type}
+  {...props}
+>
+  <slot />
+  {
+    loading && (
+      <span data-button-spinner="" class={paymentButtonSpinnerClass}>
+        <svg class={paymentButtonSpinnerIconClass} fill="none" viewBox="0 0 24 24" aria-hidden="true">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+          <path
+            class="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+          />
+        </svg>
+      </span>
+    )
+  }
+</button>
+
+<script>
+  // The document outlives a view transition, so once does for every page. First in line, so no listener of the page hears a press while it pays.
+  document.addEventListener(
+    'click',
+    (event) => {
+      if (!(event.target instanceof Element) || !event.target.closest('button[data-loading]')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    },
+    true,
+  )
+</script>

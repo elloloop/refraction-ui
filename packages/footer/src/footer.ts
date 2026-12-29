@@ -29,7 +29,7 @@ export function createFooter(props: FooterProps = {}): FooterAPI {
   const copyrightText = copyright ?? `© ${year} All rights reserved.`
 
   return {
-    ariaProps: { role: 'contentinfo' },
+    ariaProps: { role: 'contentinfo', 'aria-label': 'Footer' },
     copyrightText,
   }
 }

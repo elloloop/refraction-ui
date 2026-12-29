@@ -29,7 +29,7 @@ void main() {
 
     for (final (key, platform, show, printed, spoken) in [
       ('Mod', apple, glyph, '⌘', 'Command'),
-      ('Mod', other, glyph, 'Ctrl', 'Control'),
+      ('Mod', other, glyph, 'Ctrl', 'Ctrl'),
       ('option', apple, both, '⌥ Option', 'Option'),
       ('Option', other, both, 'Alt', 'Alt'),
       ('Cmd', other, word, 'Windows', 'Windows'),
@@ -147,7 +147,31 @@ void main() {
           ),
         ),
       );
-      expect(decoration(tester).boxShadow!.first.color, colors.primary);
+      await tester.pumpAndSettle();
+      final ring = find.descendant(
+        of: find.byType(RefractionKeycap),
+        matching: find.byType(CustomPaint),
+      );
+      final key = Offset.zero & tester.getSize(ring.first);
+      // Two lines round the key, their corners further out than its own 6.
+      expect(
+        ring,
+        paints
+          ..drrect(
+            outer: RRect.fromRectAndRadius(
+              key.inflate(4),
+              const Radius.circular(10),
+            ),
+            color: colors.primary.withValues(alpha: 0.2),
+          )
+          ..drrect(
+            outer: RRect.fromRectAndRadius(
+              key.inflate(1),
+              const Radius.circular(7),
+            ),
+            color: colors.primary,
+          ),
+      );
       expect((decoration(tester).border! as Border).top.color, colors.primary);
     });
 
@@ -167,7 +191,13 @@ void main() {
         DefaultTextStyle.of(tester.element(find.text('A'))).style.color,
         colors.foreground,
       );
-      expect(decoration(tester).boxShadow!.first.color, colors.primary);
+      expect(
+        find.descendant(
+          of: find.byType(RefractionKeycap),
+          matching: find.byType(CustomPaint),
+        ),
+        paints..drrect(),
+      );
       expect((decoration(tester).border! as Border).top.color, colors.primary);
     });
 

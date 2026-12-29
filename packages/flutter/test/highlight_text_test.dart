@@ -209,7 +209,7 @@ void main() {
       expect(fills, hasLength(2));
       for (final fill in fills) {
         // Its letters are 20 high in a line of 40.
-        expect(fill.height, moreOrLessEquals(22, epsilon: 0.1));
+        expect(fill.height, moreOrLessEquals(23, epsilon: 0.1));
         expect(fill.width, moreOrLessEquals(82, epsilon: 0.1));
         expect(fill.tlRadiusX, 3.75);
       }
@@ -220,7 +220,7 @@ void main() {
           spread: 3,
         ),
       );
-      expect(fills.first.height, moreOrLessEquals(26, epsilon: 0.1));
+      expect(fills.first.height, moreOrLessEquals(27, epsilon: 0.1));
       expect(fills.first.tlRadiusX, 8);
     });
 
@@ -329,5 +329,28 @@ void main() {
     const theme = RefractionHighlightTextStyle(background: blue);
     expect(own.merge(theme).background, red);
     expect(theme.merge(own).background, blue);
+  });
+
+  testWidgets('its words can be selected', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RefractionTheme(
+            data: RefractionThemeData.light(),
+            child: const RefractionHighlightText(
+              'Two loaves',
+              terms: ['loaves'],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.ancestor(
+        of: find.byType(RichText),
+        matching: find.byType(SelectionArea),
+      ),
+      findsOneWidget,
+    );
   });
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../internal/place_beside.dart';
 import '../internal/tooltip_host.dart';
 import '../internal/tooltip_look.dart';
 import '../theme/refraction_component_style.dart';
@@ -42,6 +41,9 @@ class RefractionTooltipStyle
   /// a gap from its edge.
   final double? verticalOffset;
 
+  /// How long it takes to appear. 150 ms where nothing says otherwise.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionTooltipStyle({
     this.background,
@@ -54,6 +56,7 @@ class RefractionTooltipStyle
     this.maxWidth,
     this.textStyle,
     this.verticalOffset,
+    this.duration,
   });
 
   @override
@@ -70,6 +73,7 @@ class RefractionTooltipStyle
       maxWidth: maxWidth ?? other.maxWidth,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       verticalOffset: verticalOffset ?? other.verticalOffset,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -78,13 +82,13 @@ class RefractionTooltipStyle
 ///
 /// `RefractionTooltip` is the Flutter sibling of the `RefractionTooltip`
 /// component from the React and Astro Refraction UI packages
-/// (a shadcn-equivalent pattern). It wraps Flutter's built-in [Tooltip]
-/// but swaps in [RefractionColors.primary] and
-/// [RefractionColors.primaryForeground] for the visual treatment so it matches
-/// the rest of the design system.
+/// (a shadcn-equivalent pattern). It is drawn with [RefractionColors.primary]
+/// and [RefractionColors.primaryForeground], so it matches the rest of the
+/// design system.
 ///
 /// Tooltips show under a mouse, on a long press, and while the keyboard's focus
-/// is on [child]. Escape hides them.
+/// is on [child]. A press on [child] hides them, and so does Escape, which goes
+/// on to a dialog or menu around it.
 /// They are best used for short hints (a few words). For richer content
 /// reach for [RefractionPopover].
 ///
@@ -116,13 +120,25 @@ class RefractionTooltip extends StatelessWidget {
   /// Whether Escape hides it, for a reader whose view it covers.
   final bool closeOnEscape;
 
-  /// How long the pointer or the focus rests on [child] before it shows.
+  /// How long the pointer rests on [child] before it shows. The keyboard's
+  /// focus shows it at once.
   ///
   /// Defaults to 300 ms.
   final Duration waitDuration;
 
   /// The look of this one tooltip, before the theme's own tooltip style.
   final RefractionTooltipStyle? style;
+
+  /// Whether it shows, for an app that decides that itself: what the reader
+  /// does is only reported to [onOpenChanged]. Left out, the tooltip opens and
+  /// closes on its own.
+  final bool? open;
+
+  /// Whether a tooltip that decides for itself shows from the start.
+  final bool defaultOpen;
+
+  /// Called when the pointer, the keyboard or a press asks to show or hide it.
+  final ValueChanged<bool>? onOpenChanged;
 
   /// Creates a tooltip that displays [message] beside [child].
   const RefractionTooltip({
@@ -131,9 +147,12 @@ class RefractionTooltip extends StatelessWidget {
     required this.child,
     this.waitDuration = const Duration(milliseconds: 300),
     this.placement = RefractionPlacement.top,
-    this.sideOffset = 6,
+    this.sideOffset = TooltipLook.gap,
     this.closeOnEscape = true,
     this.style,
+    this.open,
+    this.defaultOpen = false,
+    this.onOpenChanged,
   });
 
   /// What a screen reader says, which hears nothing of a widget in a tooltip.
@@ -142,53 +161,30 @@ class RefractionTooltip extends StatelessWidget {
     _ => null,
   };
 
-  /// Beside [child], or as far from its middle as the style says.
-  Offset _place(TooltipPositionContext position, TooltipLook look) {
-    final fromMiddle = look.verticalOffset;
-    final size = fromMiddle == null
-        ? position.targetSize
-        : Size(position.targetSize.width, fromMiddle * 2);
-    return placeBeside(
-      trigger: Rect.fromCenter(
-        center: position.target,
-        width: size.width,
-        height: size.height,
-      ),
-      size: position.tooltipSize,
-      window: (Offset.zero & position.overlaySize).deflate(windowMargin),
-      side: placement,
-      gap: fromMiddle == null ? sideOffset : 0,
-    ).at;
-  }
-
   @override
   Widget build(BuildContext context) {
     final look = TooltipLook.of(context, style);
+    final spoken = _spoken;
 
     return Semantics(
-      tooltip: _spoken,
+      tooltip: spoken,
       child: TooltipHost(
         look: look,
-        // The line that the message stands in is no higher than its own.
-        textStyle: look.textStyle.copyWith(height: 1),
-        richMessage: WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          // The tooltip already makes the span larger with the text of the
-          // device.
-          child: MediaQuery.withNoTextScaling(
-            child: IconTheme.merge(
-              data: IconThemeData(color: look.foreground),
-              child: DefaultTextStyle.merge(
-                style: look.textStyle,
-                child: message,
-              ),
-            ),
-          ),
+        content: IconTheme.merge(
+          data: IconThemeData(color: look.foreground),
+          child: message,
         ),
+        textStyle: look.textStyle,
+        // Its words are said with the child already. What has none is read
+        // where it stands.
+        said: spoken != null,
+        side: placement,
+        gap: sideOffset,
         waitDuration: waitDuration,
-        focusDelay: waitDuration,
         closeOnEscape: closeOnEscape,
-        position: (position) => _place(position, look),
+        open: open,
+        defaultOpen: defaultOpen,
+        onOpenChanged: onOpenChanged,
         child: child,
       ),
     );

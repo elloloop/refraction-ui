@@ -1,0 +1,133 @@
+{
+  "top": {
+    "hover": [
+      [
+        "hover",
+        "button",
+        "Copy"
+      ]
+    ],
+    "focus": [
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "wait",
+        500
+      ]
+    ],
+    "escape": [
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "wait",
+        500
+      ],
+      [
+        "key",
+        "Escape"
+      ]
+    ],
+    "pressed": [
+      [
+        "click",
+        "button",
+        "Copy"
+      ]
+    ],
+    "left-again": [
+      [
+        "hover",
+        "button",
+        "Copy"
+      ],
+      [
+        "hover",
+        "text",
+        "Copy"
+      ],
+      [
+        "wait",
+        500
+      ]
+    ],
+    "onto-tooltip": [
+      [
+        "hover",
+        "button",
+        "Copy"
+      ],
+      [
+        "hover",
+        "text",
+        "Copy to clipboard"
+      ],
+      [
+        "wait",
+        300
+      ]
+    ]
+  },
+  "sides": {
+    "right": [
+      [
+        "hover",
+        "button",
+        "Right"
+      ]
+    ],
+    "bottom": [
+      [
+        "hover",
+        "button",
+        "Bottom"
+      ]
+    ],
+    "left": [
+      [
+        "hover",
+        "button",
+        "Left"
+      ]
+    ]
+  },
+  "edge": {
+    "hover": [
+      [
+        "hover",
+        "button",
+        "At the edge"
+      ]
+    ]
+  },
+  "long": {
+    "hover": [
+      [
+        "hover",
+        "button",
+        "Why is this locked?"
+      ]
+    ]
+  },
+  "disabled": {
+    "hover": [
+      [
+        "hover",
+        "button",
+        "Publish"
+      ]
+    ]
+  },
+  "rtl": {
+    "hover": [
+      [
+        "hover",
+        "button",
+        "Delete"
+      ]
+    ]
+  }
+}

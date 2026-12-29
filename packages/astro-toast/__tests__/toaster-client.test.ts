@@ -77,6 +77,23 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'matchMedia')
 })
 
+describe('the landmark', () => {
+  it('is there, with its label, only while the toaster holds a toast', () => {
+    mount('<div data-rfr-toaster data-rfr-toaster-label="Avisos"></div>')
+    installToaster()
+    expect(toaster().hasAttribute('role')).toBe(false)
+
+    window.__rfr_toast!('Saved')
+    expect(toaster().getAttribute('role')).toBe('region')
+    expect(toaster().getAttribute('aria-label')).toBe('Avisos')
+
+    button(lastToast(), '[data-rfr-toast-dismiss]').click()
+    finishExit()
+    expect(toaster().hasAttribute('role')).toBe(false)
+    expect(toaster().hasAttribute('aria-label')).toBe(false)
+  })
+})
+
 describe('programmatic toasts (window.__rfr_toast)', () => {
   it('installs the global, which accepts a bare message', () => {
     mount(TOASTER())

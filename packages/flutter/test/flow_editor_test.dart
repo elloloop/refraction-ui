@@ -6,6 +6,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -147,7 +149,7 @@ void main() {
     }
 
     expect(await drag(), const Offset(50, 25));
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(findLineIcon(RefractionIcons.canvasZoomIn));
     await tester.pump();
     expect(await drag(), const Offset(40, 20));
   });
@@ -168,10 +170,56 @@ void main() {
         ),
       ),
     );
-    await tester.dragFrom(const Offset(500, 400), const Offset(300, 100));
+    await tester.dragFrom(const Offset(500, 300), const Offset(300, 60));
     await tester.pump();
     await tester.tap(find.text('Far'));
     expect(clicked, 'far');
+  });
+
+  testWidgets('a node goes as far as the mouse does, and then has the keys', (
+    tester,
+  ) async {
+    var place = const Offset(300, 200);
+    await tester.pumpWidget(
+      buildTestApp(
+        StatefulBuilder(
+          builder: (context, setState) => RefractionFlowEditor(
+            nodes: [FlowNode(id: 'a', x: place.dx, y: place.dy, label: 'Node')],
+            edges: const [],
+            onNodeMove: (id, x, y) => setState(() => place = Offset(x, y)),
+          ),
+        ),
+      ),
+    );
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Node')),
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveBy(const Offset(70, 25));
+    await gesture.up();
+    await tester.pump();
+    expect(place, const Offset(370, 225));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(place, const Offset(378, 225));
+  });
+
+  testWidgets('a node with its own content is named by its label', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionFlowEditor(
+          nodes: const [FlowNode(id: 'a', x: 48, y: 48, label: 'Node')],
+          edges: const [],
+          renderNode: (node) => const Text('Drawn'),
+          onNodeClick: (_) {},
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Node'), findsOneWidget);
+    expect(find.bySemanticsLabel('Drawn'), findsNothing);
+    semantics.dispose();
   });
 
   testWidgets('the keyboard chooses a node and moves it', (tester) async {
@@ -192,7 +240,7 @@ void main() {
     );
     expect(
       tester.getSemantics(find.text('Node')),
-      isSemantics(label: 'Node', isButton: true, isSelected: true),
+      isSemantics(label: 'Node', isButton: true, isToggled: true),
     );
     // The first stop is the canvas, the second the node.
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -287,7 +335,7 @@ void main() {
 
     await show(1);
     final before = width();
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(findLineIcon(RefractionIcons.canvasZoomIn));
     await tester.pump();
     expect(wanted!.zoom, 1.25);
     expect(width(), before);
@@ -409,5 +457,33 @@ void main() {
     expect(fill(), brand);
     await show(branded, const RefractionFlowEditorStyle(nodeBackground: own));
     expect(fill(), own);
+  });
+
+  testWidgets('a node changes at once for one who asks for less motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: RefractionFlowEditor(nodes: nodes, edges: edges),
+        ),
+      ),
+    );
+    for (final box in tester.widgetList<AnimatedContainer>(
+      find.ancestor(
+        of: find.text('Node A'),
+        matching: find.byType(AnimatedContainer),
+      ),
+    )) {
+      expect(box.duration, Duration.zero);
+    }
+    expect(
+      find.ancestor(
+        of: find.text('Node A'),
+        matching: find.byType(AnimatedContainer),
+      ),
+      findsWidgets,
+    );
   });
 }

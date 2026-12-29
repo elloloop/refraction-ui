@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../internal/docked_bar.dart';
+import '../internal/link_address.dart';
 import '../internal/nav_look.dart';
 import '../internal/theme_measures.dart';
 import '../internal/within_path.dart';
@@ -163,6 +165,10 @@ class RefractionBottomNav extends StatelessWidget {
   /// the same, and a tab without an icon keeps its name.
   final bool showLabels;
 
+  /// Whether the bar is a header, at the top of the window: its line is below
+  /// it, and it keeps clear of the top of the screen.
+  final bool isHeader;
+
   /// What a screen reader calls the bar.
   final String semanticLabel;
 
@@ -177,6 +183,7 @@ class RefractionBottomNav extends StatelessWidget {
     this.currentPath,
     this.onNavigate,
     this.showLabels = true,
+    this.isHeader = false,
     this.semanticLabel = 'Main navigation',
     this.style,
   });
@@ -209,30 +216,36 @@ class RefractionBottomNav extends StatelessWidget {
         minHeight: style?.tabHeight ?? 52,
         showLabel: showLabels || tab.icon == null,
         link: true,
+        linkUrl: linkAddress(tab.href),
         onPressed: onNavigate == null ? null : () => onNavigate(tab.href),
       );
     }
 
+    final side = BorderSide(
+      color: style?.borderColor ?? theme.colors.border,
+      width: line,
+    );
     return DockedBar(
       child: Semantics(
+        role: SemanticsRole.navigation,
         container: true,
         explicitChildNodes: true,
         label: semanticLabel,
-        child: DecoratedBox(
+        // A Container keeps room for its line, so the tabs stand below it.
+        child: Container(
           decoration: BoxDecoration(
             color: background,
             border: line == 0
                 ? null
                 : Border(
-                    top: BorderSide(
-                      color: style?.borderColor ?? theme.colors.border,
-                      width: line,
-                    ),
+                    top: isHeader ? BorderSide.none : side,
+                    bottom: isHeader ? side : BorderSide.none,
                   ),
             boxShadow: style?.shadow,
           ),
           child: SafeArea(
-            top: false,
+            top: isHeader,
+            bottom: !isHeader,
             child: Padding(
               padding: style?.padding ?? EdgeInsets.all(theme.spacingXs * 1.5),
               child: Row(

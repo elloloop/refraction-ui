@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsRole;
 
 import '../internal/beside_or_below.dart';
 import '../internal/fill_or_scroll.dart';
@@ -11,6 +12,7 @@ import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
 import 'steps.dart';
+import '../internal/line_icons.dart';
 
 /// Orientation of the wizard step rail.
 enum RefractionWizardOrientation {
@@ -140,6 +142,50 @@ class RefractionWizardStyle
       footerGap: footerGap ?? other.footerGap,
     );
   }
+}
+
+/// Where a [RefractionWizard] is, for the content it shows.
+///
+/// ```dart
+/// Builder(
+///   builder: (context) {
+///     final wizard = RefractionWizardScope.of(context);
+///     return Text('${wizard.currentIndex + 1} of ${wizard.steps.length}');
+///   },
+/// )
+/// ```
+class RefractionWizardScope extends InheritedWidget {
+  /// The step that is shown, from 0.
+  final int currentIndex;
+
+  /// The steps of the wizard.
+  final List<RefractionWizardStep> steps;
+
+  /// How the rail runs.
+  final RefractionWizardOrientation orientation;
+
+  /// Creates a [RefractionWizardScope]. A [RefractionWizard] does so itself.
+  const RefractionWizardScope({
+    super.key,
+    required this.currentIndex,
+    required this.steps,
+    required this.orientation,
+    required super.child,
+  });
+
+  /// The wizard around [context], which has to be in one.
+  static RefractionWizardScope of(BuildContext context) {
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<RefractionWizardScope>();
+    assert(scope != null, 'There is no RefractionWizard around this context.');
+    return scope!;
+  }
+
+  @override
+  bool updateShouldNotify(RefractionWizardScope oldWidget) =>
+      currentIndex != oldWidget.currentIndex ||
+      steps != oldWidget.steps ||
+      orientation != oldWidget.orientation;
 }
 
 /// A multi-step flow orchestration component.
@@ -343,7 +389,9 @@ class _RefractionWizardState extends State<RefractionWizard> {
               ),
               child: _label(context, index, step, style),
             ),
-            indicator: index < _currentIndex ? const Icon(Icons.check) : null,
+            indicator: index < _currentIndex
+                ? const RefractionIcon(RefractionIcons.stepCheck)
+                : null,
             // The current one keeps its button, and with it the focus of whoever
             // just opened it.
             enabled: !widget.isLoading && index <= _currentIndex,
@@ -367,17 +415,18 @@ class _RefractionWizardState extends State<RefractionWizard> {
     rail = Semantics(
       container: true,
       explicitChildNodes: true,
+      // A landmark has a name.
+      role: widget.progressLabel.isEmpty ? null : SemanticsRole.navigation,
       label: widget.progressLabel,
       child: rail,
     );
 
-    // Children of the column itself, so that the content may be an [Expanded].
-    final content = [
-      widget.builder?.call(context, _currentIndex) ??
-          widget.child ??
-          const SizedBox.shrink(),
-      SizedBox(height: style?.footerMargin ?? data.spacingXl),
-      Wrap(
+    // Read in the order they are shown, also from right to left.
+    final buttons = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      textDirection: Directionality.of(context),
+      child: Wrap(
         spacing: style?.footerGap ?? data.spacingSm,
         runSpacing: style?.footerGap ?? data.spacingSm,
         children: [
@@ -400,6 +449,24 @@ class _RefractionWizardState extends State<RefractionWizard> {
           ),
         ],
       ),
+    );
+    // Children of the column itself, so that the content may be an [Expanded].
+    final content = [
+      RefractionWizardScope(
+        currentIndex: _currentIndex,
+        steps: widget.steps,
+        orientation: widget.orientation,
+        child: Builder(
+          builder: (context) =>
+              widget.builder?.call(context, _currentIndex) ??
+              widget.child ??
+              const SizedBox.shrink(),
+        ),
+      ),
+      Padding(
+        padding: EdgeInsets.only(top: style?.footerMargin ?? data.spacingXl),
+        child: buttons,
+      ),
     ];
 
     final gap = style?.gap ?? data.spacingLg * 2;
@@ -413,7 +480,11 @@ class _RefractionWizardState extends State<RefractionWizard> {
               contentMinWidth: style?.contentMinWidth ?? 288,
               gap: gap,
               rail: rail,
+              // Beside the steps it is as high as they are at least, with
+              // the buttons at the bottom.
               content: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: content,
               ),
@@ -463,24 +534,45 @@ class _RefractionWizardState extends State<RefractionWizard> {
     );
   }
 
+  /// A label's line: 20 pixels for letters of 14.
+  static const double _labelLineHeight = 20 / 14;
+
   /// The labels are lighter than the titles of other steps, unless the theme
   /// or [own] says more.
   RefractionStepsStyle _railStyle(
     BuildContext context,
     RefractionStepsStyle? own,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionStepsStyle>();
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionStepsStyle>();
     final label = TextStyle(
-      fontWeight: RefractionTheme.of(context)
-          .data
-          .resolvedTypography
-          .label
-          .fontWeight,
+      fontWeight: RefractionTheme.of(
+        context,
+      ).data.resolvedTypography.label.fontWeight,
+      height: _labelLineHeight,
     ).merge(themed?.titleStyle).merge(own?.titleStyle);
+    // Pressing the current step does nothing, so its indicator stays as it is
+    // under the pointer.
+    const state = RefractionStepState.current;
+    final current = own?.states[state];
+    final hover =
+        current?.hoverIndicatorBackground ??
+        own?.hoverIndicatorBackground ??
+        themed?.of(state).hoverIndicatorBackground ??
+        current?.indicatorBackground ??
+        own?.indicatorBackground ??
+        themed?.of(state).indicatorBackground ??
+        Colors.transparent;
     return RefractionStepsStyle(
       titleStyle: label,
       stepGap: own?.stepGap ?? themed?.stepGap ?? 16,
+      states: {
+        ...?own?.states,
+        state: RefractionStepsStyle(
+          hoverIndicatorBackground: hover,
+        ).merge(current),
+      },
     ).merge(own);
   }
 }

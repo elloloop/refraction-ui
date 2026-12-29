@@ -11,6 +11,7 @@ import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'icon_button.dart';
+import '../internal/line_icons.dart';
 
 /// A message that is pinned to the top of a conversation.
 @immutable
@@ -393,78 +394,94 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
                 : BorderSide.none,
           ),
         ),
-        // With the stripe, and with the room in the last button, both icons
-        // stand as far from the edge as a page's own text.
+        // With the stripe, the pin stands as far from the edge as a page's own
+        // text.
         padding:
             style?.padding ??
             EdgeInsetsDirectional.fromSTEB(
               theme.spacingLg - accentBorderWidth,
               theme.spacingXs,
-              TouchArea.byFinger(context) ? 2 : theme.spacingSm,
+              theme.spacingSm,
               theme.spacingXs,
             ),
-        child: Row(
-          // Where the buttons are under the message, the pin and the toggle
-          // stay beside the message.
-          crossAxisAlignment: collapsed
-              ? CrossAxisAlignment.center
-              : CrossAxisAlignment.start,
-          spacing: 2,
-          children: [
-            _beside(
-              style,
-              collapsed: collapsed,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 2),
-                child: Icon(
-                  Icons.push_pin_outlined,
-                  size: style?.iconSize ?? 16,
-                  color: style?.iconColor ?? quiet,
-                ),
-              ),
-            ),
-            Expanded(
-              child: collapsed
-                  ? Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: theme.spacingSm,
-                      ),
-                      child: Text(
-                        labels.collapsedSummary(widget.items.length),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _textStyle(style, quiet),
-                      ),
-                    )
-                  : WordsAndControl(
-                      wordsMinWidth: _messageMinWidth,
-                      gap: theme.spacingXs,
-                      belowGap: 0,
-                      belowAtEnd: true,
-                      words: _snippet(style, quiet),
-                      control: _controls(style, quiet),
-                    ),
-            ),
-            _beside(
-              style,
-              collapsed: collapsed,
-              child: MergeSemantics(
-                child: Semantics(
-                  expanded: !collapsed,
-                  child: _button(
-                    style,
-                    icon: collapsed ? Icons.expand_more : Icons.expand_less,
-                    label: collapsed ? labels.expand : labels.collapse,
-                    onPressed: _toggle,
+        // The toggle stands beside the message, above buttons that went under
+        // it, and is still the last that Tab comes to.
+        child: FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: Row(
+            // Where the buttons are under the message, the pin and the toggle
+            // stay beside the message.
+            crossAxisAlignment: collapsed
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              _beside(
+                style,
+                collapsed: collapsed,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 2),
+                  child: RefractionIcon(
+                    RefractionIcons.pin,
+                    size: style?.iconSize ?? 16,
+                    color: style?.iconColor ?? quiet,
                   ),
                 ),
               ),
-            ),
-          ],
+              Expanded(
+                child: collapsed
+                    ? Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: theme.spacingSm,
+                        ),
+                        child: Text(
+                          labels.collapsedSummary(widget.items.length),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _textStyle(style, quiet),
+                        ),
+                      )
+                    : WordsAndControl(
+                        wordsMinWidth: _messageMinWidth,
+                        gap: theme.spacingXs,
+                        belowGap: 0,
+                        belowAtEnd: true,
+                        words: _inOrder(1, _snippet(style, quiet)),
+                        control: _inOrder(2, _controls(style, quiet)),
+                      ),
+              ),
+              _inOrder(
+                3,
+                _beside(
+                  style,
+                  collapsed: collapsed,
+                  child: MergeSemantics(
+                    child: Semantics(
+                      expanded: !collapsed,
+                      child: _button(
+                        style,
+                        icon: collapsed
+                            ? RefractionIcons.chevronDown
+                            : RefractionIcons.chevronUp,
+                        label: collapsed ? labels.expand : labels.collapse,
+                        onPressed: _toggle,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  /// [child] as the [order]th thing that Tab comes to in the bar.
+  Widget _inOrder(double order, Widget child) => FocusTraversalOrder(
+    order: NumericFocusOrder(order),
+    child: FocusTraversalGroup(child: child),
+  );
 
   /// Puts [child] in the middle of the message's height.
   Widget _beside(
@@ -480,11 +497,11 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
 
   Widget _button(
     RefractionPinnedBarStyle? style, {
-    required IconData icon,
+    required RefractionIconShape icon,
     required String label,
     required VoidCallback onPressed,
   }) => RefractionIconButton(
-    icon: Icon(icon),
+    icon: RefractionIcon(icon),
     label: label,
     size: RefractionIconButtonSize.sm,
     // A mouse needs no more room than is drawn.
@@ -617,13 +634,13 @@ class _RefractionPinnedBarState extends State<RefractionPinnedBar> {
           ),
         for (final (icon, label, onPressed) in [
           if (many) ...[
-            (Icons.chevron_left, labels.previous, () => _go(-1)),
-            (Icons.chevron_right, labels.next, () => _go(1)),
+            (RefractionIcons.chevronLeft, labels.previous, () => _go(-1)),
+            (RefractionIcons.chevronRight, labels.next, () => _go(1)),
           ],
           if (widget.onOpenList case final open?)
-            (Icons.format_list_bulleted, labels.openList, open),
+            (RefractionIcons.openList, labels.openList, open),
           if (widget.onUnpin case final unpin?)
-            (Icons.close, labels.unpin, () => unpin(item)),
+            (RefractionIcons.close, labels.unpin, () => unpin(item)),
         ])
           // The spacing of a wrap does not count in the width it asks for.
           Padding(

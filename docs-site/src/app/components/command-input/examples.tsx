@@ -47,6 +47,7 @@ export function SuggestingInput(props: CommandInputProps) {
 
   return (
     <CommandInput
+      popoverWidth={LIST_WIDTH * 16}
       renderPopover={({ isOpen, trigger, search, position, replace }) => {
         const list = LISTS[trigger]
         const options = list?.options.filter(fits(search)) ?? []
@@ -58,7 +59,7 @@ export function SuggestingInput(props: CommandInputProps) {
             className="absolute z-10 mt-1"
             style={{
               top: position.top,
-              left: `max(0px, min(${position.left}px, 100% - ${LIST_WIDTH}rem))`,
+              left: position.left,
               width: `${LIST_WIDTH}rem`,
             }}
             onPick={(word) => replace(`${trigger}${word} `)}

@@ -1076,7 +1076,7 @@ class _FiringPlanDemoState extends State<_FiringPlanDemo> {
           MergeSemantics(
             child: Semantics(
               label: 'How full the kiln is',
-              child: RefractionProgressDisplay(value: fill),
+              child: RefractionProgressDisplay(value: fill, max: 1),
             ),
           ),
           SizedBox(height: theme.spacingXl),
@@ -1680,7 +1680,7 @@ class _FullerFirings extends StatelessWidget {
                 ],
               ),
               ExcludeSemantics(
-                child: RefractionProgressDisplay(value: firing.full / 100),
+                child: RefractionProgressDisplay(value: firing.full.toDouble()),
               ),
             ],
           ),

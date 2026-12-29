@@ -1,6 +1,7 @@
 import { Button } from '@refraction-ui/react-button'
 import {
   Sheet,
+  SheetBody,
   SheetClose,
   SheetContent,
   SheetDescription,
@@ -24,6 +25,9 @@ const sheet = (defaultOpen: boolean) => (
         <SheetTitle>Edit team</SheetTitle>
         <SheetDescription>Everyone can see this.</SheetDescription>
       </SheetHeader>
+      <SheetBody>
+        <p>The name shows on every page.</p>
+      </SheetBody>
       <SheetFooter>
         <SheetClose>Cancel</SheetClose>
         <Button>Save changes</Button>

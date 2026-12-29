@@ -4,7 +4,7 @@ import '../internal/palette.dart';
 import 'command.dart';
 import 'dropdown_menu.dart';
 
-/// A searchable command palette — the equivalent of macOS Spotlight or
+/// A searchable command palette that lies above the page — the equivalent of macOS Spotlight or
 /// VS Code's command palette.
 ///
 /// Renders a search field followed by [groups] of items. Typing in the field
@@ -13,6 +13,9 @@ import 'dropdown_menu.dart';
 /// up/down arrow keys move the highlight, past what is disabled and around the
 /// ends, and `Enter` invokes the highlighted item's
 /// [RefractionCommandItem.onSelected].
+///
+/// In a `RefractionPopover` it draws no edge or shadow of its own, as the
+/// popover has both.
 ///
 /// Mirrors the shadcn-ui `Command` primitive shipped in the React
 /// and Astro Refraction UI packages.

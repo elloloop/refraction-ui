@@ -23,6 +23,11 @@ describe('FunnelChart (SSR)', () => {
     expect(html).toContain('1,000')
   })
 
+  it('names the list, unless a page does', () => {
+    expect(render()).toContain('aria-label="Funnel"')
+    expect(render({ 'aria-label': 'Signups' })).toContain('aria-label="Signups"')
+  })
+
   it('numbers the steps, and shows no arrow that looks as if a step could be opened', () => {
     const html = render()
     expect(html).not.toContain('<svg')

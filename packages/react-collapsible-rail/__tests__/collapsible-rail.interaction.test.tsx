@@ -377,3 +377,104 @@ describe('CollapsibleRail refs', () => {
     expect(backdropRef.current?.dataset.slot).toBe('rail-backdrop')
   })
 })
+
+describe('the page behind an open overlay', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  function Page() {
+    const rail = useCollapsibleRail()
+    const { collapsed, open, mobile } = rail.state
+    return (
+      <>
+        <header data-testid="header">Top</header>
+        <div>
+          {mobile && open && <RailBackdrop aria-label="Close navigation" onClick={rail.close} />}
+          <CollapsibleRail collapsed={collapsed} open={open} mobile={mobile}>
+            <RailEdgeToggle collapsed={collapsed} open={open} onClick={rail.toggle} />
+          </CollapsibleRail>
+          <main>
+            <button type="button" onClick={rail.open}>
+              Open navigation
+            </button>
+          </main>
+        </div>
+      </>
+    )
+  }
+
+  const find = (selector: string) => container.querySelector<HTMLElement>(selector)!
+
+  it('is inert until the overlay closes, and the opener gets the focus back', () => {
+    installViewport(true)
+    act(() => root.render(<Page />))
+    const opener = find('main button')
+    opener.focus()
+    act(() => opener.click())
+    expect(find('main').hasAttribute('inert')).toBe(true)
+    expect(find('header').hasAttribute('inert')).toBe(true)
+    expect(find('aside').hasAttribute('inert')).toBe(false)
+    expect(find('[data-slot="rail-backdrop"]').hasAttribute('inert')).toBe(false)
+
+    act(() => find('[data-slot="rail-backdrop"]').click())
+    expect(find('main').hasAttribute('inert')).toBe(false)
+    expect(find('header').hasAttribute('inert')).toBe(false)
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('shows the name of the edge control in a tooltip on hover', () => {
+    vi.useFakeTimers()
+    installViewport(false)
+    act(() => root.render(<Page />))
+    act(() => {
+      find('[data-slot="rail-edge-toggle"]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      vi.advanceTimersByTime(300)
+    })
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Collapse navigation')
+    // The name is said once: it is not a description too.
+    expect(find('[data-slot="rail-edge-toggle"]').getAttribute('aria-describedby')).toBe('')
+    vi.useRealTimers()
+  })
+
+  it('leaves a wrapped backdrop usable and makes what is beside it inert', () => {
+    installViewport(true)
+    function Wrapped() {
+      const controller = useCollapsibleRail()
+      const { collapsed, open, mobile } = controller.state
+      return (
+        <div>
+          <div>
+            {mobile && open && <RailBackdrop aria-label="Close navigation" onClick={controller.close} />}
+            <p>Beside the backdrop</p>
+          </div>
+          <CollapsibleRail collapsed={collapsed} open={open} mobile={mobile}>
+            <a href="#home">Home</a>
+          </CollapsibleRail>
+          <main>
+            <button type="button" onClick={controller.open}>
+              Open navigation
+            </button>
+          </main>
+        </div>
+      )
+    }
+    act(() => root.render(<Wrapped />))
+    act(() => find('main button').click())
+    const wrapper = find('[data-slot="rail-backdrop"]').parentElement!
+    expect(wrapper.hasAttribute('inert')).toBe(false)
+    expect(find('p').hasAttribute('inert')).toBe(true)
+    act(() => find('[data-slot="rail-backdrop"]').click())
+    expect(find('p').hasAttribute('inert')).toBe(false)
+  })
+})

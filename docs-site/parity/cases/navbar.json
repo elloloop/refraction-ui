@@ -1,0 +1,22 @@
+{
+  "full": {
+    "hover": [["hover", "link", "Pricing"]],
+    "down": [["down", "link", "Pricing"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "icons": {},
+  "variants": {},
+  "long": {},
+  "compact": {
+    "hover-button": [["hover", "button", "Menu"]],
+    "open": [["click", "button", "Menu"]],
+    "open-tab": [["click", "button", "Menu"], ["key", "Tab"]],
+    "open-escape": [["click", "button", "Menu"], ["key", "Escape"]],
+    "open-outside": [["click", "button", "Menu"], ["click", "text", "Text below the bar"]],
+    "focus-button": [["key", "Tab"]]
+  },
+  "rtl": {
+    "open": [["click", "button", "Menu"]]
+  }
+}

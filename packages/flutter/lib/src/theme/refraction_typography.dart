@@ -1,5 +1,18 @@
 import 'package:flutter/material.dart';
 
+/// The two fonts that this package brings, under the names that an app reaches
+/// them by. They are the files that the web packages serve, so text has the same
+/// shapes and widths on every device.
+abstract final class RefractionFonts {
+  /// Inter, the font of text: weights 300 to 700, upright and italic. For an
+  /// app's own text outside the components, give it to
+  /// `ThemeData(fontFamily: RefractionFonts.sans)`.
+  static const String sans = 'packages/refraction_ui/Inter';
+
+  /// JetBrains Mono without ligatures, the font of code: weights 300 to 700.
+  static const String mono = 'packages/refraction_ui/JetBrains Mono';
+}
+
 /// Typography tokens for a Refraction UI app: fonts-by-role, a role-based type
 /// scale, an optional variable-font weight axis, and a global text-scale
 /// factor.
@@ -16,16 +29,16 @@ import 'package:flutter/material.dart';
 @immutable
 class RefractionTypography {
   /// Font family for large display/headline/title roles. Falls back to
-  /// [fontBody] when unset (and ultimately to the ambient font family).
+  /// [fontBody] when unset.
   final String? fontDisplay;
 
-  /// Font family for body/label/caption/kicker roles. When unset, roles
-  /// inherit the ambient font family.
+  /// Font family for body/label/caption/kicker roles. When unset, a role has the
+  /// family of its own [TextStyle], and without one [RefractionFonts.sans].
   final String? fontBody;
 
   /// Monospace font family for code, file paths and time codes. When unset,
-  /// those use the platform's own monospace font, never [fontBody]: lines of
-  /// code only line up in a font of equal widths.
+  /// those use [RefractionFonts.mono], never [fontBody]: lines of code only
+  /// line up in a font of equal widths.
   final String? fontMono;
 
   /// Serif font family. Advertised as a token for consumers; not applied to
@@ -156,8 +169,10 @@ class RefractionTypography {
 
   TextStyle _resolve(TextStyle base, String? family) {
     var style = base;
-    if (family != null) {
-      style = style.copyWith(fontFamily: family);
+    // A style's own family is left as it is: writing it again would add the
+    // name of its package twice.
+    if (family != null || style.fontFamily == null) {
+      style = style.copyWith(fontFamily: family ?? RefractionFonts.sans);
     }
     if (textScale != 1.0 && style.fontSize != null) {
       style = style.copyWith(fontSize: style.fontSize! * textScale);

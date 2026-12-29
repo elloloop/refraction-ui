@@ -94,6 +94,13 @@ export const stepCardReasonClass =
 /** Body below the header: instructions, action and troubleshooting. */
 export const stepCardBodyClass = 'flex flex-col items-start gap-[var(--rfr-step-card-gap,1rem)]'
 
+/**
+ * The action button. A long label takes a second line instead of leaving the
+ * card.
+ */
+export const stepCardActionClass =
+  'h-auto! min-h-[var(--rfr-button-height,var(--input-height,2.5rem))] max-w-full whitespace-normal! py-2 text-center'
+
 /** Hint shown while checking (e.g. "Waiting for System Settings…"). */
 export const stepCardLiveHintClass =
   'flex items-center gap-2 rounded-[var(--rfr-step-card-hint-radius,calc(var(--radius)-2px))] bg-[var(--rfr-step-card-hint-bg,hsl(var(--muted)))] px-3 py-2 text-[length:var(--rfr-step-card-reason-font-size,var(--font-size-sm,0.875rem))] leading-normal text-[color:var(--rfr-step-card-hint-fg,hsl(var(--muted-foreground)))]'

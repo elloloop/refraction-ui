@@ -401,7 +401,13 @@ export const FloatingPanel = React.forwardRef<HTMLDivElement, FloatingPanelProps
           floatingPanelVariants({ motion, dragging: dragging ? 'true' : 'false' }),
           className,
         )}
-        style={{ ...style, ...positionStyle }}
+        style={
+          {
+            ...style,
+            '--floating-panel-margin': `${margin}px`,
+            ...positionStyle,
+          } as React.CSSProperties
+        }
         onTransitionEnd={handleTransitionEnd}
       >
         <div className={floatingPanelHeaderClass}>
@@ -437,7 +443,13 @@ export const FloatingPanel = React.forwardRef<HTMLDivElement, FloatingPanelProps
         <div id={bodyId} hidden={collapsed} className={floatingPanelBodyClass}>
           {children}
         </div>
-        <span role="status" aria-live="polite" className={floatingPanelSrOnlyClass}>
+        {/* A live region, not a status: empty, it is nothing to come across. */}
+        <span
+          aria-live="polite"
+          aria-atomic="true"
+          data-floating-panel-announcer=""
+          className={floatingPanelSrOnlyClass}
+        >
           {announcement}
         </span>
       </div>

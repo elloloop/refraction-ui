@@ -1,5 +1,5 @@
 /// A mock sink that records every call — used for testing the router and the
-/// wire-contract conformance suite. Mirrors `createMockSink` from
+/// wire-contract conformance suite. Mirrors `createMockSink` of
 /// `@refraction-ui/analytics`.
 library;
 
@@ -63,5 +63,7 @@ class MockSink implements AnalyticsSink {
 }
 
 /// Create an [AnalyticsSink] that captures everything for assertion.
-MockSink createMockSink({String? name, List<String>? consentCategories}) =>
-    MockSink(name: name, consentCategories: consentCategories);
+MockSink createMockAnalyticsSink({
+  String? name,
+  List<String>? consentCategories,
+}) => MockSink(name: name, consentCategories: consentCategories);

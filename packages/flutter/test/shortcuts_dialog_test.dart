@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,8 @@ import 'package:refraction_ui/src/internal/shortcut_rows.dart';
 
 import 'opened.dart';
 import 'theme_sweep.dart';
+
+import 'line_icon_find.dart';
 
 const _shortcuts = [
   RefractionShortcutEntry(keys: ['Mod', 'K'], description: 'Search'),
@@ -89,7 +93,16 @@ void main() {
       return (
         box.color,
         tester.widget<Text>(find.text('Search')).style!.color,
-        tester.getSize(find.byType(CustomScrollView)).height,
+        tester
+            .getSize(
+              find
+                  .ancestor(
+                    of: find.byType(TextField),
+                    matching: find.byType(LayoutBuilder),
+                  )
+                  .first,
+            )
+            .height,
       );
     }
 
@@ -123,8 +136,9 @@ void main() {
     double scale = 1,
   }) => MaterialApp(
     builder: (context, app) => MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(textScaler: TextScaler.linear(scale)),
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(scale)),
       child: Directionality(
         textDirection: direction,
         child: RefractionTheme(
@@ -177,6 +191,13 @@ void main() {
     holding: [LogicalKeyboardKey.shiftLeft],
     character: '?',
   );
+
+  final panel = find
+      .ancestor(
+        of: find.byType(TextField),
+        matching: find.byType(LayoutBuilder),
+      )
+      .first;
 
   group('the list', () {
     List<(String, List<ShortcutRow>)> sections(String query) =>
@@ -281,7 +302,7 @@ void main() {
       }
       await press(tester, LogicalKeyboardKey.slash, holding: [main]);
       expect(dialog, findsOneWidget);
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(findLineIcon(RefractionIcons.close));
       await tester.pumpAndSettle();
       expect(dialog, findsNothing);
     }
@@ -330,6 +351,10 @@ void main() {
       tester.getSemantics(find.text('Editing')),
       isSemantics(label: 'Editing', isHeader: true),
     );
+    expect(
+      tester.getSemantics(find.text('Editing')).getSemanticsData().headingLevel,
+      3,
+    );
     // The field has the focus at once.
     tester.testTextInput.enterText('bold');
     await tester.pump();
@@ -366,7 +391,7 @@ void main() {
     await tester.pump();
     await question(tester);
     expect(opened, [true]);
-    final box = tester.getRect(find.byType(CustomScrollView));
+    final box = tester.getRect(panel);
     expect(box.width, closeTo(672, 2));
     // Its top is where it is however much it lists.
     expect(box.top, closeTo(60, 2));
@@ -386,8 +411,9 @@ void main() {
     );
     await tester.enterText(find.byType(TextField), 'zzz');
     await tester.pumpAndSettle();
-    expect(tester.getRect(find.byType(CustomScrollView)).top, box.top);
-    await tester.tap(find.byIcon(Icons.close));
+    expect(tester.getRect(panel).top, box.top);
+    // The title's button comes before the one that empties the search.
+    await tester.tap(findLineIcon(RefractionIcons.close).first);
     await tester.pumpAndSettle();
     expect(opened, [true, false]);
   });
@@ -452,5 +478,186 @@ void main() {
     expect(tester.takeException(), isNull);
     // The search stays in view over the rows.
     expect(find.byType(TextField).hitTestable(), findsWidgets);
+  });
+
+  testWidgets('rows are sorted as a person looks for them', (tester) async {
+    final rows = shortcutSections(
+      [
+        for (final (index, name) in [
+          'Zebra',
+          'Item 10',
+          'Éclair',
+          'Item 2',
+          'apple',
+        ].indexed)
+          (keys: ['$index'], description: name, group: null),
+      ],
+      apple: false,
+      defaultGroup: 'General',
+      groupOrder: const ['General'],
+    ).single.$2;
+    expect(rows.map((row) => row.description), [
+      'apple',
+      'Éclair',
+      'Item 2',
+      'Item 10',
+      'Zebra',
+    ]);
+  });
+
+  Widget controlled(
+    bool open,
+    List<bool> asked, {
+    bool includeRegistered = true,
+  }) => app(
+    RefractionShortcutsDialog(
+      open: open,
+      onOpenChanged: asked.add,
+      includeRegistered: includeRegistered,
+      shortcuts: _shortcuts,
+      child: const Focus(autofocus: true, child: Text('canvas')),
+    ),
+  );
+
+  testWidgets('with open, the app says when it shows', (tester) async {
+    final asked = <bool>[];
+    await tester.pumpWidget(controlled(false, asked));
+    await tester.pumpAndSettle();
+    await question(tester);
+    expect(asked, [true]);
+    expect(dialog, findsNothing);
+
+    await tester.pumpWidget(controlled(true, asked));
+    await tester.pumpAndSettle();
+    expect(dialog, findsOneWidget);
+    await tester.tap(findLineIcon(RefractionIcons.close));
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(asked, [true, false, false]);
+    expect(dialog, findsOneWidget);
+
+    await tester.pumpWidget(controlled(false, asked));
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(asked, [true, false, false]);
+  });
+
+  testWidgets('with open, the app hears when something else closed it', (
+    tester,
+  ) async {
+    final asked = <bool>[];
+    await tester.pumpWidget(controlled(true, asked));
+    await tester.pumpAndSettle();
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .popUntil((route) => route.isFirst);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(asked, [false]);
+  });
+
+  testWidgets('lists what is listened for, unless told not to', (tester) async {
+    final entry = const RefractionShortcutEntry(
+      keys: ['Mod', 'J'],
+      description: 'Jump',
+    );
+    addTearDown(() => RefractionShortcutRegistry.instance.remove(entry));
+    await tester.pumpWidget(controlled(true, []));
+    await tester.pumpAndSettle();
+    expect(find.text('Jump'), findsNothing);
+    // While it is open, too.
+    RefractionShortcutRegistry.instance.add(entry);
+    await tester.pumpAndSettle();
+    expect(find.text('Jump'), findsOneWidget);
+  });
+
+  testWidgets('its name, its search field and a button that empties it', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(app(screen()));
+    await tester.pump();
+    await question(tester);
+    expect(
+      find.semantics.byPredicate(
+        (node) =>
+            node.role == SemanticsRole.dialog &&
+            node.label == 'Keyboard shortcuts',
+      ),
+      findsOne,
+    );
+    expect(
+      tester.getSemantics(find.byType(TextField).last).label,
+      contains('Search shortcuts'),
+    );
+    expect(find.bySemanticsLabel('Clear search'), findsNothing);
+    await tester.enterText(find.byType(TextField).last, 'bold');
+    await tester.pumpAndSettle();
+    expect(find.text('Search'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search'), findsOneWidget);
+    expect(find.bySemanticsLabel('Clear search'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('Tab reaches the close button, and rows that need scrolling', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    bool onClose() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<RefractionIconButton>() !=
+        null;
+    await tester.pumpWidget(app(screen()));
+    await tester.pump();
+    await question(tester);
+    await press(tester, LogicalKeyboardKey.tab);
+    expect(onClose(), isTrue);
+    await press(tester, LogicalKeyboardKey.escape);
+
+    await tester.pumpWidget(
+      app(
+        RefractionShortcutsDialog(
+          shortcuts: [
+            for (var i = 0; i < 40; i++)
+              RefractionShortcutEntry(keys: ['$i'], description: 'Row $i'),
+          ],
+          child: const Focus(autofocus: true, child: Text('canvas')),
+        ),
+      ),
+    );
+    await tester.pump();
+    await question(tester);
+    await press(tester, LogicalKeyboardKey.tab);
+    expect(onClose(), isFalse);
+    final rows = tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(rows.position.pixels, 40);
+    await press(tester, LogicalKeyboardKey.end);
+    expect(rows.position.pixels, rows.position.maxScrollExtent);
+    await press(tester, LogicalKeyboardKey.tab);
+    expect(onClose(), isTrue);
+  });
+
+  testWidgets('a row is 37 high with its line', (tester) async {
+    await tester.pumpWidget(
+      app(
+        Opened(
+          (context) =>
+              RefractionShortcutsDialog.show(context, shortcuts: _shortcuts),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final top = tester.getTopLeft(find.text('Bold')).dy;
+    expect(tester.getTopLeft(find.text('Redo')).dy - top, 37);
   });
 }

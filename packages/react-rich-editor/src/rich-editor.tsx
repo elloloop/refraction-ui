@@ -156,7 +156,7 @@ export const RichEditor = React.forwardRef<HTMLDivElement, RichEditorProps>(func
                   className={richEditorActionClass}
                   onClick={() => press(tool.action)}
                 >
-                  <svg viewBox="0 0 24 24" aria-hidden="true" className={richEditorIconClass}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" className={cn(richEditorIconClass, (tool.action === 'undo' || tool.action === 'redo') && 'rtl:-scale-x-100')}>
                     <path d={richEditorIconPaths[tool.action]} />
                   </svg>
                 </button>

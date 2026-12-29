@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -29,6 +30,54 @@ void main() {
   ];
 
   group('RefractionMobileNav', () {
+    testWidgets('an item with an address is a link, and can have a count', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildApp(
+          RefractionMobileNav<String>(
+            items: const [
+              RefractionMobileNavItem(
+                label: 'Inbox',
+                icon: Icon(Icons.inbox),
+                value: 'inbox',
+                href: '/inbox',
+                count: 120,
+              ),
+            ],
+            onSelect: (_) {},
+          ),
+        ),
+      );
+      expect(find.text('99+'), findsOneWidget);
+      final inbox = tester.getSemantics(find.text('Inbox'));
+      expect(inbox.label, 'Inbox, 99+ unread');
+      expect(inbox.getSemanticsData().linkUrl, Uri.parse('/inbox'));
+      expect(inbox.parent!.role, SemanticsRole.navigation);
+    });
+
+    testWidgets('is as high without names as with them', (tester) async {
+      for (final showLabels in [true, false]) {
+        await tester.pumpWidget(
+          buildApp(
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: RefractionMobileNav<String>(
+                items: items,
+                showLabels: showLabels,
+              ),
+            ),
+          ),
+        );
+        // 52 of an item, 6 above and below it, and 1 of the line.
+        expect(
+          tester.getSize(find.byType(RefractionMobileNav<String>)).height,
+          65,
+          reason: 'names: $showLabels',
+        );
+      }
+    });
+
     testWidgets('renders icons and labels', (WidgetTester tester) async {
       await tester.pumpWidget(
         buildApp(const RefractionMobileNav<String>(items: items)),
@@ -172,6 +221,42 @@ void main() {
         ),
       ),
       (const Color(0xFFDDEEFF), const Color(0xFF445566)),
+    );
+  });
+
+  testWidgets('right to left the first item stands at the right', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        const Directionality(
+          textDirection: TextDirection.rtl,
+          child: RefractionMobileNav<String>(items: items),
+        ),
+      ),
+    );
+    expect(
+      tester.getCenter(find.text('Home')).dx,
+      greaterThan(tester.getCenter(find.text('Search')).dx),
+    );
+  });
+
+  testWidgets('large text makes the bar higher', (tester) async {
+    await tester.pumpWidget(
+      buildApp(
+        const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: RefractionMobileNav<String>(items: items),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(RefractionMobileNav<String>)).height,
+      greaterThan(65),
     );
   });
 

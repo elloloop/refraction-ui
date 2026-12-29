@@ -1,4 +1,4 @@
-/// Transport stub for platforms with neither dart:io nor dart:html. A sink
+/// Transport stub for platforms with neither dart:io nor dart:js_interop. A sink
 /// must be given an explicit transport in that (rare) case.
 library;
 

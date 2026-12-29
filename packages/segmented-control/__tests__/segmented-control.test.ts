@@ -71,3 +71,10 @@ describe('segmented-control variants', () => {
     )
   })
 })
+
+describe('createSegmentedControl with tabs', () => {
+  it('is a tab list, and a radio group without', () => {
+    expect(createSegmentedControl({ tabs: true }).ariaProps.role).toBe('tablist')
+    expect(createSegmentedControl().ariaProps.role).toBe('radiogroup')
+  })
+})

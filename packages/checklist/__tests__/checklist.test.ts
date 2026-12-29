@@ -4,6 +4,8 @@ import {
   checklistProgress,
   toggleChecklistItem,
   type ChecklistItemData,
+  checklistItemVariants,
+  checklistBoxVariants,
 } from '../src/index.js'
 
 const ITEMS: ChecklistItemData[] = [
@@ -79,5 +81,16 @@ describe('toggleChecklistItem', () => {
   it('is a no-op for an unknown id', () => {
     const result = toggleChecklistItem(ITEMS, 'z')
     result.forEach((item, i) => expect(item).toBe(ITEMS[i]))
+  })
+})
+
+describe('a turned-off item', () => {
+  it('shows the not-allowed cursor and does not answer the pointer', () => {
+    const item = checklistItemVariants()
+    expect(item).toContain('disabled:cursor-not-allowed')
+    expect(item).not.toContain('pointer-events-none')
+    expect(item).toContain('enabled:hover:bg-')
+    expect(item).not.toMatch(/(^| )(hover|active):bg-/)
+    expect(checklistBoxVariants()).toContain('group-enabled/checklist-item:group-hover/checklist-item:border-')
   })
 })

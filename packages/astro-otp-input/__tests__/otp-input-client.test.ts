@@ -166,3 +166,34 @@ describe('setting up', () => {
     expect(focused()).toBe(-1)
   })
 })
+
+describe('spaces and keyboards on the screen', () => {
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia
+  })
+
+  it('refuses a space in a text code', () => {
+    show(2, { type: 'text' })
+    enter(0, ' ')
+    expect(values()).toEqual(['', ''])
+    expect(focused()).toBe(0)
+    expect(reports).toEqual([])
+  })
+
+  it('lets go of the last box when it is filled where a finger points', () => {
+    window.matchMedia = (() => ({ matches: true })) as unknown as typeof window.matchMedia
+    show(2)
+    enter(0, '1')
+    enter(1, '2')
+    expect(focused()).toBe(-1)
+  })
+
+  it('does the same for a pasted code', () => {
+    window.matchMedia = (() => ({ matches: true })) as unknown as typeof window.matchMedia
+    show(2)
+    boxes()[0].focus()
+    paste(0, '12')
+    expect(values()).toEqual(['1', '2'])
+    expect(focused()).toBe(-1)
+  })
+})

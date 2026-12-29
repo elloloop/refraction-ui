@@ -121,6 +121,93 @@ void main() {
     );
   });
 
+  testWidgets('puts its icon a step before the words, in their colour', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionBadge(icon: Icon(Icons.add), child: Text('Added')),
+      ),
+    );
+    expect(tester.getSize(find.byType(Icon)), const Size(12, 12));
+    expect(
+      tester.getTopLeft(find.text('Added')).dx -
+          tester.getTopRight(find.byType(Icon)).dx,
+      4,
+    );
+    expect(
+      IconTheme.of(tester.element(find.byType(Icon))).color,
+      RefractionThemeData.minimalLight().colors.primaryForeground,
+    );
+  });
+
+  testWidgets('a status is said when it changes, another badge is not', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    for (final (badge, said) in const [
+      (
+        RefractionBadge(
+          variant: RefractionBadgeVariant.success,
+          child: Text('Passed'),
+        ),
+        true,
+      ),
+      (RefractionBadge(child: Text('Passed')), false),
+      (
+        RefractionBadge(
+          variant: RefractionBadgeVariant.success,
+          announced: false,
+          child: Text('Passed'),
+        ),
+        false,
+      ),
+    ]) {
+      await tester.pumpWidget(themed(badge));
+      expect(
+        tester.getSemantics(find.text('Passed')),
+        isSemantics(label: 'Passed', isLiveRegion: said),
+      );
+    }
+    handle.dispose();
+  });
+
+  testWidgets(
+    'one that does something is a button, one with an address a link',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        themed(
+          RefractionBadge(
+            onPressed: () {},
+            link: false,
+            child: const Text('Retry'),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Retry')),
+        isSemantics(isButton: true, isLink: false, hasTapAction: true),
+      );
+      await tester.pumpWidget(
+        themed(
+          RefractionBadge(
+            onPressed: () {},
+            href: 'https://example.com/notes',
+            child: const Text('Notes'),
+          ),
+        ),
+      );
+      final link = tester.getSemantics(find.text('Notes'));
+      expect(link, isSemantics(isLink: true));
+      expect(
+        link.getSemanticsData().linkUrl,
+        Uri.parse('https://example.com/notes'),
+      );
+      handle.dispose();
+    },
+  );
+
   group('with onPressed', () {
     testWidgets('is a link, for a finger, a mouse and the keyboard', (
       tester,
@@ -337,5 +424,30 @@ void main() {
     );
     expect(box(tester).color, Colors.transparent);
     expect(box(tester).border, Border.all(color: brand));
+  });
+
+  testWidgets('long words wrap in a narrow space at twice the text size', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      await tester.pumpWidget(
+        themed(
+          const MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: RefractionBadge(
+              icon: SizedBox.square(dimension: 12),
+              child: Text('Waiting for the last of the reviewers to answer'),
+            ),
+          ),
+          width: 160,
+          direction: direction,
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: direction.name);
+      expect(
+        tester.getSize(find.byType(RefractionBadge)).width,
+        lessThanOrEqualTo(160),
+      );
+    }
   });
 }

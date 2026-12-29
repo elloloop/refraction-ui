@@ -1,0 +1,25 @@
+{
+  "one": {},
+  "grid": {
+    "options": [["click", "button", "Options for Ada Lovelace"], ["wait", 400]],
+    "options-hover": [["click", "button", "Options for Ada Lovelace"], ["wait", 400], ["hover", "button", "Spotlight Ada Lovelace"]],
+    "spotlit": [["click", "button", "Options for Ada Lovelace"], ["wait", 400], ["click", "button", "Spotlight Ada Lovelace"], ["wait", 400]],
+    "maximized": [["click", "button", "Options for Ada Lovelace"], ["wait", 400], ["click", "button", "Maximize Ada Lovelace"], ["wait", 400]],
+    "focus": [["key", "Tab"]],
+    "focus-options": [["key", "Tab"], ["key", "Enter"], ["wait", 400]]
+  },
+  "pinned": {
+    "options": [["click", "button", "Options for Grace Hopper"], ["wait", 400]]
+  },
+  "share": {},
+  "many": {
+    "next-page": [["click", "button", "More participants"], ["wait", 800]]
+  },
+  "crowded-rail": {
+    "scrolled": [["click", "button", "More participants"], ["wait", 800]]
+  },
+  "empty": {},
+  "right-to-left": {
+    "options": [["click", "button", "Options for Ada Lovelace"], ["wait", 400]]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "parts": { "focus": [["key", "Tab"]], "hover": [["hover", "button", "Save"]] },
+  "variants": {},
+  "sizes": {},
+  "pressable": {
+    "hover": [["hover", "link", "Billing"]],
+    "pressed": [["down", "link", "Billing"]],
+    "focus": [["key", "Tab"]]
+  },
+  "partial": {},
+  "long": {},
+  "natural": {},
+  "rtl": {}
+}

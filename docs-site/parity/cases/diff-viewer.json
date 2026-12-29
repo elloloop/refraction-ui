@@ -1,0 +1,17 @@
+{
+  "files": {
+    "hover-file": [["hover", "text", "notes.md"]],
+    "second": [["click", "text", "math.ts"]],
+    "focus": [["key", "Tab"]],
+    "key-j": [["key", "j"]],
+    "key-v": [["key", "v"]],
+    "key-b": [["key", "b"]]
+  },
+  "inline": {},
+  "texts": {},
+  "bare": {},
+  "dark": {},
+  "statuses": {},
+  "empty": {},
+  "rtl": {}
+}

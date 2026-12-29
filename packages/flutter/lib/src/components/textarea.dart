@@ -4,15 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/field_frame.dart';
+import '../internal/field_group.dart';
 import '../internal/field_size.dart';
 import '../internal/field_status.dart';
 import '../internal/field_text.dart';
 import '../internal/field_text_state.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'field.dart';
 import 'input.dart' show RefractionInputSize;
+import 'textarea/resize_grip.dart';
 
 /// The look of a [RefractionTextarea], down to the pixel. What a field leaves
 /// out comes from the theme's tokens.
@@ -133,15 +136,17 @@ class RefractionTextareaStyle
     RefractionTextareaStyle? own,
     RefractionInputSize size,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionTextareaStyle>()
-        ?.of(size);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionTextareaStyle>()?.of(size);
     return own?.of(size).merge(themed) ?? themed;
   }
 }
 
-/// A field for text of several lines. It grows with the text, up to [maxLines],
-/// and scrolls from there.
+/// A field for text of several lines. It shows [minLines] of them, two by
+/// default, and scrolls from there. With [maxLines] it grows with the text up to
+/// that many instead. On a computer its bottom corner can be dragged to make it
+/// higher or lower, as in a browser.
 ///
 /// The outline is [RefractionColors.input], and a ring in
 /// [RefractionColors.ring] lies over it while the field has the focus. One that is
@@ -178,18 +183,22 @@ class RefractionTextarea extends StatefulWidget {
   /// [RefractionField] around it says it by itself, with an asterisk too.
   final bool required;
 
-  /// The text size, and the least height while [minLines] names none.
+  /// The text size, and the least height unless [minLines] and [maxLines] are
+  /// both given.
   final RefractionInputSize size;
 
   /// Called on every keystroke with the current text.
   final ValueChanged<String>? onChanged;
 
-  /// The lines it shows at least. Null is two, and room around them as the
-  /// [size] has it.
+  /// The lines it shows at least. Null is two while it does not grow.
   final int? minLines;
 
-  /// The lines it grows to before it scrolls. Null lets it grow without an end.
+  /// The lines it grows to before it scrolls. Null keeps it as high as
+  /// [minLines], however much text there is.
   final int? maxLines;
+
+  /// Whether it takes the focus as it appears.
+  final bool autofocus;
 
   /// Optional externally-managed focus node.
   final FocusNode? focusNode;
@@ -218,6 +227,10 @@ class RefractionTextarea extends StatefulWidget {
   /// Change or refuse what is typed, one after the other.
   final List<TextInputFormatter>? inputFormatters;
 
+  /// The name a screen reader says, in place of the [placeholder], as
+  /// `aria-label` is on the web. A [RefractionField] around it names it instead.
+  final String? semanticLabel;
+
   /// The look of this one field, before the theme's own text area style.
   final RefractionTextareaStyle? style;
 
@@ -227,6 +240,7 @@ class RefractionTextarea extends StatefulWidget {
     this.controller,
     this.focusNode,
     this.placeholder,
+    this.semanticLabel,
     this.disabled = false,
     this.readOnly = false,
     this.invalid = false,
@@ -241,6 +255,7 @@ class RefractionTextarea extends StatefulWidget {
     this.inputFormatters,
     this.minLines,
     this.maxLines,
+    this.autofocus = false,
     this.style,
   });
 
@@ -257,9 +272,19 @@ class _RefractionTextareaState extends State<RefractionTextarea>
   TextEditingController? givenController(RefractionTextarea widget) =>
       widget.controller;
 
-  /// The least height: that of the lines it is told to show, or of its size.
-  double _heightIn(RefractionThemeData data) => widget.minLines != null
-      ? widget.size.heightIn(data)
+  /// The height inside the outline that a drag of the corner has given it.
+  double? _draggedHeight;
+
+  /// That height as the drag began.
+  double _heightAtDrag = 0;
+
+  final _inside = GlobalKey();
+
+  /// The least height with its outline: that of its size, unless the lines it
+  /// is told to show say it alone.
+  double _minHeightIn(RefractionThemeData data) =>
+      widget.minLines != null && widget.maxLines != null
+      ? 0
       : data.controlHeightMd *
             switch (widget.size) {
               RefractionInputSize.sm => 1,
@@ -276,9 +301,85 @@ class _RefractionTextareaState extends State<RefractionTextarea>
       widget.style,
       widget.size,
     );
-    final text = fieldText(widget.size.textIn(data).merge(style?.textStyle));
+    var text = fieldText(widget.size.textIn(data).merge(style?.textStyle));
+    text = text.copyWith(height: text.height ?? _lineHeight);
+    final foreground = style?.foreground ?? colors.foreground;
 
     final invalid = widget.invalid || FieldStatus.invalidOf(context);
+
+    final direction = Directionality.of(context);
+    final room =
+        style?.padding ??
+        EdgeInsets.symmetric(
+          horizontal: data.spacingMd,
+          vertical: data.spacingSm,
+        );
+    final group = FieldGroupScope.maybeOf(context);
+    final around = (group?.roomIn(room, direction) ?? room).resolve(direction);
+    // Flutter keeps room for the caret at the right of the text, whichever way
+    // it reads, and takes it out of the line. The room around gives it back, so
+    // that the lines break where they do in a browser.
+    final padding = around.copyWith(
+      right: math.max(0, around.right - _caretRoom),
+    );
+    // In a group the outline is the group's.
+    final borderWidth = group == null
+        ? style?.borderWidth ?? data.lineWidth
+        : 0.0;
+    final outline = 2 * borderWidth;
+    final line =
+        MediaQuery.textScalerOf(context).scale(text.fontSize!) * text.height!;
+
+    final maxLines = widget.maxLines;
+    var minLines = widget.minLines;
+    if (maxLines != null && minLines != null) {
+      minLines = math.min(minLines, maxLines);
+    }
+    final least = math.max(
+      (style?.minHeight ?? _minHeightIn(data)) - outline,
+      0.0,
+    );
+    // Without a height of its own it grows with the text; with one it scrolls.
+    final double? height =
+        _draggedHeight ??
+        (maxLines == null
+            ? math.max(least, (minLines ?? _lines) * line + padding.vertical)
+            : null);
+
+    final field = TextField(
+      controller: controller,
+      focusNode: focusNode,
+      autofocus: widget.autofocus,
+      style: text.copyWith(color: foreground),
+      cursorColor: foreground,
+      cursorWidth: _caretWidth,
+      enabled: !widget.disabled,
+      readOnly: widget.disabled || widget.readOnly,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      expands: height != null,
+      minLines: height != null ? null : minLines ?? 1,
+      maxLines: height != null ? null : maxLines,
+      textAlignVertical: TextAlignVertical.top,
+      // Text that is scrolled runs through the room around it, as in a browser.
+      clipBehavior: Clip.none,
+      keyboardType: widget.keyboardType ?? TextInputType.multiline,
+      textInputAction: widget.textInputAction,
+      textCapitalization: widget.textCapitalization,
+      autofillHints: widget.autofillHints,
+      inputFormatters: widget.inputFormatters,
+      decoration: fieldPlaceholder(
+        widget.placeholder,
+        text.copyWith(
+          color: widget.readOnly
+              ? style?.readOnlyPlaceholderColor ??
+                    style?.placeholderColor ??
+                    colors.mutedForeground
+              : style?.placeholderColor ?? colors.placeholder,
+        ),
+        maxLines: null,
+      ),
+    );
 
     return FieldFrame(
       focused: focusNode.hasFocus,
@@ -295,59 +396,80 @@ class _RefractionTextareaState extends State<RefractionTextarea>
       borderColor: style?.borderColor,
       hoverBorderColor: style?.hoverBorderColor,
       focusRingColor: style?.focusRingColor,
-      borderWidth: style?.borderWidth,
+      borderWidth: borderWidth,
       borderRadius: style?.borderRadius,
-      minHeight: style?.minHeight ?? _heightIn(data),
-      padding:
-          style?.padding ??
-          EdgeInsets.symmetric(
-            horizontal: data.spacingMd,
-            vertical: data.spacingSm,
-          ),
       shadow: style?.shadow ?? fieldShadow(data, readOnly: widget.readOnly),
       child: TextSelectionTheme(
         data: TextSelectionThemeData(
-          cursorColor: colors.primary,
+          cursorColor: foreground,
           selectionColor: colors.primary.withValues(alpha: 0.2),
           selectionHandleColor: colors.primary,
         ),
-        child: RefractionFieldControl(
-          invalid: invalid,
-          required: widget.required,
-          child: TextField(
-            controller: controller,
-            focusNode: focusNode,
-            style: text.copyWith(color: style?.foreground ?? colors.foreground),
-            cursorColor: colors.primary,
-            enabled: !widget.disabled,
-            readOnly: widget.disabled || widget.readOnly,
-            onChanged: widget.onChanged,
-            onSubmitted: widget.onSubmitted,
-            minLines:
-                widget.minLines ?? math.min(_lines, widget.maxLines ?? _lines),
-            maxLines: widget.maxLines,
-            keyboardType: widget.keyboardType ?? TextInputType.multiline,
-            textInputAction: widget.textInputAction,
-            textCapitalization: widget.textCapitalization,
-            autofillHints: widget.autofillHints,
-            inputFormatters: widget.inputFormatters,
-            decoration: InputDecoration.collapsed(
-              hintText: widget.placeholder,
-              hintStyle: text.copyWith(
-                color: widget.readOnly
-                    ? style?.readOnlyPlaceholderColor ??
-                          style?.placeholderColor ??
-                          colors.mutedForeground
-                    : style?.placeholderColor ?? colors.placeholder,
+        child: Stack(
+          key: _inside,
+          fit: StackFit.passthrough,
+          children: [
+            ClipRect(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: least),
+                child: SizedBox(
+                  height: height,
+                  child: Padding(
+                    padding: padding,
+                    child: RefractionFieldControl(
+                      label: widget.semanticLabel,
+                      invalid: invalid,
+                      required: widget.required,
+                      child: Semantics(
+                        hint:
+                            widget.semanticLabel == null &&
+                                controller.text.isEmpty
+                            ? widget.placeholder
+                            : null,
+                        child: field,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              // Or it says it is 48 high to who asks before the layout.
-            ).copyWith(isDense: true),
-          ),
+            ),
+            if (hasResizeGrip)
+              PositionedDirectional(
+                end: 0,
+                bottom: 0,
+                child: ResizeGrip(
+                  color: colors.mutedForeground,
+                  onStart: () =>
+                      _heightAtDrag = _inside.currentContext!.size!.height,
+                  onDrag: (by) {
+                    final most = maxLines == null
+                        ? double.infinity
+                        : math.max(least, maxLines * line + padding.vertical);
+                    setState(
+                      () => _draggedHeight = (_heightAtDrag + by).clamp(
+                        least,
+                        most,
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 }
 
+/// The caret, as thin as a browser's.
+const double _caretWidth = 1;
+
+/// What Flutter's editable text keeps free beside it: the caret and a gap of 1.
+const double _caretRoom = _caretWidth + 1;
+
 /// The lines a text area shows when nobody says how many, as in a browser.
 const int _lines = 2;
+
+/// The height of a line of its text, as a share of the text size, when the text
+/// style names none.
+const double _lineHeight = 1.5;

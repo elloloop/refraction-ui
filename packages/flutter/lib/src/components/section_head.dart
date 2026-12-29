@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../internal/overlay_surface.dart';
+import '../internal/shell_look.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -72,7 +74,7 @@ class RefractionSectionHeadStyle
 ///
 /// Mirrors the react-section-head / astro-section-head equivalents.
 class RefractionSectionHead extends StatelessWidget {
-  /// A few words above the title. Write them in capitals.
+  /// A few words above the title. A [Text] is shown in capitals.
   final Widget? kicker;
 
   /// Primary heading content.
@@ -129,10 +131,10 @@ class RefractionSectionHead extends StatelessWidget {
       children: [
         if (kicker != null) ...[
           text(
-            kicker!,
+            inCapitals(kicker!),
             type.kicker
                 .apply(letterSpacingFactor: 1.375)
-                .copyWith(color: colors.primaryText)
+                .copyWith(color: colors.primaryText, height: 16 / 11)
                 .merge(style?.kickerStyle),
           ),
           SizedBox(height: style?.kickerGap ?? theme.spacingSm),
@@ -141,33 +143,46 @@ class RefractionSectionHead extends StatelessWidget {
           container: true,
           header: true,
           headingLevel: headingLevel,
-          child: text(
+          child: _balanced(
+            text(
+              title,
+              type.display
+                  .apply(
+                    fontSizeFactor: narrowing,
+                    letterSpacingFactor: type.display.letterSpacing == null
+                        ? 1
+                        : narrowing,
+                  )
+                  .copyWith(color: colors.foreground)
+                  .merge(style?.titleStyle)
+                  .merge(wide ? style?.wideTitleStyle : null),
+            ),
             title,
-            type.display
-                .apply(
-                  fontSizeFactor: narrowing,
-                  letterSpacingFactor: type.display.letterSpacing == null
-                      ? 1
-                      : narrowing,
-                )
-                .copyWith(color: colors.foreground)
-                .merge(style?.titleStyle)
-                .merge(wide ? style?.wideTitleStyle : null),
           ),
         ),
         if (lede != null) ...[
           SizedBox(height: style?.ledeGap ?? theme.spacingMd),
-          text(
-            lede!,
-            type.body
-                .apply(fontSizeFactor: 8 / 7)
-                .copyWith(color: colors.mutedForeground)
-                .merge(style?.ledeStyle),
-          ),
+          () {
+            final words = text(
+              lede!,
+              type.body
+                  .apply(fontSizeFactor: 8 / 7)
+                  .copyWith(color: colors.mutedForeground)
+                  .merge(style?.ledeStyle),
+            );
+            return isCenter ? _balanced(words, lede!) : words;
+          }(),
         ],
       ],
     );
-    if (!isCenter) return content;
+    // As wide as there is room for, so that the words stand at its start.
+    if (!isCenter) {
+      return Align(
+        alignment: AlignmentDirectional.topStart,
+        heightFactor: 1,
+        child: content,
+      );
+    }
 
     return Center(
       heightFactor: 1,
@@ -177,6 +192,11 @@ class RefractionSectionHead extends StatelessWidget {
       ),
     );
   }
+
+  /// Lines of like length. Only for a [Text]: other widgets may not be able to
+  /// say how high they would be.
+  static Widget _balanced(Widget shown, Widget words) =>
+      words is Text ? BalancedLines(child: shown) : shown;
 
   /// The widest that centred text is easy to read.
   static const double _maxWidth = 672;

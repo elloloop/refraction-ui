@@ -4,6 +4,7 @@ import { Slot } from '@refraction-ui/react-slot'
 import { cn, createFocusTrap, devWarn, keepInVisibleArea, lockScroll } from '@refraction-ui/shared'
 import {
   dragToClose,
+  sheetBodyStyles,
   sheetContentVariants,
   sheetDescriptionStyles,
   sheetFooterStyles,
@@ -404,6 +405,27 @@ export const SheetHeader = React.forwardRef<HTMLDivElement, SheetHeaderProps>(
     return React.createElement('div', {
       ref,
       className: cn(sheetHeaderStyles, className),
+      ...props,
+    })
+  },
+)
+
+// ---------------------------------------------------------------------------
+// SheetBody
+// ---------------------------------------------------------------------------
+
+export interface SheetBodyProps extends React.HTMLAttributes<HTMLDivElement> {}
+
+/**
+ * What the sheet holds between its header and its footer, as a direct child of
+ * the content: where there is more of it than room, it scrolls and they stay.
+ */
+export const SheetBody = React.forwardRef<HTMLDivElement, SheetBodyProps>(
+  function SheetBody({ className, ...props }, ref) {
+    return React.createElement('div', {
+      ref,
+      'data-slot': 'sheet-body',
+      className: cn(sheetBodyStyles, className),
       ...props,
     })
   },

@@ -1,0 +1,17 @@
+{
+  "menu": {
+    "hover-trigger": [["hover", "button", "Toggle menu"]],
+    "focus-trigger": [["key", "Tab"]],
+    "open": [["click", "button", "Toggle menu"]],
+    "open-hover": [["click", "button", "Toggle menu"], ["hover", "menuitem", "Documents"]],
+    "open-arrow": [["click", "button", "Toggle menu"], ["key", "ArrowDown"]],
+    "open-arrow-up": [["click", "button", "Toggle menu"], ["key", "ArrowUp"]],
+    "open-tab": [["click", "button", "Toggle menu"], ["key", "Tab"]],
+    "open-escape": [["click", "button", "Toggle menu"], ["key", "ArrowDown"], ["key", "Escape"]],
+    "open-chosen": [["click", "button", "Toggle menu"], ["click", "menuitem", "Documents"]],
+    "open-outside": [["click", "button", "Toggle menu"], ["click", "text", "Text below the menu"]]
+  },
+  "default-open": {},
+  "long": {},
+  "rtl": {}
+}

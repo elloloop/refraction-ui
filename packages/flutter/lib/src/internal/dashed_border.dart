@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 /// Draws a dashed line just inside the edge of a box: the sign of a place that
@@ -11,6 +13,9 @@ class DashedBorderPainter extends CustomPainter {
 
   /// The corners of the box.
   final BorderRadius borderRadius;
+
+  /// From this width on, the dashes are shorter for their width.
+  static const double _thick = 3;
 
   const DashedBorderPainter({
     required this.color,
@@ -27,12 +32,16 @@ class DashedBorderPainter extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = width;
+    // The dashes a browser draws for a dashed border.
+    final thick = width >= _thick;
+    final dash = width * (thick ? 2 : 3);
+    final room = width * (thick ? 1 : 2);
     for (final metric in outline.computeMetrics()) {
       // Whole dashes all the way round, so that no seam shows.
-      final count = (metric.length / (3 + 4 * width)).round().clamp(1, 1000);
+      final count = math.max(1, (metric.length / (dash + room)).round());
       final step = metric.length / count;
       for (var i = 0; i < count; i++) {
-        canvas.drawPath(metric.extractPath(i * step, (i + 0.55) * step), paint);
+        canvas.drawPath(metric.extractPath(i * step, i * step + dash), paint);
       }
     }
   }

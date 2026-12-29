@@ -97,6 +97,8 @@ analytics.reset()             // privacy-safe logout: new anonymousId + end sess
 - **PII** — a built-in deny-list (email / phone / name / password / card / …)
   plus `redactKeys`. Matching is case- and separator-insensitive and recurses
   into nested objects/arrays. Values become `"[REDACTED]"`.
+  Properties set with `session.set` are redacted too. A value JSON cannot carry
+  (a `BigInt`, a cycle) is converted, so it never loses the batch it is in.
 - **Consent** — each sink declares the categories it requires; the router will
   not deliver to a sink unless **all** its categories are granted.
 

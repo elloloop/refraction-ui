@@ -66,12 +66,14 @@ class RefractionThemeProvider extends StatefulWidget {
   static RefractionThemeChoice? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_ChoiceScope>()?.choice;
 
-  /// The choice of the nearest provider around [context]. Debug builds stop
-  /// where there is none.
+  /// The choice of the nearest provider around [context]. Throws a
+  /// [FlutterError] where there is none, in every build.
   static RefractionThemeChoice of(BuildContext context) {
     final choice = maybeOf(context);
-    assert(choice != null, 'No RefractionThemeProvider found in context');
-    return choice!;
+    if (choice == null) {
+      throw FlutterError('No RefractionThemeProvider found in context');
+    }
+    return choice;
   }
 
   @override

@@ -121,7 +121,7 @@ export default function HierarchyCanvasPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
           <li>
-            The canvas takes the focus, so that the arrow keys scroll it. Give it a{' '}
+            While it has something to scroll to, the canvas takes the focus, so that the arrow keys scroll it. Give it a{' '}
             <code className="text-xs bg-muted px-1 rounded-sm">role</code> and an{' '}
             <code className="text-xs bg-muted px-1 rounded-sm">aria-label</code>, or{' '}
             <code className="text-xs bg-muted px-1 rounded-sm">{'tabIndex={-1}'}</code> when your own code moves the

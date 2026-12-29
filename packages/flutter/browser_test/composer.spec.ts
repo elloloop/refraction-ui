@@ -126,7 +126,11 @@ test('clipboard image above the size limit keeps the draft and says so', async (
     data.setData('text/plain', 'not pasted');
     node.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   });
-  await expect(page.getByText('Could not paste the clipboard. Try again or attach a file.')).toBeVisible();
+  // The message is also announced, so the page has its words twice.
+  const composer = page.getByLabel('Message composer');
+  await expect(
+    composer.getByText('Could not paste the clipboard. Try again or attach a file.'),
+  ).toBeVisible();
   await expect(page.getByText(/^clipboard-/)).toHaveCount(0);
   await expect(field).toHaveValue('fixture draft');
 });

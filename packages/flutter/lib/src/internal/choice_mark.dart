@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../components/checkbox.dart';
 import '../components/radio.dart';
@@ -130,6 +131,26 @@ class RadioMark extends StatelessWidget {
   }
 }
 
+/// Keeps a Space that is held down from pressing the control in it again and
+/// again: in a browser it turns once. Put it around what has the focus.
+class SpaceOnce extends StatelessWidget {
+  final Widget child;
+
+  const SpaceOnce({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onKeyEvent: (_, event) =>
+        event is KeyRepeatEvent && event.logicalKey == LogicalKeyboardKey.space
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored,
+    child: child,
+  );
+}
+
 /// A small box, or a circle without a [borderRadius], that is filled while it
 /// is chosen. What is left out comes from the theme.
 class _Mark extends StatelessWidget {
@@ -226,13 +247,15 @@ class _Mark extends StatelessWidget {
   }
 }
 
-/// A tick, or a [dash], with a line as strong as the box around it.
 /// The tick of a choice, or the dash of one that is half made.
 class TickPainter extends CustomPainter {
   final Color color;
   final bool dash;
 
-  const TickPainter(this.color, {this.dash = false});
+  /// The width of its line, where the path is drawn in a square of 24.
+  final double width;
+
+  const TickPainter(this.color, {this.dash = false, this.width = 3});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -251,14 +274,15 @@ class TickPainter extends CustomPainter {
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3 * unit
+        ..strokeWidth = width * unit
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
   }
 
   @override
-  bool shouldRepaint(TickPainter old) => old.color != color || old.dash != dash;
+  bool shouldRepaint(TickPainter old) =>
+      old.color != color || old.dash != dash || old.width != width;
 }
 
 /// Centers a mark on the first line of the text beside it, whatever the size

@@ -73,12 +73,14 @@ void main() {
     int count = 0,
     bool stickToEnd = false,
     RefractionScrollToItem? scrollToItem,
+    double threshold = 32,
   }) {
     final controller = RefractionJumpToLatestController(
       scrollController: scroll,
       keys: keys,
       count: count,
       stickToEnd: stickToEnd,
+      threshold: threshold,
       scrollToItem: scrollToItem,
     );
     addTearDown(controller.dispose);
@@ -505,7 +507,7 @@ void main() {
     final controller = make(count: 20);
     double gap() =>
         tester.getTopLeft(find.text('Jump to latest')).dx -
-        tester.getTopRight(find.byType(Icon)).dx;
+        tester.getTopRight(find.byType(RefractionIcon)).dx;
     double down() =>
         tester.getTopLeft(find.byType(PressLook)).dy -
         tester.getTopLeft(find.byType(RefractionJumpToLatest)).dy;
@@ -572,6 +574,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(shown(tester), isFalse);
     expect(list.hasPrimaryFocus, isTrue);
+  });
+
+  test('a threshold or a count below nothing is nothing', () {
+    final controller = make(count: -3, threshold: -8);
+    expect(controller.threshold, 0);
+    controller.updateCount(-1);
+    expect(controller.newCount, 0);
   });
 
   test('target is the old name of jumpTo', () {

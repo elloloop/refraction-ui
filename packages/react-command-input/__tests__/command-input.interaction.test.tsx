@@ -258,3 +258,105 @@ describe('CommandInput while typing', () => {
     expect(ref.current).toBe(field())
   })
 })
+
+describe('CommandInput and its popover', () => {
+  const rect = (left: number, top: number, width: number, height: number) =>
+    new DOMRect(left, top, width, height)
+  let place = { top: 0, left: 0 }
+  const show = (popoverWidth?: number) =>
+    render({
+      popoverWidth,
+      renderPopover: ({ position }) => {
+        place = position
+        return null
+      },
+    })
+  /** A caret `x` from the left of a window 390 wide. */
+  function caretAt(x: number, direction = 'ltr') {
+    field().style.direction = direction
+    field().style.lineHeight = '20px'
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 390 })
+    Range.prototype.getClientRects = () => [rect(x, 100, 0, 16)] as unknown as DOMRectList
+  }
+
+  afterEach(() => {
+    delete (Range.prototype as Partial<Range>).getClientRects
+  })
+
+  it('places it below the line of the caret', () => {
+    show()
+    caretAt(40)
+    type('@a')
+    expect(place).toEqual({ top: 118, left: 40 })
+  })
+
+  it('puts a popover of a known width above the line where there is no room below', () => {
+    let top = 0
+    render({
+      popoverWidth: 200,
+      renderPopover: ({ position }) => {
+        top = position.top
+        return (
+          <div
+            ref={(element) => {
+              // 4px below where it is put, and 60px high.
+              if (element) element.getBoundingClientRect = () => rect(40, position.top + 4, 200, 60)
+            }}
+          />
+        )
+      },
+    })
+    Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 170 })
+    caretAt(40)
+    type('@a')
+    // The line starts at 98: 60px of popover end 4px above it.
+    expect(top + 4).toBe(98 - 4 - 60)
+    delete (document.documentElement as { clientHeight?: number }).clientHeight
+  })
+
+  it('keeps a popover of a known width inside the window', () => {
+    show(224)
+    caretAt(300)
+    type('@a')
+    expect(place.left).toBe(390 - 8 - 224)
+  })
+
+  it('ends it at the caret right to left', () => {
+    show(224)
+    caretAt(300, 'rtl')
+    type('@a')
+    expect(place.left).toBe(76)
+  })
+
+  it('gives the word up when the focus leaves for nothing, not while pressed inside', () => {
+    const cancelled = vi.fn()
+    render({ onCommandCancel: cancelled })
+    act(() => field().focus())
+    type('@a')
+    act(() => {
+      field().parentElement!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      field().blur()
+    })
+    expect(cancelled).not.toHaveBeenCalled()
+    act(() => {
+      document.dispatchEvent(new Event('pointerup'))
+    })
+    act(() => field().focus())
+    act(() => field().blur())
+    expect(cancelled).toHaveBeenCalledTimes(1)
+    expect(popover()).toBeNull()
+  })
+
+  it('counts a press as over when a scroll takes it', () => {
+    const cancelled = vi.fn()
+    render({ onCommandCancel: cancelled })
+    act(() => field().focus())
+    type('@a')
+    act(() => {
+      field().parentElement!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      document.dispatchEvent(new Event('pointercancel'))
+    })
+    act(() => field().blur())
+    expect(cancelled).toHaveBeenCalledTimes(1)
+  })
+})

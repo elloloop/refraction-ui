@@ -155,6 +155,8 @@ interface TriggerState {
 const TRIGGER_CHARS: readonly TriggerState['type'][] = ['/', '@', ':']
 /** Queries are word-ish (`[\w+-]*`) — a query hitting other punctuation closes the trigger. */
 const TRIGGER_QUERY_PATTERN = /^[\w+-]*$/
+/** Not at the colon alone, and not at a smiley typed by hand. */
+const EMOJI_QUERY_PATTERN = /^[\w+-]{2,}$/
 
 /**
  * Detect an active `/`, `@`, or `:` trigger immediately before the caret.
@@ -165,7 +167,7 @@ function detectTrigger(text: string, caret: number): TriggerState | null {
   let best: TriggerState | null = null
   for (const type of TRIGGER_CHARS) {
     const hit = detectTriggerInText(text, caret, type)
-    if (!hit || !TRIGGER_QUERY_PATTERN.test(hit.query)) continue
+    if (!hit || !(type === ':' ? EMOJI_QUERY_PATTERN : TRIGGER_QUERY_PATTERN).test(hit.query)) continue
     if (!best || hit.start > best.start) {
       best = { type, query: hit.query, start: hit.start, end: caret }
     }
@@ -332,6 +334,8 @@ export const Composer = React.forwardRef<HTMLDivElement, ComposerProps>(
     if (mod && e.key.toLowerCase() === 'k') return (e.preventDefault(), format('link'))
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
+      // Enter with Control or Command is kept free.
+      if (mod) return
       submit()
     }
   }
@@ -378,7 +382,8 @@ export const Composer = React.forwardRef<HTMLDivElement, ComposerProps>(
               : it.icon
                 ? h('span', { className: conversationMenuIconVariants({ active: isActive }), 'aria-hidden': true }, it.icon)
                 : null,
-            h('span', { className: 'min-w-0 flex-1 truncate' }, it.primary),
+            // The name stays whole: the hint beside it gives way first.
+            h('span', { className: 'max-w-full shrink-0 grow truncate' }, it.primary),
             it.secondary ? h('span', { className: conversationMenuHintVariants({ active: isActive }) }, it.secondary) : null,
           )
         }),

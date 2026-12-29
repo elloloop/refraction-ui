@@ -1,0 +1,20 @@
+{
+  "bars": {
+    "hover": [["hover", "img", "Revenue by month"]],
+    "keys": [["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowRight"]]
+  },
+  "plain": { "keys": [["key", "Tab"], ["key", "End"]] },
+  "line": {
+    "hover": [["hover", "img", "Visits by week"]],
+    "keys": [["key", "Tab"], ["key", "ArrowRight"]]
+  },
+  "histogram": { "keys": [["key", "Tab"], ["key", "ArrowRight"]] },
+  "scatter": { "keys": [["key", "Tab"], ["key", "ArrowRight"]] },
+  "pie": {
+    "hover": [["hover", "img", "Visits by source"]],
+    "keys": [["key", "Tab"], ["key", "ArrowRight"]]
+  },
+  "donut": { "keys": [["key", "Tab"], ["key", "ArrowRight"]] },
+  "empty": {},
+  "rtl": { "keys": [["key", "Tab"], ["key", "ArrowRight"]] }
+}

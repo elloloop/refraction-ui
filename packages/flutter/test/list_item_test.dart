@@ -293,31 +293,6 @@ void main() {
     expect(focusedRow(tester), 'a');
   });
 
-  testWidgets('a row that cannot be chosen is passed over', (tester) async {
-    Widget group({required bool open}) => app(
-      RefractionListItemGroup(
-        kind: RefractionListKind.choice,
-        children: [
-          RefractionListItem(
-            title: const Text('a'),
-            onTap: open ? () {} : null,
-          ),
-          RefractionListItem(title: const Text('b'), onTap: () {}),
-        ],
-      ),
-    );
-    await tester.pumpWidget(group(open: false));
-    await tester.pump();
-    await press(tester, LogicalKeyboardKey.tab);
-    expect(focusedRow(tester), 'b');
-    await press(tester, LogicalKeyboardKey.arrowUp);
-    expect(focusedRow(tester), 'b');
-    await tester.pumpWidget(group(open: true));
-    await tester.pump();
-    await press(tester, LogicalKeyboardKey.arrowUp);
-    expect(focusedRow(tester), 'a');
-  });
-
   testWidgets('a choice refuses an action of its own', (tester) async {
     await tester.pumpWidget(
       app(
@@ -667,4 +642,158 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('sets lines, the leading icon and cut words as the web does', (
+    tester,
+  ) async {
+    late Color? iconColor;
+    await tester.pumpWidget(
+      app(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: RefractionListItem(
+            title: const Text('Design review'),
+            subtitle: const Text('Shared'),
+            selected: true,
+            leading: Builder(
+              builder: (context) {
+                iconColor = IconTheme.of(context).color;
+                return const SizedBox.square(dimension: 20);
+              },
+            ),
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('Shared')).height, 20);
+    expect(tester.getSize(find.byType(RefractionListItem)).height, 56);
+    expect(iconColor, colors.accentForeground);
+    final english = Directionality.of(tester.element(find.text('Shared')));
+    expect(english, TextDirection.ltr);
+    // It fits, so it stands on the side the row starts from, by the title's end.
+    expect(
+      tester.getTopRight(find.text('Shared')).dx,
+      tester.getTopRight(find.text('Design review')).dx,
+    );
+  });
+
+  testWidgets('a cut line starts where its own words start, in a right-to-left '
+      'row too', (tester) async {
+    const long =
+        'A preview of a message that is far longer than the room there is for '
+        'it on one line of this row';
+    await tester.pumpWidget(
+      app(
+        const SizedBox(
+          width: 300,
+          child: RefractionListItem(title: Text('Ada'), subtitle: Text(long)),
+        ),
+        direction: TextDirection.rtl,
+      ),
+    );
+    final words = tester.element(find.text(long));
+    expect(Directionality.of(words), TextDirection.ltr);
+    expect(DefaultTextStyle.of(words).textAlign, TextAlign.start);
+    // The line takes the whole room, and the short title keeps to the right.
+    expect(
+      tester.getTopRight(find.text(long)).dx,
+      tester.getTopRight(find.text('Ada')).dx,
+    );
+    expect(
+      tester.getTopLeft(find.text(long)).dx,
+      lessThan(tester.getTopLeft(find.text('Ada')).dx),
+    );
+  });
+
+  testWidgets('the action has no tooltip and rings inside itself', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        RefractionListItem(
+          title: const Text('Ada'),
+          action: RefractionListItemAction(
+            icon: const SizedBox.square(dimension: 20),
+            label: 'Archive',
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final action = find.byType(RefractionListItemAction);
+    final rings = find.descendant(
+      of: action,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.position == DecorationPosition.foreground &&
+            (widget.decoration as BoxDecoration).border != null &&
+            (widget.decoration as BoxDecoration).border!.top.color.a > 0,
+      ),
+    );
+    expect(tester.getRect(rings), tester.getRect(action));
+    expect(tester.getSize(action), const Size(44, 44));
+    await hover(tester, action);
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(find.text('Archive'), findsNothing);
+  });
+
+  testWidgets('one of a choice is said as chosen or not', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(rows(RefractionListKind.choice, selected: 'b'));
+    for (final (name, chosen) in [('a', false), ('b', true)]) {
+      expect(
+        tester.getSemantics(find.text(name)),
+        isSemantics(isChecked: chosen, isInMutuallyExclusiveGroup: true),
+      );
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('arrows reach a choice without onTap, as every option', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const RefractionListItemGroup(
+          kind: RefractionListKind.choice,
+          children: [
+            RefractionListItem(title: Text('a'), selected: true),
+            RefractionListItem(title: Text('b')),
+          ],
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    final focused = FocusManager.instance.primaryFocus!.context!
+        .findAncestorWidgetOfExactType<RefractionListItem>();
+    expect((focused!.title as Text).data, 'b');
+  });
+
+  testWidgets('a row with an address is a link', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var taps = 0;
+    await tester.pumpWidget(
+      app(
+        RefractionListItem(
+          title: const Text('Billing'),
+          href: 'https://example.com/billing',
+          onTap: () => taps++,
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Billing')),
+      isSemantics(isLink: true, hasTapAction: true),
+    );
+    await tester.tap(find.text('Billing'));
+    expect(taps, 1);
+    semantics.dispose();
+  });
 }

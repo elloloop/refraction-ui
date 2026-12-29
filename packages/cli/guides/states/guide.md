@@ -43,7 +43,7 @@ How long it takes decides what loading shows:
 | 300 ms to 10 s, started by a button | `loading` on that `Button`, Flutter `isLoading`. No skeleton |
 | 300 ms to 10 s, after a sort, filter or page change | The old rows at half opacity until the new ones come |
 | 300 ms to 10 s, a refresh nobody asked for | The old data as it is, and `StatusBadge pulsing label="Updating"` beside the title |
-| Over 10 s, the amount is known | `ProgressBar value max`, Flutter `RefractionProgressDisplay(value: 0..1)`, with "12 of 40 files" |
+| Over 10 s, the amount is known | `ProgressBar value max`, Flutter `RefractionProgressDisplay(value: 12, max: 40)` (`max` is 100 unless given), with "12 of 40 files" |
 | Over 10 s, the amount is not known | The same `StatusBadge` with a sentence saying what happens and that the person may leave |
 
 The library has no spinner to put in the middle of a page. Use a skeleton.

@@ -6,7 +6,73 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
+  testWidgets('a listener alone leaves the drawer to the shell', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(400, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final told = <bool>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionAppShell(
+          header: const RefractionAppShellHeader(),
+          leftSidebar: const Text('Menu'),
+          onLeftSidebarOpenChanged: told.add,
+          content: const Text('Page'),
+        ),
+      ),
+    );
+    final closed = tester.getTopLeft(find.text('Menu', skipOffstage: false));
+    await tester.tap(find.bySemanticsLabel('Toggle sidebar'));
+    await tester.pumpAndSettle();
+    expect(told, [true]);
+    expect(tester.getTopLeft(find.text('Menu')), isNot(closed));
+  });
+
+  testWidgets('its sidebars are landmarks and its text is that around it', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    tester.view
+      ..physicalSize = const Size(1200, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    late TextStyle text;
+    await tester.pumpWidget(
+      themed(
+        DefaultTextStyle(
+          style: const TextStyle(fontSize: 19, height: 1.5),
+          child: RefractionAppShell(
+            leftSidebar: const Text('Menu'),
+            rightSidebar: const Text('Aside'),
+            footerBesideSidebar: true,
+            footer: const SizedBox(
+              key: Key('footer'),
+              width: double.infinity,
+              height: 20,
+            ),
+            content: Builder(
+              builder: (context) {
+                text = DefaultTextStyle.of(context).style;
+                return const Text('Page');
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(text.fontSize, 19);
+    expect(find.semantics.byLabel('Sidebar'), findsOne);
+    expect(find.semantics.byLabel('Secondary'), findsOne);
+    expect(tester.getTopLeft(find.byKey(const Key('footer'))).dx, 256);
+    handle.dispose();
+  });
+
   Widget buildAppShell({
     Widget? header,
     Widget? footer,
@@ -14,12 +80,12 @@ void main() {
     Widget? rightSidebar,
     required Widget content,
     double mobileBreakpoint = 768.0,
-    bool isLeftSidebarOpen = false,
-    bool isRightSidebarOpen = false,
+    bool? isLeftSidebarOpen,
+    bool? isRightSidebarOpen,
     ValueChanged<bool>? onLeftSidebarOpenChanged,
     ValueChanged<bool>? onRightSidebarOpenChanged,
     bool headerBesideSidebar = false,
-    bool leftSidebarCollapsed = false,
+    bool? leftSidebarCollapsed,
     double leftSidebarWidth = 256,
     TextDirection textDirection = TextDirection.ltr,
     RefractionAppShellStyle? style,
@@ -799,8 +865,9 @@ void main() {
                 builder: (context) {
                   layout = RefractionAppShell.layoutOf(context);
                   return TextButton(
-                    onPressed: RefractionAppShell.of(context)!
-                        .toggleLeftSidebar,
+                    onPressed: RefractionAppShell.of(
+                      context,
+                    )!.toggleLeftSidebar,
                     child: const Text('Title'),
                   );
                 },
@@ -834,7 +901,7 @@ void main() {
       expect(tester.getSize(find.byType(RefractionAppShellHeader)).height, 56);
       expect(tester.getSize(toggle), const Size(44, 44));
       // The icon and not its box lines up with the page.
-      expect(tester.getTopLeft(drawnIcon(Icons.menu)).dx, 16);
+      expect(tester.getTopLeft(drawnLineIcon(RefractionIcons.menuWide)).dx, 16);
       expect(
         tester.getSemantics(toggle),
         isSemantics(label: 'Toggle sidebar', isButton: true, isExpanded: false),
@@ -857,7 +924,10 @@ void main() {
       tester,
     ) async {
       await pump(tester, width: 400, textDirection: TextDirection.rtl);
-      expect(tester.getTopRight(drawnIcon(Icons.menu)).dx, 400 - 16);
+      expect(
+        tester.getTopRight(drawnLineIcon(RefractionIcons.menuWide)).dx,
+        400 - 16,
+      );
     });
 
     testWidgets('the button shows the keyboard and the press', (tester) async {
@@ -871,7 +941,7 @@ void main() {
         ),
       );
       final box = find.ancestor(
-        of: find.byIcon(Icons.menu),
+        of: findLineIcon(RefractionIcons.menuWide),
         matching: find.byType(AnimatedContainer),
       );
       AnimatedContainer drawn() => tester.widget(box);

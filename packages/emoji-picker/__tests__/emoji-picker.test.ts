@@ -424,3 +424,10 @@ describe('getAllEmojis', () => {
     }
   })
 })
+
+describe('the category tabs', () => {
+  it('show a light bulb for objects', () => {
+    const objects = createEmojiPicker().categoryTabs.find((tab) => tab.category === 'objects')
+    expect(objects?.emoji).toBe('💡')
+  })
+})

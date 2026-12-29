@@ -11,7 +11,7 @@ export const statGridTokens: TokenContract = {
     gap: { variable: '--rfr-stat-grid-gap', fallback: '2rem', description: 'Room between plain stats' },
     'card-gap': { variable: '--rfr-stat-grid-card-gap', fallback: '0.75rem', description: 'Room between cards' },
     'item-gap': { variable: '--rfr-stat-grid-item-gap', fallback: '0.25rem', description: 'Room between a value, its label and its description' },
-    'item-width': { variable: '--rfr-stat-grid-item-width', fallback: '12rem', description: 'Least width of a stat when `columns` is `auto`' },
+    'item-width': { variable: '--rfr-stat-grid-item-width', fallback: '12rem', description: 'Least width of a stat: a grid too narrow for its columns has fewer' },
     'card-bg': { variable: '--rfr-stat-grid-card-bg', fallback: 'hsl(var(--card))', description: 'Fill of a card' },
     'card-border': { variable: '--rfr-stat-grid-card-border', fallback: 'hsl(var(--border))', description: 'Outline of a card' },
     'card-border-width': { variable: '--rfr-stat-grid-card-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Outline width of a card' },
@@ -35,23 +35,24 @@ export const statGridTokens: TokenContract = {
 }
 
 /**
- * Grid container. Column counts are responsive (one column on a phone, more
- * as the width allows) — never a fixed inline template that cannot reflow.
- * `auto` fits as many ~12rem items per row as the width allows.
+ * A column is as wide as its share of the grid with `count` columns, and never
+ * narrower than the least width of a stat: where the grid is too narrow for
+ * that there are fewer columns. It follows the grid's own width, not the
+ * window's.
  */
 export const statGridVariants = cva({
   base: 'grid',
   variants: {
     columns: {
       '1': 'grid-cols-1',
-      '2': 'grid-cols-1 sm:grid-cols-2',
-      '3': 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
-      '4': 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
+      '2': 'grid-cols-[repeat(auto-fill,minmax(min(100%,max(var(--rfr-stat-grid-item-width,12rem),calc((100%_-_var(--stat-grid-gap))/2))),1fr))]',
+      '3': 'grid-cols-[repeat(auto-fill,minmax(min(100%,max(var(--rfr-stat-grid-item-width,12rem),calc((100%_-_2*var(--stat-grid-gap))/3))),1fr))]',
+      '4': 'grid-cols-[repeat(auto-fill,minmax(min(100%,max(var(--rfr-stat-grid-item-width,12rem),calc((100%_-_3*var(--stat-grid-gap))/4))),1fr))]',
       auto: 'grid-cols-[repeat(auto-fill,minmax(min(var(--rfr-stat-grid-item-width,12rem),100%),1fr))]',
     },
     variant: {
-      plain: 'gap-[var(--rfr-stat-grid-gap,2rem)]',
-      card: 'gap-[var(--rfr-stat-grid-card-gap,0.75rem)]',
+      plain: '[--stat-grid-gap:var(--rfr-stat-grid-gap,2rem)] gap-[var(--stat-grid-gap)]',
+      card: '[--stat-grid-gap:var(--rfr-stat-grid-card-gap,0.75rem)] gap-[var(--stat-grid-gap)]',
     },
   },
   defaultVariants: {

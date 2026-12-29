@@ -3,9 +3,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import '../internal/selectable_words.dart';
 import '../internal/announce.dart';
 import '../internal/choice_mark.dart';
 import '../internal/corrected_style.dart';
@@ -30,6 +32,7 @@ import 'button.dart';
 import 'checkbox.dart';
 import 'icon_button.dart';
 import 'task_dates.dart';
+import '../internal/line_icons.dart';
 
 /// The width and height of the boxes, unless a style says otherwise.
 const double _boxSize = 16;
@@ -663,7 +666,9 @@ class _RefractionTaskListState extends State<RefractionTaskList> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectableWords(child: _tasks(context));
+
+  Widget _tasks(BuildContext context) {
     final look = _Look.of(context, widget.style);
     final gap = look.style?.gap ?? look.data.spacingLg;
 
@@ -1072,8 +1077,9 @@ class _RefractionTaskGroupState extends State<RefractionTaskGroup>
                                       TextDirection.rtl
                                 ? -0.25
                                 : 0.25,
-                            child: Icon(
-                              Icons.chevron_right,
+                            child: RefractionIcon(
+                              RefractionIcons.chevronRight,
+                              mirrorsInRtl: true,
                               size: 16,
                               color: look.quiet,
                             ),
@@ -1681,20 +1687,14 @@ class _RefractionTaskRowState extends State<RefractionTaskRow>
       gap: look.partGap,
       belowGap: look.data.spacingXs,
       words: title,
-      control: Wrap(
-        runSpacing: look.data.spacingXs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          // The gaps lie in the parts: a wrap leaves its own spacing out of the
-          // width that it asks for.
-          for (final (index, part) in beside.indexed)
-            Padding(
-              padding: EdgeInsetsDirectional.only(
-                end: index == beside.length - 1 ? 0 : look.partGap,
-              ),
-              child: part,
-            ),
-        ],
+      control: _GapsInWidth(
+        gaps: look.partGap * (beside.length - 1),
+        child: Wrap(
+          spacing: look.partGap,
+          runSpacing: look.data.spacingXs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: beside,
+        ),
       ),
     );
   }
@@ -1736,6 +1736,38 @@ class _RefractionTaskRowState extends State<RefractionTaskRow>
       child: Text(label),
     );
   }
+}
+
+/// Adds the gaps to the width that a wrap asks for: it leaves its own spacing
+/// out, and would then break a line that has room.
+class _GapsInWidth extends SingleChildRenderObjectWidget {
+  final double gaps;
+
+  const _GapsInWidth({required this.gaps, required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderGapsInWidth(gaps);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderGapsInWidth box) =>
+      box.gaps = gaps;
+}
+
+class _RenderGapsInWidth extends RenderProxyBox {
+  _RenderGapsInWidth(this._gaps);
+
+  double _gaps;
+
+  set gaps(double value) {
+    if (value == _gaps) return;
+    _gaps = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      super.computeMaxIntrinsicWidth(height) + _gaps;
 }
 
 /// A box in a row. It takes the press of a finger in the whole height of the
@@ -1982,7 +2014,7 @@ class _RefractionBulkActionBarState extends State<RefractionBulkActionBar> {
             color: style?.barBorderColor ?? look.colors.border,
             width: data.lineWidth,
           ),
-          boxShadow: style?.barShadow ?? data.dropdownShadow,
+          boxShadow: style?.barShadow ?? data.elevationMd,
         ),
         child: DefaultTextStyle.merge(
           style: text,
@@ -2019,7 +2051,7 @@ class _RefractionBulkActionBarState extends State<RefractionBulkActionBar> {
                 ),
                 if (widget.onClear != null)
                   RefractionIconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const RefractionIcon(RefractionIcons.close),
                     label: widget.clearLabel,
                     onPressed: widget.onClear,
                     style: style?.clearButton?.merge(clear) ?? clear,

@@ -1,9 +1,13 @@
+import 'dart:ui' show SemanticsRole;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../internal/field_status.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'field.dart';
+import '../internal/line_icons.dart';
 
 /// The message under a [RefractionForm] whose submission failed, down to the
 /// pixel. What a form leaves out comes from the theme's tokens.
@@ -33,8 +37,13 @@ class RefractionFormStyle
   /// The text, on top of the theme's. Its color is [errorColor].
   final TextStyle? errorTextStyle;
 
+  /// The look of the labels, hints and errors of the fields of a form, under
+  /// what a field says itself.
+  final RefractionFieldStyle? fieldStyle;
+
   /// Creates a style. Everything is optional.
   const RefractionFormStyle({
+    this.fieldStyle,
     this.errorColor,
     this.errorBackground,
     this.errorBorderColor,
@@ -78,6 +87,7 @@ class RefractionFormStyle
   RefractionFormStyle merge(RefractionFormStyle? other) {
     if (other == null) return this;
     return RefractionFormStyle(
+      fieldStyle: fieldStyle?.merge(other.fieldStyle) ?? other.fieldStyle,
       errorColor: errorColor ?? other.errorColor,
       errorBackground: errorBackground ?? other.errorBackground,
       errorBorderColor: errorBorderColor ?? other.errorBorderColor,
@@ -191,6 +201,7 @@ class RefractionFormState extends State<RefractionForm> {
   late final GlobalKey<FormState> _formKey;
   bool _isLoading = false;
   String? _errorMessage;
+  bool _submitted = false;
 
   /// Whether the form is currently executing [onSubmit].
   bool get isLoading => _isLoading;
@@ -259,6 +270,11 @@ class RefractionFormState extends State<RefractionForm> {
     // Check validation
     final form = _formKey.currentState;
     if (form == null) return;
+    // What went wrong last time is not said of this try.
+    clearError();
+    // From now on a field is checked as it changes, so that what is put right
+    // stops being wrong.
+    _submitted = true;
     if (form.validateGranularly().firstOrNull case final wrong?) {
       return _focus(wrong);
     }
@@ -267,10 +283,7 @@ class RefractionFormState extends State<RefractionForm> {
 
     form.save();
 
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+    setState(() => _isLoading = true);
 
     try {
       await onSubmit();
@@ -399,18 +412,35 @@ class RefractionFormField<T> extends FormField<T> {
     super.enabled,
     super.autovalidateMode,
   }) : super(
-         builder: (field) => RefractionField(
-           label: label,
-           hint: hint,
-           error: field.errorText,
-           required: required,
-           optional: optional,
-           optionalLabel: optionalLabel,
-           layout: layout,
-           labelTone: labelTone,
-           style: style,
-           child: builder(field),
-         ),
+         builder: (field) {
+           final form = field.context
+               .dependOnInheritedWidgetOfExactType<RefractionFormScope>();
+           final ofForm = RefractionComponentStyle.resolve(
+             field.context,
+             form?.formState.widget.style,
+           )?.fieldStyle;
+           final look = style?.merge(ofForm) ?? ofForm;
+           return RefractionField(
+             label: label,
+             hint: hint,
+             hintStaysWithError: true,
+             error: field.errorText,
+             required: required,
+             optional: optional,
+             optionalLabel: optionalLabel,
+             layout: layout,
+             labelTone: labelTone,
+             // As the label after a disabled control of a form on the web. The
+             // theme's own style comes before this.
+             style:
+                 RefractionComponentStyle.resolve(
+                   field.context,
+                   look,
+                 )?.merge(_formFieldDefaults) ??
+                 _formFieldDefaults,
+             child: builder(field),
+           );
+         },
        );
 
   @override
@@ -427,6 +457,16 @@ class _RefractionFormFieldState<T> extends FormFieldState<T> {
     // the others: a person hears those on the way through the fields.
     if (Form.maybeOf(context) != null) _said = errorText;
     return valid;
+  }
+
+  @override
+  void didChange(T? value) {
+    super.didChange(value);
+    final form = context
+        .getInheritedWidgetOfExactType<RefractionFormScope>()
+        ?.formState;
+    // Not [validate], which holds that the form says the error.
+    if (form != null && form._submitted) super.validate();
   }
 
   @override
@@ -568,7 +608,10 @@ class _FormError extends StatelessWidget {
     final style = RefractionComponentStyle.resolve(context, this.style);
     final color = style?.errorColor ?? colors.destructiveText;
     final text = data.resolvedTypography.body
-        .copyWith(fontWeight: FontWeight.w500)
+        .copyWith(
+          fontWeight: FontWeight.w500,
+          height: _errorLine / data.resolvedTypography.body.fontSize!,
+        )
         .merge(style?.errorTextStyle)
         .copyWith(color: color);
     final line =
@@ -578,9 +621,12 @@ class _FormError extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: style?.errorGap ?? data.spacingLg),
       // A screen reader says it as soon as it is there.
+      // In a browser it is an alert, which is live by itself and may not be told
+      // it is a second time.
       child: Semantics(
         container: true,
-        liveRegion: true,
+        liveRegion: !kIsWeb,
+        role: kIsWeb ? SemanticsRole.alert : null,
         child: Container(
           padding: style?.errorPadding ?? EdgeInsets.all(data.spacingMd),
           decoration: BoxDecoration(
@@ -604,7 +650,11 @@ class _FormError extends StatelessWidget {
               // In the middle of the first line.
               SizedBox(
                 height: line,
-                child: Icon(Icons.error_outline, size: _iconSize, color: color),
+                child: RefractionIcon(
+                  RefractionIcons.alertCircle,
+                  size: _iconSize,
+                  color: color,
+                ),
               ),
               Expanded(child: Text(message, style: text)),
             ],
@@ -615,4 +665,8 @@ class _FormError extends StatelessWidget {
   }
 }
 
+const _formFieldDefaults = RefractionFieldStyle(labelDisabledOpacity: 0.7);
+
 const double _iconSize = 16;
+
+const double _errorLine = 20;

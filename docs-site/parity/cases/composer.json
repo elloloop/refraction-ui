@@ -1,0 +1,26 @@
+{
+  "states": {
+    "hover": [["hover", "textbox", "Message"]],
+    "focus": [["key", "Tab"]],
+    "typed": [["click", "textbox", "Message"], ["type", "Hello there"], ["wait", 500]]
+  },
+  "surfaces": {
+    "focus": [["key", "Tab"]]
+  },
+  "long": {},
+  "attachments": {
+    "wait": [["wait", 600]]
+  },
+  "banners": {},
+  "menu": {
+    "mention": [["click", "textbox", "Message"], ["type", "@"], ["wait", 500]],
+    "arrow": [["click", "textbox", "Message"], ["type", "@"], ["wait", 300], ["key", "ArrowDown"], ["wait", 300]],
+    "chosen": [["click", "textbox", "Message"], ["type", "@Ada"], ["wait", 300], ["key", "Enter"], ["wait", 300]],
+    "slash": [["click", "textbox", "Message"], ["type", "/"], ["wait", 500]],
+    "none": [["click", "textbox", "Message"], ["type", "@zz"], ["wait", 500]]
+  },
+  "panel": {},
+  "rtl": {
+    "focus": [["key", "Tab"]]
+  }
+}

@@ -38,6 +38,9 @@ export function initCharts() {
       else document.addEventListener('pointerdown', letGo)
       const mark = index === null ? undefined : chartMarks(svg)[index]
       tooltip.innerHTML = mark ? drawTooltip(readMark(mark), fit, dimensions.margin) : ''
+      // Drawn again at the height it turns out to have, to be in the middle of its mark.
+      const height = tooltip.querySelector('div')?.offsetHeight
+      if (mark && height) tooltip.innerHTML = drawTooltip(readMark(mark), fit, dimensions.margin, height)
     }
 
     // Drawn at the width it has: scaled by the browser, its text would shrink with it.

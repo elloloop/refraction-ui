@@ -25,8 +25,7 @@ export function initTabs(): void {
     }
     setStop()
 
-    const select = (value: string) => {
-      if (root.getAttribute('data-rfr-tabs-value') === value) return
+    const show = (value: string) => {
       root.setAttribute('data-rfr-tabs-value', value)
       for (const tab of tabs()) {
         const selected = tab.getAttribute('data-rfr-tab-value') === value
@@ -39,7 +38,19 @@ export function initTabs(): void {
         panel.setAttribute('data-state', selected ? 'active' : 'inactive')
         panel.hidden = !selected
       }
+    }
+
+    const select = (value: string) => {
+      if (root.getAttribute('data-rfr-tabs-value') === value) return
+      show(value)
       root.dispatchEvent(new CustomEvent('change', { detail: { value } }))
+    }
+
+    // With no default the first tab is chosen.
+    const first = enabled()[0]
+    const chosen = tabs().some((tab) => tab.getAttribute('aria-selected') === 'true')
+    if (first && !chosen && !root.hasAttribute('data-rfr-tabs-value')) {
+      show(first.getAttribute('data-rfr-tab-value') ?? '')
     }
 
     const tabOf = (event: Event) => {
@@ -57,8 +68,11 @@ export function initTabs(): void {
       const all = enabled()
       const current = tab ? all.indexOf(tab) : -1
       if (current === -1 || event.defaultPrevented) return
+      // With a modifier the arrows are the browser's, to go back and forward.
+      if (event.altKey || event.ctrlKey || event.metaKey) return
       const orientation = root.getAttribute('data-orientation') === 'vertical' ? 'vertical' : 'horizontal'
-      const next = getNextTabIndex(current, event.key, all.length, orientation)
+      const direction = getComputedStyle(root).direction === 'rtl' ? 'rtl' : 'ltr'
+      const next = getNextTabIndex(current, event.key, all.length, orientation, direction)
       if (next === null) return
       event.preventDefault()
       all[next].focus()

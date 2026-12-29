@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   createTable,
   tableCaptionClass,
+  tableCaptionTextClass,
   tableCellVariants,
   tableContainerClass,
   tableHeadVariants,
@@ -43,6 +44,7 @@ describe('table core', () => {
     const classes = [
       tableContainerClass,
       tableCaptionClass,
+      tableCaptionTextClass,
       tableRowVariants({ selected: 'true' }),
       tableRootVariants(),
       tableHeadVariants(),

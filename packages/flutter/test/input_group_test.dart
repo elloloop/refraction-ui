@@ -13,6 +13,55 @@ void main() {
   }
 
   group('RefractionInputGroup', () {
+    testWidgets('text in a group starts at the padding, with no room for an '
+        'outline of its own', (tester) async {
+      await tester.pumpWidget(
+        buildApp(
+          const RefractionInputGroup(
+            children: [RefractionInput(placeholder: 'Amount')],
+          ),
+        ),
+      );
+
+      expect(
+        tester.getTopLeft(find.byType(EditableText)).dx -
+            tester.getTopLeft(find.byType(RefractionInputGroup)).dx,
+        RefractionThemeData.light().spacingMd,
+      );
+    });
+
+    testWidgets('the line before a disabled button is as faint as it is', (
+      tester,
+    ) async {
+      final data = RefractionThemeData.light();
+      await tester.pumpWidget(
+        buildApp(
+          const RefractionInputGroup(
+            children: [
+              RefractionInput(placeholder: 'Code'),
+              RefractionInputGroupButton(onPressed: null, child: Text('Apply')),
+            ],
+          ),
+        ),
+      );
+
+      final lines = tester
+          .widgetList<Container>(
+            find.ancestor(
+              of: find.byType(RefractionInputGroupButton),
+              matching: find.byType(Container),
+            ),
+          )
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>()
+          .map((box) => box.border)
+          .whereType<BorderDirectional>();
+      expect(
+        lines.single.start.color.a,
+        closeTo(data.colors.input.a * data.disabledOpacity, 0.01),
+      );
+    });
+
     testWidgets('horizontal orientation lays children out in an expanded row', (
       WidgetTester tester,
     ) async {
@@ -81,5 +130,23 @@ void main() {
       final decoration = container.decoration! as BoxDecoration;
       expect(decoration.color, RefractionThemeData.light().colors.muted);
     });
+  });
+
+  testWidgets('the line between two parts takes room of its own', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionInputGroup(
+          children: [
+            RefractionInputGroupAddon(child: Text('USD')),
+            RefractionInput(placeholder: 'Amount'),
+          ],
+        ),
+      ),
+    );
+    final addon = tester.getRect(find.byType(RefractionInputGroupAddon));
+    final input = tester.getRect(find.byType(RefractionInput));
+    expect(input.left - addon.right, closeTo(1, 0.01));
   });
 }

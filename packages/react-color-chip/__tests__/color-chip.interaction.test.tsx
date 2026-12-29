@@ -63,7 +63,13 @@ function click(el: Element) {
   })
 }
 
+// Whether a focus is drawn (`:focus-visible`), as after a key. jsdom has no
+// such rule, so the test says that it is.
 function focus(el: HTMLElement) {
+  const matches = el.matches.bind(el)
+  vi.spyOn(el, 'matches').mockImplementation((selector: string) =>
+    selector === ':focus-visible' ? true : matches(selector),
+  )
   act(() => {
     el.focus()
   })
@@ -182,11 +188,9 @@ describe('ColorChip — editable: one target', () => {
 })
 
 describe('ColorChip — editable: tooltip', () => {
-  it('shows editTooltip on keyboard focus after the delay and hides on blur', () => {
+  it('shows editTooltip on keyboard focus at once and hides on blur', () => {
     render(<ColorChip label="Ada" onEdit={() => {}} editTooltip="Change speaker" />)
     focus(button())
-    expect(tooltip()).toBeNull()
-    waitForTooltipDelay()
     expect(tooltip()?.textContent).toBe('Change speaker')
     blur(button())
     expect(tooltip()).toBeNull()
@@ -198,6 +202,11 @@ describe('ColorChip — editable: tooltip', () => {
     waitForTooltipDelay()
     expect(tooltip()?.textContent).toBe('Edit Ada')
     mouseLeave(button())
+    // It waits for the pointer to come onto it, and then goes.
+    expect(tooltip()).not.toBeNull()
+    act(() => {
+      vi.runOnlyPendingTimers()
+    })
     expect(tooltip()).toBeNull()
   })
 

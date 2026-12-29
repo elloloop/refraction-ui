@@ -10,6 +10,37 @@ import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 void main() {
+  testWidgets('as tabs it is a tab bar with one tab selected', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        RefractionSegmentedControl<int>(
+          tabs: true,
+          value: 2,
+          onChanged: (_) {},
+          items: const [
+            RefractionSegmentedControlItem(value: 1, label: 'Trending'),
+            RefractionSegmentedControlItem(value: 2, label: 'Favourites'),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final tab = tester.getSemantics(find.bySemanticsLabel('Favourites'));
+    expect(tab.role, SemanticsRole.tab);
+    expect(tab.flagsCollection.isSelected.toBoolOrNull(), isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('as tabs with no segments it is no empty tab bar', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(const RefractionSegmentedControl<int>(tabs: true, items: [])),
+    );
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
   final finder = find.byType(RefractionSegmentedControl<String>);
 
   Widget control({
@@ -123,6 +154,18 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(ring(drawnBox(tester, find.text('Month'))), isNotNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('a segment takes its outline beside its padding, as on the web', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(control()));
+    final data = RefractionThemeData.minimalLight();
+    final words = tester.getSize(find.text('Week')).width;
+    expect(
+      segment(tester, 'Week').width,
+      words + 2 * data.spacingMd + 2 * data.borderWidth,
+    );
+  });
 
   testWidgets('selecting moves nothing', (tester) async {
     await tester.pumpWidget(themed(control(value: 'Day')));
@@ -333,8 +376,9 @@ void main() {
       themed(
         Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: const TextScaler.linear(3)),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(3)),
             child: const RefractionSegmentedControl<int>(
               value: 1,
               items: [

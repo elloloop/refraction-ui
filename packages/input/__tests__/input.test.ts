@@ -289,9 +289,9 @@ describe('the icons at the end of an input', () => {
   })
 
   it('stand beside each other in the room the input keeps for both', () => {
-    expect(inputIconVariants({ side: 'trailingIcon' }).split(' ')).toContain('right-[var(--rfr-input-padding-x,0.75rem)]')
-    expect(inputIconVariants({ side: 'beforeTrailingIcon' }).split(' ')).toContain('right-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
-    expect(inputTrailingIconsPadding).toBe('pr-[calc(var(--rfr-input-padding-x,0.75rem)+3rem)]')
+    expect(inputIconVariants({ side: 'trailingIcon' }).split(' ')).toContain('end-[calc(var(--rfr-input-padding-x,0.75rem)+var(--rfr-input-border-width,max(1px,var(--border-width,1px))))]')
+    expect(inputIconVariants({ side: 'beforeTrailingIcon' }).split(' ')).toContain('end-[calc(var(--rfr-input-padding-x,0.75rem)+var(--rfr-input-border-width,max(1px,var(--border-width,1px)))+1.5rem)]')
+    expect(inputTrailingIconsPadding).toBe('pe-[calc(var(--rfr-input-padding-x,0.75rem)+3rem)]')
   })
 })
 
@@ -301,5 +301,20 @@ describe('a read-only input', () => {
     expect(classes).toContain('data-[readonly]:bg-[var(--rfr-input-bg-readonly,hsl(var(--muted)))]')
     expect(classes).toContain('hover:[&:enabled:not([data-readonly])]:border-[color:var(--rfr-input-border-hover,')
     expect(classes).not.toContain('enabled:hover:border-')
+  })
+})
+
+describe('inputVariants - right to left', () => {
+  it('keeps the icons and their room at the start and the end of the text', () => {
+    const all = [
+      ...(['leading', 'trailing', 'beforeTrailingIcon', 'trailingIcon'] as const).map((side) =>
+        inputIconVariants({ side }),
+      ),
+      inputLeadingIconPadding,
+      inputTrailingIconPadding,
+      inputTrailingIconsPadding,
+      inputVariants(),
+    ].join(' ')
+    expect(all).not.toMatch(/(^| )(file:)?(left|right|pl|pr|ml|mr)-/)
   })
 })

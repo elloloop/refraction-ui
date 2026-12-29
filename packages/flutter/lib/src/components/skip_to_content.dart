@@ -91,7 +91,11 @@ class RefractionSkipToContentStyle
 
 /// The first link of a screen. It takes a person who uses the keyboard past the
 /// navigation, straight to the content. Nobody sees it until it has the focus:
-/// it then slides in at the top.
+/// it then slides in at the top. A screen reader has it all along, where it
+/// stands among the other widgets. Enter follows it, as a link.
+///
+/// Tell a screen reader which part is the content with a [Semantics] of the
+/// role [SemanticsRole.main] around it.
 ///
 /// ```dart
 /// Stack(
@@ -100,7 +104,10 @@ class RefractionSkipToContentStyle
 ///     Column(
 ///       children: [
 ///         navigation,
-///         Focus(focusNode: contentNode, child: content),
+///         Semantics(
+///           role: SemanticsRole.main,
+///           child: Focus(focusNode: contentNode, child: content),
+///         ),
 ///       ],
 ///     ),
 ///   ],
@@ -184,103 +191,127 @@ class _RefractionSkipToContentState extends State<RefractionSkipToContent>
 
   @override
   Widget build(BuildContext context) {
-    return FocusableActionDetector(
-      focusNode: _focusNode,
-      actions: pressActions(_activate),
-      child: SizedBox(
-        width: 0,
-        height: 0,
-        child: OverlayPortal(
-          controller: _portalController,
-          overlayChildBuilder: (context) {
-            final theme = context.refractionTheme;
-            final colors = theme.colors;
-            final type = theme.resolvedTypography;
-            final style = RefractionComponentStyle.resolve(
-              context,
-              widget.style,
-            );
-            final offset = style?.offset ?? theme.spacingLg;
-            final corners =
-                style?.borderRadius ??
-                BorderRadius.circular(theme.buttonRadius);
-            return PositionedDirectional(
-              top: offset,
-              start: offset,
-              end: offset,
-              child: SafeArea(
-                child: Align(
-                  alignment: AlignmentDirectional.topStart,
-                  heightFactor: 1,
-                  child: _slide(
-                    // Its shadow and the room that a notch takes go too.
-                    room: 2 * offset + MediaQuery.paddingOf(context).top,
-                    curve: theme.motionCurve,
-                    child: Semantics(
-                      link: true,
-                      focused: _isFocused,
-                      label: widget.label,
-                      onTap: _activate,
-                      excludeSemantics: true,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          onTap: _activate,
-                          child: Container(
-                            constraints: BoxConstraints(
-                              minHeight: style?.height ?? theme.controlHeightMd,
-                            ),
-                            padding:
-                                style?.padding ??
-                                EdgeInsets.symmetric(
-                                  horizontal: theme.spacingLg,
-                                  vertical: 6,
-                                ),
-                            decoration: BoxDecoration(
-                              color: style?.background ?? colors.popover,
-                              border: Border.all(
-                                color: style?.borderColor ?? colors.border,
-                                width: style?.borderWidth ?? theme.lineWidth,
-                              ),
-                              borderRadius: corners,
-                              boxShadow: style?.shadow ?? theme.dropdownShadow,
-                            ),
-                            foregroundDecoration: focusRing(
-                              shown: _isFocused,
-                              color: style?.focusRingColor ?? colors.ring,
-                              width: theme.focusRingWidth,
-                              borderRadius: corners,
-                            ),
-                            child: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              widthFactor: 1,
-                              heightFactor: 1,
-                              child: Text(
-                                widget.label,
-                                style: type.body
-                                    .copyWith(
-                                      color:
-                                          style?.foreground ??
-                                          colors.popoverForeground,
-                                      fontWeight: type.label.fontWeight,
-                                      height: 1.375,
-                                    )
-                                    .merge(style?.textStyle),
-                              ),
-                            ),
+    // Keys are heard without a node for them: one without any room would take
+    // the link's own node with it when it is left out.
+    return Shortcuts(
+      shortcuts: linkShortcuts,
+      includeSemantics: false,
+      child: FocusableActionDetector(
+        focusNode: _focusNode,
+        actions: linkActions(_activate),
+        includeFocusSemantics: false,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [_overlayLink(), _spokenLink()],
+        ),
+      ),
+    );
+  }
+
+  /// The link as a screen reader has it, also while nobody sees it. It takes no
+  /// room: a node without any size would be left out.
+  Widget _spokenLink() => SizedBox.shrink(
+    child: OverflowBox(
+      alignment: AlignmentDirectional.topStart,
+      minWidth: 0,
+      minHeight: 0,
+      maxWidth: 1,
+      maxHeight: 1,
+      child: Semantics(
+        container: true,
+        link: true,
+        focusable: true,
+        focused: _isFocused,
+        label: widget.label,
+        onTap: _activate,
+        onFocus: _focusNode.requestFocus,
+        child: const SizedBox.square(dimension: 1),
+      ),
+    ),
+  );
+
+  /// The link that is seen, above the screen.
+  Widget _overlayLink() => OverlayPortal(
+    controller: _portalController,
+    child: const SizedBox.shrink(),
+    overlayChildBuilder: (context) {
+      final theme = context.refractionTheme;
+      final colors = theme.colors;
+      final type = theme.resolvedTypography;
+      final style = RefractionComponentStyle.resolve(context, widget.style);
+      final offset = style?.offset ?? theme.spacingLg;
+      final corners =
+          style?.borderRadius ?? BorderRadius.circular(theme.buttonRadius);
+      return PositionedDirectional(
+        top: offset,
+        start: offset,
+        end: offset,
+        child: SafeArea(
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            heightFactor: 1,
+            child: _slide(
+              // Its shadow and the room that a notch takes go too.
+              room: 2 * offset + MediaQuery.paddingOf(context).top,
+              curve: theme.motionCurve,
+              // Said by the node in the page.
+              child: ExcludeSemantics(
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: _activate,
+                    child: Container(
+                      constraints: BoxConstraints(
+                        minHeight: style?.height ?? theme.controlHeightMd,
+                      ),
+                      padding:
+                          style?.padding ??
+                          EdgeInsets.symmetric(
+                            horizontal: theme.spacingLg,
+                            vertical: 6,
                           ),
+                      decoration: BoxDecoration(
+                        color: style?.background ?? colors.popover,
+                        border: Border.all(
+                          color: style?.borderColor ?? colors.border,
+                          width: style?.borderWidth ?? theme.lineWidth,
+                        ),
+                        borderRadius: corners,
+                        boxShadow: style?.shadow ?? theme.dropdownShadow,
+                      ),
+                      foregroundDecoration: focusRing(
+                        shown: _isFocused,
+                        color: style?.focusRingColor ?? colors.ring,
+                        width: theme.focusRingWidth,
+                        borderRadius: corners,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          widget.label,
+                          style: type.body
+                              .copyWith(
+                                color:
+                                    style?.foreground ??
+                                    colors.popoverForeground,
+                                fontWeight: type.label.fontWeight,
+                                height: 1.375,
+                              )
+                              .merge(style?.textStyle),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 
   /// Holds the link above the screen by its own height, however high it is, and
   /// by [room], and lets it down as the animation runs.

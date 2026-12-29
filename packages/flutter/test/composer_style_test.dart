@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+
+import 'line_icon_find.dart';
 
 final _light = RefractionThemeData.light();
 
@@ -146,8 +150,11 @@ void main() {
     tester,
   ) async {
     await _pump(tester, const RefractionComposer());
-    expect(_box(tester).color, _light.colors.muted);
-    expect(_box(tester).borderRadius, BorderRadius.circular(22));
+    expect(_box(tester).color, _light.colors.background);
+    expect(
+      _box(tester).borderRadius,
+      BorderRadius.circular(math.min(16, _light.borderRadius * 2)),
+    );
 
     const own = Color(0xFF112233);
     const themed = Color(0xFF445566);
@@ -197,21 +204,18 @@ void main() {
     expect(size(), usual * 1.25);
   });
 
-  testWidgets('one line of text and its icons are in the middle of the pill', (
+  testWidgets('the field stands above the buttons, which share one row', (
     tester,
   ) async {
     await _pump(tester, RefractionComposer(onAttachRequested: () {}));
-    final middle = tester.getCenter(find.byWidget(_pill(tester))).dy;
-    for (final part in [
-      find.byType(EditableText),
-      find.byIcon(Icons.attach_file),
-      find.byIcon(Icons.arrow_upward_rounded),
-    ]) {
-      expect(tester.getCenter(part).dy, moreOrLessEquals(middle, epsilon: 0.5));
-    }
+    final field = tester.getRect(find.byType(EditableText));
+    final attach = tester.getCenter(findLineIcon(RefractionIcons.paperclip));
+    final send = tester.getCenter(findLineIcon(RefractionIcons.arrowUp));
+    expect(attach.dy, moreOrLessEquals(send.dy, epsilon: 0.5));
+    expect(attach.dy, greaterThan(field.bottom));
   });
 
-  testWidgets('it keeps still on focus, and a brand can have a ring', (
+  testWidgets('focus draws a ring, in the colour of a brand if it has one', (
     tester,
   ) async {
     const ring = Color(0xFF00AA00);
@@ -221,7 +225,7 @@ void main() {
     await _pump(tester, const RefractionComposer());
     await tester.tap(find.byType(EditableText));
     await tester.pumpAndSettle();
-    expect(drawn(), isNull);
+    expect((drawn()! as Border).top.color, _light.colors.ring);
 
     await _pump(
       tester,
@@ -405,7 +409,7 @@ void main() {
     await _pump(tester, RefractionComposer(onAttachRequested: () {}));
     Finder disc() => find.descendant(
       of: find.ancestor(
-        of: find.byIcon(Icons.attach_file),
+        of: findLineIcon(RefractionIcons.paperclip),
         matching: find.byType(IconButton),
       ),
       matching: find.byType(AnimatedContainer),
@@ -417,19 +421,21 @@ void main() {
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(find.byIcon(Icons.attach_file)));
+    await mouse.moveTo(
+      tester.getCenter(findLineIcon(RefractionIcons.paperclip)),
+    );
     await tester.pumpAndSettle();
     expect(fill().a, greaterThan(0));
     expect(tester.getSize(disc()), const Size.square(28));
   });
 
   /// The disc of the button that shows [icon].
-  BoxDecoration disc(WidgetTester tester, IconData icon) =>
+  BoxDecoration disc(WidgetTester tester, RefractionIconShape icon) =>
       tester
               .widget<AnimatedContainer>(
                 find.descendant(
                   of: find.ancestor(
-                    of: find.byIcon(icon),
+                    of: findLineIcon(icon),
                     matching: find.byType(IconButton),
                   ),
                   matching: find.byType(AnimatedContainer),
@@ -438,13 +444,13 @@ void main() {
               .decoration!
           as BoxDecoration;
 
-  Color ink(WidgetTester tester, IconData icon) =>
-      IconTheme.of(tester.element(find.byIcon(icon))).color!;
+  Color ink(WidgetTester tester, RefractionIconShape icon) =>
+      IconTheme.of(tester.element(findLineIcon(icon))).color!;
 
   testWidgets('the send button is a filled disc, quiet with nothing to send', (
     tester,
   ) async {
-    const arrow = Icons.arrow_upward_rounded;
+    const arrow = RefractionIcons.arrowUp;
     final controller = _controller();
     await _pump(
       tester,
@@ -462,7 +468,7 @@ void main() {
 
     controller.setBusy(true);
     await tester.pumpAndSettle();
-    expect(disc(tester, Icons.stop_rounded).color, _light.colors.primary);
+    expect(disc(tester, RefractionIcons.stop).color, _light.colors.primary);
   });
 
   testWidgets('a brand colors the send button and makes it larger', (
@@ -488,7 +494,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    const arrow = Icons.arrow_upward_rounded;
+    const arrow = RefractionIcons.arrowUp;
     expect(disc(tester, arrow).color, green);
     expect(disc(tester, arrow).borderRadius, BorderRadius.circular(6));
     expect(ink(tester, arrow), Colors.white);
@@ -499,7 +505,7 @@ void main() {
 
     controller.setBusy(true);
     await tester.pumpAndSettle();
-    expect(disc(tester, Icons.stop_rounded).color, red);
+    expect(disc(tester, RefractionIcons.stop).color, red);
   });
 
   testWidgets('the older names of the colors still work', (tester) async {

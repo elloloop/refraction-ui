@@ -403,6 +403,10 @@ describe('styles', () => {
     expect(timePickerInputVariants()).toContain('focus-visible:[outline:2px_solid_var(--rfr-time-picker-ring,hsl(var(--ring)))]')
   })
 
+  it('paints selected text in the colour of the theme', () => {
+    expect(timePickerInputVariants().split(' ')).toContain('selection:bg-[hsl(var(--primary)/0.2)]')
+  })
+
   it('weights the selected option', () => {
     expect(timePickerOptionVariants({ selected: 'true' })).toContain('font-medium')
   })

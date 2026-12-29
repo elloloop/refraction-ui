@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../internal/button_colors.dart';
 import '../internal/button_look.dart';
@@ -12,6 +15,7 @@ import 'dropdown_menu.dart';
 import 'icon_button.dart';
 import 'placement.dart';
 import 'segmented_control.dart';
+import '../internal/line_icons.dart';
 
 /// How a [RefractionThemeToggle] offers its choices.
 enum RefractionThemeToggleVariant {
@@ -106,8 +110,8 @@ class RefractionThemeToggleStyle
 /// [RefractionThemeProvider] above it, and changes the choice of that.
 ///
 /// As segments it is one stop of the Tab key, and the arrow keys, Home and End
-/// choose. As a button with a menu it takes less room, and starts at the chosen
-/// row when a key opens it.
+/// choose. As a button with a menu it takes less room, and its menu starts at
+/// the chosen row.
 ///
 /// ```dart
 /// const RefractionThemeToggle()
@@ -143,10 +147,10 @@ class RefractionThemeToggle extends StatelessWidget {
 /// The choices, in the order they are shown.
 const _modes = [ThemeMode.light, ThemeMode.dark, ThemeMode.system];
 
-Widget _iconOf(ThemeMode mode) => Icon(switch (mode) {
-  ThemeMode.light => Icons.light_mode_outlined,
-  ThemeMode.dark => Icons.dark_mode_outlined,
-  ThemeMode.system => Icons.desktop_windows_outlined,
+Widget _iconOf(ThemeMode mode) => RefractionIcon(switch (mode) {
+  ThemeMode.light => RefractionIcons.sun,
+  ThemeMode.dark => RefractionIcons.moon,
+  ThemeMode.system => RefractionIcons.monitor,
 });
 
 const _iconSize = 16.0;
@@ -165,7 +169,13 @@ class _Segments extends StatelessWidget {
     // right.
     final icons = RefractionSegmentedControlStyle(
       iconSize: iconSize,
-      segmentPadding: ((look?.itemWidth ?? 32) - iconSize) / 2,
+      // The outline is part of the width, as on the web.
+      segmentPadding: math.max(
+        0,
+        ((look?.itemWidth ?? 32) - iconSize) / 2 -
+            (look?.segmentedControl?.borderWidth ??
+                context.refractionTheme.borderWidth),
+      ),
     );
     return RefractionSegmentedControl<ThemeMode>(
       value: choice.mode,
@@ -205,6 +215,10 @@ class _DropdownState extends State<_Dropdown> {
   };
   bool _open = false;
 
+  /// Whether a press, not a key, opened the menu: the row it starts on has no
+  /// ring then, until a key is used.
+  bool _pointed = false;
+
   @override
   void dispose() {
     _button.dispose();
@@ -216,9 +230,11 @@ class _DropdownState extends State<_Dropdown> {
 
   void _onOpenChanged(bool open) {
     if (!mounted) return;
-    setState(() => _open = open);
-    // A key opened it: it goes on from the chosen row, not from the first one.
-    if (!open || !_button.hasFocus) return;
+    setState(() {
+      _open = open;
+      _pointed = !_button.hasFocus;
+    });
+    if (!open) return;
     final chosen = _rows[RefractionThemeProvider.of(context).mode]!;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) chosen.traversalDescendants.firstOrNull?.requestFocus();
@@ -259,13 +275,20 @@ class _DropdownState extends State<_Dropdown> {
     return _open ? open.merge(closed) : closed;
   }
 
+  KeyEventResult _onRowKey(FocusNode node, KeyEvent event) {
+    if (_pointed && event is KeyDownEvent) setState(() => _pointed = false);
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
     final choice = RefractionThemeProvider.of(context);
     final labels = widget.labels;
+    const noRing = RefractionMenuStyle(focusRingColor: Colors.transparent);
     return RefractionDropdownMenu(
       align: RefractionPlacementAlign.end,
-      style: widget.look?.menu,
+      semanticLabel: labels.theme,
+      style: _pointed ? noRing.merge(widget.look?.menu) : widget.look?.menu,
       onOpenChanged: _onOpenChanged,
       trigger: Focus(
         focusNode: _button,
@@ -276,6 +299,8 @@ class _DropdownState extends State<_Dropdown> {
           // The menu around it hears the press.
           onPressed: () {},
           size: RefractionIconButtonSize.sm,
+          // It would only repeat the name, over the open menu.
+          showTooltip: false,
           style: _buttonStyle(context),
         ),
       ),
@@ -286,6 +311,7 @@ class _DropdownState extends State<_Dropdown> {
             icon: _iconOf(mode),
             focusNode: _rows[mode]!,
             chosen: mode == choice.mode,
+            onKeyEvent: _onRowKey,
             onSelected: () => choice.setMode(mode),
           ),
       ],
@@ -301,6 +327,7 @@ class _ModeRow extends RefractionDropdownEntry implements MenuEntryLabel {
   final FocusNode focusNode;
   final bool chosen;
   final VoidCallback onSelected;
+  final FocusOnKeyEventCallback onKeyEvent;
 
   const _ModeRow({
     required this.label,
@@ -308,6 +335,7 @@ class _ModeRow extends RefractionDropdownEntry implements MenuEntryLabel {
     required this.focusNode,
     required this.chosen,
     required this.onSelected,
+    required this.onKeyEvent,
   });
 
   @override
@@ -319,10 +347,19 @@ class _ModeRow extends RefractionDropdownEntry implements MenuEntryLabel {
         child: Focus(
           focusNode: focusNode,
           includeSemantics: false,
+          onKeyEvent: onKeyEvent,
           child: MenuButtonRow(
             label: label,
             icon: icon,
-            trailing: chosen ? const MenuIndicator(Icons.check) : null,
+            // Every row keeps the room of the check, so that the menu does not
+            // change its width with the choice.
+            trailing: Visibility(
+              visible: chosen,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: const MenuIndicator(RefractionIcons.check),
+            ),
             onPressed: onSelected,
           ),
         ),

@@ -4,13 +4,12 @@ import 'choice_area.dart';
 import 'pressable.dart';
 
 /// Draws a pressable area for its state now, with whether it is held down.
-typedef PressLookBuilder =
-    Widget Function(
-      BuildContext context,
-      bool hovered,
-      bool focused,
-      bool pressed,
-    );
+typedef PressLookBuilder = Widget Function(
+  BuildContext context,
+  bool hovered,
+  bool focused,
+  bool pressed,
+);
 
 /// A [Pressable] whose [builder] also gets whether it is held down, for a
 /// widget that keeps no state of its own.
@@ -20,6 +19,9 @@ class PressLook extends StatelessWidget {
 
   /// Whether a press leads to another place.
   final bool link;
+
+  /// Where it leads, as [Pressable.linkUrl].
+  final Uri? linkUrl;
 
   /// What a screen reader says after the name.
   final String? semanticHint;
@@ -34,6 +36,7 @@ class PressLook extends StatelessWidget {
     required this.onPressed,
     required this.builder,
     this.link = false,
+    this.linkUrl,
     this.semanticHint,
     this.focusNode,
   });
@@ -49,11 +52,18 @@ class PressLook extends StatelessWidget {
     builder: (context, held, onPressedChanged) => Pressable(
       onPressed: onPressed,
       link: link,
+      linkUrl: linkUrl,
       semanticHint: semanticHint,
       focusNode: focusNode,
       onPressedChanged: onPressedChanged,
       builder: (context, hovered, focused) =>
-          builder(context, hovered, focused, held && onPressed != null),
+          // A link with an address alone can be held down too.
+          builder(
+            context,
+            hovered,
+            focused,
+            held && (onPressed != null || linkUrl != null),
+          ),
     ),
   );
 }

@@ -280,11 +280,11 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
       _themeWith((c) => [c.primary, c.primarySoft])?._primarySoftForeground ??
       ColorMath.readableOn(primary, <Color>[primarySoft]);
 
-  /// Gradient stops for a brand-gradient fill. Defaults to a flat
-  /// `[primary, primary]` so a gradient paint is visually identical to a solid
-  /// [primary] until a real ramp is supplied.
+  /// Gradient stops for a brand-gradient fill. Defaults to
+  /// `[primary, primaryActive]`, the `--primary-gradient` of the web, which runs
+  /// from the top left to the bottom right (135 degrees).
   List<Color> get primaryGradient =>
-      _primaryGradient ?? <Color>[primary, primary];
+      _primaryGradient ?? <Color>[primary, primaryActive];
 
   /// A second brand accent hue, distinct from [primary]. Defaults to
   /// [secondary] in a palette without one.

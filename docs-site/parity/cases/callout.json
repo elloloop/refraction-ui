@@ -1,0 +1,8 @@
+{
+  "variants": {},
+  "composed": {},
+  "action": {"hover": [["hover", "button", "Choose a plan"]], "focus": [["key", "Tab"]], "down": [["down", "button", "Choose a plan"]]},
+  "icons": {},
+  "long": {},
+  "rtl": {}
+}

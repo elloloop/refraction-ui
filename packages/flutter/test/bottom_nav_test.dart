@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -26,6 +27,54 @@ void main() {
   ];
 
   group('RefractionBottomNav', () {
+    testWidgets('is a navigation of links with their addresses', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildApp(RefractionBottomNav(tabs: tabs, onNavigate: (_) {})),
+      );
+      final home = tester.getSemantics(find.text('Home'));
+      expect(home.getSemanticsData().linkUrl, Uri.parse('/home'));
+      expect(home.parent!.role, SemanticsRole.navigation);
+    });
+
+    testWidgets('is as high as its tabs, their room and its line', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildApp(
+          const Align(
+            alignment: Alignment.bottomCenter,
+            child: RefractionBottomNav(tabs: tabs),
+          ),
+        ),
+      );
+      // 52 of a tab, 6 above and below it, and 1 of the line.
+      expect(tester.getSize(find.byType(RefractionBottomNav)).height, 65);
+    });
+
+    testWidgets('as a header it has its line below', (tester) async {
+      Future<Border> lineOf({required bool isHeader}) async {
+        await tester.pumpWidget(
+          buildApp(RefractionBottomNav(tabs: tabs, isHeader: isHeader)),
+        );
+        final bar = tester.widget<Container>(
+          find
+              .descendant(
+                of: find.byType(RefractionBottomNav),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        return (bar.decoration! as BoxDecoration).border! as Border;
+      }
+
+      final header = await lineOf(isHeader: true);
+      expect([header.top.width, header.bottom.width], [0, 1]);
+      final docked = await lineOf(isHeader: false);
+      expect([docked.top.width, docked.bottom.width], [1, 0]);
+    });
+
     testWidgets('renders every tab label', (WidgetTester tester) async {
       await tester.pumpWidget(buildApp(const RefractionBottomNav(tabs: tabs)));
 

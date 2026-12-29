@@ -1,14 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OrdinalSortKey;
 import 'package:flutter/services.dart';
 
+import '../internal/button_colors.dart';
+import '../internal/button_look.dart';
 import '../internal/focus_ring.dart';
 import '../internal/pressable.dart';
+import '../internal/theme_measures.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
 import 'icon_button.dart';
+import '../internal/line_icons.dart';
 
 /// The look of a [RefractionCarousel].
 ///
@@ -153,7 +159,10 @@ class RefractionCarousel extends StatefulWidget {
   /// The curve of the page transition animation.
   final Curve animationCurve;
 
-  /// Optional fixed height for the carousel. If null, takes up available space or intrinsic size of children.
+  /// The height of the pages. Without it they fill the height they are given,
+  /// and where none is given, as in a column, they are as high as the highest
+  /// one. That takes pages that can tell their height before they are laid
+  /// out, which a `LayoutBuilder` cannot.
   final double? height;
 
   /// Where the dots stand. An [AlignmentDirectional] follows the direction of
@@ -198,7 +207,6 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
   Timer? _timer;
   bool _hovered = false;
   bool _focused = false;
-  bool _arrowFocused = false;
 
   /// Takes the arrow keys that turn the pages.
   late final FocusNode _pages = FocusNode(debugLabel: 'RefractionCarousel')
@@ -306,11 +314,37 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
     _moveTo(page);
   }
 
-  void _press(int page) {
-    _goTo(page);
-    // This arrow has nowhere left to go, and gives up its focus.
-    if (_arrowFocused && (page == 0 || page == _last)) _pages.requestFocus();
-  }
+  /// The pages side by side in a row that is as high as the highest of them,
+  /// which a [PageView] cannot be: it takes the height it is given.
+  Widget _asHighAsThePages(double width) =>
+      NotificationListener<ScrollUpdateNotification>(
+        onNotification: (notification) {
+          final metrics = notification.metrics;
+          if (notification.depth == 0 && metrics.viewportDimension > 0) {
+            _onPageChanged(
+              (metrics.pixels / metrics.viewportDimension).round().clamp(
+                0,
+                _last,
+              ),
+            );
+          }
+          return false;
+        },
+        child: SingleChildScrollView(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          physics: const PageScrollPhysics(),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final child in widget.children)
+                  SizedBox(width: width, child: child),
+              ],
+            ),
+          ),
+        ),
+      );
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     // What is on a page keeps its own arrow keys.
@@ -341,6 +375,11 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
     final pageLabel = widget.pageLabel ?? (page) => 'Page $page';
     final ringColor = style?.focusRingColor ?? theme.colors.ring;
 
+    final arrowSize =
+        style?.arrow?.dimension ??
+        theme.componentStyle<RefractionIconButtonStyle>()?.dimension ??
+        _arrowSize;
+
     Widget content = Focus(
       focusNode: _pages,
       canRequestFocus: turns,
@@ -358,11 +397,19 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
               gap: -theme.focusRingWidth,
             ) ??
             const BoxDecoration(),
-        child: PageView.builder(
-          controller: _controller,
-          onPageChanged: _onPageChanged,
-          itemCount: widget.children.length,
-          itemBuilder: (context, index) => widget.children[index],
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              widget.height == null &&
+                  !constraints.hasBoundedHeight &&
+                  widget.children.isNotEmpty
+              ? _asHighAsThePages(constraints.maxWidth)
+              : PageView.builder(
+                  controller: _controller,
+                  onPageChanged: _onPageChanged,
+                  itemCount: widget.children.length,
+                  itemBuilder: (context, index) =>
+                      _KeptPage(child: widget.children[index]),
+                ),
         ),
       ),
     );
@@ -380,34 +427,46 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            content,
+            _inOrder(
+              0,
+              Semantics(
+                container: true,
+                explicitChildNodes: true,
+                label: widget.children.isEmpty
+                    ? null
+                    : pageLabel(_currentPage + 1),
+                focusable: turns ? true : null,
+                focused: turns ? _pages.hasPrimaryFocus : null,
+                child: content,
+              ),
+            ),
             if (widget.showArrows && turns)
               Positioned.fill(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: style?.arrowInset ?? theme.spacingXs,
-                  ),
-                  child: Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    onFocusChange: (focused) => _arrowFocused = focused,
+                child: _inOrder(
+                  1,
+                  Padding(
+                    // To the arrow that is seen: the room it has for a finger
+                    // takes no space.
+                    padding: EdgeInsets.symmetric(
+                      horizontal: style?.arrowInset ?? theme.spacingXs,
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         _Arrow(
-                          icon: Icons.chevron_left,
+                          icon: RefractionIcons.chevronLeft,
                           label: widget.previousLabel,
-                          onPressed: _currentPage > 0
-                              ? () => _press(_currentPage - 1)
-                              : null,
+                          onPressed: () => _goTo(_currentPage - 1),
+                          atEnd: _currentPage <= 0,
+                          dimension: arrowSize,
                           style: style?.arrow,
                         ),
                         _Arrow(
-                          icon: Icons.chevron_right,
+                          icon: RefractionIcons.chevronRight,
                           label: widget.nextLabel,
-                          onPressed: _currentPage < _last
-                              ? () => _press(_currentPage + 1)
-                              : null,
+                          onPressed: () => _goTo(_currentPage + 1),
+                          atEnd: _currentPage >= _last,
+                          dimension: arrowSize,
                           style: style?.arrow,
                         ),
                       ],
@@ -417,31 +476,34 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
               ),
             if (widget.showIndicators && turns)
               Positioned.fill(
-                child: Padding(
-                  padding: EdgeInsets.all(
-                    style?.indicatorInset ?? theme.spacingSm,
-                  ),
-                  child: Align(
-                    alignment: widget.indicatorAlignment,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color:
-                            style?.indicatorsBackground ??
-                            theme.colors.background.withValues(alpha: 0.8),
-                        borderRadius: BorderRadius.circular(theme.radiusPill),
-                      ),
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        children: [
-                          for (var i = 0; i < widget.children.length; i++)
-                            _Dot(
-                              label: pageLabel(i + 1),
-                              active: i == _currentPage,
-                              onPressed: () => _goTo(i),
-                              ringColor: ringColor,
-                              style: style,
-                            ),
-                        ],
+                child: _inOrder(
+                  2,
+                  Padding(
+                    padding: EdgeInsets.all(
+                      style?.indicatorInset ?? theme.spacingSm,
+                    ),
+                    child: Align(
+                      alignment: widget.indicatorAlignment,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color:
+                              style?.indicatorsBackground ??
+                              theme.colors.background.withValues(alpha: 0.8),
+                          borderRadius: BorderRadius.circular(theme.radiusPill),
+                        ),
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          children: [
+                            for (var i = 0; i < widget.children.length; i++)
+                              _Dot(
+                                label: pageLabel(i + 1),
+                                active: i == _currentPage,
+                                onPressed: () => _goTo(i),
+                                ringColor: ringColor,
+                                style: style,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -455,48 +517,143 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
       container: true,
       explicitChildNodes: true,
       label: widget.semanticLabel,
-      value: widget.children.isEmpty ? null : pageLabel(_currentPage + 1),
-      focusable: turns ? true : null,
-      focused: turns ? _pages.hasPrimaryFocus : null,
       child: carousel,
     );
   }
+
+  /// A part that a screen reader comes to at this place: the pages, then the
+  /// arrows, then the dots, wherever each of them lies.
+  Widget _inOrder(double place, Widget child) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    sortKey: OrdinalSortKey(place),
+    child: child,
+  );
 }
 
+/// A page that stays as it was left, with its text and its scroll place, while
+/// another one is shown.
+class _KeptPage extends StatefulWidget {
+  const _KeptPage({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeptPage> createState() => _KeptPageState();
+}
+
+class _KeptPageState extends State<_KeptPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+/// The height and width of an arrow.
+const double _arrowSize = 36;
+
+/// The size of the chevron in it.
+const double _arrowIconSize = 20;
+
+/// The button to the page before or after. [atEnd], with no page that way, it
+/// stays, faint and unpressable, so that the focus stays on it.
 class _Arrow extends StatelessWidget {
-  final IconData icon;
+  final RefractionIconShape icon;
   final String label;
-  final VoidCallback? onPressed;
+  final VoidCallback onPressed;
+  final bool atEnd;
+  final double dimension;
   final RefractionIconButtonStyle? style;
 
   const _Arrow({
     required this.icon,
     required this.label,
     required this.onPressed,
+    required this.atEnd,
+    required this.dimension,
     required this.style,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
+    final themed = theme.componentStyle<RefractionIconButtonStyle>();
+    final button =
+        buttonLook(
+          theme,
+          [style?.button, themed?.button],
+          RefractionButtonVariant.outline,
+          RefractionButtonSize.icon,
+        ) ??
+        const RefractionButtonStyle();
     // A surface of its own: an arrow lies on whatever the page shows.
-    final look = RefractionIconButtonStyle(
-      button: RefractionButtonStyle(
+    final look = button.merge(
+      RefractionButtonStyle(
         background: theme.colors.background,
         hoverBackground: theme.colors.accent,
         borderColor: theme.colors.border,
-        borderRadius: BorderRadius.circular(theme.radiusPill),
-        shadow: onPressed == null ? const [] : theme.elevationSm,
       ),
-      iconSize: 20,
     );
-    return RefractionIconButton(
-      icon: Icon(icon),
-      label: label,
-      showTooltip: false,
-      variant: RefractionButtonVariant.outline,
-      onPressed: onPressed,
-      style: style?.merge(look) ?? look,
+    return TouchArea(
+      mouse: true,
+      child: Pressable(
+        onPressed: onPressed,
+        busy: atEnd,
+        builder: (context, hovered, focused) {
+          final colors = buttonColors(
+            RefractionButtonVariant.outline,
+            theme,
+            hovered: hovered,
+            enabled: true,
+            style: look,
+          );
+          return Semantics(
+            label: label,
+            child: Opacity(
+              opacity: atEnd
+                  ? look.disabledOpacity ?? theme.disabledOpacity
+                  : 1,
+              child: ButtonBox(
+                constraints: BoxConstraints.tightFor(
+                  width: dimension,
+                  height: dimension,
+                ),
+                focusRing: focused
+                    ? look.focusRingColor ?? theme.colors.ring
+                    : null,
+                decoration: BoxDecoration(
+                  color: colors.background,
+                  borderRadius:
+                      look.borderRadius ??
+                      BorderRadius.circular(theme.radiusPill),
+                  boxShadow: atEnd
+                      ? const []
+                      : look.shadow ?? theme.elevationSm,
+                  border: Border.all(
+                    color: colors.border ?? theme.colors.border,
+                    width: look.borderWidth ?? theme.lineWidth,
+                  ),
+                ),
+                child: Center(
+                  child: ExcludeSemantics(
+                    child: RefractionIcon(
+                      icon,
+                      size: style?.iconSize ?? _arrowIconSize,
+                      color: colors.foreground,
+                      mirrorsInRtl: true,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

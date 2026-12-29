@@ -5,6 +5,7 @@ import {
   getThreadSummaryVisibleAvatars,
   resolveThreadSummaryMaxAvatars,
   THREAD_SUMMARY_DEFAULT_MAX_AVATARS,
+  threadSummaryAvatarClass,
   threadSummaryClass,
   threadSummaryLabelClass,
   threadSummaryTextClass,
@@ -120,5 +121,12 @@ describe('styles', () => {
   it('does not convey the link by colour alone', () => {
     expect(threadSummaryLabelClass).toContain('[font-weight:var(--rfr-thread-summary-label-font-weight,500)]')
     expect(threadSummaryLabelClass).toContain('group-hover:underline')
+  })
+})
+
+describe('the ring around a face while the line is held down', () => {
+  it('takes the pressed fill', () => {
+    expect(threadSummaryAvatarClass).toContain('group-active:[box-shadow:')
+    expect(threadSummaryAvatarClass).toContain('--rfr-thread-summary-bg-active')
   })
 })

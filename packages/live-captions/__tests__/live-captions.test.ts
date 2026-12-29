@@ -85,7 +85,7 @@ describe('liveCaptionsVariants', () => {
 
   it('stays between its insets over a film, so it does not stick out on the right', () => {
     const classes = liveCaptionsVariants({ position: 'absolute' }).split(' ')
-    expect(classes).toEqual(expect.arrayContaining(['absolute', 'inset-x-0']))
+    expect(classes).toEqual(expect.arrayContaining(['absolute', '[:where(&)]:inset-x-4', '[:where(&)]:bottom-4']))
     expect(classes).not.toContain('w-full')
   })
 })

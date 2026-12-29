@@ -355,6 +355,9 @@ export function DataTable<T = Record<string, unknown>, Id extends DataTableRowId
                   {col.filterable ? (
                     <input
                       type="text"
+                      // The field asks for no more than its least width, so what the
+                      // column holds sizes it, not the width a browser gives an input.
+                      size={1}
                       className={cn(dataTableFilterClass, dataTableAlignClass[resolveColumnAlign(col)])}
                       aria-label={filterLabel(col)}
                       value={filters[col.id] ?? ''}

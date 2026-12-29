@@ -1,0 +1,8 @@
+{
+  "states": {
+    "focus": [["key", "Tab"]],
+    "typed": [["click", "textbox", "Message"], ["type", "Hello there"], ["wait", 500]]
+  },
+  "long": {},
+  "rtl": {}
+}

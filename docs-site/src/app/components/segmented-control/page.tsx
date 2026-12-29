@@ -26,6 +26,12 @@ const segmentedControlProps = [
     description: 'Visual size of the control.',
   },
   {
+    name: 'tabs',
+    type: 'boolean',
+    default: 'false',
+    description: 'The segments are the tabs of a panel: a `tablist` of `tab`s with one selected. The panel is yours to draw and to name.',
+  },
+  {
     name: 'aria-label',
     type: 'string',
     description: 'What the control chooses, for a screen reader. In a Field it has the label of that.',

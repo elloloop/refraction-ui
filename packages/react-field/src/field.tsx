@@ -72,7 +72,8 @@ type ControlElement = React.ReactElement<
 
 /** Whether there is anything to read: `error={touched && message}` gives false or '' while all is well. */
 function hasWords(node: React.ReactNode): boolean {
-  return node != null && typeof node !== 'boolean' && node !== ''
+  if (typeof node === 'string') return node.trim() !== ''
+  return node != null && typeof node !== 'boolean'
 }
 
 function isControlElement(node: React.ReactNode): node is ControlElement {
@@ -107,7 +108,7 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(function Field
   const api = createField({ layout, grow, labelTone, invalid })
   const autoId = React.useId()
   const generatedId = `${autoId}control`
-  const hasHint = !invalid && hint != null && hint !== false
+  const hasHint = !invalid && hasWords(hint)
 
   /** The words under a control with this id. */
   const wordsId = (id: string) =>

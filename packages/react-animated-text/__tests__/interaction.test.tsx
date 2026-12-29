@@ -164,3 +164,11 @@ describe('TypewriterText over time', () => {
     expect(onFinished).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('TypewriterText and signs of several code units', () => {
+  it('types each of them whole', () => {
+    render(<TypewriterText text="👩‍👩‍👧a" speed={10} />)
+    pass(10)
+    expect(container.textContent).toContain('👩‍👩‍👧')
+  })
+})

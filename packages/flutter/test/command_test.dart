@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -23,6 +24,19 @@ RefractionCommandGroup _group(
       ),
   ],
 );
+
+/// The box of the palette, which clips its rows to its corners.
+BoxDecoration paletteSurface(WidgetTester tester) =>
+    tester
+            .widget<Container>(
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is Container &&
+                    widget.clipBehavior == Clip.antiAlias,
+              ),
+            )
+            .decoration!
+        as BoxDecoration;
 
 void main() {
   Finder row(String label) =>
@@ -423,6 +437,157 @@ void main() {
     expect(
       find.descendant(of: row('Plain'), matching: find.byType(Icon)),
       findsNothing,
+    );
+  });
+
+  testWidgets('a palette in the page has no edge or shadow unless asked', (
+    tester,
+  ) async {
+    final groups = [
+      _group('All', ['One']),
+    ];
+    await tester.pumpWidget(themed(RefractionCommand(groups: groups)));
+    expect(paletteSurface(tester).border, isNull);
+    expect(paletteSurface(tester).boxShadow, isNull);
+    await tester.pumpWidget(
+      themed(
+        RefractionCommand(
+          groups: groups,
+          style: const RefractionCommandStyle(borderWidth: 2),
+        ),
+      ),
+    );
+    expect(paletteSurface(tester).border!.top.width, 2);
+    await tester.pumpWidget(themed(RefractionCommandMenu(groups: groups)));
+    expect(paletteSurface(tester).border, isNotNull);
+  });
+
+  testWidgets('a command menu in a popover draws no second edge', (
+    tester,
+  ) async {
+    final popover = RefractionPopoverController();
+    addTearDown(popover.dispose);
+    await tester.pumpWidget(
+      themed(
+        RefractionPopover(
+          controller: popover,
+          trigger: const Text('Open'),
+          content: RefractionCommandMenu(
+            groups: [
+              _group('All', ['One']),
+            ],
+          ),
+        ),
+      ),
+    );
+    popover.open();
+    await tester.pumpAndSettle();
+    final surface = paletteSurface(tester);
+    expect(surface.border, isNull);
+    expect(surface.boxShadow, isNull);
+  });
+
+  testWidgets('the app can keep the text of the field', (tester) async {
+    final asked = <String>[];
+    var accept = true;
+    var query = 'tw';
+    await tester.pumpWidget(
+      themed(
+        StatefulBuilder(
+          builder: (context, setState) => RefractionCommand(
+            query: query,
+            onQueryChanged: (text) {
+              asked.add(text);
+              if (accept) setState(() => query = text);
+            },
+            groups: [
+              _group('All', ['One', 'Two']),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(row('One'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'on');
+    await tester.pump();
+    expect(row('One'), findsOneWidget);
+    accept = false;
+    await tester.enterText(find.byType(TextField), 'two');
+    await tester.pumpAndSettle();
+    expect(asked, ['on', 'two']);
+    expect(row('One'), findsOneWidget);
+    expect(row('Two'), findsNothing);
+  });
+
+  testWidgets('the field can be off, or take the focus at once', (
+    tester,
+  ) async {
+    TextField field() => tester.widget<TextField>(find.byType(TextField));
+    await tester.pumpWidget(
+      themed(const RefractionCommand(groups: [], enabled: false)),
+    );
+    expect(field().enabled, isFalse);
+    await tester.pumpWidget(themed(const SizedBox()));
+    await tester.pumpWidget(
+      themed(const RefractionCommand(groups: [], autofocus: true)),
+    );
+    await tester.pump();
+    expect(field().focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('a screen reader hears a named list and the marked row', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        RefractionCommand(
+          groups: [
+            _group('Files', ['One', 'Two']),
+          ],
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Command suggestions'), findsOneWidget);
+    expect(find.bySemanticsLabel('Files'), findsOneWidget);
+    SemanticsNode node(String label) =>
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^$label')));
+    expect(node('One'), isSemantics(isButton: true, isSelected: true));
+    expect(node('Two'), isSemantics(isButton: true, isSelected: false));
+    semantics.dispose();
+  });
+
+  testWidgets('right to left and with large text, a row keeps its order', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(2)),
+            child: RefractionCommand(
+              groups: [
+                _group('Files', ['A command with a name that needs two lines']),
+              ],
+            ),
+          ),
+        ),
+        direction: TextDirection.rtl,
+        width: 320,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final label = find.text('A command with a name that needs two lines');
+    // The icon leads and the keys end the row, from the right.
+    expect(
+      tester.getCenter(find.byIcon(Icons.circle_outlined)).dx,
+      greaterThan(tester.getCenter(label).dx),
+    );
+    expect(
+      tester.getCenter(find.text('Ctrl+K')).dx,
+      lessThan(tester.getCenter(label).dx),
     );
   });
 }

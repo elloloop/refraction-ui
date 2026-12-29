@@ -11,6 +11,7 @@ import '../theme/refraction_theme_data.dart';
 import 'avatar.dart';
 import 'button.dart';
 import 'icon_button.dart';
+import '../internal/line_icons.dart';
 
 /// Who a [RefractionVoicePill] stands for. It picks the initials and the color
 /// of the avatar.
@@ -207,7 +208,9 @@ class RefractionVoicePill extends StatefulWidget {
   /// pressed. Change [muted] here.
   final VoidCallback? onToggleMute;
 
-  /// Where the pill floats. Defaults to the bottom, in the middle.
+  /// Where the pill floats. Defaults to the bottom, in the middle. Any other
+  /// place than [RefractionVoicePillPosition.inline] fills its parent to find
+  /// it, so put the pill in a [Stack] over the page.
   final RefractionVoicePillPosition position;
 
   /// A picture or an icon in place of the initials.
@@ -315,14 +318,19 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
     return initialsOf(_speakerLabel.replaceAll(RegExp('[_-]+'), ' '));
   }
 
+  /// The second line; an empty one is none.
+  String? get _sub => widget.sub?.isEmpty == true ? null : widget.sub;
+
   /// What a screen reader says.
   String get _description => [
     '$_speakerLabel: ${widget.label}',
-    ?widget.sub,
+    ?_sub,
     if (widget.muted) 'muted',
   ].join(', ');
 
-  double get _clampedIntensity => widget.intensity.clamp(0.0, 1.0);
+  /// A level meter that divides by nothing hears nothing.
+  double get _clampedIntensity =>
+      widget.intensity.isFinite ? widget.intensity.clamp(0.0, 1.0) : 0.0;
   double get _visualIntensity => widget.muted ? 0.0 : _clampedIntensity;
 
   double get _ringOpacity =>
@@ -410,19 +418,20 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
             decoration: BoxDecoration(color: accent, borderRadius: radius),
             alignment: Alignment.center,
             clipBehavior: Clip.antiAlias,
-            child:
-                widget.avatar ??
-                // A larger text size shrinks to fit the avatar.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _initials,
-                    style: theme.resolvedTypography.label
-                        .copyWith(height: 1, letterSpacing: 0)
-                        .merge(look?.textStyle)
-                        .copyWith(color: accentForeground),
-                  ),
-                ),
+            // A picture or a mark of the app's own looks as the initials do.
+            child: IconTheme.merge(
+              data: IconThemeData(color: accentForeground),
+              child: DefaultTextStyle.merge(
+                style: theme.resolvedTypography.label
+                    .copyWith(height: 1, letterSpacing: 0)
+                    .merge(look?.textStyle)
+                    .copyWith(color: accentForeground),
+                child:
+                    widget.avatar ??
+                    // A larger text size shrinks to fit the avatar.
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(_initials)),
+              ),
+            ),
           ),
         ],
       ),
@@ -478,7 +487,7 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
             EdgeInsetsDirectional.fromSTEB(
               theme.spacingSm,
               edge,
-              canMute ? edge : theme.spacingLg,
+              canMute ? theme.spacingSm : theme.spacingLg,
               edge,
             ),
         decoration: BoxDecoration(
@@ -520,9 +529,9 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (widget.sub != null)
+                      if (_sub case final sub?)
                         Text(
-                          widget.sub!,
+                          sub,
                           style: typography.caption
                               .copyWith(height: 1.25)
                               .merge(style?.subStyle)
@@ -540,15 +549,15 @@ class _RefractionVoicePillState extends State<RefractionVoicePill>
               ),
               if (canMute)
                 Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    start: math.max(
-                      0,
-                      gap - (_tapTarget - theme.controlHeightSm) / 2,
-                    ),
-                  ),
+                  padding: EdgeInsetsDirectional.only(start: gap),
                   child: RefractionIconButton(
-                    icon: Icon(muted ? Icons.volume_off : Icons.volume_up),
+                    icon: RefractionIcon(
+                      muted
+                          ? RefractionIcons.voiceMuted
+                          : RefractionIcons.voiceOn,
+                    ),
                     label: 'Mute voice',
+                    showTooltip: false,
                     pressed: muted,
                     size: RefractionIconButtonSize.sm,
                     minTapTarget: _tapTarget,

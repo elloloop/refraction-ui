@@ -67,6 +67,8 @@ export function AuthProvider({ children, ...config }: AuthProviderProps | TestAu
 
   React.useEffect(() => {
     const unsub = authRef.current!.subscribe(setState)
+    // It may have changed between the first render and here.
+    setState(authRef.current!.getState())
     return () => {
       unsub()
       authRef.current!.destroy()

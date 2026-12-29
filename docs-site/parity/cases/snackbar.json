@@ -1,0 +1,180 @@
+{
+  "plain": {
+    "shown": [
+      [
+        "click",
+        "button",
+        "Show"
+      ]
+    ],
+    "hover-cross": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "hover",
+        "button",
+        "Dismiss"
+      ]
+    ],
+    "dismissed": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "click",
+        "button",
+        "Dismiss"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "timed-out": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "wait",
+        7000
+      ]
+    ]
+  },
+  "action": {
+    "shown": [
+      [
+        "click",
+        "button",
+        "Show"
+      ]
+    ],
+    "hover-action": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "hover",
+        "button",
+        "Undo"
+      ]
+    ],
+    "held-by-pointer": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "hover",
+        "text",
+        "Message moved to the archive."
+      ],
+      [
+        "wait",
+        7000
+      ]
+    ],
+    "acted": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "click",
+        "button",
+        "Undo"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "focus": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "key",
+        "Tab"
+      ]
+    ],
+    "focus-next": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "Tab"
+      ]
+    ],
+    "escape": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "Escape"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ]
+  },
+  "long": {
+    "shown": [
+      [
+        "click",
+        "button",
+        "Show"
+      ]
+    ]
+  },
+  "replaced": {
+    "twice": [
+      [
+        "click",
+        "button",
+        "Show"
+      ],
+      [
+        "click",
+        "button",
+        "Show another"
+      ]
+    ]
+  },
+  "rtl": {
+    "shown": [
+      [
+        "click",
+        "button",
+        "Show"
+      ]
+    ]
+  }
+}

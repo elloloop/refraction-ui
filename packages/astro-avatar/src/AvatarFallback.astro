@@ -9,6 +9,8 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 
 // avatar-parts.ts reads the fallback from its first attribute on.
 const { size, class: className, ...props } = Astro.props
+// A name that is empty has no initials, and still says that somebody is here.
+const inner = await Astro.slots.render('default')
 ---
 
 <span
@@ -16,5 +18,5 @@ const { size, class: className, ...props } = Astro.props
   class={cn(avatarFallbackVariants({ size: size ?? 'md' }), className)}
   {...props}
 >
-  <slot />
+  {inner?.trim() ? <Fragment set:html={inner} /> : '?'}
 </span>

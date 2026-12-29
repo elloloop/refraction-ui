@@ -153,6 +153,11 @@ describe('createCollapsible', () => {
 })
 
 describe('collapsibleContentVariants', () => {
+  it('keeps closed content off the page whatever display a caller gives it', () => {
+    // A utility such as `flex` would otherwise win over the `hidden` attribute.
+    expect(collapsibleContentVariants().split(' ')).toContain('[&[hidden]]:hidden')
+  })
+
   it('returns base classes', () => {
     const classes = collapsibleContentVariants()
     expect(classes).toContain('overflow-hidden')

@@ -1,6 +1,10 @@
+import 'dart:ui' show SemanticsRole;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../internal/button_look.dart';
+import '../internal/link_address.dart';
 import '../internal/pressable.dart';
 import '../internal/theme_measures.dart';
 import '../internal/touch_area.dart';
@@ -112,6 +116,9 @@ class RefractionBadgeStyle
   /// The room around the content.
   final EdgeInsetsGeometry? padding;
 
+  /// The room between the icon and the [RefractionBadge.child].
+  final double? gap;
+
   /// The text, on top of the theme's. Its color is [foreground].
   final TextStyle? textStyle;
 
@@ -134,6 +141,7 @@ class RefractionBadgeStyle
     this.focusRingColor,
     this.borderRadius,
     this.padding,
+    this.gap,
     this.textStyle,
     this.shadow,
     this.variants = const {},
@@ -154,6 +162,7 @@ class RefractionBadgeStyle
       focusRingColor: focusRingColor ?? other.focusRingColor,
       borderRadius: borderRadius ?? other.borderRadius,
       padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       shadow: shadow ?? other.shadow,
       variants: variants.isEmpty ? other.variants : variants,
@@ -178,9 +187,9 @@ class RefractionBadgeStyle
     RefractionBadgeVariant variant, [
     RefractionBadgeSize size = RefractionBadgeSize.md,
   ]) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionBadgeStyle>()
-        ?.of(variant, size);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionBadgeStyle>()?.of(variant, size);
     return own?.of(variant, size).merge(themed) ?? themed;
   }
 }
@@ -197,15 +206,18 @@ class RefractionBadgeStyle
 /// )
 /// ```
 ///
-/// With an [onPressed] it is a link to what it is about:
+/// With an [href] or an [onPressed] it is a link to what it is about:
 ///
 /// ```dart
 /// RefractionBadge(
 ///   variant: RefractionBadgeVariant.outline,
-///   onPressed: () => openReleaseNotes(),
+///   href: 'https://example.com/releases',
 ///   child: const Text('Release notes'),
 /// )
 /// ```
+///
+/// A badge that does something rather than lead somewhere says so with
+/// `link: false`, and is then a button.
 ///
 /// See also:
 ///
@@ -221,9 +233,26 @@ class RefractionBadge extends StatelessWidget {
   /// How large the badge is. Defaults to [RefractionBadgeSize.md].
   final RefractionBadgeSize size;
 
-  /// Opens what the badge is about. It then answers the pointer and takes the
-  /// keyboard's focus, and a screen reader calls it a link.
+  /// A decorative icon in front of the [child]. It has the colour of the words.
+  final Widget? icon;
+
+  /// What a press does. The badge then answers the pointer and takes the
+  /// keyboard's focus.
   final VoidCallback? onPressed;
+
+  /// The address that the badge leads to. In a web page the browser follows
+  /// it where there is no [onPressed]; elsewhere only [onPressed] can.
+  final String? href;
+
+  /// Whether a press leads somewhere else, so that a screen reader says "link",
+  /// or does something here, so that it says "button". In a web page a badge
+  /// without an [href] is a button either way.
+  final bool link;
+
+  /// Whether a screen reader says the words when they change. By default it
+  /// does so for a variant that says how something is, such as
+  /// [RefractionBadgeVariant.success]. A badge that can be pressed does not.
+  final bool? announced;
 
   /// The look of this one badge. What it leaves out comes from the
   /// [RefractionBadgeStyle] of the theme, and then from its tokens.
@@ -235,17 +264,33 @@ class RefractionBadge extends StatelessWidget {
     required this.child,
     this.variant = RefractionBadgeVariant.primary,
     this.size = RefractionBadgeSize.md,
+    this.icon,
     this.onPressed,
+    this.href,
+    this.link = true,
+    this.announced,
     this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (onPressed == null) return _pill(context);
+    final address = linkAddress(href);
+    if (onPressed == null && address == null) {
+      if (!(announced ?? variant._isStatus)) return _pill(context);
+      return Semantics(
+        container: true,
+        // A status is live by itself on the web, and refuses to be told so as
+        // well; elsewhere the live region is what gets it announced.
+        role: kIsWeb ? SemanticsRole.status : null,
+        liveRegion: !kIsWeb,
+        child: _pill(context),
+      );
+    }
     return TouchArea(
       child: Pressable(
         onPressed: onPressed,
-        link: true,
+        linkUrl: address,
+        link: link || address != null,
         builder: (context, hovered, focused) =>
             _pill(context, hovered: hovered, focused: focused),
       ),
@@ -315,10 +360,24 @@ class RefractionBadge extends StatelessWidget {
             )
             .merge(style?.textStyle)
             .copyWith(color: foreground),
-        child: child,
+        child: icon == null
+            ? child
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: style?.gap ?? theme.spacingXs,
+                children: [
+                  ExcludeSemantics(
+                    child: IconTheme.merge(
+                      data: IconThemeData(size: theme.spacingMd),
+                      child: icon!,
+                    ),
+                  ),
+                  Flexible(child: child),
+                ],
+              ),
       ),
     );
-    if (onPressed == null) {
+    if (onPressed == null && linkAddress(href) == null) {
       return Container(
         padding: padding,
         decoration: decoration,

@@ -110,7 +110,11 @@ export function createCodeEditor(props: CodeEditorProps = {}): CodeEditorAPI {
 
   const dataAttributes: Record<string, string> = {
     'data-language': language,
-    'data-theme': theme,
+  }
+
+  // `data-theme="light"` would reset the palette of a dark page.
+  if (theme === 'dark') {
+    dataAttributes['data-theme'] = theme
   }
 
   if (readOnly) {

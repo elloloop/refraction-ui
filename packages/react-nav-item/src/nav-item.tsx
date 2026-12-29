@@ -129,7 +129,7 @@ export const NavItem = React.forwardRef<HTMLElement, NavItemProps>(function NavI
         </span>
       )}
       {!collapsed && (
-        <span data-slot="label" className={navItemLabelClass}>
+        <span data-slot="label" dir="auto" className={navItemLabelClass}>
           {label}
         </span>
       )}

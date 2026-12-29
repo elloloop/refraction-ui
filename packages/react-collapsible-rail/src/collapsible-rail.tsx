@@ -15,6 +15,7 @@ import {
   type RailState,
   type RailTone,
 } from '@refraction-ui/collapsible-rail'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@refraction-ui/react-tooltip'
 import { cn, devWarn, getFocusableElements } from '@refraction-ui/shared'
 
 // ---------------------------------------------------------------------------
@@ -229,6 +230,33 @@ function useOverlayFocus(
   }, [railRef, mobile, open])
 }
 
+/**
+ * While the rail lies open over the page, the page takes no focus and is not
+ * read: everything beside the rail, and beside what holds it, is inert. The
+ * backdrop stays, because it closes the rail.
+ */
+function useInertPage(railRef: React.RefObject<HTMLElement | null>, active: boolean): void {
+  React.useEffect(() => {
+    const rail = railRef.current
+    if (!active || !rail) return
+    const backdrop = '[data-slot="rail-backdrop"]'
+    const made: Element[] = []
+    const makeInert = (element: Element): void => {
+      if (element.hasAttribute('inert') || element.matches(backdrop)) return
+      // What wraps the backdrop stays, and what is beside it in there does not.
+      if (element.querySelector(backdrop)) return Array.from(element.children).forEach(makeInert)
+      element.setAttribute('inert', '')
+      made.push(element)
+    }
+    for (let node: Element = rail; node !== node.ownerDocument.body && node.parentElement; node = node.parentElement) {
+      for (const beside of Array.from(node.parentElement.children)) {
+        if (beside !== node) makeInert(beside)
+      }
+    }
+    return () => made.forEach((element) => element.removeAttribute('inert'))
+  }, [railRef, active])
+}
+
 export interface CollapsibleRailProps extends React.HTMLAttributes<HTMLElement> {
   /** Collapsed (icons only) or full width. */
   collapsed: boolean
@@ -269,6 +297,9 @@ export const CollapsibleRail = React.forwardRef<HTMLElement, CollapsibleRailProp
     const railRef = React.useRef<HTMLElement | null>(null)
     const setRef = useComposedRef(ref, railRef)
     useOverlayFocus(railRef, mobile, open)
+    // After the focus: the control that opened the rail is remembered before
+    // the page around it goes inert, and gets the focus back once it is not.
+    useInertPage(railRef, mobile && open)
 
     return (
       <aside
@@ -318,32 +349,40 @@ export const RailEdgeToggle = React.forwardRef<HTMLButtonElement, RailEdgeToggle
   ) {
     const label = collapsed ? expandLabel : collapseLabel
     return (
-      <button
-        ref={ref}
-        type="button"
-        title={label}
-        aria-label={label}
-        aria-expanded={!collapsed}
-        data-slot="rail-edge-toggle"
-        className={cn(railEdgeToggleVariants({ tone, open: open ? 'true' : 'false' }), className)}
-        {...props}
-      >
-        <svg
-          viewBox="0 0 10 10"
-          fill="none"
-          aria-hidden="true"
-          focusable="false"
-          className={railEdgeToggleIconVariants()}
-        >
-          <path
-            d={collapsed ? 'M3.5 1.5 7 5 3.5 8.5' : 'M6.5 1.5 3 5l3.5 3.5'}
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </button>
+      <Tooltip>
+        {/* The name is already the control's; a description would say it twice. */}
+        <TooltipTrigger aria-describedby={undefined} className="contents">
+          <button
+            ref={ref}
+            type="button"
+            aria-label={label}
+            aria-expanded={!collapsed}
+            // Empty, so that the tooltip does not add the name as a description.
+            aria-describedby=""
+            data-slot="rail-edge-toggle"
+            className={cn(railEdgeToggleVariants({ tone, open: open ? 'true' : 'false' }), className)}
+            {...props}
+          >
+            <svg
+              viewBox="0 0 10 10"
+              fill="none"
+              aria-hidden="true"
+              focusable="false"
+              className={railEdgeToggleIconVariants()}
+            >
+              <path
+                d={collapsed ? 'M3.5 1.5 7 5 3.5 8.5' : 'M6.5 1.5 3 5l3.5 3.5'}
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </TooltipTrigger>
+        {/* A closed overlay hides the control, and its name goes with it. */}
+        {open && <TooltipContent aria-hidden="true">{label}</TooltipContent>}
+      </Tooltip>
     )
   },
 )

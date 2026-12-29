@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../internal/corrected_style.dart';
 import '../internal/focus_ring.dart';
@@ -137,6 +140,9 @@ class RefractionMasteryBar extends StatelessWidget {
     this.style,
   });
 
+  /// The height of a line above the bar, over its font size.
+  static const double _headerLineHeight = 1.375;
+
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
@@ -160,43 +166,36 @@ class RefractionMasteryBar extends StatelessWidget {
 
     final header = Padding(
       padding: EdgeInsets.only(bottom: look?.spacing ?? 6),
-      child: Row(
-        // A lone label at the end keeps its place there.
-        mainAxisAlignment: leadingLabel == null
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        spacing: theme.spacingMd,
-        children: [
-          if (leadingLabel case final leadingLabel?)
-            Flexible(
-              flex: 3,
-              child: Text(
-                leadingLabel,
-                style: type
-                    .copyWith(
-                      color: colors.foreground,
-                      fontWeight: FontWeight.w500,
-                    )
-                    .merge(look?.leadingLabelStyle),
-              ),
-            ),
-          if (label case final label?)
-            Flexible(
-              flex: 2,
-              child: Text(
-                label,
-                textAlign: TextAlign.end,
-                style: type
-                    .copyWith(
-                      color: colors.mutedForeground,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    )
-                    .merge(look?.labelStyle),
-              ),
-            ),
-        ],
+      child: _Header(
+        gap: theme.spacingMd,
+        textDirection: Directionality.of(context),
+        leading: switch (leadingLabel) {
+          final leadingLabel? => Text(
+            leadingLabel,
+            style: type
+                .copyWith(
+                  height: _headerLineHeight,
+                  color: colors.foreground,
+                  fontWeight: FontWeight.w500,
+                )
+                .merge(look?.leadingLabelStyle),
+          ),
+          null => null,
+        },
+        trailing: switch (label) {
+          final label? => Text(
+            label,
+            textAlign: TextAlign.end,
+            style: type
+                .copyWith(
+                  height: _headerLineHeight,
+                  color: colors.mutedForeground,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                )
+                .merge(look?.labelStyle),
+          ),
+          null => null,
+        },
       ),
     );
 
@@ -228,16 +227,166 @@ class RefractionMasteryBar extends StatelessWidget {
     );
 
     final percent = '${(fraction * 100).toStringAsFixed(0)}%';
-    return Semantics(
-      container: true,
-      excludeSemantics: true,
-      label: semanticLabel ?? leadingLabel ?? 'Mastery progress',
-      value: label == null || label == percent ? percent : '$label, $percent',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [if (leadingLabel != null || label != null) header, track],
-      ),
+    // The words above are read as they are; the bar is named and has a value.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (leadingLabel != null || label != null) header,
+        Semantics(
+          container: true,
+          role: SemanticsRole.progressBar,
+          label: semanticLabel ?? leadingLabel ?? 'Mastery progress',
+          value: percent,
+          minValue: '0',
+          maxValue: '100',
+          child: track,
+        ),
+      ],
     );
   }
+}
+
+/// The labels above a bar, on one baseline: the one at the end takes its own
+/// width up to [_Header.trailingShare] of the row, and the one at the start the
+/// rest.
+class _Header extends MultiChildRenderObjectWidget {
+  static const double trailingShare = 0.6;
+
+  final double gap;
+  final TextDirection textDirection;
+  final bool hasLeading;
+
+  _Header({
+    required this.gap,
+    required this.textDirection,
+    required Widget? leading,
+    required Widget? trailing,
+  }) : hasLeading = leading != null,
+       super(children: [?leading, ?trailing]);
+
+  @override
+  _RenderHeader createRenderObject(BuildContext context) =>
+      _RenderHeader(gap, textDirection, hasLeading);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderHeader renderObject) =>
+      renderObject.update(gap, textDirection, hasLeading);
+}
+
+class _HeaderData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderHeader extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _HeaderData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _HeaderData> {
+  _RenderHeader(this._gap, this._textDirection, this._hasLeading);
+
+  double _gap;
+  TextDirection _textDirection;
+  bool _hasLeading;
+
+  void update(double gap, TextDirection textDirection, bool hasLeading) {
+    if (gap == _gap &&
+        textDirection == _textDirection &&
+        hasLeading == _hasLeading) {
+      return;
+    }
+    _gap = gap;
+    _textDirection = textDirection;
+    _hasLeading = hasLeading;
+    markNeedsLayout();
+  }
+
+  RenderBox? get _leading => _hasLeading ? firstChild : null;
+  RenderBox? get _trailing => _hasLeading && childCount < 2 ? null : lastChild;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _HeaderData) child.parentData = _HeaderData();
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) => getChildrenAsList().fold(
+    0,
+    (width, child) => math.max(width, child.getMinIntrinsicWidth(height)),
+  );
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => getChildrenAsList().fold(
+    childCount > 1 ? _gap : 0,
+    (width, child) => width + child.getMaxIntrinsicWidth(height),
+  );
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      computeMaxIntrinsicHeight(width);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      computeDryLayout(BoxConstraints(maxWidth: width)).height;
+
+  /// The widths of the two in a row [width] wide.
+  (double, double) _widths(double width) {
+    final trailing = math.min(
+      _trailing?.getMaxIntrinsicWidth(double.infinity) ?? 0,
+      width * _Header.trailingShare,
+    );
+    final gap = _trailing == null ? 0 : _gap;
+    return (math.max(0, width - trailing - gap), trailing);
+  }
+
+  double _widthIn(BoxConstraints constraints) => constraints.hasBoundedWidth
+      ? constraints.maxWidth
+      : getMaxIntrinsicWidth(double.infinity);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final width = _widthIn(constraints);
+    final (leading, trailing) = _widths(width);
+    final height = math.max(
+      _leading?.getDryLayout(BoxConstraints(maxWidth: leading)).height ?? 0,
+      _trailing?.getDryLayout(BoxConstraints(maxWidth: trailing)).height ?? 0,
+    );
+    return constraints.constrain(Size(width, height));
+  }
+
+  @override
+  void performLayout() {
+    final width = _widthIn(constraints);
+    final (leadingWidth, trailingWidth) = _widths(width);
+    final rtl = _textDirection == TextDirection.rtl;
+    final placed = <(RenderBox, double, double)>[];
+    for (final (child, own, atStart) in [
+      (_leading, leadingWidth, true),
+      (_trailing, trailingWidth, false),
+    ]) {
+      if (child == null) continue;
+      // No wider than its words, as a screen reader and a contrast check see it.
+      child.layout(BoxConstraints(maxWidth: own), parentUsesSize: true);
+      final baseline =
+          child.getDistanceToBaseline(TextBaseline.alphabetic) ??
+          child.size.height;
+      placed.add((
+        child,
+        atStart != rtl ? 0 : width - child.size.width,
+        baseline,
+      ));
+    }
+    final line = placed.fold<double>(0, (most, it) => math.max(most, it.$3));
+    var height = 0.0;
+    for (final (child, x, baseline) in placed) {
+      (child.parentData! as _HeaderData).offset = Offset(x, line - baseline);
+      height = math.max(height, line - baseline + child.size.height);
+    }
+    size = constraints.constrain(Size(width, height));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }

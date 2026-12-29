@@ -135,15 +135,17 @@ export function tooltipBox(
   mark: ChartMark,
   { width, height }: { width: number; height: number },
   { left, top }: { left: number; top: number },
+  /** How high the tooltip is, where that has been measured. */
+  tooltipHeight = TOOLTIP_HEIGHT,
 ): { x: number; y: number; width: number; height: number; before: boolean } {
   const x = left + mark.x
   const gap = Math.max(mark.reachX, ACTIVE_POINT_RADIUS) + TOOLTIP_GAP
   const before = x > width / 2
   return {
     x: before ? 0 : x + gap,
-    y: Math.max(0, Math.min(top + mark.y - TOOLTIP_HEIGHT / 2, height - TOOLTIP_HEIGHT)),
+    y: Math.max(0, Math.min(top + mark.y - tooltipHeight / 2, height - tooltipHeight)),
     width: Math.max(0, before ? x - gap : width - x - gap),
-    height: TOOLTIP_HEIGHT,
+    height: tooltipHeight,
     before,
   }
 }

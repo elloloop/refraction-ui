@@ -6,6 +6,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -40,12 +42,12 @@ void main() {
     expect(find.byKey(const Key('canvas-child')), findsOneWidget);
 
     // Verify zoom controls are rendered
-    expect(find.byIcon(Icons.add), findsOneWidget);
-    expect(find.byIcon(Icons.remove), findsOneWidget);
-    expect(find.byIcon(Icons.fit_screen), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.canvasZoomIn), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.canvasZoomOut), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.canvasFit), findsOneWidget);
 
     // Click zoom in button
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(findLineIcon(RefractionIcons.canvasZoomIn));
     await tester.pump();
 
     // Verify that onTransformChange was triggered
@@ -116,6 +118,122 @@ void main() {
     expect(place(tester).size, const Size(100, 100));
   });
 
+  testWidgets('a drag in a page that scrolls moves the canvas, not the page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        SingleChildScrollView(
+          child: Column(children: [canvas(), const SizedBox(height: 1000)]),
+        ),
+      ),
+    );
+    await tester.dragFrom(const Offset(200, 200), const Offset(0, -60));
+    await tester.pump();
+    expect(tester.getTopLeft(find.byType(RefractionInfiniteCanvas)).dy, 0);
+    expect(place(tester).top, -60);
+  });
+
+  testWidgets('what is on the canvas can be dragged itself', (tester) async {
+    var dragged = Offset.zero;
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionInfiniteCanvas(
+          child: SizedBox(
+            width: 100,
+            height: 100,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanUpdate: (details) => dragged += details.delta,
+            ),
+          ),
+        ),
+      ),
+    );
+    final thing = find.byType(GestureDetector).last;
+    final before = tester.getTopLeft(thing);
+    await tester.drag(thing, const Offset(60, 30));
+    await tester.pump();
+    expect(dragged, isNot(Offset.zero));
+    expect(tester.getTopLeft(thing), before);
+  });
+
+  testWidgets('the right button does not drag', (tester) async {
+    await tester.pumpWidget(buildTestApp(canvas()));
+    final gesture = await tester.startGesture(
+      const Offset(200, 200),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryButton,
+    );
+    await gesture.moveBy(const Offset(60, 30));
+    await gesture.up();
+    await tester.pump();
+    expect(place(tester).topLeft, Offset.zero);
+  });
+
+  testWidgets('a click gives the canvas the keys and draws no ring', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestApp(canvas()));
+    await tester.tapAt(const Offset(200, 200), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    final ring = find.byWidgetPredicate(
+      (widget) =>
+          widget is DecoratedBox &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration as BoxDecoration).border?.top.color ==
+              RefractionThemeData.minimalLight().colors.ring,
+    );
+    expect(ring, findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(place(tester).left, -40);
+  });
+
+  testWidgets('a zoom button at its end keeps the focus', (tester) async {
+    await tester.pumpWidget(buildTestApp(canvas(maxZoom: 1.25)));
+    FocusNode node() =>
+        Focus.of(tester.element(findLineIcon(RefractionIcons.canvasZoomIn)));
+    node().requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(node().hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('the fit button measures what the child draws', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const SizedBox(
+          width: 400,
+          height: 300,
+          child: RefractionInfiniteCanvas(
+            showControls: true,
+            child: SizedBox(
+              width: 400,
+              height: 300,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox.square(
+                  key: node,
+                  dimension: 100,
+                  child: ColoredBox(color: Color(0xFF123456)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(findLineIcon(RefractionIcons.canvasFit));
+    await tester.pumpAndSettle();
+    final middle =
+        place(tester).center -
+        tester.getTopLeft(find.byType(RefractionInfiniteCanvas));
+    expect(middle.dx, moreOrLessEquals(200, epsilon: 1));
+    expect(middle.dy, moreOrLessEquals(150, epsilon: 1));
+  });
+
   testWidgets('the wheel zooms around the pointer', (tester) async {
     await tester.pumpWidget(buildTestApp(canvas()));
     final mouse = TestPointer(1, PointerDeviceKind.mouse);
@@ -131,13 +249,16 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(buildTestApp(canvas(maxZoom: 1.25)));
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(findLineIcon(RefractionIcons.canvasZoomIn));
     await tester.pump();
     expect(place(tester).topLeft, const Offset(-50, -37.5));
-    await tester.tap(find.byIcon(Icons.add), warnIfMissed: false);
+    await tester.tap(
+      findLineIcon(RefractionIcons.canvasZoomIn),
+      warnIfMissed: false,
+    );
     await tester.pump();
     expect(place(tester).topLeft, const Offset(-50, -37.5));
-    await tester.tap(find.byIcon(Icons.remove));
+    await tester.tap(findLineIcon(RefractionIcons.canvasZoomOut));
     await tester.pump();
     expect(place(tester).topLeft, Offset.zero);
   });
@@ -151,7 +272,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byIcon(Icons.fit_screen));
+    await tester.tap(findLineIcon(RefractionIcons.canvasFit));
     await tester.pump();
     expect(place(tester).center, const Offset(200, 150));
     expect(place(tester).width, 200);
@@ -162,7 +283,7 @@ void main() {
   ) async {
     await tester.pumpWidget(buildTestApp(canvas(maxZoom: 2)));
     await tester.dragFrom(const Offset(200, 200), const Offset(60, 30));
-    await tester.tap(find.byIcon(Icons.fit_screen));
+    await tester.tap(findLineIcon(RefractionIcons.canvasFit));
     await tester.pump();
     expect(place(tester).center, const Offset(200, 150));
     expect(place(tester).width, 200);
@@ -254,7 +375,7 @@ void main() {
       await tester.pumpWidget(
         buildTestApp(Directionality(textDirection: direction, child: canvas())),
       );
-      return tester.getCenter(find.byIcon(Icons.add)).dx;
+      return tester.getCenter(findLineIcon(RefractionIcons.canvasZoomIn)).dx;
     }
 
     expect(await middle(TextDirection.ltr), greaterThan(200));
@@ -275,8 +396,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      return tester.getCenter(find.byIcon(Icons.add)).dx -
-          tester.getCenter(find.byIcon(Icons.remove)).dx;
+      return tester.getCenter(findLineIcon(RefractionIcons.canvasZoomIn)).dx -
+          tester.getCenter(findLineIcon(RefractionIcons.canvasZoomOut)).dx;
     }
 
     expect(await step(TargetPlatform.macOS), 30);
@@ -286,10 +407,9 @@ void main() {
   testWidgets('a style can say how long a zoom button takes to change', (
     tester,
   ) async {
-    Duration motion() =>
-        RefractionTheme.of(tester.element(find.byIcon(Icons.add)))
-            .data
-            .motionDuration;
+    Duration motion() => RefractionTheme.of(
+      tester.element(findLineIcon(RefractionIcons.canvasZoomIn)),
+    ).data.motionDuration;
     await tester.pumpWidget(buildTestApp(canvas()));
     expect(motion(), RefractionThemeData.minimalLight().motionDuration);
     await tester.pumpWidget(
@@ -324,7 +444,7 @@ void main() {
     await tester.pumpWidget(
       buildTestApp(canvas(zoom: 1, onChange: (next) => wanted = next)),
     );
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(findLineIcon(RefractionIcons.canvasZoomIn));
     await tester.pump();
     expect(wanted, const CanvasTransform(zoom: 1.25, x: -50, y: -37.5));
     expect(place(tester).width, 100);

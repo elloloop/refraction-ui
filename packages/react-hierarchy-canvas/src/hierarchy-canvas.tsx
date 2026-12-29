@@ -1,5 +1,5 @@
 'use client';
-import { forwardRef, useEffect, useMemo, useRef, type HTMLAttributes, type ReactNode } from 'react';
+import { useState, forwardRef, useEffect, useMemo, useRef, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import {
   hierarchyCanvasClass,
   hierarchyLayout,
@@ -25,9 +25,27 @@ export interface HierarchyCanvasProps extends Omit<HTMLAttributes<HTMLDivElement
 
 const level = (number: number) => `Level ${number}`;
 
+/** Whether the element has something to scroll to. Only then is it a tab stop. Before it is measured, as on a server, it counts as one. */
+function useScrolls(ref: RefObject<HTMLElement | null>): boolean {
+  const [scrolls, setScrolls] = useState(true);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const read = () =>
+      setScrolls(element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight);
+    read();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(read);
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
+  return scrolls;
+}
+
 /**
  * Cards arranged as a tree, joined by lines, in a view that scrolls both ways.
- * It is a tab stop, so that the arrow keys scroll it; give it a `role` and an
+ * While it has something to scroll to it is a tab stop, so that the arrow keys
+ * scroll it; give it a `role` and an
  * `aria-label`, or `tabIndex={-1}` when something inside moves the focus.
  */
 export const HierarchyCanvas = forwardRef<HTMLDivElement, HierarchyCanvasProps>(
@@ -45,6 +63,7 @@ export const HierarchyCanvas = forwardRef<HTMLDivElement, HierarchyCanvasProps>(
     forwardedRef,
   ) {
     const viewport = useRef<HTMLDivElement | null>(null);
+    const scrolls = useScrolls(viewport);
     const anchors = useRef(new Map<string, HTMLDivElement>());
     const layout = useMemo(
       () => hierarchyLayout(items, orientation, geometry),
@@ -77,7 +96,7 @@ export const HierarchyCanvas = forwardRef<HTMLDivElement, HierarchyCanvasProps>(
     const { width, height } = layout.geometry;
     return (
       <div
-        tabIndex={0}
+        tabIndex={scrolls ? 0 : undefined}
         {...props}
         ref={(element) => {
           viewport.current = element;

@@ -136,17 +136,20 @@ export function createTabs(props: TabsProps = {}): TabsAPI {
  * Roving-focus target for a key press inside a tab list (WAI-ARIA Tabs
  * pattern). Given the index of the focused tab among the ENABLED tabs, returns
  * the index to move to, or `null` when the key is not a navigation key for this
- * orientation. Arrow keys wrap; Home/End jump to the ends.
+ * orientation. Arrow keys wrap; Home/End jump to the ends. An arrow moves the
+ * way it points, also where the text runs right to left.
  */
 export function getNextTabIndex(
   current: number,
   key: string,
   count: number,
   orientation: 'horizontal' | 'vertical' = 'horizontal',
+  direction: 'ltr' | 'rtl' = 'ltr',
 ): number | null {
   if (count === 0) return null
-  const prev = orientation === 'horizontal' ? 'ArrowLeft' : 'ArrowUp'
-  const next = orientation === 'horizontal' ? 'ArrowRight' : 'ArrowDown'
+  const [before, after] = direction === 'rtl' ? ['ArrowRight', 'ArrowLeft'] : ['ArrowLeft', 'ArrowRight']
+  const prev = orientation === 'horizontal' ? before : 'ArrowUp'
+  const next = orientation === 'horizontal' ? after : 'ArrowDown'
   switch (key) {
     case next:
       return current < 0 ? 0 : (current + 1) % count

@@ -308,9 +308,15 @@ describe('tokens', () => {
     expect(classes).toContain(`var(${token.variable},${token.fallback})`)
   })
 
+  it('has the width and the body text of the Flutter panel unless a class says otherwise', () => {
+    expect(floatingPanelVariants()).toContain('[:where(&)]:w-72')
+    expect(floatingPanelBodyClass).toContain('text-[length:var(--font-size-sm,0.875rem)] leading-normal')
+  })
+
   it('keeps the panel on the screen, unless a class says otherwise', () => {
-    expect(floatingPanelVariants()).toContain('[:where(&)]:max-w-[calc(100%-2rem)]')
-    expect(floatingPanelVariants()).toContain('[:where(&)]:max-h-[calc(100%-2rem)]')
+    const room = 'calc(100%-2*var(--floating-panel-margin,1rem))'
+    expect(floatingPanelVariants()).toContain(`[:where(&)]:max-w-[${room}]`)
+    expect(floatingPanelVariants()).toContain(`[:where(&)]:max-h-[${room}]`)
     expect(floatingPanelBodyClass).toContain('overflow-y-auto')
   })
 })

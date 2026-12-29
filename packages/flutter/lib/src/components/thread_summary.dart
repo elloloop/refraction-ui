@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../internal/focus_ring.dart';
 import '../internal/press_look.dart';
-import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'avatar.dart';
 import 'avatar_group.dart';
+
+/// The height of a line of the words.
+const double _lineHeight = 16;
 
 /// A person who wrote in a thread, for a [RefractionThreadSummary].
 @immutable
@@ -174,7 +176,9 @@ class RefractionThreadSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final RefractionThemeData(:colors) = theme;
-    final caption = theme.resolvedTypography.caption.copyWith(
+    final role = theme.resolvedTypography.caption;
+    final caption = role.copyWith(
+      height: _lineHeight / (role.fontSize ?? 12),
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     final style = RefractionComponentStyle.resolve(context, this.style);
@@ -185,10 +189,8 @@ class RefractionThreadSummary extends StatelessWidget {
     final pressedFill =
         style?.pressedBackground ??
         PressLook.fill(hoverFill, colors.foreground);
-    final surfaces = [style?.background ?? page, hoverFill, pressedFill];
-    final ink =
-        style?.foreground ?? ColorMath.readableOn(colors.primaryText, surfaces);
-    final quiet = ColorMath.readableOn(colors.mutedForeground, surfaces);
+    final ink = style?.foreground ?? colors.primaryText;
+    final quiet = colors.mutedForeground;
     final radius =
         style?.borderRadius ?? BorderRadius.circular(theme.buttonRadius);
     final gap = style?.gap ?? theme.spacingSm;
@@ -250,7 +252,8 @@ class RefractionThreadSummary extends StatelessWidget {
                       max: maxAvatars,
                       size: style?.avatarSize ?? 24,
                       style: RefractionAvatarGroupStyle(
-                        overlap: faces?.overlap ?? 2,
+                        // Without one it grows with the faces.
+                        overlap: faces?.overlap,
                         gapColor: pressed
                             ? pressedFill
                             : hovered

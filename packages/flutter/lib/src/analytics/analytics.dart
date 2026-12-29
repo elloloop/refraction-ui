@@ -41,11 +41,9 @@ export 'console_sink.dart' show ConsoleSink, AnalyticsLogger, createConsoleSink;
 export 'consent.dart' show Consent;
 export 'http_sink.dart' show HttpSink, createHttpSink;
 export 'identity.dart' show Identity, IdentityStitch;
-// NOTE: mock_sink.dart is intentionally NOT re-exported. Its `createMockSink`,
-// `MockSink`, `MockSinkExtended` and `MockDelivery` are test-only helpers and
-// would collide with the telemetry module's flat-barrel `createMockSink` /
-// `MockSinkExtended`. Analytics tests import it directly from
-// `package:refraction_ui/src/analytics/mock_sink.dart`.
+export 'analytics_provider.dart' show AnalyticsProvider;
+// The web library's `createMockSink`, named apart from telemetry's.
+export 'mock_sink.dart' show MockSink, MockDelivery, createMockAnalyticsSink;
 export 'noop.dart' show NoopAnalytics, createNoopAnalytics;
 export 'redaction.dart' show Redactor, piiDenyList, piiExactKeys, redacted;
 export 'session.dart'

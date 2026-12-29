@@ -7,6 +7,7 @@ export {
   sheetHeaderStyles,
   sheetFooterStyles,
   sheetTitleStyles,
+  sheetBodyStyles,
   sheetDescriptionStyles,
 } from './sheet.styles.js'
 

@@ -42,7 +42,7 @@ export const voicePillTokens: TokenContract = {
 }
 
 export const voicePillRootStyles = [
-  'inline-flex min-w-0 max-w-[min(calc(100vw-2rem),var(--rfr-voice-pill-max-width,22rem))] items-center gap-[var(--rfr-voice-pill-gap,0.75rem)] p-[var(--rfr-voice-pill-padding,0.5rem)]',
+  'inline-flex min-w-0 max-w-[min(100%,calc(100vw-2rem),var(--rfr-voice-pill-max-width,22rem))] items-center gap-[var(--rfr-voice-pill-gap,0.75rem)] p-[var(--rfr-voice-pill-padding,0.5rem)]',
   'rounded-[var(--rfr-voice-pill-radius,var(--radius-pill,9999px))]',
   'border-[length:var(--rfr-voice-pill-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-voice-pill-border,hsl(var(--border)))]',
   'bg-[var(--rfr-voice-pill-bg,hsl(var(--background)))] text-[color:var(--rfr-voice-pill-fg,hsl(var(--foreground)))]',

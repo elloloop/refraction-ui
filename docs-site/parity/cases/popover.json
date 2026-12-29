@@ -1,0 +1,38 @@
+{
+  "form": {
+    "hover": [["hover", "button", "Filter"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "button", "Filter"]],
+    "typed": [["click", "button", "Filter"], ["type", "Ada"]],
+    "tab-to-apply": [["click", "button", "Filter"], ["key", "Tab"]],
+    "tab-out": [["click", "button", "Filter"], ["key", "Tab"], ["key", "Tab"]],
+    "applied": [["click", "button", "Filter"], ["click", "button", "Apply"]],
+    "escape": [["key", "Tab"], ["key", "Enter"], ["key", "Escape"]],
+    "press-outside": [["click", "button", "Filter"], ["drag", "button", "Filter", 0, -120]],
+    "closed-by-trigger": [["click", "button", "Filter"], ["click", "button", "Filter"]]
+  },
+  "sheet": {
+    "open": [["click", "button", "Filter"]]
+  },
+  "sides": {
+    "top": [["click", "button", "Top"]],
+    "right": [["click", "button", "Right"]],
+    "bottom": [["click", "button", "Bottom"]],
+    "left": [["click", "button", "Left"]]
+  },
+  "aligns": {
+    "start": [["click", "button", "Start"]],
+    "centre": [["click", "button", "Centre"]],
+    "end": [["click", "button", "End"]],
+    "open-by-key": [["key", "Tab"], ["key", "Enter"]]
+  },
+  "edge": {
+    "open": [["click", "button", "Corner"]]
+  },
+  "disabled": {
+    "pressed": [["click", "button", "Storage"]]
+  },
+  "rtl": {
+    "open": [["click", "button", "Storage"]]
+  }
+}

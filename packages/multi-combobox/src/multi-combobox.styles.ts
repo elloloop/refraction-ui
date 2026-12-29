@@ -132,7 +132,10 @@ export const multiComboboxOptionVariants = cva({
 export const multiComboboxLeadingClass = 'flex shrink-0 items-center'
 
 /** Option label. */
-export const multiComboboxOptionLabelClass = 'min-w-0 flex-1 truncate'
+// Chrome knows only the prefixed value and others only the plain one; each
+// drops the one it does not know.
+export const multiComboboxOptionLabelClass =
+  'min-w-0 flex-1 truncate [text-align:-webkit-match-parent] [text-align:match-parent]'
 
 /** Checkmark marking a selected option (so selection isn't shown by colour alone). */
 export const multiComboboxCheckClass = 'shrink-0'

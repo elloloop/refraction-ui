@@ -13,6 +13,7 @@ import '../internal/rail_scope.dart';
 import '../internal/shell_look.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../internal/line_icons.dart';
 
 /// The look of a [RefractionAppShell], and of the [RefractionAppShellHeader],
 /// [RefractionAppShellContent] and [RefractionAppShellMobileNav] in it. What a
@@ -289,14 +290,18 @@ class RefractionAppShell extends StatefulWidget {
   /// [leftSidebarCollapsedOnTablet] says so.
   final double tabletBreakpoint;
 
-  /// Whether the left sidebar drawer is open on mobile viewports.
-  final bool isLeftSidebarOpen;
+  /// Whether the left sidebar drawer is open on mobile viewports. Give it to
+  /// keep track of it yourself, with [onLeftSidebarOpenChanged]. Without that
+  /// callback it is where the drawer starts, and the shell keeps track.
+  final bool? isLeftSidebarOpen;
 
   /// Callback invoked when the left sidebar drawer's open state changes.
   final ValueChanged<bool>? onLeftSidebarOpenChanged;
 
-  /// Whether the right sidebar drawer is open on mobile viewports.
-  final bool isRightSidebarOpen;
+  /// Whether the right sidebar drawer is open on mobile viewports. Give it to
+  /// keep track of it yourself, with [onRightSidebarOpenChanged]. Without that
+  /// callback it is where the drawer starts, and the shell keeps track.
+  final bool? isRightSidebarOpen;
 
   /// Callback invoked when the right sidebar drawer's open state changes.
   final ValueChanged<bool>? onRightSidebarOpenChanged;
@@ -306,14 +311,19 @@ class RefractionAppShell extends StatefulWidget {
   /// drawer, the header is as wide as the shell either way.
   final bool headerBesideSidebar;
 
+  /// Whether the [footer] stands below the page only, with the left sidebar
+  /// reaching the bottom of the shell beside it. In a narrow window the footer
+  /// is as wide as the shell either way.
+  final bool footerBesideSidebar;
+
   /// Whether the left sidebar is only [leftSidebarCollapsedWidth] wide, with
   /// room for its icons. A [RefractionSidebar] in it then leaves out its names by
   /// itself. The drawer of a narrow window keeps the full width and the names.
-  final bool leftSidebarCollapsed;
+  final bool? leftSidebarCollapsed;
 
   /// Called when [RefractionAppShellState.toggleLeftSidebar] is to collapse or
   /// widen the left sidebar. With it the app keeps the state in
-  /// [leftSidebarCollapsed], and without it the shell does.
+  /// [leftSidebarCollapsed]; without that the shell does, and tells it here.
   final ValueChanged<bool>? onLeftSidebarCollapsedChanged;
 
   /// Whether [RefractionAppShellState.toggleLeftSidebar] collapses the left
@@ -350,12 +360,13 @@ class RefractionAppShell extends StatefulWidget {
     required this.content,
     this.mobileBreakpoint = 768.0,
     this.tabletBreakpoint = 1024.0,
-    this.isLeftSidebarOpen = false,
+    this.isLeftSidebarOpen,
     this.onLeftSidebarOpenChanged,
-    this.isRightSidebarOpen = false,
+    this.isRightSidebarOpen,
     this.onRightSidebarOpenChanged,
     this.headerBesideSidebar = false,
-    this.leftSidebarCollapsed = false,
+    this.footerBesideSidebar = false,
+    this.leftSidebarCollapsed,
     this.onLeftSidebarCollapsedChanged,
     this.leftSidebarCollapsible = true,
     this.leftSidebarCollapsedOnTablet = false,
@@ -405,9 +416,9 @@ class RefractionAppShellState extends State<RefractionAppShell> {
   @override
   void initState() {
     super.initState();
-    _internalLeftOpen = widget.isLeftSidebarOpen;
-    _internalRightOpen = widget.isRightSidebarOpen;
-    _internalLeftCollapsed = widget.leftSidebarCollapsed;
+    _internalLeftOpen = widget.isLeftSidebarOpen ?? false;
+    _internalRightOpen = widget.isRightSidebarOpen ?? false;
+    _internalLeftCollapsed = widget.leftSidebarCollapsed ?? false;
   }
 
   @override
@@ -420,14 +431,17 @@ class RefractionAppShellState extends State<RefractionAppShell> {
   @override
   void didUpdateWidget(RefractionAppShell oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Only a new value counts, so that what the shell keeps is not undone at
+    // every build.
     if (widget.isLeftSidebarOpen != oldWidget.isLeftSidebarOpen) {
-      _internalLeftOpen = widget.isLeftSidebarOpen;
+      _internalLeftOpen = widget.isLeftSidebarOpen ?? _internalLeftOpen;
     }
     if (widget.isRightSidebarOpen != oldWidget.isRightSidebarOpen) {
-      _internalRightOpen = widget.isRightSidebarOpen;
+      _internalRightOpen = widget.isRightSidebarOpen ?? _internalRightOpen;
     }
     if (widget.leftSidebarCollapsed != oldWidget.leftSidebarCollapsed) {
-      _internalLeftCollapsed = widget.leftSidebarCollapsed;
+      _internalLeftCollapsed =
+          widget.leftSidebarCollapsed ?? _internalLeftCollapsed;
     }
   }
 
@@ -472,24 +486,30 @@ class RefractionAppShellState extends State<RefractionAppShell> {
 
   void _setLeftOpen(bool open) {
     if (open == _internalLeftOpen) return;
-    final onChanged = widget.onLeftSidebarOpenChanged;
-    if (onChanged != null) return onChanged(open);
-    setState(() => _internalLeftOpen = open);
+    if (widget.isLeftSidebarOpen == null ||
+        widget.onLeftSidebarOpenChanged == null) {
+      setState(() => _internalLeftOpen = open);
+    }
+    widget.onLeftSidebarOpenChanged?.call(open);
   }
 
   void _setRightOpen(bool open) {
     if (open == _internalRightOpen) return;
-    final onChanged = widget.onRightSidebarOpenChanged;
-    if (onChanged != null) return onChanged(open);
-    setState(() => _internalRightOpen = open);
+    if (widget.isRightSidebarOpen == null ||
+        widget.onRightSidebarOpenChanged == null) {
+      setState(() => _internalRightOpen = open);
+    }
+    widget.onRightSidebarOpenChanged?.call(open);
   }
 
   void _setLeftCollapsed(bool collapsed) {
     if (collapsed == _leftCollapsed) return;
     if (_tabletDecides) return setState(() => _tabletCollapsed = collapsed);
-    final onChanged = widget.onLeftSidebarCollapsedChanged;
-    if (onChanged != null) return onChanged(collapsed);
-    setState(() => _internalLeftCollapsed = collapsed);
+    if (widget.leftSidebarCollapsed == null ||
+        widget.onLeftSidebarCollapsedChanged == null) {
+      setState(() => _internalLeftCollapsed = collapsed);
+    }
+    widget.onLeftSidebarCollapsedChanged?.call(collapsed);
   }
 
   /// Takes over the width of the shell. Called while it is laid out.
@@ -565,6 +585,7 @@ class RefractionAppShellState extends State<RefractionAppShell> {
         double drawerWidth(double width) =>
             math.min(width, constraints.maxWidth * 0.85);
 
+        final footerBeside = widget.footerBesideSidebar && !isMobile;
         final main = Column(
           children: [
             if (!widget.headerBesideSidebar) ?widget.header,
@@ -597,13 +618,14 @@ class RefractionAppShellState extends State<RefractionAppShell> {
                             ],
                           ),
                         ),
+                        if (footerBeside) ?widget.footer,
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            ?widget.footer,
+            if (!footerBeside) ?widget.footer,
           ],
         );
 
@@ -711,6 +733,7 @@ class RefractionAppShellState extends State<RefractionAppShell> {
             rightSidebarOpen: isMobile && _internalRightOpen,
           ),
           style: style,
+          text: shellText(this.context, theme, theme.colors.foreground),
           child: shell,
         );
       },
@@ -779,8 +802,10 @@ class RefractionAppShellState extends State<RefractionAppShell> {
     );
     return Material(
       color: fill ?? theme.colors.sidebarBackground,
-      textStyle: theme.resolvedTypography.body.copyWith(
-        color: style?.sidebarForeground ?? theme.colors.sidebarForeground,
+      textStyle: shellText(
+        context,
+        theme,
+        style?.sidebarForeground ?? theme.colors.sidebarForeground,
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -788,7 +813,20 @@ class RefractionAppShellState extends State<RefractionAppShell> {
               ? BorderDirectional(end: line)
               : BorderDirectional(start: line),
         ),
-        child: KeyedSubtree(key: drawer.content, child: sidebar),
+        // The landmark moves with what is in it, from beside the page into the
+        // drawer and back.
+        child: KeyedSubtree(
+          key: drawer.content,
+          child: Semantics(
+            role: drawer == _left
+                ? SemanticsRole.navigation
+                : SemanticsRole.complementary,
+            label: drawer == _left ? 'Sidebar' : 'Secondary',
+            container: true,
+            explicitChildNodes: true,
+            child: sidebar,
+          ),
+        ),
       ),
     );
   }
@@ -841,9 +879,13 @@ class _ShellScope extends InheritedWidget {
   final RefractionAppShellLayout layout;
   final RefractionAppShellStyle? style;
 
+  /// The text of the page, as it is around the shell.
+  final TextStyle text;
+
   const _ShellScope({
     required this.layout,
     required this.style,
+    required this.text,
     required super.child,
   });
 
@@ -861,9 +903,18 @@ class _ShellScope extends InheritedWidget {
         : scope.style;
   }
 
+  /// The text of a part of the shell around [context].
+  static TextStyle textOf(BuildContext context) {
+    final theme = context.refractionTheme;
+    final color = theme.colors.foreground;
+    return of(context)?.text ?? shellText(context, theme, color);
+  }
+
   @override
   bool updateShouldNotify(_ShellScope oldWidget) =>
-      layout != oldWidget.layout || style != oldWidget.style;
+      text != oldWidget.text ||
+      layout != oldWidget.layout ||
+      style != oldWidget.style;
 }
 
 /// The bar at the top of a [RefractionAppShell]. On a phone it starts with a
@@ -962,16 +1013,15 @@ class RefractionAppShellHeader extends StatelessWidget {
                       size: _toggleSize,
                       iconSize: _toggleIconSize,
                       open: layout.leftSidebarOpen,
-                      onPressed: RefractionAppShell.of(context)!
-                          .toggleLeftSidebar,
+                      onPressed: RefractionAppShell.of(
+                        context,
+                      )!.toggleLeftSidebar,
                       style: style,
                     ),
                   if (child case final child?)
                     Expanded(
                       child: DefaultTextStyle.merge(
-                        style: theme.resolvedTypography.body.copyWith(
-                          color: theme.colors.foreground,
-                        ),
+                        style: _ShellScope.textOf(context),
                         child: child,
                       ),
                     ),
@@ -1039,7 +1089,11 @@ class _SidebarToggle extends StatelessWidget {
                   : hoverFill.withValues(alpha: 0),
               borderRadius: radius,
             ),
-            child: Icon(Icons.menu, size: iconSize, color: foreground),
+            child: RefractionIcon(
+              RefractionIcons.menuWide,
+              size: iconSize,
+              color: foreground,
+            ),
           ),
         ),
       ),
@@ -1116,9 +1170,7 @@ class RefractionAppShellContent extends StatelessWidget {
                   vertical: style?.contentPaddingY ?? theme.spacingXl,
                 ),
                 child: DefaultTextStyle.merge(
-                  style: theme.resolvedTypography.body.copyWith(
-                    color: theme.colors.foreground,
-                  ),
+                  style: _ShellScope.textOf(context),
                   child: child,
                 ),
               ),
@@ -1167,9 +1219,7 @@ class RefractionAppShellMobileNav extends StatelessWidget {
         label: semanticLabel,
         child: Material(
           color: style?.mobileNavBackground ?? theme.colors.background,
-          textStyle: theme.resolvedTypography.body.copyWith(
-            color: theme.colors.foreground,
-          ),
+          textStyle: _ShellScope.textOf(context),
           child: DecoratedBox(
             decoration: BoxDecoration(border: Border(top: line)),
             child: SafeArea(

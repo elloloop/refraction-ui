@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../theme/refraction_theme.dart';
 import 'breathing.dart';
@@ -52,7 +53,11 @@ class UploadBar extends StatelessWidget {
     final share = this.share;
 
     if (share == null) {
+      // A progress bar must have a value, so one without is a spinner to the
+      // framework, as its own indicator is.
       return Semantics(
+        container: true,
+        role: SemanticsRole.loadingSpinner,
         label: label,
         child: Container(
           height: high,

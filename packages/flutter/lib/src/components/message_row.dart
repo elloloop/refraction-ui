@@ -2,14 +2,18 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/focus_ring.dart';
+import '../internal/menu_align.dart';
 import '../internal/menu_host.dart';
 import '../internal/menu_look.dart';
 import '../internal/press_actions.dart';
+import '../internal/selectable_words.dart';
 import '../internal/theme_measures.dart';
 import '../internal/touch_hold.dart';
 import '../theme/hsl_color.dart';
@@ -20,6 +24,8 @@ import 'button.dart';
 import 'context_menu.dart';
 import 'dropdown_menu.dart';
 import 'icon_button.dart';
+import 'placement.dart';
+import '../internal/line_icons.dart';
 
 /// Something to do with the message of a [RefractionMessageRow].
 @immutable
@@ -373,16 +379,26 @@ class RefractionMessageRow extends StatefulWidget {
     this.tombstoneText = 'This message was deleted',
     this.toolbarLabel = 'Message actions',
     this.moreActionsLabel = 'More actions',
-    this.moreActionsIcon = const Icon(Icons.more_horiz),
+    this.moreActionsIcon = const RefractionIcon(RefractionIcons.more),
     this.style,
-  }) : assert(maxInlineActions >= 0, 'maxInlineActions must not be negative'),
-       assert(avatarSize > 0, 'avatarSize must be more than 0');
+  });
 
   @override
   State<RefractionMessageRow> createState() => _RefractionMessageRowState();
 }
 
 class _RefractionMessageRowState extends State<RefractionMessageRow> {
+  static const _defaultAvatarSize = 36.0;
+  static const _defaultMaxInline = 3;
+
+  /// Below nothing is no number of buttons, and no size for a picture.
+  int get _maxInline =>
+      widget.maxInlineActions < 0 ? _defaultMaxInline : widget.maxInlineActions;
+
+  double get _avatarSize => widget.avatarSize > 0 && widget.avatarSize.isFinite
+      ? widget.avatarSize
+      : _defaultAvatarSize;
+
   bool _hovered = false;
 
   /// Whether the keyboard is on something in the row.
@@ -494,16 +510,19 @@ class _RefractionMessageRowState extends State<RefractionMessageRow> {
               alignment: widget.outgoing
                   ? AlignmentDirectional.topStart
                   : AlignmentDirectional.topEnd,
-              child: _Toolbar(
-                shown: _hovered || _focused,
-                label: widget.toolbarLabel,
-                leading: widget.toolbarLeading,
-                actions: actions,
-                maxInline: widget.maxInlineActions,
-                moreLabel: widget.moreActionsLabel,
-                moreIcon: widget.moreActionsIcon,
-                style: style,
-                menuStyle: menuStyle,
+              child: UnselectableWords(
+                child: _Toolbar(
+                  shown: _hovered || _focused,
+                  label: widget.toolbarLabel,
+                  leading: widget.toolbarLeading,
+                  actions: actions,
+                  maxInline: _maxInline,
+                  moreLabel: widget.moreActionsLabel,
+                  moreIcon: widget.moreActionsIcon,
+                  style: style,
+                  menuStyle: menuStyle,
+                  outgoing: widget.outgoing,
+                ),
               ),
             ),
           ),
@@ -512,7 +531,7 @@ class _RefractionMessageRowState extends State<RefractionMessageRow> {
 
     final onTap = widget.onTap;
     final onLongPress = tombstone ? null : widget.onLongPress;
-    return Semantics(
+    final message = Semantics(
       container: true,
       label:
           widget.semanticLabel ??
@@ -581,6 +600,17 @@ class _RefractionMessageRowState extends State<RefractionMessageRow> {
         ),
       ),
     );
+
+    // Where a finger that rests opens the actions, it cannot also select.
+    final held = actions.isNotEmpty || onLongPress != null;
+    final touch = switch (defaultTargetPlatform) {
+      TargetPlatform.android ||
+      TargetPlatform.iOS ||
+      TargetPlatform.fuchsia => true,
+      _ => false,
+    };
+    // Outside what answers a press, so that the row's presses stay its own.
+    return held && touch ? message : SelectableWords(child: message);
   }
 
   /// The picture; in a row that goes on from the one before, its time. The row
@@ -591,7 +621,7 @@ class _RefractionMessageRowState extends State<RefractionMessageRow> {
       child = widget.avatar == null
           ? null
           : SizedBox(
-              height: widget.avatarSize,
+              height: _avatarSize,
               child: look.style?.avatarBorderRadius == null
                   ? widget.avatar
                   : ClipRRect(
@@ -616,7 +646,7 @@ class _RefractionMessageRowState extends State<RefractionMessageRow> {
             );
     }
     return SizedBox(
-      width: widget.avatarSize,
+      width: _avatarSize,
       child: child == null
           ? null
           : ExcludeSemantics(
@@ -693,7 +723,13 @@ class _RefractionMessageRowState extends State<RefractionMessageRow> {
           ],
         ),
         if (!tombstone && widget.footer != null)
-          Padding(padding: const EdgeInsets.only(top: 6), child: widget.footer),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: DefaultTextStyle.merge(
+              style: look.text,
+              child: widget.footer!,
+            ),
+          ),
       ],
     );
   }
@@ -720,6 +756,10 @@ class _Look {
 
   final RefractionThemeData theme;
   final RefractionMessageRowStyle? style;
+
+  /// Lines of 20 for the words and of 16 for what is said about them.
+  static const _textLineHeight = 20 / 14;
+  static const _metaLineHeight = 16 / 12;
 
   Color get activeBackground =>
       style?.activeBackground ??
@@ -776,7 +816,10 @@ class _Look {
   );
 
   late final TextStyle text = theme.resolvedTypography.body
-      .copyWith(color: ColorMath.readableOn(theme.colors.foreground, _surfaces))
+      .copyWith(
+        color: ColorMath.readableOn(theme.colors.foreground, _surfaces),
+        height: _textLineHeight,
+      )
       .merge(style?.textStyle);
 
   late final TextStyle author = text
@@ -786,6 +829,7 @@ class _Look {
   late final TextStyle meta = theme.resolvedTypography.caption
       .copyWith(
         color: _quiet,
+        height: _metaLineHeight,
         fontFeatures: const [FontFeature.tabularFigures()],
       )
       .merge(style?.metaStyle);
@@ -861,6 +905,7 @@ class _Toolbar extends StatefulWidget {
   final Widget moreIcon;
   final RefractionMessageRowStyle? style;
   final RefractionMenuStyle? menuStyle;
+  final bool outgoing;
 
   const _Toolbar({
     required this.shown,
@@ -872,6 +917,7 @@ class _Toolbar extends StatefulWidget {
     required this.moreIcon,
     required this.style,
     required this.menuStyle,
+    required this.outgoing,
   });
 
   @override
@@ -879,14 +925,36 @@ class _Toolbar extends StatefulWidget {
 }
 
 class _ToolbarState extends State<_Toolbar> {
-  /// The least width of the menu with the rest of the actions.
-  static const double _menuWidth = 200;
+  /// Lines the menu up with the end of its button.
+  final _align = MenuAlign();
 
   /// One around each button.
   final _stops = <FocusNode>[];
 
   /// The button that Tab goes to.
   int _current = 0;
+
+  /// Around [_Toolbar.leading], whose buttons are stops of the arrow keys too.
+  final _leading = FocusNode(skipTraversal: true, canRequestFocus: false);
+
+  /// Whether Tab goes to the leading widget and not to a button. It is the
+  /// first thing in the toolbar, so it has the stop from the start.
+  bool _inLeading = false;
+
+  static bool _takesFocus(FocusNode node) =>
+      node.canRequestFocus &&
+      !node.descendants.any((inner) => inner.canRequestFocus);
+
+  @override
+  void initState() {
+    super.initState();
+    // What it holds is known once it has been built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _leading.descendants.any(_takesFocus)) {
+        setState(() => _inLeading = true);
+      }
+    });
+  }
 
   /// Whether the focus is in the toolbar or its menu.
   bool _within = false;
@@ -901,6 +969,7 @@ class _ToolbarState extends State<_Toolbar> {
   void dispose() {
     _menu.dispose();
     _anchor.dispose();
+    _leading.dispose();
     for (final stop in _stops) {
       stop.dispose();
     }
@@ -920,33 +989,43 @@ class _ToolbarState extends State<_Toolbar> {
     _menu.open(focusFirst: byKeyboard);
   }
 
+  /// The button that opens the menu says that it is open, and keeps its name
+  /// to itself while the menu is where its tooltip would be.
+  void _onMenuOpen() => setState(() {});
+
   void _onMenuClose() {
     _menu.restoreFocus();
     _anchor.canRequestFocus = false;
+    // A row that is deleted shuts its menu in the middle of a build.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      })
+      ..ensureVisualUpdate();
   }
 
   KeyEventResult _onKey(KeyEvent event, int count) {
-    if (event is KeyUpEvent ||
-        count == 0 ||
-        !_stops[_current].hasFocus ||
-        _menu.controller.isOpen) {
+    if (event is KeyUpEvent || count == 0 || _menu.controller.isOpen) {
       return KeyEventResult.ignored;
     }
+    final targets = [
+      ..._leading.descendants.where(_takesFocus),
+      for (final stop in _stops.take(count))
+        stop.descendants.firstWhere((node) => node.canRequestFocus),
+    ];
+    final at = targets.indexWhere((node) => node.hasFocus);
+    if (at < 0) return KeyEventResult.ignored;
     // The arrow keys go round.
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final to = switch (event.logicalKey) {
-      LogicalKeyboardKey.arrowRight => (_current + (rtl ? -1 : 1)) % count,
-      LogicalKeyboardKey.arrowLeft => (_current + (rtl ? 1 : -1)) % count,
+      LogicalKeyboardKey.arrowRight => (at + (rtl ? -1 : 1)) % targets.length,
+      LogicalKeyboardKey.arrowLeft => (at + (rtl ? 1 : -1)) % targets.length,
       LogicalKeyboardKey.home => 0,
-      LogicalKeyboardKey.end => count - 1,
+      LogicalKeyboardKey.end => targets.length - 1,
       _ => null,
     };
     if (to == null) return KeyEventResult.ignored;
-    if (to != _current) {
-      _stops[to].descendants
-          .firstWhere((node) => node.canRequestFocus)
-          .requestFocus();
-    }
+    if (to != at) targets[to].requestFocus();
     return KeyEventResult.handled;
   }
 
@@ -978,60 +1057,76 @@ class _ToolbarState extends State<_Toolbar> {
     }
     _current = math.min(_current, math.max(0, buttons.length - 1));
     final shown = widget.shown || _within;
+    final inLeading = _inLeading && widget.leading != null;
 
-    return IgnorePointer(
-      ignoring: !shown,
-      child: ExcludeSemantics(
-        // The row's long press has the same actions.
-        excluding: !shown,
-        child: AnimatedOpacity(
-          opacity: shown ? 1 : 0,
-          duration: motionOf(context, style?.duration),
-          child: Semantics(
-            container: true,
-            explicitChildNodes: true,
-            label: widget.label,
-            child: Focus(
-              canRequestFocus: false,
-              skipTraversal: true,
-              includeSemantics: false,
-              onFocusChange: (within) => setState(() => _within = within),
-              onKeyEvent: (_, event) => _onKey(event, buttons.length),
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: background,
-                  borderRadius:
-                      style?.toolbarBorderRadius ??
-                      BorderRadius.circular(theme.buttonRadius + 2),
-                  border: Border.all(
-                    color: style?.toolbarBorderColor ?? theme.colors.border,
-                    width: style?.toolbarBorderWidth ?? theme.lineWidth,
-                  ),
-                  boxShadow: style?.toolbarShadow ?? theme.elevationSm,
+    return _Untouchable(
+      untouchable: !shown,
+      child: AnimatedOpacity(
+        opacity: shown ? 1 : 0,
+        // A screen reader has the buttons whether or not they are seen.
+        alwaysIncludeSemantics: true,
+        duration: motionOf(context, style?.duration),
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          label: widget.label,
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
+            onFocusChange: (within) => setState(() => _within = within),
+            onKeyEvent: (_, event) => _onKey(event, buttons.length),
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius:
+                    style?.toolbarBorderRadius ??
+                    BorderRadius.circular(theme.buttonRadius + 2),
+                border: Border.all(
+                  color: style?.toolbarBorderColor ?? theme.colors.border,
+                  width: style?.toolbarBorderWidth ?? theme.lineWidth,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 2,
-                  children: [
-                    if (widget.leading case final leading?)
-                      Flexible(child: leading),
-                    for (final (i, button) in buttons.indexed)
-                      Focus(
-                        focusNode: _stops[i],
+                boxShadow: style?.toolbarShadow ?? theme.elevationSm,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 2,
+                children: [
+                  if (widget.leading case final leading?)
+                    Flexible(
+                      child: Focus(
+                        focusNode: _leading,
                         canRequestFocus: false,
                         skipTraversal: true,
                         includeSemantics: false,
-                        descendantsAreTraversable: i == _current,
+                        descendantsAreTraversable: inLeading,
                         onFocusChange: (focused) {
-                          if (focused && i != _current) {
-                            setState(() => _current = i);
+                          if (focused && !_inLeading) {
+                            setState(() => _inLeading = true);
                           }
                         },
-                        child: button,
+                        child: leading,
                       ),
-                  ],
-                ),
+                    ),
+                  for (final (i, button) in buttons.indexed)
+                    Focus(
+                      focusNode: _stops[i],
+                      canRequestFocus: false,
+                      skipTraversal: true,
+                      includeSemantics: false,
+                      descendantsAreTraversable: !inLeading && i == _current,
+                      onFocusChange: (focused) {
+                        if (focused && (i != _current || _inLeading)) {
+                          setState(() {
+                            _current = i;
+                            _inLeading = false;
+                          });
+                        }
+                      },
+                      child: button,
+                    ),
+                ],
               ),
             ),
           ),
@@ -1046,12 +1141,14 @@ class _ToolbarState extends State<_Toolbar> {
     required String label,
     required VoidCallback onPressed,
     Color? color,
+    bool showTooltip = true,
   }) {
     final own = widget.style?.toolbarButton;
     return RefractionIconButton(
       icon: icon,
       label: label,
       onPressed: onPressed,
+      showTooltip: showTooltip,
       size: RefractionIconButtonSize.xs,
       // Only a mouse and the keyboard get here. A finger has the menu.
       minTapTarget: 0,
@@ -1069,21 +1166,35 @@ class _ToolbarState extends State<_Toolbar> {
   /// The button for the actions that are no buttons of their own.
   Widget _more(RefractionThemeData theme, List<RefractionMessageAction> rest) {
     final style = widget.menuStyle;
+    final look = MenuLook.of(context, style);
+    final open = _menu.controller.isOpen;
     return MenuStyleScope(
       style: style,
       child: MenuAnchor(
         controller: _menu.controller,
-        style: MenuLook.of(context, style).menuStyle(_menuWidth),
+        style: look.menuStyle(
+          look.width,
+          alignment: _align.alignment(
+            widget.outgoing
+                ? RefractionPlacementAlign.start
+                : RefractionPlacementAlign.end,
+            Directionality.of(context),
+          ),
+        ),
         // The surface draws its own shadow, outside of its box.
         clipBehavior: Clip.none,
         childFocusNode: _anchor,
         // Without this a menu ignores its width.
         crossAxisUnconstrained: false,
         alignmentOffset: Offset(0, theme.spacingXs),
+        onOpen: _onMenuOpen,
         onClose: _onMenuClose,
-        menuChildren: _menu.rows(context, [
-          for (final action in rest) _menuItem(action),
-        ]),
+        menuChildren: [
+          _align.probe,
+          ..._menu.rows(context, [
+            for (final action in rest) _menuItem(action),
+          ]),
+        ],
         child: Focus(
           focusNode: _anchor,
           includeSemantics: false,
@@ -1094,15 +1205,47 @@ class _ToolbarState extends State<_Toolbar> {
                 ? _menu.onAnchorKey(event)
                 : moved;
           },
-          child: _button(
-            theme,
-            icon: widget.moreIcon,
-            label: widget.moreLabel,
-            onPressed: _toggleMenu,
-            color: widget.style?.toolbarForeground,
+          child: MergeSemantics(
+            child: Semantics(
+              expanded: open,
+              child: _button(
+                theme,
+                icon: widget.moreIcon,
+                label: widget.moreLabel,
+                onPressed: _toggleMenu,
+                color: widget.style?.toolbarForeground,
+                showTooltip: !open,
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Lets a pointer through what cannot be seen. A screen reader and the Tab key
+/// still reach it, which an [IgnorePointer] would not let them.
+class _Untouchable extends SingleChildRenderObjectWidget {
+  const _Untouchable({required this.untouchable, super.child});
+
+  final bool untouchable;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderUntouchable(untouchable);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderUntouchable box) =>
+      box.untouchable = untouchable;
+}
+
+class _RenderUntouchable extends RenderProxyBox {
+  _RenderUntouchable(this.untouchable);
+
+  bool untouchable;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      !untouchable && super.hitTest(result, position: position);
 }

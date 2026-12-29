@@ -76,7 +76,7 @@ class ConsoleSinkOptions {
   final ConsoleLike? console;
 }
 
-class _ConsoleSink implements TelemetrySink {
+class _ConsoleSink implements TelemetrySink, ExceptionSink, EventSink {
   _ConsoleSink(this._pretty, this._out);
 
   final bool _pretty;
@@ -106,10 +106,7 @@ class _ConsoleSink implements TelemetrySink {
   @override
   void log(LogRecord record) {
     if (_pretty) {
-      final ts = DateTime.fromMillisecondsSinceEpoch(
-        record.timestamp,
-        isUtc: true,
-      ).toIso8601String();
+      final ts = _time(record.timestamp);
       _emit(
         record.level,
         '$ts ${record.level.wireName.toUpperCase()} '
@@ -126,6 +123,55 @@ class _ConsoleSink implements TelemetrySink {
         record.context,
       );
     }
+  }
+
+  String _time(int ms) =>
+      DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).toIso8601String();
+
+  @override
+  void exception(ExceptionRecord record) {
+    final frames = <Object>[for (final f in record.frames) f.toJson()];
+    final payload = <String, Object?>{
+      'context': record.context,
+      'frames': frames,
+    };
+    _emit(
+      LogLevel.error,
+      _pretty
+          ? '${_time(record.timestamp)} EXCEPTION [${record.app}] '
+                '${record.type}: ${record.value}'
+          : jsonEncode(<String, Object?>{
+              'kind': 'exception',
+              'type': record.type,
+              'value': record.value,
+              'frames': frames,
+              'context': record.context,
+              'key': record.key,
+              'timestamp': record.timestamp,
+              'app': record.app,
+              'env': record.env.wireName,
+            }),
+      payload,
+    );
+  }
+
+  @override
+  void event(EventRecord record) {
+    _emit(
+      LogLevel.info,
+      _pretty
+          ? '${_time(record.timestamp)} EVENT [${record.app}] ${record.name}'
+          : jsonEncode(<String, Object?>{
+              'type': 'event',
+              'name': record.name,
+              'attributes': record.attributes,
+              'key': record.key,
+              'timestamp': record.timestamp,
+              'app': record.app,
+              'env': record.env.wireName,
+            }),
+      record.attributes,
+    );
   }
 
   @override

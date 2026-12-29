@@ -16,11 +16,14 @@ import 'chat_look.dart';
 import 'focus_ring.dart';
 import 'menu_look.dart';
 import 'message_bubble.dart';
+import 'name_text.dart';
 import 'pressable.dart';
 import 'quote_text.dart';
+import 'selectable_words.dart';
 import 'shown_on_hover.dart';
 import 'time_text.dart';
 import 'typing_dots.dart';
+import 'line_icons.dart';
 
 /// One message of a [RefractionChat]. An answer has a face and the whole width;
 /// one of the reader's own is a bubble at the other side.
@@ -160,9 +163,8 @@ class _ChatMessageViewState extends State<ChatMessageView>
           _header(context),
           const SizedBox(height: 4 - _lineRoom),
           ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: box.maxWidth * (_editing ? 1 : 0.8),
-            ),
+            // The field of an edit takes all of it.
+            constraints: BoxConstraints(maxWidth: box.maxWidth * 0.8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
@@ -185,22 +187,25 @@ class _ChatMessageViewState extends State<ChatMessageView>
   Widget _header(BuildContext context) {
     final look = widget.look;
     final message = widget.message;
-    final time = formatTime(
-      message.timestamp.hour * 60 + message.timestamp.minute,
-      use24Hour: false,
-    );
+    final time = formatTimeOf(message.timestamp, use24Hour: false);
     final words = [
-      Text(
-        message.author.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: look.textStyle
-            .copyWith(fontWeight: FontWeight.w600)
-            .merge(look.message?.nameStyle),
+      // Gives way, so that the time stays beside it.
+      Flexible(
+        child: NameText(
+          message.author.name,
+          style: look.textStyle
+              .copyWith(fontWeight: FontWeight.w600)
+              .merge(look.message?.nameStyle),
+        ),
       ),
       Text(time, style: look.quiet),
       if (message.edited) Text('(edited)', style: look.quiet),
     ];
+    final byline = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: look.theme.spacingSm,
+      children: _own ? words.reversed.toList() : words,
+    );
     return ListenableBuilder(
       listenable: _mouse,
       builder: (context, _) {
@@ -219,11 +224,13 @@ class _ChatMessageViewState extends State<ChatMessageView>
           spacing: look.theme.spacingSm,
           alignment: _own ? WrapAlignment.end : WrapAlignment.start,
           crossAxisAlignment: WrapCrossAlignment.center,
-          children: _own
-              ? [actions, ...words.reversed]
-              : [...words, if (!floats) actions],
+          children: [
+            if (_own && !floats) actions,
+            byline,
+            if (!_own && !floats) actions,
+          ],
         );
-        if (_own || !floats) return line;
+        if (!floats) return line;
         return Stack(
           alignment: AlignmentDirectional.centerStart,
           clipBehavior: Clip.none,
@@ -231,12 +238,20 @@ class _ChatMessageViewState extends State<ChatMessageView>
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: _lineHeight),
               child: Align(
-                alignment: AlignmentDirectional.centerStart,
+                alignment: _own
+                    ? AlignmentDirectional.centerEnd
+                    : AlignmentDirectional.centerStart,
                 heightFactor: 1,
                 child: line,
               ),
             ),
-            PositionedDirectional(top: 0, end: 0, child: actions),
+            // At the side the message is not.
+            PositionedDirectional(
+              top: 0,
+              start: _own ? 0 : null,
+              end: _own ? null : 0,
+              child: actions,
+            ),
           ],
         );
       },
@@ -321,6 +336,8 @@ class _ChatMessageViewState extends State<ChatMessageView>
             size: RefractionMarkdownRendererSize.sm,
             lineBreaks: true,
             onTapLink: widget.chat.onTapLink,
+            emojiArtwork: widget.chat.emojiArtwork,
+            emojiRenderer: widget.chat.emojiRenderer,
             style: look.markdownStyle(bubble),
           ),
         for (final attachment in message.attachments)
@@ -474,23 +491,26 @@ class _MessageActionsState extends State<_MessageActions> {
         ],
       ],
     );
-    return ShownOnHover(
-      shown: widget.shown || _picking,
-      duration: look.style?.duration,
-      child: widget.floats
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                color: look.actionBackground,
-                borderRadius: radius,
-                border: Border.fromBorderSide(look.line),
-              ),
-              position: DecorationPosition.background,
-              child: Padding(
-                padding: EdgeInsets.all(look.line.width),
-                child: buttons,
-              ),
-            )
-          : buttons,
+    // What the buttons say is not part of the words that are selected.
+    return UnselectableWords(
+      child: ShownOnHover(
+        shown: widget.shown || _picking,
+        duration: look.style?.duration,
+        child: widget.floats
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  color: look.actionBackground,
+                  borderRadius: radius,
+                  border: Border.fromBorderSide(look.line),
+                ),
+                position: DecorationPosition.background,
+                child: Padding(
+                  padding: EdgeInsets.all(look.line.width),
+                  child: buttons,
+                ),
+              )
+            : buttons,
+      ),
     );
   }
 
@@ -620,11 +640,15 @@ class _Quote extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 8,
             children: [
-              Text(
-                message.author.name,
-                style: text.copyWith(fontWeight: FontWeight.w500),
+              // A long name leaves the most of the line to what was said.
+              Flexible(
+                child: NameText(
+                  message.author.name,
+                  style: text.copyWith(fontWeight: FontWeight.w500),
+                ),
               ),
               Flexible(
+                flex: 2,
                 child: Text(
                   quoteText(message.content),
                   maxLines: 1,
@@ -666,7 +690,11 @@ class _RepliesLink extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 6,
         children: [
-          Icon(Icons.reply, size: 14, color: look.link),
+          RefractionIcon(
+            RefractionIcons.replyBubble,
+            size: 14,
+            color: look.link,
+          ),
           Text(
             repliesText(count),
             style: look.caption.copyWith(

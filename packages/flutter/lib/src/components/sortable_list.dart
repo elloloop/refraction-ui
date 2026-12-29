@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/announce.dart';
@@ -13,11 +14,8 @@ import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 
 /// Builder function for rendering items inside a [RefractionSortableList].
-typedef RefractionSortableItemBuilder<T> = Widget Function(
-  T item, {
-  required int index,
-  required Widget dragHandle,
-});
+typedef RefractionSortableItemBuilder<T> =
+    Widget Function(T item, {required int index, required Widget dragHandle});
 
 /// The look of a [RefractionSortableList], down to the pixel.
 ///
@@ -244,8 +242,9 @@ class _RefractionSortableListState<T> extends State<RefractionSortableList<T>> {
     final background = style?.background ?? colors.card;
     final grip = _grip(index, dragging: lift > 0);
     return Padding(
-      padding: EdgeInsets.symmetric(
-        vertical: (style?.spacing ?? theme.spacingXs) / 2,
+      // Between rows only: none above the first or below the last.
+      padding: EdgeInsets.only(
+        top: index == 0 ? 0 : style?.spacing ?? theme.spacingXs,
       ),
       child: Container(
         constraints: BoxConstraints(
@@ -293,7 +292,11 @@ class _RefractionSortableListState<T> extends State<RefractionSortableList<T>> {
             Expanded(
               child: DefaultTextStyle.merge(
                 style: theme.resolvedTypography.body
-                    .copyWith(color: colors.cardForeground)
+                    .copyWith(
+                      color: colors.cardForeground,
+                      // Lines of 20, as of a label.
+                      height: theme.resolvedTypography.label.height,
+                    )
                     .merge(style?.textStyle),
                 child: widget.renderItem(
                   widget.items[index],
@@ -308,49 +311,105 @@ class _RefractionSortableListState<T> extends State<RefractionSortableList<T>> {
     );
   }
 
+  /// The row at [index] as an item of the list. What is in it is told as one,
+  /// so that the button of its grip is named after the row.
+  Widget _item(BuildContext context, int index, _RowKey key) => Semantics(
+    key: ValueKey(key),
+    // Told with the node the list makes for each row, right under its own.
+    role: SemanticsRole.listItem,
+    // The list keys a row by its place too; this keeps its focus as it moves.
+    child: KeyedSubtree(
+      key: key,
+      child: MergeSemantics(
+        child: Builder(builder: (context) => _row(context, index)),
+      ),
+    ),
+  );
+
+  /// A key for each row, one of its own even where two items share theirs.
+  List<_RowKey> _keys() {
+    final seen = <Object, int>{};
+    return [
+      for (final (index, item) in widget.items.indexed)
+        _RowKey(
+          this,
+          widget.getKey(item, index),
+          seen.update(
+            widget.getKey(item, index),
+            (times) => times + 1,
+            ifAbsent: () => 0,
+          ),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final list = Opacity(
-      opacity: widget.disabled ? context.refractionTheme.disabledOpacity : 1,
-      child: AbsorbPointer(
-        absorbing: widget.disabled,
-        child: ReorderableListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          buildDefaultDragHandles: false,
-          itemCount: widget.items.length,
-          itemBuilder: (context, index) => KeyedSubtree(
-            key: ValueKey(widget.getKey(widget.items[index], index)),
-            child: Builder(builder: (context) => _row(context, index)),
-          ),
-          onReorderItem: _reorder,
-          // The row is built again, so that its shadow follows its corners.
-          proxyDecorator: (_, index, animation) => Material(
-            type: MaterialType.transparency,
-            child: AnimatedBuilder(
-              animation: animation,
-              builder: (context, _) => _row(
-                context,
-                index,
-                lift: Curves.easeOut.transform(animation.value),
+    final keys = _keys();
+    final list = CustomScrollView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      slivers: [
+        SliverSemantics(
+          container: true,
+          role: SemanticsRole.list,
+          label: widget.semanticLabel,
+          sliver: SliverReorderableList(
+            itemCount: widget.items.length,
+            itemBuilder: (context, index) => _item(context, index, keys[index]),
+            onReorderItem: _reorder,
+            // The row is built again, so that its shadow follows its corners.
+            proxyDecorator: (_, index, animation) => Material(
+              type: MaterialType.transparency,
+              child: AnimatedBuilder(
+                animation: animation,
+                builder: (context, _) => _row(
+                  context,
+                  index,
+                  lift: Curves.easeOut.transform(animation.value),
+                ),
               ),
             ),
           ),
         ),
-      ),
+      ],
     );
     return SaidRegion(
       said: _said,
-      child: widget.semanticLabel == null
-          ? list
-          : Semantics(
-              container: true,
-              explicitChildNodes: true,
-              label: widget.semanticLabel,
-              child: list,
-            ),
+      child: widget.disabled
+          ? MouseRegion(
+              cursor: SystemMouseCursors.forbidden,
+              child: AbsorbPointer(
+                child: Opacity(
+                  opacity: context.refractionTheme.disabledOpacity,
+                  child: list,
+                ),
+              ),
+            )
+          : list,
     );
   }
+}
+
+/// Names the row of an item, wherever it stands in its list.
+class _RowKey extends GlobalKey {
+  final State owner;
+  final Object id;
+
+  /// Which of the items with this [id] it is.
+  final int nth;
+
+  const _RowKey(this.owner, this.id, this.nth) : super.constructor();
+
+  @override
+  bool operator ==(Object other) =>
+      other is _RowKey &&
+      other.owner == owner &&
+      other.id == id &&
+      other.nth == nth;
+
+  @override
+  int get hashCode => Object.hash(owner, id, nth);
 }
 
 /// Moves a row by [step] places, or [far] to that end of the list.
@@ -449,6 +508,28 @@ class _GripState extends State<_Grip> {
     );
   }
 
+  /// What a screen reader offers besides the keys, which a phone has not.
+  Map<CustomSemanticsAction, VoidCallback> _moves(BuildContext context) {
+    final words = Localizations.of<WidgetsLocalizations>(
+      context,
+      WidgetsLocalizations,
+    );
+    if (widget.disabled || words == null) return const {};
+    void to(int step, {bool far = false}) => _move(_MoveIntent(step, far: far));
+    return {
+      if (widget.index > 0) ...{
+        CustomSemanticsAction(label: words.reorderItemToStart): () =>
+            to(-1, far: true),
+        CustomSemanticsAction(label: words.reorderItemUp): () => to(-1),
+      },
+      if (widget.index < widget.count - 1) ...{
+        CustomSemanticsAction(label: words.reorderItemDown): () => to(1),
+        CustomSemanticsAction(label: words.reorderItemToEnd): () =>
+            to(1, far: true),
+      },
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final look = _look(context.refractionTheme);
@@ -456,6 +537,7 @@ class _GripState extends State<_Grip> {
       button: true,
       enabled: !widget.disabled,
       label: widget.label,
+      customSemanticsActions: _moves(context),
       child: look,
     );
     if (widget.disabled) return semantics;

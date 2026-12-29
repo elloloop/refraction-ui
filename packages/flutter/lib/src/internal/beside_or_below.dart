@@ -172,6 +172,8 @@ class _RenderBesideOrBelow extends RenderBox
       BoxConstraints(
         minWidth: contentWidth,
         maxWidth: contentWidth,
+        // Beside the rail it is at least as high as the rail.
+        minHeight: beside == null ? 0 : math.min(rail.height, height),
         maxHeight: beside == null
             ? math.max(0, height - rail.height - _gap)
             : height,

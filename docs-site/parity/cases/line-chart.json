@@ -1,0 +1,12 @@
+{
+  "two": {
+    "hover": [["hover", "img", "Revenue and costs"]],
+    "focus": [["key", "Tab"]],
+    "keys": [["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowRight"]],
+    "end": [["key", "Tab"], ["key", "End"]],
+    "escaped": [["key", "Tab"], ["key", "ArrowRight"], ["key", "Escape"]]
+  },
+  "one": { "keys": [["key", "Tab"], ["key", "ArrowRight"]] },
+  "area": { "keys": [["key", "Tab"], ["key", "ArrowLeft"]] },
+  "rtl": { "keys": [["key", "Tab"], ["key", "ArrowRight"]] }
+}

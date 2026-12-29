@@ -34,10 +34,10 @@ export interface SidebarAPI<Icon = string> {
 }
 
 export function createSidebar<Icon = string>(props: SidebarProps<Icon> = {}): SidebarAPI<Icon> {
-  const { sections = [], currentPath = '/', userRoles = [] } = props
+  const { sections = [], currentPath, userRoles = [] } = props
 
   function isActive(href: string): boolean {
-    return isWithinPath(currentPath, href)
+    return currentPath !== undefined && isWithinPath(currentPath, href)
   }
 
   function isVisible(item: SidebarItem<Icon>): boolean {

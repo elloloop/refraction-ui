@@ -327,6 +327,16 @@ describe('data table styles', () => {
     expect(bar).toContain('motion-safe:animate-pulse')
   })
 
+  it('centres a box and a loading bar in the height of their row', () => {
+    const box = exported.dataTableSelectBoxClass.split(' ')
+    expect(box).toContain('[display:flex]')
+    expect(box).toContain('mx-auto')
+    expect(box).not.toContain('align-middle')
+    const bar = exported.dataTableSkeletonClass.split(' ')
+    expect(bar).toContain('my-[calc((1lh-0.75em)/2)]')
+    expect(bar).not.toContain('align-middle')
+  })
+
   it('lines the header up with the cells of each size', () => {
     const header = headerVariants()
     expect(header).toContain('px-[var(--rfr-data-table-padding-x,0.75rem)]')

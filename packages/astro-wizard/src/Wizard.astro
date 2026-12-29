@@ -5,6 +5,7 @@ import {
   canAdvance,
   createWizard,
   getStepState,
+  clampStepIndex,
   wizardVariants,
   wizardRailVariants,
   wizardStepItemVariants,
@@ -19,7 +20,7 @@ import {
   type WizardStep,
   type WizardOrientation,
 } from '@refraction-ui/wizard'
-import { cn } from '@refraction-ui/shared'
+import { cn, generateId } from '@refraction-ui/shared'
 
 /**
  * What stands in the default slot is shown at every step, and what stands in
@@ -62,7 +63,7 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 const {
   steps,
   step = 0,
-  currentStep = step,
+  currentStep: givenStep = step,
   orientation = 'vertical',
   nextLabel = 'Next',
   backLabel = 'Back',
@@ -77,6 +78,8 @@ const {
   ...rest
 } = Astro.props
 
+const id = generateId('rfr-wizard')
+const currentStep = clampStepIndex(givenStep, steps.length)
 const stepStates = getStepState(steps, currentStep)
 const isLastStep = !canAdvance(currentStep, steps.length)
 const isOptional = steps[currentStep]?.optional ?? false
@@ -99,6 +102,8 @@ const contents = await Promise.all(steps.map((_, i) => Astro.slots.has(`step-${i
       stepStates.map((state, i) => {
         const isLast = i === stepStates.length - 1
         const current = state.status === 'current' ? 'step' : undefined
+        // Its number and whether it is optional are part of a step's name.
+        const namedBy = [`${id}-${i}-number`, `${id}-${i}-name`, state.step.optional ? `${id}-${i}-optional` : ''].join(' ').trim()
         const opens = openFinishedSteps && state.status !== 'upcoming'
         return (
           <div
@@ -107,6 +112,7 @@ const contents = await Promise.all(steps.map((_, i) => Astro.slots.has(`step-${i
             class={wizardStepItemVariants({ orientation, status: state.status })}
           >
             <span
+              id={`${id}-${i}-number`}
               data-slot="step-indicator"
               data-rfr-wizard-indicator
               aria-current={opens ? undefined : current}
@@ -115,10 +121,16 @@ const contents = await Promise.all(steps.map((_, i) => Astro.slots.has(`step-${i
               {state.status === 'complete' ? <CheckIcon /> : <span>{state.index + 1}</span>}
             </span>
             <div class={wizardStepTextVariants({ orientation })}>
-              <span data-rfr-wizard-label class={wizardStepLabelVariants({ status: state.status })}>
+              <span
+                data-rfr-wizard-label
+                data-rfr-wizard-name-id={`${id}-${i}-name`}
+                data-rfr-wizard-named-by={namedBy}
+                class={wizardStepLabelVariants({ status: state.status })}>
                 {opens ? (
                   <button
                     type="button"
+                    id={`${id}-${i}-name`}
+                    aria-labelledby={namedBy}
                     data-slot="step-trigger"
                     aria-current={current}
                     disabled={loading}
@@ -127,7 +139,7 @@ const contents = await Promise.all(steps.map((_, i) => Astro.slots.has(`step-${i
                 ) : state.step.label}
               </span>
               {state.step.optional && (
-                <span class={wizardStepOptionalClass}>{optionalLabel}</span>
+                <span id={`${id}-${i}-optional`} class={wizardStepOptionalClass}>{optionalLabel}</span>
               )}
             </div>
             {!isLast && (

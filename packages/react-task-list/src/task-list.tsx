@@ -325,6 +325,26 @@ export const TaskGroup = React.forwardRef<HTMLDivElement, TaskGroupProps>(functi
   const triggerId = `${baseId}-trigger`
   const contentId = `${baseId}-content`
 
+  // The rows stay while the group closes, and leave once it has: a folded row
+  // must not stay in the keyboard's order or in "select all".
+  const contentRef = React.useRef<HTMLDivElement>(null)
+  const [hasRows, setHasRows] = React.useState(open)
+  if (open && !hasRows) setHasRows(true)
+  React.useEffect(() => {
+    const content = contentRef.current
+    content?.toggleAttribute('inert', !open)
+    if (open || !content) return
+    // 0 under reduced motion, where the content has no transition.
+    const times = readReducedMotion() ? [] : getComputedStyle(content).transitionDuration.split(',')
+    const closing = Math.max(0, ...times.map((time) => parseFloat(time) * (time.trim().endsWith('ms') ? 1 : 1000) || 0))
+    if (!closing) {
+      setHasRows(false)
+      return
+    }
+    const timer = setTimeout(() => setHasRows(false), closing)
+    return () => clearTimeout(timer)
+  }, [open])
+
   const handleOpenChange = (next: boolean) => {
     if (!isControlled) setInternalOpen(next)
     onExpandedChanged?.(next)
@@ -369,8 +389,8 @@ export const TaskGroup = React.forwardRef<HTMLDivElement, TaskGroupProps>(functi
           </CollapsibleTrigger>
           {trailing}
         </div>
-        <CollapsibleContent id={contentId} aria-labelledby={triggerId}>
-          {rowCount === 0 ? (
+        <CollapsibleContent ref={contentRef} id={contentId} aria-labelledby={triggerId} aria-hidden={open ? undefined : true}>
+          {!open && !hasRows ? null : rowCount === 0 ? (
             emptyLabel ? <p className={taskGroupEmptyClass}>{emptyLabel}</p> : null
           ) : (
             <ul role="list" className={taskGroupBodyClass}>

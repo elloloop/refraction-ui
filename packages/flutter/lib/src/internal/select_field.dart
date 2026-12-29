@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,18 +7,23 @@ import 'package:flutter/services.dart';
 import '../components/dropdown_menu.dart';
 import '../components/field.dart';
 import '../components/highlight_text.dart';
+import '../components/placement.dart';
 import '../theme/refraction_theme.dart';
 import 'anchored_panel.dart';
 import 'field_frame.dart';
 import 'field_status.dart';
 import 'field_text.dart';
 import 'focus_ring.dart';
+import 'menu_host.dart';
 import 'menu_look.dart';
 import 'multi_combobox_logic.dart';
 import 'picker_surface.dart';
 import 'pressable.dart';
+import 'selectable_words.dart';
 import 'theme_measures.dart';
+import 'typeahead.dart';
 import 'window_media.dart';
+import 'line_icons.dart';
 
 /// What the styles of all fields that open a list have in common.
 abstract interface class SelectFieldStyle {
@@ -60,10 +66,15 @@ class SelectTrigger extends StatelessWidget {
     this.ringed = true,
     this.height,
     this.textStyle,
+    this.semanticValue,
   });
 
   /// What was chosen, or the placeholder.
   final Widget child;
+
+  /// What a screen reader says is chosen, apart from the name of the field, in
+  /// place of the words of [child].
+  final String? semanticValue;
 
   /// A resolved one.
   final SelectFieldStyle? style;
@@ -119,6 +130,7 @@ class SelectTrigger extends StatelessWidget {
         button: true,
         enabled: onPressed != null,
         expanded: open,
+        value: semanticValue,
         child: Opacity(
           opacity: dimmed
               ? disabledOpacity ?? context.refractionTheme.disabledOpacity
@@ -161,7 +173,7 @@ class SelectTrigger extends StatelessWidget {
                   ? style?.placeholderColor ?? colors.placeholder
                   : style?.foreground ?? colors.foreground,
             ),
-        child: child,
+        child: ExcludeSemantics(excluding: semanticValue != null, child: child),
       ),
     );
     return AnimatedContainer(
@@ -201,7 +213,7 @@ class SelectTrigger extends StatelessWidget {
         color: stateColor ?? style?.focusRingColor ?? colors.ring,
         width: data.focusRingWidth,
         borderRadius: radius,
-        gap: -data.focusRingWidth,
+        gap: fieldRingGap,
       ),
       child: Row(
         mainAxisSize: fills ? MainAxisSize.max : MainAxisSize.min,
@@ -209,7 +221,11 @@ class SelectTrigger extends StatelessWidget {
         spacing: data.spacingSm,
         children: [
           fills ? Expanded(child: value) : Flexible(child: value),
-          Icon(Icons.keyboard_arrow_down, size: _iconSize, color: iconColor),
+          RefractionIcon(
+            RefractionIcons.chevronDown,
+            size: _iconSize,
+            color: iconColor,
+          ),
         ],
       ),
     );
@@ -221,13 +237,15 @@ const double _iconSize = 16;
 /// The least width of a list, which is otherwise as wide as its field.
 const double _listWidth = 160;
 
-/// The words of one choice in a list; those of a chosen one are heavier.
+/// The words of one choice in a list; those of a chosen one are heavier where
+/// [weighted].
 class ChoiceLabel extends StatelessWidget {
   const ChoiceLabel(
     this.text, {
     super.key,
     required this.chosen,
     this.oneLine = false,
+    this.weighted = true,
     this.active = false,
     this.query = '',
     this.leading,
@@ -235,6 +253,10 @@ class ChoiceLabel extends StatelessWidget {
 
   final String text;
   final bool chosen;
+
+  /// Whether the words of a [chosen] one are heavier. Not where several can be
+  /// chosen and the check alone says which.
+  final bool weighted;
 
   /// Whether what is too long ends in "…", where all rows have one height.
   final bool oneLine;
@@ -254,20 +276,23 @@ class ChoiceLabel extends StatelessWidget {
     final maxLines = oneLine ? 1 : null;
     final overflow = oneLine ? TextOverflow.ellipsis : null;
     final style = TextStyle(
-      fontWeight: chosen
+      fontWeight: chosen && weighted
           ? FontWeight.w500
           : look.itemTextStyle.fontWeight ?? FontWeight.normal,
     );
     final terms = RefractionHighlightText.splitQuery(query);
     final words = terms.isEmpty
         ? Text(text, maxLines: maxLines, overflow: overflow, style: style)
-        : RefractionHighlightText(
-            text,
-            terms: terms,
-            maxLines: maxLines,
-            overflow: overflow,
-            style: style,
-            markStyle: look.matchStyle(active: active),
+        // The row is pressed, so its words must not take the press to select.
+        : UnselectableWords(
+            child: RefractionHighlightText(
+              text,
+              terms: terms,
+              maxLines: maxLines,
+              overflow: overflow,
+              style: style,
+              markStyle: look.matchStyle(active: active),
+            ),
           );
     if (leading == null) return words;
     return Row(
@@ -291,7 +316,12 @@ class ChoiceRow extends StatelessWidget {
     required this.onPointed,
     this.enabled = true,
     this.showFocus = false,
+    this.keepsCheckRoom = true,
   });
+
+  /// Whether a row that is not chosen keeps the check's place, so that all
+  /// labels have the same room. Without, its label takes that room too.
+  final bool keepsCheckRoom;
 
   final Widget child;
   final bool chosen;
@@ -325,13 +355,16 @@ class ChoiceRow extends StatelessWidget {
               active: active,
               showFocus: showFocus,
               disabled: !enabled,
-              // Keeps its place, so that all labels have the same room.
-              trailing: SizedBox.square(
-                dimension: size,
-                child: chosen
-                    ? const ExcludeSemantics(child: Icon(Icons.check))
-                    : null,
-              ),
+              trailing: chosen || keepsCheckRoom
+                  ? SizedBox.square(
+                      dimension: size,
+                      child: chosen
+                          ? const ExcludeSemantics(
+                              child: RefractionIcon(RefractionIcons.check),
+                            )
+                          : null,
+                    )
+                  : null,
               child: child,
             ),
           ),
@@ -354,10 +387,46 @@ double choiceRowExtent(BuildContext context) {
   );
 }
 
-/// The room between the surface and its rows, with the edge that is drawn over
-/// it.
-EdgeInsets listRoom(MenuLook look) =>
-    look.padding + EdgeInsets.all(look.borderWidth);
+/// The room between the surface and its rows. The edge of the surface takes
+/// room of its own.
+EdgeInsets listRoom(MenuLook look) => look.padding;
+
+/// How wide a row of [ChoiceRow] has to be to show the longest of [labels] on
+/// one line, with the room around it and the list's edge.
+double choiceListWidth(
+  BuildContext context,
+  Iterable<({String label, bool leading, bool chosen})> labels,
+) {
+  final look = MenuLook.of(context);
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  );
+  var widest = 0.0;
+  final style = DefaultTextStyle.of(context).style.merge(look.itemTextStyle);
+  for (final (:label, :leading, :chosen) in labels) {
+    painter
+      ..text = TextSpan(
+        text: label,
+        // A chosen one is heavier.
+        style: chosen ? style.copyWith(fontWeight: FontWeight.w500) : style,
+      )
+      ..layout();
+    widest = math.max(
+      widest,
+      painter.width + (leading ? look.iconSize + look.itemGap : 0),
+    );
+  }
+  painter.dispose();
+  return (widest +
+          look.itemGap +
+          look.iconSize +
+          look.itemPadding.horizontal +
+          look.padding.horizontal +
+          look.borderWidth * 2)
+      .ceilToDouble();
+}
 
 /// One row of a [SelectField].
 class SelectChoice {
@@ -367,6 +436,7 @@ class SelectChoice {
     required this.onChosen,
     this.enabled = true,
     this.heading,
+    this.label,
   });
 
   /// Draws what is in the row, for whether the row is the active one.
@@ -377,6 +447,10 @@ class SelectChoice {
 
   /// The heading of the group that starts with this row.
   final String? heading;
+
+  /// The words of the row, for typing to it. A row without them cannot be
+  /// typed to.
+  final String? label;
 }
 
 /// A field that opens a list of choices.
@@ -406,10 +480,12 @@ class SelectField extends StatefulWidget {
     this.maxListHeight = 320,
     this.height,
     this.textStyle,
+    this.semanticValue,
   });
 
   /// See [SelectTrigger].
   final Widget child;
+  final String? semanticValue;
   final SelectFieldStyle? style;
   final String? semanticLabel;
   final bool empty;
@@ -452,6 +528,10 @@ class _SelectFieldState extends State<SelectField> {
   /// Whether a key was the last thing used: only then the focus has a ring.
   bool _keyed = true;
 
+  /// The letters typed to find a row, until a pause.
+  String _typed = '';
+  Timer? _pause;
+
   bool get _canOpen => widget.canOpen && widget.choices.isNotEmpty;
 
   @override
@@ -464,6 +544,8 @@ class _SelectFieldState extends State<SelectField> {
   void didUpdateWidget(SelectField oldWidget) {
     super.didUpdateWidget(oldWidget);
     _addRows();
+    // The active row may be one of those that are gone.
+    if (_active >= widget.choices.length) _active = _next(-1, 1);
     // Hiding marks the overlay for a rebuild, which cannot be done here.
     if (_list.isShowing && !_canOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -474,6 +556,7 @@ class _SelectFieldState extends State<SelectField> {
 
   @override
   void dispose() {
+    _pause?.cancel();
     for (final row in _rows) {
       row.dispose();
     }
@@ -495,6 +578,42 @@ class _SelectFieldState extends State<SelectField> {
     step,
   );
 
+  /// Goes to the row whose words start with what was typed, and opens the list
+  /// for it. Choosing it takes Enter or Space, as after the arrows.
+  KeyEventResult _type(KeyEvent event) {
+    final letter = event.character;
+    final keys = HardwareKeyboard.instance;
+    if (letter == null ||
+        letter.length != 1 ||
+        letter.trim().isEmpty ||
+        keys.isControlPressed ||
+        keys.isMetaPressed ||
+        !_canOpen) {
+      return KeyEventResult.ignored;
+    }
+    final labels = [
+      for (final choice in widget.choices) choice.enabled ? choice.label : null,
+    ];
+    if (labels.every((label) => label == null)) return KeyEventResult.ignored;
+    _pause?.cancel();
+    _pause = Timer(MenuHost.typeaheadPause, () => _typed = '');
+    _typed += letter.toLowerCase();
+    final from = _list.isShowing
+        ? _active
+        : widget.choices.indexWhere((choice) => choice.chosen);
+    final found = typeaheadIndex(labels, _typed, from);
+    if (!_list.isShowing) _open(byKey: true);
+    if (found >= 0) {
+      setState(() => _active = found);
+      // A list that has just opened focuses it once its rows are there.
+      if (_rows[found].context != null) {
+        _rows[found].requestFocus();
+        _reveal(found);
+      }
+    }
+    return KeyEventResult.handled;
+  }
+
   void _open({required bool byKey, bool fromEnd = false}) {
     final chosen = widget.choices.indexWhere(
       (choice) => choice.chosen && choice.enabled,
@@ -513,6 +632,7 @@ class _SelectFieldState extends State<SelectField> {
   }
 
   void _close() {
+    _typed = '';
     if (_list.isShowing) setState(_list.hide);
   }
 
@@ -592,7 +712,7 @@ class _SelectFieldState extends State<SelectField> {
           !chooses &&
               key != LogicalKeyboardKey.arrowDown &&
               key != LogicalKeyboardKey.arrowUp) {
-        return KeyEventResult.ignored;
+        return _type(event);
       }
       _open(byKey: true, fromEnd: key == LogicalKeyboardKey.arrowUp);
     } else if (chooses) {
@@ -614,7 +734,7 @@ class _SelectFieldState extends State<SelectField> {
           ? _field.previousFocus()
           : _field.nextFocus();
     } else {
-      return KeyEventResult.ignored;
+      return _type(event);
     }
     return KeyEventResult.handled;
   }
@@ -676,7 +796,7 @@ class _SelectFieldState extends State<SelectField> {
     child: TapRegion(
       groupId: this,
       onTapOutside: (_) => _closeAndReturn(),
-      child: _ListAnchor(
+      child: ChoiceListAnchor(
         controller: _list,
         minWidth: _listWidth,
         maxHeight: widget.maxListHeight,
@@ -699,6 +819,7 @@ class _SelectFieldState extends State<SelectField> {
           ringed: _keyed,
           height: widget.height,
           textStyle: widget.textStyle,
+          semanticValue: widget.semanticValue,
           child: widget.child,
         ),
       ),
@@ -706,54 +827,89 @@ class _SelectFieldState extends State<SelectField> {
   );
 }
 
-/// Shows a list beside [child], like an [AnchoredPanel], but on the side where
-/// its own height fits. For a list that does not change while it is open.
-class _ListAnchor extends StatelessWidget {
-  const _ListAnchor({
+/// Shows a list beside [child], on the side where its own height fits: below
+/// when it does, otherwise on the side with more room.
+///
+/// While it is open the side is that of the tallest the list has been, so a
+/// search that makes it shorter does not make it jump across [child].
+class ChoiceListAnchor extends StatefulWidget {
+  const ChoiceListAnchor({
+    super.key,
     required this.controller,
     required this.child,
     required this.listBuilder,
     required this.minWidth,
     required this.maxHeight,
+    this.gap = 4,
+    this.align = RefractionPlacementAlign.start,
   });
-
-  /// The room the list keeps from the window's edges.
-  static const _margin = 8.0;
 
   final OverlayPortalController controller;
   final Widget child;
   final WidgetBuilder listBuilder;
+
+  /// The least width; the list is never narrower than [child].
   final double minWidth;
   final double maxHeight;
 
+  /// Between [child] and the list.
+  final double gap;
+
+  /// Which edges of the list and [child] line up.
+  final RefractionPlacementAlign align;
+
   @override
-  Widget build(BuildContext context) => OverlayPortal.overlayChildLayoutBuilder(
-    controller: controller,
-    overlayChildBuilder: (context, info) {
-      final media = windowMediaOf(context);
-      final anchor = MatrixUtils.transformRect(
-        info.childPaintTransform,
-        Offset.zero & info.childSize,
-      );
-      return CustomSingleChildLayout(
-        delegate: _ListPlacement(
-          anchor: anchor,
-          window: Rect.fromLTRB(
-            _margin,
-            media.padding.top + _margin,
-            info.overlaySize.width - _margin,
-            info.overlaySize.height -
-                math.max(media.padding.bottom, media.viewInsets.bottom) -
-                _margin,
+  State<ChoiceListAnchor> createState() => _ChoiceListAnchorState();
+}
+
+class _ChoiceListAnchorState extends State<ChoiceListAnchor> {
+  /// The room the list keeps from the window's edges.
+  static const _margin = 8.0;
+
+  final _tallest = _Tallest();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.controller.isShowing) _tallest.height = 0;
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: widget.controller,
+      overlayChildBuilder: (context, info) {
+        final media = windowMediaOf(context);
+        final anchor = MatrixUtils.transformRect(
+          info.childPaintTransform,
+          Offset.zero & info.childSize,
+        );
+        return CustomSingleChildLayout(
+          delegate: _ListPlacement(
+            anchor: anchor,
+            window: Rect.fromLTRB(
+              _margin,
+              media.padding.top + _margin,
+              info.overlaySize.width - _margin,
+              info.overlaySize.height -
+                  math.max(media.padding.bottom, media.viewInsets.bottom) -
+                  _margin,
+            ),
+            most: Size(
+              math.max(anchor.width, widget.minWidth),
+              widget.maxHeight,
+            ),
+            gap: widget.gap,
+            align: widget.align,
+            direction: Directionality.of(context),
+            tallest: _tallest,
           ),
-          most: Size(math.max(anchor.width, minWidth), maxHeight),
-          direction: Directionality.of(context),
-        ),
-        child: Builder(builder: listBuilder),
-      );
-    },
-    child: child,
-  );
+          child: Builder(builder: widget.listBuilder),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// The greatest height a list has had since it opened.
+class _Tallest {
+  double height = 0;
 }
 
 class _ListPlacement extends SingleChildLayoutDelegate {
@@ -761,7 +917,10 @@ class _ListPlacement extends SingleChildLayoutDelegate {
     required this.anchor,
     required this.window,
     required this.most,
+    required this.gap,
+    required this.align,
     required this.direction,
+    required this.tallest,
   });
 
   final Rect anchor;
@@ -769,33 +928,55 @@ class _ListPlacement extends SingleChildLayoutDelegate {
 
   /// The width, and the most it is high.
   final Size most;
+  final double gap;
+  final RefractionPlacementAlign align;
   final TextDirection direction;
+  final _Tallest tallest;
 
   ({Rect area, bool below}) _place(Size wanted) => placePanel(
     anchor: anchor,
     window: window,
     wanted: wanted,
     direction: direction,
+    gap: gap,
   );
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final room = _place(most).area.size;
+    final room = _place(
+      Size(most.width, tallest.height > 0 ? tallest.height : most.height),
+    ).area.size;
     return BoxConstraints(
       minWidth: room.width,
       maxWidth: room.width,
-      maxHeight: room.height,
+      maxHeight: math.min(room.height, most.height),
     );
   }
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) =>
-      _place(childSize).area.topLeft;
+  Offset getPositionForChild(Size size, Size childSize) {
+    tallest.height = math.max(tallest.height, childSize.height);
+    final below = _place(Size(childSize.width, tallest.height)).below;
+    final ltr = direction == TextDirection.ltr;
+    final start = switch (align) {
+      RefractionPlacementAlign.start =>
+        ltr ? anchor.left : anchor.right - childSize.width,
+      RefractionPlacementAlign.center => anchor.center.dx - childSize.width / 2,
+      RefractionPlacementAlign.end =>
+        ltr ? anchor.right - childSize.width : anchor.left,
+    };
+    return Offset(
+      start.clamp(window.left, window.right - childSize.width),
+      below ? anchor.bottom + gap : anchor.top - gap - childSize.height,
+    );
+  }
 
   @override
   bool shouldRelayout(_ListPlacement oldDelegate) =>
       anchor != oldDelegate.anchor ||
       window != oldDelegate.window ||
       most != oldDelegate.most ||
+      gap != oldDelegate.gap ||
+      align != oldDelegate.align ||
       direction != oldDelegate.direction;
 }

@@ -33,10 +33,11 @@ export const tableTokens: TokenContract = {
 /**
  * Scroll container: a wide table scrolls inside it instead of the page. A
  * browser gives it the focus while it can scroll; the ring stays inside, where
- * a rounded parent does not cut it.
+ * a rounded parent does not cut it. With a caption it is also what the caption
+ * measures itself by.
  */
 export const tableContainerClass =
-  'relative w-full overflow-x-auto focus-visible:[outline:2px_solid_var(--rfr-table-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]'
+  'relative w-full overflow-x-auto focus-visible:[outline:2px_solid_var(--rfr-table-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px] [&:has(caption)]:[container-type:inline-size]'
 
 /** The `<table>`. `fixed` pins column widths to the header row. */
 export const tableRootVariants = cva({
@@ -54,7 +55,13 @@ export const tableRootVariants = cva({
 
 /** Caption under the table. */
 export const tableCaptionClass =
-  '[text-align:var(--rfr-table-caption-align,center)] px-[var(--rfr-table-padding-x,0.75rem)] pt-[var(--rfr-table-caption-gap,0.75rem)] text-[color:var(--rfr-table-caption-fg,hsl(var(--muted-foreground)))] text-[length:var(--rfr-table-caption-font-size,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)]'
+  '[text-align:var(--rfr-table-caption-align,center)] pt-[var(--rfr-table-caption-gap,0.75rem)] text-[color:var(--rfr-table-caption-fg,hsl(var(--muted-foreground)))] text-[length:var(--rfr-table-caption-font-size,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)]'
+
+/**
+ * The words of the caption. As wide as what is in view and held there, so a
+ * caption under a wide table does not scroll away with it.
+ */
+export const tableCaptionTextClass = 'sticky start-0 block w-[100cqw] px-[var(--rfr-table-padding-x,0.75rem)]'
 
 /** Body rows: a hairline between rows, none after the last. */
 export const tableRowClass =

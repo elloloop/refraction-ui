@@ -29,7 +29,7 @@ void main() {
         expect(mock.logs, hasLength(2));
         final first = mock.logs.firstWhere((r) => r.message == 'from-worker');
         expect(first.level, LogLevel.info);
-        expect(first.context['wid'], 7);
+        expect(first.context['wid'], '7');
 
         final second = mock.logs.firstWhere((r) => r.message == 'worker-fail');
         expect(second.level, LogLevel.error);
@@ -38,6 +38,27 @@ void main() {
         host.close();
       },
     );
+
+    test('exceptions and events cross from the worker', () async {
+      final telemetry = createTelemetry(
+        const TelemetryConfig(app: 'svc', env: TelemetryEnv.development),
+      );
+      final mock = createMockSink();
+      telemetry.addSink(mock);
+      final host = TelemetryIsolateHost.attach(telemetry);
+      final worker = createIsolateLogger(host.sendPort);
+
+      worker.exception(StateError('boom'), <String, Object?>{'job': 'r'});
+      worker.event('done');
+      worker.error('failed', null, const FormatException('bad'));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(mock.exceptions.single.type, 'StateError');
+      expect(mock.exceptions.single.context, <String, String>{'job': 'r'});
+      expect(mock.events.single.name, 'done');
+      expect(mock.logs.single.message, 'failed');
+      host.close();
+    });
 
     test('worker span crosses the boundary as a completed span', () async {
       final telemetry = createTelemetry(

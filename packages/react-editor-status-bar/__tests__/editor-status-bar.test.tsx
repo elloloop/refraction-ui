@@ -77,3 +77,10 @@ describe('EditorStatusBar (SSR)', () => {
     expect(html).toContain('role="status"')
   })
 })
+
+describe('EditorStatusBar on a narrow screen', () => {
+  it('leaves room beside the start group for its gap', () => {
+    const html = render({ line: 1, col: 1, encoding: 'UTF-8' })
+    expect(html).toContain('max-w-[calc(100%_-_var(--rfr-editor-status-bar-gap,1.5rem))]')
+  })
+})

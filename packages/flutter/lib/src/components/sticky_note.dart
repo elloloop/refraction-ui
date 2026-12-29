@@ -1,7 +1,12 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../internal/canvas_frame.dart' show CanvasDragRecognizer;
 import '../internal/field_text.dart';
 import '../internal/focus_ring.dart';
+import '../internal/selectable_words.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_category_colors.dart';
 import '../theme/refraction_component_style.dart';
@@ -133,7 +138,7 @@ class RefractionStickyNote extends StatefulWidget {
   /// Color variant of the sticky note.
   final StickyNoteColor color;
 
-  /// Text content of the note.
+  /// Text content of the note. It wins over [child].
   final String? text;
 
   /// Called when the text changes (makes text editable via a TextField).
@@ -142,7 +147,8 @@ class RefractionStickyNote extends StatefulWidget {
   /// Optional author name shown in the note footer.
   final String? author;
 
-  /// Absolute x position in pixels (for board/canvas placement).
+  /// Absolute x position in pixels (for board/canvas placement). A note with
+  /// [x] and [y] has to stand in a [Stack], which is its board.
   final double? x;
 
   /// Absolute y position in pixels (for board/canvas placement).
@@ -154,7 +160,8 @@ class RefractionStickyNote extends StatefulWidget {
   /// Called with the new position after a drag update.
   final ValueChanged<Offset>? onMove;
 
-  /// Content of your own, in place of [text]. It takes the note's text style.
+  /// Content of your own, where there is no [text]. It takes the note's text
+  /// style.
   final Widget? child;
 
   /// What the note is, for a screen reader. It names the note and its text
@@ -185,14 +192,60 @@ class RefractionStickyNote extends StatefulWidget {
 }
 
 class _RefractionStickyNoteState extends State<RefractionStickyNote> {
-  double _startX = 0.0;
-  double _startY = 0.0;
+  /// How wide a text field of a web page is by itself, in units of its text
+  /// size: the width of a note that is written in.
+  static const double _fieldWidth = 13.93;
+
+  /// The note's place and the pointer's when it was pressed.
+  Offset _from = Offset.zero;
+  Offset _pressed = Offset.zero;
+
+  /// Whether the press is on the text field, which it is then for.
+  bool _onField = false;
   bool _dragging = false;
   bool _editing = false;
 
   void _drag(bool dragging) {
-    if (mounted) setState(() => _dragging = dragging);
+    if (mounted && _dragging != dragging) {
+      setState(() => _dragging = dragging);
+    }
   }
+
+  bool get _canDrag => widget.draggable && widget.onMove != null;
+
+  void _release() {
+    _onField = false;
+    _drag(false);
+  }
+
+  /// [note], which a pointer moves from the press on. It takes the drag ahead of
+  /// a scroll view around it.
+  Widget _draggable(Widget note) => MouseRegion(
+    cursor: _dragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
+    child: Listener(
+      onPointerDown: (event) {
+        if (_onField || event.buttons != kPrimaryButton) return;
+        _from = Offset(widget.x ?? 0, widget.y ?? 0);
+        _pressed = event.position;
+        _drag(true);
+      },
+      onPointerUp: (_) => _release(),
+      onPointerCancel: (_) => _release(),
+      child: RawGestureDetector(
+        gestures: {
+          _NoteDrag: GestureRecognizerFactoryWithHandlers<_NoteDrag>(
+            () => _NoteDrag(debugOwner: this),
+            (drag) => drag
+              ..blocked = (() => _onField)
+              ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
+              ..onUpdate = (details) =>
+                  widget.onMove?.call(_from + details.focalPoint - _pressed),
+          ),
+        },
+        child: note,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -211,14 +264,25 @@ class _RefractionStickyNoteState extends State<RefractionStickyNote> {
     final borderWidth = style?.borderWidth ?? theme.lineWidth;
     final placed = widget.x != null && widget.y != null;
 
+    final constraints = BoxConstraints(
+      minWidth: style?.minWidth ?? 160,
+      minHeight: style?.minHeight ?? 120,
+      // On a canvas nothing else keeps a long line from running on.
+      maxWidth: style?.maxWidth ?? (placed ? 240 : double.infinity),
+    ).normalize();
+    final padding = style?.padding ?? EdgeInsets.all(theme.spacingLg);
+    final fieldWidth = math.max(
+      // The size of the typed text, which a touch screen keeps large.
+      MediaQuery.textScalerOf(context).scale(fieldText(textStyle).fontSize!) *
+          _fieldWidth,
+      // It fills a note that its least width makes wider.
+      constraints.minWidth -
+          padding.resolve(Directionality.of(context)).horizontal -
+          2 * borderWidth,
+    );
     Widget note = Container(
-      constraints: BoxConstraints(
-        minWidth: style?.minWidth ?? 160,
-        minHeight: style?.minHeight ?? 120,
-        // On a canvas nothing else keeps a long line from running on.
-        maxWidth: style?.maxWidth ?? (placed ? 240 : double.infinity),
-      ).normalize(),
-      padding: style?.padding ?? EdgeInsets.all(theme.spacingLg),
+      constraints: constraints,
+      padding: padding,
       decoration: BoxDecoration(
         color: style?.background ?? paper.wash,
         borderRadius: radius,
@@ -257,14 +321,20 @@ class _RefractionStickyNoteState extends State<RefractionStickyNote> {
                     skipTraversal: true,
                     onFocusChange: (focused) =>
                         setState(() => _editing = focused),
-                    child: _StickyNoteTextArea(
-                      label: widget.semanticLabel ?? 'Note',
-                      text: widget.text ?? '',
-                      onTextChange: widget.onTextChange,
-                      textStyle: textStyle,
+                    child: Listener(
+                      onPointerDown: (_) => _onField = true,
+                      child: SizedBox(
+                        width: fieldWidth,
+                        child: _StickyNoteTextArea(
+                          label: widget.semanticLabel ?? 'Note',
+                          text: widget.text ?? '',
+                          onTextChange: widget.onTextChange,
+                          textStyle: textStyle,
+                        ),
+                      ),
                     ),
                   )
-                : widget.child == null
+                : widget.text != null || widget.child == null
                 ? Text(widget.text ?? '', style: textStyle)
                 : IconTheme.merge(
                     data: IconThemeData(color: foreground),
@@ -299,33 +369,58 @@ class _RefractionStickyNoteState extends State<RefractionStickyNote> {
       child: note,
     );
 
-    if (widget.draggable && widget.onMove != null) {
-      note = MouseRegion(
-        cursor: _dragging
-            ? SystemMouseCursors.grabbing
-            : SystemMouseCursors.grab,
-        child: GestureDetector(
-          onPanStart: (details) {
-            _startX = widget.x ?? 0.0;
-            _startY = widget.y ?? 0.0;
-            _drag(true);
-          },
-          onPanUpdate: (details) {
-            _startX += details.delta.dx;
-            _startY += details.delta.dy;
-            widget.onMove?.call(Offset(_startX, _startY));
-          },
-          onPanEnd: (_) => _drag(false),
-          onPanCancel: () => _drag(false),
-          child: note,
-        ),
-      );
-    }
+    // Only a note that can be dragged hears the press come up again.
+    if (!_canDrag) _onField = false;
+    // A press on a note that can be dragged moves it, so its words are not
+    // selected.
+    note = _canDrag
+        ? _draggable(UnselectableWords(child: note))
+        : SelectableWords(child: note);
 
-    return placed
-        ? Positioned(left: widget.x, top: widget.y, child: note)
-        : note;
+    if (!placed) return note;
+    return Positioned.fill(
+      child: CustomSingleChildLayout(
+        delegate: _OnBoard(Offset(widget.x!, widget.y!), constraints),
+        child: note,
+      ),
+    );
   }
+}
+
+/// Puts a note at its place on the board, no wider than the room to the board's
+/// edge, but never narrower than a note gets.
+class _OnBoard extends SingleChildLayoutDelegate {
+  final Offset at;
+  final BoxConstraints note;
+
+  const _OnBoard(this.at, this.note);
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints board) => BoxConstraints(
+    maxWidth: math.max(
+      note.minWidth,
+      math.min(note.maxWidth, board.maxWidth - at.dx),
+    ),
+  );
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => at;
+
+  @override
+  bool shouldRelayout(_OnBoard old) => at != old.at || note != old.note;
+}
+
+/// A drag that leaves a press on the note's text field to the field.
+class _NoteDrag extends CanvasDragRecognizer {
+  bool Function() blocked = () => false;
+
+  _NoteDrag({super.debugOwner});
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      !blocked() &&
+      event.buttons == kPrimaryButton &&
+      super.isPointerAllowed(event);
 }
 
 class _StickyNoteTextArea extends StatefulWidget {
@@ -346,6 +441,8 @@ class _StickyNoteTextArea extends StatefulWidget {
 }
 
 class _StickyNoteTextAreaState extends State<_StickyNoteTextArea> {
+  static const String _placeholder = 'Type a note…';
+
   late TextEditingController _controller;
 
   @override
@@ -370,24 +467,22 @@ class _StickyNoteTextAreaState extends State<_StickyNoteTextArea> {
 
   @override
   Widget build(BuildContext context) {
+    final hint = fieldText(
+      widget.textStyle,
+    ).copyWith(color: widget.textStyle.color?.withValues(alpha: 0.75));
     return MergeSemantics(
       child: Semantics(
         label: widget.label,
+        hint: _controller.text.isEmpty ? _placeholder : null,
         child: TextField(
           controller: _controller,
+          // A text field of a web page is two rows high and grows from there.
+          minLines: 2,
           maxLines: null,
           keyboardType: TextInputType.multiline,
           style: fieldText(widget.textStyle),
           cursorColor: widget.textStyle.color,
-          decoration: InputDecoration(
-            hintText: 'Type a note…',
-            hintStyle: fieldText(
-              widget.textStyle,
-            ).copyWith(color: widget.textStyle.color?.withValues(alpha: 0.75)),
-            border: InputBorder.none,
-            isDense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
+          decoration: fieldPlaceholder(_placeholder, hint, maxLines: null),
           onChanged: widget.onTextChange,
         ),
       ),

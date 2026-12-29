@@ -42,7 +42,7 @@ const refractionDefaults: PlaygroundTheme = {
   fonts: {
     sans: "'Inter', system-ui, sans-serif",
     heading: "'Inter', system-ui, sans-serif",
-    mono: "'JetBrains Mono', ui-monospace, monospace",
+    mono: "'JetBrains Mono', 'Inter', ui-monospace, monospace",
   },
   radius: '0.5rem',
   shadows: {
@@ -78,7 +78,7 @@ const presets: Record<string, PlaygroundTheme> = {
     fonts: {
       sans: "'Inter', system-ui, sans-serif",
       heading: "'Playfair Display', Georgia, serif",
-      mono: "'JetBrains Mono', ui-monospace, monospace",
+      mono: "'JetBrains Mono', 'Inter', ui-monospace, monospace",
     },
     radius: '0.25rem',
     shadows: {
@@ -111,7 +111,7 @@ const presets: Record<string, PlaygroundTheme> = {
     fonts: {
       sans: "'DM Sans', system-ui, sans-serif",
       heading: "'DM Sans', system-ui, sans-serif",
-      mono: "'JetBrains Mono', ui-monospace, monospace",
+      mono: "'JetBrains Mono', 'Inter', ui-monospace, monospace",
     },
     radius: '0.75rem',
     shadows: {
@@ -177,7 +177,7 @@ const presets: Record<string, PlaygroundTheme> = {
     fonts: {
       sans: "'Outfit', system-ui, sans-serif",
       heading: "'Outfit', system-ui, sans-serif",
-      mono: "'JetBrains Mono', ui-monospace, monospace",
+      mono: "'JetBrains Mono', 'Inter', ui-monospace, monospace",
     },
     radius: '1rem',
     shadows: {
@@ -208,9 +208,9 @@ const presets: Record<string, PlaygroundTheme> = {
       '--ring': '0 0% 9%',
     },
     fonts: {
-      sans: "'JetBrains Mono', ui-monospace, monospace",
-      heading: "'JetBrains Mono', ui-monospace, monospace",
-      mono: "'JetBrains Mono', ui-monospace, monospace",
+      sans: "'JetBrains Mono', 'Inter', ui-monospace, monospace",
+      heading: "'JetBrains Mono', 'Inter', ui-monospace, monospace",
+      mono: "'JetBrains Mono', 'Inter', ui-monospace, monospace",
     },
     radius: '0rem',
     shadows: {

@@ -55,53 +55,28 @@ void main() {
       expect(r.level, LogLevel.debug);
       expect(r.app, 'svc');
       expect(r.env, TelemetryEnv.development);
-      expect(r.context, <String, Object?>{'x': 1});
+      expect(r.context, <String, Object?>{'x': '1'});
     });
 
-    test(
-      'prod preset: below warn dropped, warn+ batched then flushed',
-      () async {
-        final t = createTelemetry(
-          const TelemetryConfig(
-            app: 'svc',
-            env: TelemetryEnv.production,
-            sampleRate: 1,
-          ),
-        );
-        final mock = createMockSink();
-        t.addSink(mock);
-
-        t.debug('drop');
-        t.info('drop');
-        expect(mock.logs, isEmpty); // below minLevel (warn)
-
-        t.warn('buffered');
-        expect(mock.logs, isEmpty); // batched, not yet delivered
-
-        await t.flush();
-        expect(mock.logs, hasLength(1));
-        expect(mock.logs.single.message, 'buffered');
-        expect(mock.flushCalls, greaterThanOrEqualTo(1));
-      },
-    );
-
-    test('prod preset: auto-flush when batchSize (20) reached', () {
+    test('prod preset: below warn dropped, warn+ delivered at once', () {
       final t = createTelemetry(
-        const TelemetryConfig(
-          app: 'svc',
-          env: TelemetryEnv.production,
-          sampleRate: 1,
-        ),
+        const TelemetryConfig(app: 'svc', env: TelemetryEnv.production),
+        randomSource: () => 0.99,
       );
       final mock = createMockSink();
       t.addSink(mock);
-      for (var i = 0; i < 20; i++) {
-        t.error('e$i');
-      }
-      expect(mock.logs, hasLength(20));
+
+      t.debug('drop');
+      t.info('drop');
+      expect(mock.logs, isEmpty); // below minLevel (warn)
+
+      t.warn('kept');
+      expect(mock.logs.single.message, 'kept');
+      // As on the web, production prints nothing.
+      expect(t.sinks, <String>['mock']);
     });
 
-    test('sampleRate 0 drops everything; explicit rate overrides preset', () {
+    test('sampling never drops an error or a fatal line', () {
       final t = createTelemetry(
         const TelemetryConfig(
           app: 'svc',
@@ -111,36 +86,27 @@ void main() {
       );
       final mock = createMockSink();
       t.addSink(mock);
-      t.error('nope');
-      expect(mock.logs, isEmpty);
+      t.warn('sampled out');
+      t.error('kept');
+      t.fatal('kept too');
+      expect(mock.logs.map((r) => r.message), <String>['kept', 'kept too']);
     });
 
-    test('deterministic sampling via injected randomSource', () {
-      var t = createTelemetry(
+    test('a rate per level overrides the shared one', () {
+      final t = createTelemetry(
         const TelemetryConfig(
           app: 'svc',
           env: TelemetryEnv.development,
           sampleRate: 0.5,
+          sample: <LogLevel, double>{LogLevel.info: 1},
         ),
-        randomSource: () => 0.9, // >= 0.5 -> dropped
+        randomSource: () => 0.9,
       );
-      var mock = createMockSink();
+      final mock = createMockSink();
       t.addSink(mock);
-      t.error('drop');
-      expect(mock.logs, isEmpty);
-
-      t = createTelemetry(
-        const TelemetryConfig(
-          app: 'svc',
-          env: TelemetryEnv.development,
-          sampleRate: 0.5,
-        ),
-        randomSource: () => 0.1, // < 0.5 -> kept
-      );
-      mock = createMockSink();
-      t.addSink(mock);
-      t.error('keep');
-      expect(mock.logs, hasLength(1));
+      t.debug('dropped');
+      t.info('kept');
+      expect(mock.logs.single.message, 'kept');
     });
 
     test(
@@ -157,7 +123,7 @@ void main() {
         t.addSink(mock);
         t.warn('w', <String, Object?>{'Password': 'secret', 'ok': 1});
         expect(mock.logs.single.context['Password'], '[REDACTED]');
-        expect(mock.logs.single.context['ok'], 1);
+        expect(mock.logs.single.context['ok'], '1');
 
         t.startSpan('s', <String, Object?>{'password': 'x'}).end();
         expect(mock.spans.single.context['password'], '[REDACTED]');
@@ -178,7 +144,7 @@ void main() {
       final ctx = mock.logs.single.context;
       expect(ctx['sessionId'], 's-1');
       expect(ctx['turnId'], 't-7');
-      expect(ctx['extra'], true);
+      expect(ctx['extra'], 'true');
 
       // Parent has no bound child context.
       t.info('root');
@@ -216,7 +182,7 @@ void main() {
       expect(errSpan.status, 'error');
       expect(errSpan.error, isNotNull);
       expect(errSpan.error!.message, contains('bad'));
-      expect(errSpan.context['phase'], 2);
+      expect(errSpan.context['phase'], '2');
     });
 
     test('addSink/removeSink + insertion-ordered sink names', () {
@@ -230,23 +196,170 @@ void main() {
       expect(t.sinks, <String>['console', 'b']);
     });
 
-    test('production beaconFlush: lifecycle exit triggers a flush', () async {
+    test('leaving the app flushes a sink that holds records', () {
       final hook = _FakeLifecycleHook();
       final t = createTelemetry(
-        const TelemetryConfig(
-          app: 'svc',
-          env: TelemetryEnv.production,
-          sampleRate: 1,
-        ),
+        const TelemetryConfig(app: 'svc', env: TelemetryEnv.production),
         lifecycleHook: hook,
       );
       final mock = createMockSink();
       t.addSink(mock);
-      t.error('pending');
-      expect(mock.logs, isEmpty); // buffered
       hook.fireExit();
-      await Future<void>.delayed(Duration.zero);
-      expect(mock.logs, hasLength(1));
+      expect(mock.flushCalls, 1);
     });
   });
+
+  group('what leaves is what the web library would send', () {
+    late MockSinkExtended mock;
+    late List<String> warnings;
+
+    Telemetry telemetry({
+      TelemetryPolicy policy = const TelemetryPolicy(),
+      Map<String, String> Function()? context,
+      TelemetrySpans? spans,
+    }) {
+      warnings = <String>[];
+      mock = createMockSink();
+      return createTelemetry(
+        TelemetryConfig(
+          app: 'svc',
+          env: TelemetryEnv.production,
+          policy: policy,
+          context: context,
+          spans: spans,
+          warn: warnings.add,
+          now: () => 1000,
+        ),
+      )..addSink(mock);
+    }
+
+    test('messages and values are text, scrubbed and cut', () {
+      telemetry().error('mail pat@example.com', <String, Object?>{
+        'url': 'https://a.test/?token=abc',
+        'count': 2.0,
+        'long': 'x' * 400,
+        'gone': null,
+        'map': <String, Object?>{'email': 'pat@example.com'},
+      });
+      final record = mock.logs.single;
+      expect(record.message, 'mail redacted');
+      expect(record.context['url'], 'https://a.test/?token=redacted');
+      expect(record.context['count'], '2');
+      expect((record.context['long']! as String).length, 300);
+      expect(record.context.containsKey('gone'), isFalse);
+      expect(record.context['map'], '[object Object]');
+      expect(record.timestamp, 1000);
+    });
+
+    test('a refused name carries no attributes, refused keys are listed', () {
+      final t = telemetry(
+        policy: TelemetryPolicy(
+          checkName: (name) => name == 'known',
+          refusedAs: (key) => key == 'title' ? 'title' : null,
+        ),
+        context: () => <String, String>{'screen': 'home'},
+      );
+      t.error('free text', <String, Object?>{'a': 1});
+      t.error('known', <String, Object?>{'title': 'secret', 'screen': 'no'});
+      expect(mock.logs.first.message, 'log_name_refused');
+      expect(mock.logs.first.context, <String, Object?>{'screen': 'home'});
+      expect(mock.logs.last.context, <String, Object?>{
+        'refused_keys': 'title',
+        'screen': 'home',
+      });
+      expect(warnings.single, contains('not a log name'));
+    });
+
+    test('exceptions and events are recorded, ignored ones are not', () {
+      final t = telemetry(
+        policy: const TelemetryPolicy(ignoreMessages: <Pattern>['harmless']),
+      );
+      t.exception(StateError('harmless'));
+      t.exception(
+        const FormatException('bad pat@example.com'),
+        <String, Object?>{'source': 'render'},
+        null,
+        StackTrace.fromString('#0      f (package:a/b.dart:3:7)'),
+      );
+      t.event('saved', <String, Object?>{'n': 1});
+      final error = mock.exceptions.single;
+      expect(error.type, 'FormatException');
+      expect(error.value, 'bad redacted');
+      expect(error.frames.single.function, 'f');
+      expect(error.frames.single.lineno, 3);
+      expect(error.context, <String, String>{'source': 'render'});
+      expect(mock.events.single.name, 'saved');
+      expect(mock.events.single.attributes, <String, String>{'n': '1'});
+    });
+
+    test('a sink that throws does not reach the app or the other sinks', () {
+      final t = telemetry();
+      t.removeSink('mock');
+      t.addSink(_ThrowingSink());
+      t.addSink(mock);
+      t.error('still sent');
+      expect(mock.logs, hasLength(1));
+      expect(warnings.single, contains('sink broken failed'));
+      expect(t.flush(), completes);
+    });
+
+    test('work is traced, and its lines name the trace', () async {
+      final t = telemetry(spans: const TelemetrySpans(serviceName: 's'));
+      await t.work('import', (work) => work.log.warn('slow'));
+      final work = mock.works.single;
+      expect(work.name, 'import');
+      expect(work.traceId, matches(RegExp(r'^[0-9a-f]{32}$')));
+      expect(work.failed, isFalse);
+      expect(work.attributes, <String, String>{'logged': 'warn'});
+      expect(mock.logs.single.context['work_trace_id'], work.traceId);
+
+      await expectLater(
+        t.work('import', (_) => throw StateError('x')),
+        throwsStateError,
+      );
+      expect(mock.works.last.failed, isTrue);
+    });
+
+    test('calls and measurements need valid ids and times', () {
+      final t = telemetry(spans: const TelemetrySpans(serviceName: 's'));
+      t.reportCall(
+        const CallReport(
+          traceId: 'nope',
+          spanId: '00f067aa0ba902b7',
+          name: 'GET',
+          startTime: 1,
+          endTime: 2,
+          failed: false,
+        ),
+      );
+      t.measure('load', -1);
+      t.measure('load', 12);
+      expect(mock.calls, isEmpty);
+      expect(mock.measurements.single.durationMs, 12);
+      expect(warnings, hasLength(2));
+    });
+
+    test('stop stops the sinks and records nothing afterwards', () {
+      final t = telemetry();
+      t.stop();
+      t.error('late');
+      expect(mock.stopCalls, 1);
+      expect(mock.logs, isEmpty);
+      expect(t.sinks, isEmpty);
+    });
+  });
+}
+
+class _ThrowingSink implements TelemetrySink {
+  @override
+  String get name => 'broken';
+
+  @override
+  void log(LogRecord record) => throw StateError('no');
+
+  @override
+  void span(SpanRecord record) {}
+
+  @override
+  Future<void> flush() async => throw StateError('no');
 }

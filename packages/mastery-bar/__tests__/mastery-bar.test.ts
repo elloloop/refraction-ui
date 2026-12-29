@@ -57,7 +57,7 @@ describe('createMasteryBar', () => {
 
   it('is named by the leading label', () => {
     expect(createMasteryBar({ value: 30, leadingLabel: 'Fractions' }).ariaProps['aria-label']).toBe('Fractions')
-    expect(createMasteryBar({ value: 30 }).ariaProps).not.toHaveProperty('aria-label')
+    expect(createMasteryBar({ value: 30 }).ariaProps['aria-label']).toBe('Mastery progress')
   })
 })
 

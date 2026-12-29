@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../internal/focus_ring.dart';
 import '../internal/label_tooltip.dart';
@@ -10,6 +11,7 @@ import '../internal/pressable.dart';
 import '../internal/roving_grid.dart';
 import '../theme/refraction_component_style.dart';
 import 'dropdown_menu.dart';
+import '../internal/line_icons.dart';
 
 /// One reaction in a [RefractionReactionTray].
 @immutable
@@ -228,9 +230,12 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
     final style = RefractionComponentStyle.resolve(context, widget.style);
     final look = MenuLook.of(context, style?.menu);
     final gap = style?.gap ?? look.theme.spacingXs;
-    final cellSize = math.max(
-      RefractionReactionTray._leastCell,
-      widget.cellSize ?? style?.cellSize ?? 0,
+    // It grows with the reader's text size, as the web's tray does with theirs.
+    final cellSize = MediaQuery.textScalerOf(context).scale(
+      math.max(
+        RefractionReactionTray._leastCell,
+        widget.cellSize ?? style?.cellSize ?? 0,
+      ),
     );
     final edges = look.padding.horizontal + 2 * look.borderWidth;
     return LayoutBuilder(
@@ -272,38 +277,55 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
     double gap,
   ) {
     final direction = Directionality.of(context);
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: widget.semanticLabel,
-      child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        includeSemantics: false,
-        onKeyEvent: (_, event) =>
-            _focus.onKey(event, columns: columns, direction: direction),
-        child: Container(
-          padding: look.padding,
-          decoration: look.surface(),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: gap,
-            children: [
-              for (var row = 0; row < cells.length; row += columns)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: gap,
-                  children: [
-                    for (
-                      var i = row;
-                      i < math.min(row + columns, cells.length);
-                      i++
-                    )
-                      cells[i](_focus[i]),
-                  ],
-                ),
-            ],
+    // As wide as its columns, also where the parent stretches it.
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        role: SemanticsRole.table,
+        label: widget.semanticLabel,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          onKeyEvent: (_, event) =>
+              _focus.onKey(event, columns: columns, direction: direction),
+          child: Container(
+            padding: look.padding,
+            decoration: look.surface(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: gap,
+              children: [
+                for (var row = 0; row < cells.length; row += columns)
+                  Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    role: SemanticsRole.row,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: gap,
+                      children: [
+                        for (
+                          var i = row;
+                          i < math.min(row + columns, cells.length);
+                          i++
+                        )
+                          Semantics(
+                            container: true,
+                            explicitChildNodes: true,
+                            role: SemanticsRole.cell,
+                            child: cells[i](_focus[i]),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -320,7 +342,7 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
     Color? background,
     Color? hoverBackground,
     BoxBorder? border,
-    bool? toggled,
+    bool selected = false,
     bool? expanded,
   }) {
     final ringWidth = look.theme.focusRingWidth;
@@ -331,7 +353,7 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
         onPressed: onPressed,
         builder: (context, hovered, focused) => Semantics(
           label: label,
-          toggled: toggled,
+          selected: selected ? true : null,
           expanded: expanded,
           child: AnimatedContainer(
             duration: motionOf(context),
@@ -372,7 +394,9 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
     final theme = look.theme;
     final glyphSize = math.min(
       cellSize,
-      widget.glyphSize ?? style?.glyphSize ?? 24,
+      MediaQuery.textScalerOf(
+        context,
+      ).scale(widget.glyphSize ?? style?.glyphSize ?? 24),
     );
     final selected = option.isActive;
     Color tint(double alpha) => Color.alphaBlend(
@@ -385,7 +409,7 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
       focusNode: node,
       onPressed: () => _select(option),
       look: look,
-      toggled: selected,
+      selected: selected,
       background: selected ? style?.selectedBackground ?? tint(0.08) : null,
       hoverBackground: selected
           ? style?.selectedHoverBackground ??
@@ -406,7 +430,7 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
           scale: _popping == option.id ? 1.25 : 1,
           duration: motionOf(context),
           curve: theme.motionCurve,
-          // The cell has one size, so the glyph has one as well.
+          // Sized with the cell above, so it is not scaled once more.
           child: MediaQuery.withNoTextScaling(
             child: IconTheme.merge(
               data: IconThemeData(size: glyphSize, color: ink),
@@ -445,8 +469,8 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
       turns: _expanded ? 0.5 : 0,
       duration: motionOf(context),
       curve: look.theme.motionCurve,
-      child: Icon(
-        Icons.keyboard_arrow_down,
+      child: RefractionIcon(
+        RefractionIcons.chevronDown,
         size: style?.iconSize ?? 20,
         color: hovered ? look.activeForeground : look.iconColor,
       ),

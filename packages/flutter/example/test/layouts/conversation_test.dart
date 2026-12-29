@@ -111,7 +111,7 @@ void main() {
 
   testWidgets('groups messages by day and by sender', (tester) async {
     await open(tester);
-    for (final line in ['Yesterday', 'Today', 'New']) {
+    for (final line in ['YESTERDAY', 'TODAY', 'NEW']) {
       expect(
         find.descendant(of: messages, matching: find.text(line)),
         findsOneWidget,
@@ -121,7 +121,7 @@ void main() {
     expect(within(messages, 'Ines Costa'), findsOneWidget);
     expect(within(messages, 'Maya Lindqvist'), findsNWidgets(2));
     expect(
-      tester.getTopLeft(within(messages, 'New')).dy,
+      tester.getTopLeft(within(messages, 'NEW')).dy,
       lessThan(tester.getTopLeft(within(messages, 'much clearer')).dy),
     );
   });
@@ -131,7 +131,7 @@ void main() {
     await send(tester, 'No reason. Go ahead.');
     expect(field(tester, 'Message Website relaunch').controller.text, isEmpty);
     expect(within(messages, 'No reason. Go ahead.  Sending…'), findsOneWidget);
-    expect(within(messages, 'New'), findsNothing);
+    expect(within(messages, 'NEW'), findsNothing);
 
     await wait(tester, 700);
     expect(within(messages, 'Sending…'), findsNothing);
@@ -240,7 +240,7 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('1 new message')), findsOneWidget);
 
     await press(tester, conversation('Website relaunch'));
-    expect(within(messages, 'New'), findsOneWidget);
+    expect(within(messages, 'NEW'), findsOneWidget);
     await press(tester, iconButton('Back to conversations'));
     expect(find.bySemanticsLabel(RegExp('1 new message')), findsNothing);
   });
@@ -330,7 +330,7 @@ void main() {
     await wait(tester, 2200);
     expect(position.pixels, before);
     expect(find.text('1 new message'), findsOneWidget);
-    expect(within(messages, 'New'), findsOneWidget);
+    expect(within(messages, 'NEW'), findsOneWidget);
 
     await press(tester, find.text('1 new message'));
     await wait(tester, 1000);
@@ -386,7 +386,7 @@ void main() {
       kind: PointerDeviceKind.mouse,
     );
     await wait(tester, 100);
-    expect(find.text('No replies yet'), findsOneWidget);
+    expect(find.text('NO REPLIES YET'), findsOneWidget);
     expect(field(tester, 'Reply').focusNode.hasFocus, isTrue);
 
     await tester.enterText(fieldOf(composer('Reply')), 'Thank you.');

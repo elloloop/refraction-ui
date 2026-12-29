@@ -53,6 +53,23 @@ export interface LogViewerProps extends Omit<React.HTMLAttributes<HTMLDivElement
   'aria-label'?: string
 }
 
+/** Whether the element has something to scroll to. Only then is it a tab stop. Before it is measured, as on a server, it counts as one. */
+function useScrolls(ref: React.RefObject<HTMLElement | null>): boolean {
+  const [scrolls, setScrolls] = React.useState(true)
+  React.useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const read = () =>
+      setScrolls(element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight)
+    read()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(read)
+    observer.observe(element)
+    return () => observer.disconnect()
+  })
+  return scrolls
+}
+
 const never = () => () => {}
 
 /** Whether the time zone is the reader's. A server does not know it, and the first render in the browser has to say what the server said. */
@@ -84,6 +101,8 @@ export const LogViewer = React.forwardRef<HTMLDivElement, LogViewerProps>(functi
   ref,
 ) {
   const isInBrowser = useIsInBrowser()
+  const list = React.useRef<HTMLDivElement>(null)
+  const scrolls = useScrolls(list)
   const [hidden, setHidden] = React.useState<readonly LogViewerLevel[]>([])
   const shown = hidden.length ? logs.filter(({ level }) => !hidden.includes(level)) : logs
   const toggle = (level: LogViewerLevel) =>
@@ -118,7 +137,14 @@ export const LogViewer = React.forwardRef<HTMLDivElement, LogViewerProps>(functi
         </div>
       )}
       {shown.length ? (
-        <div role="log" aria-live="off" aria-label={label} tabIndex={0} className={logViewerListClass}>
+        <div
+          ref={list}
+          role="log"
+          aria-live="off"
+          aria-label={label}
+          tabIndex={scrolls ? 0 : undefined}
+          className={logViewerListClass}
+        >
           {shown.map((entry, index) =>
             renderItem ? (
               <React.Fragment key={entry.id ?? index}>{renderItem(entry)}</React.Fragment>

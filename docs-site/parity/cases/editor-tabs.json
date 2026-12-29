@@ -1,0 +1,21 @@
+{
+  "files": {
+    "hover-other": [["hover", "tab", "test_cart.py"]],
+    "hover-open": [["hover", "tab", "cart.py"]],
+    "hover-close": [["hover", "button", "Close cart.py"]],
+    "pressed": [["down", "tab", "notes.md"]],
+    "clicked": [["click", "tab", "notes.md"]],
+    "focus": [["key", "Tab"]],
+    "arrow": [["key", "Tab"], ["key", "ArrowRight"]],
+    "end": [["key", "Tab"], ["key", "End"]],
+    "wrap": [["key", "Tab"], ["key", "ArrowLeft"]],
+    "delete": [["key", "Tab"], ["key", "Delete"]],
+    "closed": [["click", "button", "Close cart.py"]]
+  },
+  "plain": { "focus": [["key", "Tab"]] },
+  "icons": { "hover-other": [["hover", "tab", "test_cart.py"]] },
+  "many": { "end": [["key", "Tab"], ["key", "End"]], "wheel": [["hover", "tab", "cart.py"], ["wheel", 600, 0]] },
+  "one": {},
+  "empty": {},
+  "rtl": { "arrow": [["key", "Tab"], ["key", "ArrowLeft"]] }
+}

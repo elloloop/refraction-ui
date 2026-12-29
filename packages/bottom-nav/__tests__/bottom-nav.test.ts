@@ -61,9 +61,8 @@ describe('createBottomNav - path matching', () => {
     expect(api.isActive('/search')).toBe(true)
   })
 
-  it('defaults currentPath to "/"', () => {
-    const api = createBottomNav()
-    expect(api.isActive('/')).toBe(true)
+  it('marks nothing without a current path', () => {
+    expect(createBottomNav({}).isActive('/')).toBe(false)
   })
 
   it('tabAriaProps returns empty for all non-active tabs', () => {
@@ -204,5 +203,12 @@ describe('the position of the bar', () => {
       expect(classes).toContain(`[[${marker}]_&]:static`)
       expect(classes).toContain(`[[${marker}]_&]:block`)
     }
+  })
+})
+
+describe('bottomNavVariants by position', () => {
+  it('hides only the fixed bar in a wide window', () => {
+    expect(bottomNavVariants({ position: 'fixed' }).split(' ')).toContain('md:hidden')
+    expect(bottomNavVariants({ position: 'static' }).split(' ')).not.toContain('md:hidden')
   })
 })

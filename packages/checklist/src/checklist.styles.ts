@@ -45,7 +45,7 @@ export const checklistListClass = 'flex flex-col gap-[var(--rfr-checklist-gap,0.
  */
 export const checklistItemVariants = cva({
   // The focus ring lies inside the row: a list is often clipped at its edges.
-  base: 'group/checklist-item flex w-full cursor-pointer items-start gap-[var(--rfr-checklist-item-gap,0.625rem)] rounded-[var(--rfr-checklist-item-radius,calc(var(--radius)-2px))] px-[var(--rfr-checklist-item-padding-x,0.5rem)] py-[var(--rfr-checklist-item-padding-y,0.5rem)] text-start text-[length:var(--rfr-checklist-font-size,var(--font-size-sm,0.875rem))] leading-5 transition-colors duration-[var(--rfr-checklist-duration,var(--transition-duration,150ms))] motion-reduce:transition-none hover:bg-[var(--rfr-checklist-item-bg-hover,hsl(var(--muted)))] active:bg-[var(--rfr-checklist-item-bg-hover,hsl(var(--muted)))] focus-visible:[outline:2px_solid_var(--rfr-checklist-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px] disabled:pointer-events-none disabled:opacity-[var(--rfr-checklist-disabled-opacity,var(--disabled-opacity,0.5))]',
+  base: 'group/checklist-item flex w-full cursor-pointer items-start gap-[var(--rfr-checklist-item-gap,0.625rem)] rounded-[var(--rfr-checklist-item-radius,calc(var(--radius)-2px))] px-[var(--rfr-checklist-item-padding-x,0.5rem)] py-[var(--rfr-checklist-item-padding-y,0.5rem)] text-start text-[length:var(--rfr-checklist-font-size,var(--font-size-sm,0.875rem))] leading-5 transition-colors duration-[var(--rfr-checklist-duration,var(--transition-duration,150ms))] motion-reduce:transition-none enabled:hover:bg-[var(--rfr-checklist-item-bg-hover,hsl(var(--muted)))] enabled:active:bg-[var(--rfr-checklist-item-bg-hover,hsl(var(--muted)))] focus-visible:[outline:2px_solid_var(--rfr-checklist-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px] disabled:cursor-not-allowed disabled:opacity-[var(--rfr-checklist-disabled-opacity,var(--disabled-opacity,0.5))]',
   variants: {
     checked: {
       true: 'text-[color:var(--rfr-checklist-fg-checked,hsl(var(--muted-foreground)))]',
@@ -63,7 +63,7 @@ export const checklistBoxVariants = cva({
   variants: {
     checked: {
       true: 'border-transparent bg-[var(--rfr-checklist-box-bg-checked,hsl(var(--primary)))] text-[color:var(--rfr-checklist-box-fg,hsl(var(--primary-foreground)))]',
-      false: 'border-[color:var(--rfr-checklist-box-border,hsl(var(--muted-foreground)/0.8))] bg-[var(--rfr-checklist-box-bg,hsl(var(--background)))] group-hover/checklist-item:border-[color:var(--rfr-checklist-box-border-hover,hsl(var(--primary)))]',
+      false: 'border-[color:var(--rfr-checklist-box-border,hsl(var(--muted-foreground)/0.8))] bg-[var(--rfr-checklist-box-bg,hsl(var(--background)))] group-enabled/checklist-item:group-hover/checklist-item:border-[color:var(--rfr-checklist-box-border-hover,hsl(var(--primary)))]',
     },
   },
   defaultVariants: {

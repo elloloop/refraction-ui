@@ -6,7 +6,7 @@ import 'package:refraction_ui/refraction_ui.dart';
 Widget defaultSlider(BuildContext context) {
   return const SizedBox(
     width: 300,
-    child: RefractionSlider(value: 0.5, min: 0.0, max: 1.0),
+    child: RefractionSlider(value: 50),
   );
 }
 
@@ -15,9 +15,7 @@ Widget customColorsSlider(BuildContext context) {
   return const SizedBox(
     width: 300,
     child: RefractionSlider(
-      value: 0.7,
-      min: 0.0,
-      max: 1.0,
+      value: 70,
       style: RefractionSliderStyle(
         activeTrackColor: Colors.green,
         inactiveTrackColor: Colors.red,
@@ -31,9 +29,7 @@ Widget disabledSlider(BuildContext context) {
   return const SizedBox(
     width: 300,
     child: RefractionSlider(
-      value: 0.3,
-      min: 0.0,
-      max: 1.0,
+      value: 30,
       // Leaving onChanged null disables it
     ),
   );

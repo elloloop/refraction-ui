@@ -1,0 +1,21 @@
+{
+  "sections": {
+    "hover": [["hover", "link", "Archive"]],
+    "hover-current": [["hover", "link", "Inbox"]],
+    "down": [["down", "link", "Archive"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "children": {
+    "closed": [["click", "button", "Projects"]],
+    "second-open": [["click", "button", "Settings"]],
+    "hover-toggle": [["hover", "button", "Settings"]],
+    "focus-toggle": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "collapsed": {
+    "hover": [["hover", "link", "Drafts"], ["wait", 900]],
+    "focus": [["key", "Tab"], ["wait", 900]]
+  },
+  "plain": {},
+  "rtl": {}
+}

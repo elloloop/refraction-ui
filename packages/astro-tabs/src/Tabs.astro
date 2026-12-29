@@ -1,5 +1,6 @@
 ---
-import { createTabs } from '@refraction-ui/tabs'
+import { createTabs, tabsVariants } from '@refraction-ui/tabs'
+import { cn } from '@refraction-ui/shared'
 import { connectParts } from './tabs-parts.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -9,16 +10,16 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   orientation?: 'horizontal' | 'vertical'
 }
 
-const { defaultValue = '', orientation = 'horizontal', class: className, ...props } = Astro.props
+const { defaultValue, orientation = 'horizontal', class: className, ...props } = Astro.props
 const { idPrefix } = createTabs({ value: defaultValue, orientation })
-const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultValue, idPrefix)
+const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultValue ?? '', idPrefix)
 ---
 
 <div
   data-orientation={orientation}
   data-rfr-tabs
   data-rfr-tabs-value={defaultValue}
-  class={className}
+  class={cn(tabsVariants({ orientation }), className)}
   {...props}
 >
   <Fragment set:html={parts} />

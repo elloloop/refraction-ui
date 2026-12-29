@@ -44,11 +44,12 @@ export interface PageShellProps {
 }
 
 const PageShellRoot = function PageShell({ config, children, className }: PageShellProps) {
-  const apiRef = React.useRef<PageShellAPI | null>(null)
-  if (apiRef.current === null) {
-    apiRef.current = createPageShell(config)
-  }
-  const api = apiRef.current
+  const { maxWidth, navHeight, navTransparent, navSticky, footerColumns } = config ?? {}
+  // By value: the object is often written anew at each render.
+  const api = React.useMemo(
+    () => createPageShell({ maxWidth, navHeight, navTransparent, navSticky, footerColumns }),
+    [maxWidth, navHeight, navTransparent, navSticky, footerColumns],
+  )
 
   const cssVars = api.getCSSVariables()
 

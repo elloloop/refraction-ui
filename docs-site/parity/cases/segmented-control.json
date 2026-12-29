@@ -1,0 +1,32 @@
+{
+  "basic": {
+    "hover": [["hover", "radio", "Week"]],
+    "hover-chosen": [["hover", "radio", "Day"]],
+    "down": [["down", "radio", "Week"]],
+    "clicked": [["click", "radio", "Month"]],
+    "focus": [["key", "Tab"]],
+    "arrow": [["key", "Tab"], ["key", "ArrowRight"]],
+    "wrap": [["key", "Tab"], ["key", "ArrowLeft"]],
+    "end": [["key", "Tab"], ["key", "End"]]
+  },
+  "none": {
+    "focus": [["key", "Tab"]]
+  },
+  "small": {
+    "hover": [["hover", "radio", "Grid"]]
+  },
+  "icons": {
+    "clicked": [["click", "radio", "Messages"]]
+  },
+  "disabled": {
+    "hover": [["hover", "radio", "Board"]],
+    "arrow": [["key", "Tab"], ["key", "ArrowRight"]]
+  },
+  "many": {
+    "end": [["key", "Tab"], ["key", "End"]]
+  },
+  "field": {},
+  "rtl": {
+    "arrow": [["key", "Tab"], ["key", "ArrowLeft"]]
+  }
+}

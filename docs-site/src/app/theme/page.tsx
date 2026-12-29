@@ -95,6 +95,41 @@ export default function ThemePage() {
         </Link>
       </div>
 
+      <section className="space-y-3">
+        <h2 id="fonts" className="text-xl font-semibold text-foreground">Fonts</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded">styles.css</code> brings Inter for text and
+          JetBrains Mono (without ligatures) for code, and every theme uses them. The files are in
+          the package. Both have weights 300 to 700; Inter also has italics. A page in English
+          downloads 64 KB, 40 KB more when it shows code and 68 KB more for italics. Without{' '}
+          <code className="text-xs bg-muted px-1 rounded">styles.css</code>, import{' '}
+          <code className="text-xs bg-muted px-1 rounded">@refraction-ui/react/fonts.css</code> or{' '}
+          <code className="text-xs bg-muted px-1 rounded">@refraction-ui/astro/fonts.css</code>.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          To use your own, load them and set the variables. If your setup does not give the page a
+          font, set <code className="text-xs bg-muted px-1 rounded">body</code> too:
+        </p>
+        <pre className="overflow-x-auto rounded-lg border border-border bg-muted p-4 text-sm font-mono text-foreground">
+          <code>{`:root {
+  --font-sans: 'Figtree', sans-serif;
+  --font-heading: 'Figtree', sans-serif;
+  --font-mono: 'Fira Code', monospace;
+}
+
+body { font-family: var(--font-sans); }`}</code>
+        </pre>
+        <p className="text-sm text-muted-foreground">
+          In Flutter the fonts come with <code className="text-xs bg-muted px-1 rounded">refraction_ui</code>{' '}
+          (about 1.35 MB). Give{' '}
+          <code className="text-xs bg-muted px-1 rounded">ThemeData(fontFamily: RefractionFonts.sans)</code>{' '}
+          for your own text; for fonts of your own, set{' '}
+          <code className="text-xs bg-muted px-1 rounded">fontFamily</code> and{' '}
+          <code className="text-xs bg-muted px-1 rounded">typography</code> on{' '}
+          <code className="text-xs bg-muted px-1 rounded">RefractionThemeData</code>.
+        </p>
+      </section>
+
       <ThemePlayground />
     </div>
   )

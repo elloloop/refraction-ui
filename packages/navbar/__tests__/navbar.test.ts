@@ -80,10 +80,8 @@ describe('createNavbar - path matching', () => {
     expect(api.isActive('/doc')).toBe(false) // startsWith behavior
   })
 
-  it('defaults currentPath to "/" when not provided', () => {
-    const api = createNavbar()
-    expect(api.isActive('/')).toBe(true)
-    expect(api.isActive('/anything')).toBe(false)
+  it('marks nothing without a current path', () => {
+    expect(createNavbar().isActive('/')).toBe(false)
   })
 
   it('works with links array (links prop is accepted)', () => {

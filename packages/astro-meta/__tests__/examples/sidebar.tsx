@@ -1,4 +1,5 @@
 import { Sidebar } from '@refraction-ui/react-sidebar'
+import type { Pair } from '../to-astro'
 
 const sections = [
   {
@@ -16,4 +17,6 @@ export const open = <Sidebar sections={sections} currentPath="/projects" />
 
 export const child = <Sidebar sections={sections} currentPath="/projects/archive" />
 
-export const collapsed = <Sidebar sections={sections} currentPath="/" collapsed userRoles={['admin']} />
+const icons = <Sidebar sections={sections} currentPath="/" collapsed userRoles={['admin']} />
+/** Each of Astro's tips has a root of its own around its trigger. */
+export const collapsed: Pair = { react: icons, astro: icons, unwrap: '[data-rfr-tooltip]' }

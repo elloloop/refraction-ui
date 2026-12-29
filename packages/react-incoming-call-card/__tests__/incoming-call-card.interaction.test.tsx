@@ -274,3 +274,14 @@ describe('IncomingCallCard (interaction, jsdom)', () => {
     })
   })
 })
+
+describe('Escape with nobody to tell', () => {
+  it('goes on to the page', () => {
+    render(<IncomingCallCard callerName="Ada" onAccept={vi.fn()} onDecline={vi.fn()} escapeBehavior="dismiss" />)
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    act(() => {
+      container.firstElementChild!.dispatchEvent(event)
+    })
+    expect(event.defaultPrevented).toBe(false)
+  })
+})

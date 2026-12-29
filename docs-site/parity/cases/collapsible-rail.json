@@ -1,0 +1,26 @@
+{
+  "wide": {
+    "hover": [["hover", "button", "Collapse navigation"]],
+    "pressed": [["down", "button", "Collapse navigation"]],
+    "collapsed-by-toggle": [["click", "button", "Collapse navigation"]],
+    "collapsed-by-chrome": [["click", "text", "Northwind"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "button", "Open navigation"]],
+    "open-expanded": [["click", "button", "Open navigation"], ["click", "button", "Expand navigation"]],
+    "open-escape": [["click", "button", "Open navigation"], ["key", "Escape"]],
+    "open-closed-by-shade": [["click", "button", "Open navigation"], ["click", "button", "Close navigation"]]
+  },
+  "collapsed": {
+    "hover": [["hover", "button", "Expand navigation"], ["wait", 800]],
+    "expanded": [["click", "button", "Expand navigation"]]
+  },
+  "tertiary": {
+    "hover": [["hover", "button", "Collapse navigation"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "button", "Open navigation"]]
+  },
+  "rtl": {
+    "collapsed-by-toggle": [["click", "button", "Collapse navigation"]],
+    "open": [["click", "button", "Open navigation"]]
+  }
+}

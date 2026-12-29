@@ -1,9 +1,12 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui_media/refraction_ui_media.dart';
 
 import 'on_picture.dart';
+
+import 'line_icon_find.dart';
 
 void main() {
   Widget buildTestApp(Widget child) {
@@ -66,7 +69,7 @@ void main() {
       ),
     );
 
-    expect(find.byIcon(Icons.mic_off), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.tileMuted), findsOneWidget);
   });
 
   testWidgets('RefractionVideoTile displays reaction badge', (
@@ -107,17 +110,20 @@ void main() {
       ),
     );
 
-    expect(
-      find.bySemanticsLabel(
-        'Ada Lovelace, Speaking, Microphone muted, Hand raised, Pinned',
-      ),
-      findsOneWidget,
-    );
+    for (final said in [
+      'Ada Lovelace',
+      'Speaking',
+      'Microphone muted',
+      'Hand raised',
+      'Pinned',
+    ]) {
+      expect(find.bySemanticsLabel(said), findsOneWidget, reason: said);
+    }
     expect(find.bySemanticsLabel('AL'), findsNothing);
     expect(find.bySemanticsLabel('yes'), findsNothing);
-    expect(find.byIcon(Icons.graphic_eq), findsOneWidget);
-    expect(find.byIcon(Icons.back_hand_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.push_pin_outlined), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.tileSpeaking), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.tileHand), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.tilePin), findsOneWidget);
     expect(edge(tester).top.color, colors.success);
   });
 
@@ -150,7 +156,7 @@ void main() {
     );
 
     expect(find.text('Ada (Sharing)'), findsOneWidget);
-    expect(find.byIcon(Icons.screen_share_outlined), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.tileScreen), findsOneWidget);
   });
 
   testWidgets('keeps its menu pressable and fills the parent when asked', (
@@ -224,8 +230,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(
-      tester.getCenter(find.byIcon(Icons.graphic_eq)).dx,
-      greaterThan(tester.getCenter(find.byIcon(Icons.mic_off)).dx),
+      tester.getCenter(findLineIcon(RefractionIcons.tileSpeaking)).dx,
+      greaterThan(tester.getCenter(findLineIcon(RefractionIcons.tileMuted)).dx),
     );
   });
 
@@ -249,11 +255,11 @@ void main() {
     () => busy,
     () => [
       find.text('Ada Lovelace (Presenting)'),
-      find.byIcon(Icons.graphic_eq),
-      find.byIcon(Icons.screen_share_outlined),
-      find.byIcon(Icons.mic_off),
-      find.byIcon(Icons.push_pin_outlined),
-      find.byIcon(Icons.back_hand_outlined),
+      findLineIcon(RefractionIcons.tileSpeaking),
+      findLineIcon(RefractionIcons.tileScreen),
+      findLineIcon(RefractionIcons.tileMuted),
+      findLineIcon(RefractionIcons.tilePin),
+      findLineIcon(RefractionIcons.tileHand),
       find.byIcon(Icons.more_horiz),
     ],
   );
@@ -353,8 +359,8 @@ void main() {
     Color ground() => tester
         .widget<ColoredBox>(
           find
-              .ancestor(
-                of: find.byType(RefractionAvatar),
+              .descendant(
+                of: find.byType(RefractionVideoTile),
                 matching: find.byType(ColoredBox),
               )
               .first,
@@ -364,7 +370,7 @@ void main() {
         .getSize(
           find
               .ancestor(
-                of: find.byIcon(Icons.push_pin_outlined),
+                of: findLineIcon(RefractionIcons.tilePin),
                 matching: find.byType(Container),
               )
               .first,
@@ -433,14 +439,34 @@ void main() {
       );
       const row = 8 + 28 / 2;
       for (final icon in [
-        Icons.back_hand_outlined,
-        Icons.push_pin_outlined,
-        Icons.more_horiz,
+        findLineIcon(RefractionIcons.tileHand),
+        findLineIcon(RefractionIcons.tilePin),
+        find.byIcon(Icons.more_horiz),
       ]) {
-        expect(tester.getCenter(find.byIcon(icon)).dy, row, reason: '$target');
+        expect(tester.getCenter(icon).dy, row, reason: '$target');
       }
       expect(tester.getCenter(find.byIcon(Icons.more_horiz)).dx, 320 - row);
     }
+  });
+
+  testWidgets('keeps the menu apart from the badges', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionVideoTile(
+          name: 'Ada',
+          pinned: true,
+          menu: SizedBox(key: ValueKey('menu'), width: 28, height: 28),
+        ),
+      ),
+    );
+    final pin = find.ancestor(
+      of: findLineIcon(RefractionIcons.tilePin),
+      matching: find.byType(Container),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('menu'))).dx,
+      tester.getTopRight(pin.first).dx + 4,
+    );
   });
 
   testWidgets('draws every badge to one measure', (tester) async {
@@ -459,8 +485,8 @@ void main() {
         find.ancestor(of: inside, matching: find.byType(Container)).first;
     BoxDecoration look(Finder inside) =>
         tester.widget<Container>(badge(inside)).decoration! as BoxDecoration;
-    final pin = find.byIcon(Icons.push_pin_outlined);
-    final hand = find.byIcon(Icons.back_hand_outlined);
+    final pin = findLineIcon(RefractionIcons.tilePin);
+    final hand = findLineIcon(RefractionIcons.tileHand);
     final reaction = find.text('!');
 
     await pump();
@@ -468,8 +494,8 @@ void main() {
       expect(tester.getSize(badge(inside)).height, 28);
       expect(look(inside).border, isNull);
     }
-    expect(tester.widget<Icon>(pin).size, 16);
-    expect(tester.widget<Icon>(hand).size, 16);
+    expect(tester.widget<RefractionIcon>(pin).size, 16);
+    expect(tester.widget<RefractionIcon>(hand).size, 16);
     expect(DefaultTextStyle.of(tester.element(reaction)).style.fontSize, 16);
     expect(look(reaction).color, look(pin).color);
 
@@ -484,7 +510,7 @@ void main() {
       expect(tester.getSize(badge(inside)).height, 42);
       expect(look(inside).borderRadius, BorderRadius.circular(6));
     }
-    expect(tester.widget<Icon>(pin).size, 24);
+    expect(tester.widget<RefractionIcon>(pin).size, 24);
     expect(DefaultTextStyle.of(tester.element(reaction)).style.fontSize, 24);
     expect(look(reaction).color, colors.card);
     expect(look(pin).color, colors.card);
@@ -537,6 +563,49 @@ void main() {
       ),
     );
     expect(fillAround(tester, find.byIcon(Icons.close)), colors.destructive);
+  });
+
+  testWidgets('keeps the initials their size, and orders a name by its words', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: RefractionVideoTile(name: '\u05d3\u05e0\u05d4 Smith'),
+        ),
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.text('\u05d3\u05e0\u05d4 Smith')).textDirection,
+      TextDirection.rtl,
+    );
+    final initials = tester.element(find.text('\u05d3S'));
+    expect(MediaQuery.textScalerOf(initials), TextScaler.noScaling);
+  });
+
+  testWidgets('leaves the circle of a tile without a name empty', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestApp(const RefractionVideoTile(name: '')));
+    expect(find.text('?'), findsNothing);
+    expect(find.byType(RefractionAvatar), findsOneWidget);
+  });
+
+  testWidgets('names a badge under the pointer', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(const RefractionVideoTile(name: 'Ada', handRaised: true)),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(
+      tester.getCenter(findLineIcon(RefractionIcons.tileHand)),
+    );
+    // Past the wait before a tooltip shows.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Hand raised'), findsOneWidget);
   });
 }
 

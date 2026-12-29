@@ -25,9 +25,16 @@ class ComposerClipboardImage {
 }
 
 class ComposerClipboardPaste {
-  const ComposerClipboardPaste({this.text, this.images = const []});
+  const ComposerClipboardPaste({
+    this.text,
+    this.images = const [],
+    this.files = const [],
+  });
   final String? text;
   final List<ComposerClipboardImage> images;
+
+  /// Every file that was pasted or dropped, of any type, images included.
+  final List<ComposerClipboardImage> files;
 }
 
 /// An injected reader must only read in response to a paste gesture.

@@ -39,7 +39,7 @@ export const sheetOverlayStyles =
  * phone's notch and home bar, on the edges that the sheet touches.
  */
 export const sheetContentVariants = cva({
-  base: 'fixed z-50 [:where(&)]:gap-[var(--rfr-sheet-gap,1.25rem)] [:where(&)]:overflow-y-auto [:where(&)]:px-[var(--rfr-sheet-padding-x,var(--card-padding,1.5rem))] overscroll-contain border-solid border-[color:var(--rfr-sheet-border,hsl(var(--border)))] bg-[var(--rfr-sheet-bg,hsl(var(--popover)))] text-[color:var(--rfr-sheet-fg,hsl(var(--popover-foreground)))] [box-shadow:var(--rfr-sheet-shadow,var(--dialog-shadow,var(--shadow-lg)))] outline-none transition-[translate] duration-[var(--rfr-sheet-duration,calc(var(--transition-duration,150ms)*2))] ease-out motion-reduce:transition-none',
+  base: 'fixed z-50 [:where(&)]:gap-[var(--rfr-sheet-gap,1.25rem)] [:where(&)]:overflow-y-auto [&:has(>[data-slot=sheet-body])]:flex [&:has(>[data-slot=sheet-body])]:flex-col [:where(&)]:px-[var(--rfr-sheet-padding-x,var(--card-padding,1.5rem))] overscroll-contain border-solid border-[color:var(--rfr-sheet-border,hsl(var(--border)))] bg-[var(--rfr-sheet-bg,hsl(var(--popover)))] text-[color:var(--rfr-sheet-fg,hsl(var(--popover-foreground)))] [box-shadow:var(--rfr-sheet-shadow,var(--dialog-shadow,var(--shadow-lg)))] outline-none transition-[translate] duration-[var(--rfr-sheet-duration,calc(var(--transition-duration,150ms)*2))] ease-out motion-reduce:transition-none',
   variants: {
     side: {
       top: 'inset-x-0 top-0 [:where(&)]:pt-[max(var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)),env(safe-area-inset-top,0px))] [:where(&)]:pb-[var(--rfr-sheet-padding-y,var(--card-padding,1.5rem))] [:where(&)]:h-[var(--rfr-sheet-height,auto)] [:where(&)]:max-h-[calc(100dvh-4rem)] rounded-b-[var(--rfr-sheet-radius,var(--radius-sheet,1.5rem))] border-b-[length:var(--rfr-sheet-border-width,var(--border-width,1px))] starting:-translate-y-full',
@@ -64,10 +64,10 @@ export const sheetHandleVariants = cva({
   base: 'sticky z-10 flex cursor-grab touch-none select-none justify-center bg-[var(--rfr-sheet-bg,hsl(var(--popover)))] [:where(&)]:mx-[calc(-1*var(--rfr-sheet-padding-x,var(--card-padding,1.5rem)))] active:cursor-grabbing',
   variants: {
     side: {
-      top: 'bottom-[calc(-1*var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)))] pb-3 pt-4 [:where(&)]:-mb-[var(--rfr-sheet-padding-y,var(--card-padding,1.5rem))]',
-      right: 'top-[calc(-1*max(var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)),env(safe-area-inset-top,0px)))] pb-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] [:where(&)]:-mt-[max(var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)),env(safe-area-inset-top,0px))]',
-      bottom: 'top-[calc(-1*var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)))] pb-4 pt-3 [:where(&)]:-mt-[var(--rfr-sheet-padding-y,var(--card-padding,1.5rem))]',
-      left: 'top-[calc(-1*max(var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)),env(safe-area-inset-top,0px)))] pb-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] [:where(&)]:-mt-[max(var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)),env(safe-area-inset-top,0px))]',
+      top: '[:has(>[data-slot=sheet-body])>&]:-mt-[var(--rfr-sheet-gap,1.25rem)] bottom-[calc(-1*var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)))] pb-3 pt-4 [:where(&)]:-mb-[var(--rfr-sheet-padding-y,var(--card-padding,1.5rem))]',
+      right: '[:has(>[data-slot=sheet-body])>&]:-mb-[var(--rfr-sheet-gap,1.25rem)] top-[calc(-1*max(var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)),env(safe-area-inset-top,0px)))] pb-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] [:where(&)]:-mt-[max(var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)),env(safe-area-inset-top,0px))]',
+      bottom: '[:has(>[data-slot=sheet-body])>&]:-mb-[var(--rfr-sheet-gap,1.25rem)] top-[calc(-1*var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)))] pb-4 pt-3 [:where(&)]:-mt-[var(--rfr-sheet-padding-y,var(--card-padding,1.5rem))]',
+      left: '[:has(>[data-slot=sheet-body])>&]:-mb-[var(--rfr-sheet-gap,1.25rem)] top-[calc(-1*max(var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)),env(safe-area-inset-top,0px)))] pb-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] [:where(&)]:-mt-[max(var(--rfr-sheet-padding-y,var(--card-padding,1.5rem)),env(safe-area-inset-top,0px))]',
     },
   },
   defaultVariants: {
@@ -84,11 +84,18 @@ export const sheetHandleBarStyles = 'h-1 w-8 rounded-full bg-[var(--rfr-sheet-ha
  * does it.
  */
 export const sheetHeaderStyles =
-  'flex min-w-0 flex-col gap-[var(--rfr-sheet-title-gap,0.375rem)] text-center sm:text-start [:where(:not(.flex,.grid)>&:not(:last-child))]:mb-[var(--rfr-sheet-gap,1.25rem)]'
+  'flex min-w-0 flex-col gap-[var(--rfr-sheet-title-gap,0.375rem)] text-center sm:text-start [:where(:not(.flex,.grid,:has(>[data-slot=sheet-body]))>&:not(:last-child))]:mb-[var(--rfr-sheet-gap,1.25rem)]'
+
+/**
+ * What a sheet holds between its header and its footer. Where there is more of
+ * it than room, it scrolls and they stay in view. The margin and padding leave
+ * room for the focus ring of a field at its edge.
+ */
+export const sheetBodyStyles = '-m-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-1'
 
 /** Buttons side by side, or one above the other with the main one first where there is no room. */
 export const sheetFooterStyles =
-  'flex flex-col-reverse gap-[var(--rfr-sheet-footer-gap,0.5rem)] sm:flex-row sm:flex-wrap sm:justify-end [:where(:not(.flex,.grid)>&:not(:first-child))]:mt-[var(--rfr-sheet-gap,1.25rem)]'
+  'flex flex-col-reverse gap-[var(--rfr-sheet-footer-gap,0.5rem)] sm:flex-row sm:flex-wrap sm:justify-end [:where(:not(.flex,.grid,:has(>[data-slot=sheet-body]))>&:not(:first-child))]:mt-[var(--rfr-sheet-gap,1.25rem)]'
 
 export const sheetTitleStyles =
   'text-[length:var(--rfr-sheet-title-font-size,var(--font-size-lg,1.125rem))] [font-weight:var(--rfr-sheet-title-font-weight,600)] leading-tight tracking-tight text-balance break-words text-[color:var(--rfr-sheet-title-fg,inherit)]'

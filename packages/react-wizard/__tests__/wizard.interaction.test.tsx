@@ -81,3 +81,26 @@ describe('a wizard at work', () => {
     expect(onStepChange).not.toHaveBeenCalled()
   })
 })
+
+describe('a wizard like the Flutter one', () => {
+  it('shows the last step for a start past the end, and the first for one before it', () => {
+    show({ defaultStep: 9 })
+    expect(current()).toContain('Review')
+    act(() => root.unmount())
+    root = createRoot(container)
+    show({ defaultStep: -3 })
+    expect(current()).toContain('Account')
+  })
+
+  it('names an open step with its number and whether it is optional', () => {
+    show({ defaultStep: 2, openFinishedSteps: true })
+    const trigger = container.querySelectorAll('[data-slot=step-trigger]')[1]!
+    const named = trigger
+      .getAttribute('aria-labelledby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)!)
+    expect(named).toHaveLength(3)
+    expect(named[1]).toBe(trigger)
+    expect(named[2]!.textContent).toContain('ptional')
+  })
+})

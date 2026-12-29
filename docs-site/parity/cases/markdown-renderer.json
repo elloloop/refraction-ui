@@ -1,0 +1,8 @@
+{
+  "prose": { "hover-link": [["hover", "text", "a link"]], "focus-link": [["key", "Tab"]] },
+  "blocks": {},
+  "code": { "focus-code": [["key", "Tab"]] },
+  "sizes": {},
+  "edges": {},
+  "rtl": {}
+}

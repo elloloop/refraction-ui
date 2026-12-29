@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../internal/editor_parts.dart';
 import '../internal/field_frame.dart';
@@ -11,6 +12,8 @@ import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
+import 'textarea/resize_grip.dart';
+import '../internal/line_icons.dart';
 
 /// The look of a [RefractionInlineEditor]. What a field leaves out comes from
 /// the theme's tokens.
@@ -227,11 +230,11 @@ class RefractionInlineEditor extends StatefulWidget {
 }
 
 class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
-  List<(IconData, String, String)> get _actions => [
-    (Icons.format_bold, widget.labels.bold, '**'),
-    (Icons.title, widget.labels.heading, '# '),
-    (Icons.format_list_bulleted, widget.labels.list, '- '),
-    (Icons.link, widget.labels.link, '[text](url)'),
+  List<(RefractionIconShape, String, String)> get _actions => [
+    (RefractionIcons.bold, widget.labels.bold, '**'),
+    (RefractionIcons.heading, widget.labels.heading, '# '),
+    (RefractionIcons.bulletList, widget.labels.list, '- '),
+    (RefractionIcons.link, widget.labels.link, '[text](url)'),
   ];
 
   /// Under this width a pane goes below the other one.
@@ -240,11 +243,21 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
   /// The least height of the text while editing.
   static const double _height = 112;
 
+  /// The height of a line of the text, typed or shown, in multiples of its
+  /// size: 24 pixels at the size of the body text, as on the web.
+  static const double _line = 24 / 14;
+
   final _controller = TextEditingController();
   final _viewFocus = FocusNode();
   final _textFocus = FocusNode();
   bool _isEditing = false;
   bool _textFocused = false;
+
+  /// The height of the text as it was dragged to, and as it was when the drag
+  /// began.
+  double? _draggedHeight;
+  double _heightAtDrag = 0;
+  final _textPane = GlobalKey();
 
   /// What is shown: the last text that was given or saved.
   late String _shown = widget.value;
@@ -276,7 +289,11 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
       text: _shown,
       selection: TextSelection.collapsed(offset: _shown.length),
     );
-    setState(() => _isEditing = true);
+    setState(() {
+      _isEditing = true;
+      // The field is a new one each time, as high as it is by itself.
+      _draggedHeight = null;
+    });
     _textFocus.requestFocus();
   }
 
@@ -319,7 +336,7 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
     final data = RefractionTheme.of(context).data;
     return fieldText(
       data.resolvedTypography.body
-          .copyWith(height: 1.625)
+          .copyWith(height: _line)
           .merge(style?.textStyle),
     ).copyWith(color: style?.foreground ?? data.colors.foreground);
   }
@@ -337,7 +354,7 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
     final data = RefractionTheme.of(context).data;
     final colors = data.colors;
     final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusSm);
-    final text = _text(context, style);
+    final shownText = _text(context, style);
 
     return Pressable(
       onPressed: _startEditing,
@@ -367,22 +384,24 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
           color: style?.focusRingColor ?? colors.ring,
           width: data.focusRingWidth,
           borderRadius: radius,
-          gap: -data.focusRingWidth,
+          gap: fieldRingGap,
         ),
+        // Named by what a press does, and described by the text.
         child: Semantics(
           label: widget.labels.edit,
-          child: _shown.isEmpty
-              ? ExcludeSemantics(
-                  // Without words of its own it says what the label does.
-                  excluding: widget.placeholder == null,
-                  child: Text(
-                    widget.placeholder ?? '${widget.labels.edit}...',
-                    style: text.copyWith(
+          hint: _shown.isEmpty ? widget.placeholder : _shown,
+          child: ExcludeSemantics(
+            child: Text(
+              _shown.isEmpty
+                  ? widget.placeholder ?? '${widget.labels.edit}...'
+                  : _shown,
+              style: _shown.isEmpty
+                  ? shownText.copyWith(
                       color: style?.placeholderColor ?? colors.placeholder,
-                    ),
-                  ),
-                )
-              : Text(_shown, style: text),
+                    )
+                  : shownText,
+            ),
+          ),
         ),
       ),
     );
@@ -396,6 +415,8 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
     final divider = style?.dividerColor ?? colors.border;
     final text = _text(context, style);
     final padding = _padding(context, style);
+    final shownText = _text(context, style);
+    final least = style?.height ?? _height;
     final labels = widget.labels;
     final action = style?.actionForeground ?? style?.foreground;
     final actionStyle = RefractionButtonStyle(
@@ -404,6 +425,8 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
           style?.actionHoverForeground ?? action ?? colors.accentForeground,
       hoverBackground: style?.actionHoverBackground ?? colors.accent,
       focusRingColor: style?.focusRingColor,
+      // The toolbar is flush with the frame, which clips.
+      focusRingInside: true,
       borderRadius:
           style?.actionBorderRadius ??
           BorderRadius.circular(math.max(0, data.radiusSm - 2)),
@@ -453,29 +476,53 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
                 paneMinWidth: _paneMinWidth,
                 gap: width,
                 first: ColoredBox(
+                  key: _textPane,
                   color: background,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: style?.height ?? _height,
-                    ),
-                    child: Padding(
-                      padding: padding,
-                      child: EditorTextTheme(
-                        child: Semantics(
-                          label: labels.text,
-                          child: TextField(
-                            controller: _controller,
-                            focusNode: _textFocus,
-                            maxLines: null,
-                            style: text,
-                            cursorColor: colors.primary,
-                            decoration: const InputDecoration.collapsed(
-                              hintText: null,
-                            ).copyWith(isDense: true),
+                  child: Stack(
+                    fit: StackFit.passthrough,
+                    children: [
+                      // As the web's field: it stays this high and scrolls,
+                      // and is stretched to a preview beside it.
+                      SizedBox(
+                        height: _draggedHeight ?? least,
+                        child: Padding(
+                          padding: padding,
+                          child: EditorTextTheme(
+                            child: Semantics(
+                              label: labels.text,
+                              child: TextField(
+                                controller: _controller,
+                                focusNode: _textFocus,
+                                maxLines: null,
+                                expands: true,
+                                textAlignVertical: TextAlignVertical.top,
+                                style: text,
+                                cursorColor: text.color,
+                                decoration: const InputDecoration.collapsed(
+                                  hintText: null,
+                                ).copyWith(isDense: true),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                      if (hasResizeGrip)
+                        PositionedDirectional(
+                          end: 0,
+                          bottom: 0,
+                          child: ResizeGrip(
+                            color: colors.mutedForeground,
+                            onStart: () => _heightAtDrag =
+                                _textPane.currentContext!.size!.height,
+                            onDrag: (by) => setState(
+                              () => _draggedHeight = math.max(
+                                least,
+                                _heightAtDrag + by,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 second: ColoredBox(
@@ -484,11 +531,12 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
                     padding: padding,
                     child: Semantics(
                       container: true,
+                      role: SemanticsRole.region,
                       label: labels.preview,
                       child: ValueListenableBuilder<TextEditingValue>(
                         valueListenable: _controller,
                         builder: (context, value, _) =>
-                            Text(value.text, style: text),
+                            Text(value.text, style: shownText),
                       ),
                     ),
                   ),

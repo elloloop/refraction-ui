@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
+import '../internal/selectable_words.dart';
 import '../internal/fill_or_scroll.dart';
 import '../internal/first_line.dart';
+import '../internal/keyboard_scroll_region.dart';
 import '../internal/focus_ring.dart';
-import '../internal/room_for_ring.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -195,9 +196,9 @@ class RefractionTimelineStyle
     RefractionTimelineStyle? own,
     RefractionTimelineItemStatus status,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionTimelineStyle>()
-        ?.of(status);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionTimelineStyle>()?.of(status);
     return own?.of(status).merge(themed) ?? themed;
   }
 }
@@ -249,7 +250,7 @@ class RefractionTimeline extends StatelessWidget {
   )?
   renderItem;
 
-  /// What a screen reader calls the list.
+  /// What a screen reader calls the list. It has no name by default.
   final String? semanticLabel;
 
   /// The look of this one timeline, before the theme's own timeline style.
@@ -261,20 +262,31 @@ class RefractionTimeline extends StatelessWidget {
     required this.items,
     this.orientation = RefractionTimelineOrientation.vertical,
     this.renderItem,
-    this.semanticLabel = 'Timeline',
+    this.semanticLabel,
     this.style,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SelectableWords(child: _timeline(context));
+
+  Widget _timeline(BuildContext context) {
     final isVertical = orientation == RefractionTimelineOrientation.vertical;
     final itemWidth =
         RefractionComponentStyle.resolve(context, style)?.itemWidth ??
         RefractionTimelineItem._leastWidth;
+    // How often each id was seen: two events may share one.
+    final seen = <String, int>{};
     final children = [
       for (final (index, item) in items.indexed)
         Semantics(
+          // What an event's widgets keep stays with it when events move.
+          key: ValueKey((
+            item.id,
+            seen.update(item.id, (count) => count + 1, ifAbsent: () => 0),
+          )),
           container: true,
+          explicitChildNodes: true,
           role: SemanticsRole.listItem,
           selected: item.status == RefractionTimelineItemStatus.current
               ? true
@@ -315,38 +327,77 @@ class RefractionTimeline extends StatelessWidget {
     }
     return SizedBox(
       width: double.infinity,
-      child: ClipRect(
-        clipper: const RoomForRing(),
+      child: _Sideways(
         // The list is inside what scrolls, or its events would not be its
         // children for a screen reader.
-        child: FillOrScroll(
-          child: list(
-            Padding(
-              // The room that the ring around the current marker needs.
-              padding: EdgeInsets.only(
-                top: RefractionTheme.of(context).data.spacingXs,
-              ),
-              child: renderItem == null
-                  ? LimitedBox(
-                      maxWidth: itemWidth * items.length,
-                      child: Row(
+        builder: (context) => FillOrScroll(
+          // The controller is for this row, not for what scrolls in an event.
+          child: PrimaryScrollController.none(
+            child: list(
+              Padding(
+                // The room that the ring around the current marker needs.
+                padding: EdgeInsets.only(
+                  top: RefractionTheme.of(context).data.spacingXs,
+                ),
+                child: renderItem == null
+                    ? LimitedBox(
+                        maxWidth: itemWidth * items.length,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final child in children)
+                              Expanded(key: child.key, child: child),
+                          ],
+                        ),
+                      )
+                    : Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final child in children) Expanded(child: child),
-                        ],
+                        mainAxisSize: MainAxisSize.min,
+                        children: children,
                       ),
-                    )
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: children,
-                    ),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Lets the keyboard scroll events that are side by side and too many for the
+/// room.
+class _Sideways extends StatefulWidget {
+  final WidgetBuilder builder;
+
+  const _Sideways({required this.builder});
+
+  @override
+  State<_Sideways> createState() => _SidewaysState();
+}
+
+class _SidewaysState extends State<_Sideways> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => KeyboardScrollRegion(
+    semanticLabel: 'Timeline',
+    horizontal: _scroll,
+    child: ClipRect(
+      // The one way to hand a controller to the scroll view in [FillOrScroll].
+      child: PrimaryScrollController(
+        controller: _scroll,
+        scrollDirection: Axis.horizontal,
+        automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+        child: Builder(builder: (context) => widget.builder(context)),
+      ),
+    ),
+  );
 }
 
 /// One event of a [RefractionTimeline]: its marker, the line to the next event
@@ -485,6 +536,9 @@ class RefractionTimelineItem extends StatelessWidget {
   static const double _markerSize = 12;
   static const double _connectorGap = 6;
 
+  /// The height of a line of the time and of a title.
+  static const double _line = 20;
+
   bool get _hasTime => item.time?.isNotEmpty ?? false;
 
   Widget _marker(BuildContext context) {
@@ -586,8 +640,12 @@ class RefractionTimelineItem extends StatelessWidget {
       this.style,
       item.status,
     );
-    return data.resolvedTypography.caption
-        .copyWith(fontFeatures: const [FontFeature.tabularFigures()])
+    final caption = data.resolvedTypography.caption;
+    return caption
+        .copyWith(
+          height: _line / caption.fontSize!,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        )
         .merge(style?.timeStyle)
         .copyWith(color: style?.timeColor ?? data.colors.mutedForeground);
   }
@@ -601,7 +659,10 @@ class RefractionTimelineItem extends StatelessWidget {
       item.status,
     );
     return type.body
-        .copyWith(fontWeight: type.label.fontWeight)
+        .copyWith(
+          height: _line / type.body.fontSize!,
+          fontWeight: type.label.fontWeight,
+        )
         .merge(style?.titleStyle)
         .copyWith(color: style?.titleColor ?? data.colors.foreground);
   }
@@ -630,6 +691,7 @@ class RefractionTimelineItem extends StatelessWidget {
             child: Text(
               description,
               style: data.resolvedTypography.caption
+                  .copyWith(height: 1.5)
                   .merge(style?.descriptionStyle)
                   .copyWith(
                     color:

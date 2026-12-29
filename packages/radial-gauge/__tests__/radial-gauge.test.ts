@@ -252,3 +252,15 @@ describe('radialGaugeTokens', () => {
     expect(gaugeArcClass).toContain('motion-reduce:transition-none')
   })
 })
+
+describe('a gauge without a reading', () => {
+  it('is at its minimum, not full', () => {
+    for (const value of [Number.NaN, Infinity, -Infinity]) expect(clampValue(value, 10, 90)).toBe(10)
+  })
+
+  it('shrinks a text by its drawn width where that is known', () => {
+    expect(gaugeTextScale('WWWW', 20, 52, 0)).toBe(1)
+    // Room across the middle is 2·√(52² − 10²) ≈ 102.06, and 102.06 / 192 ≈ 0.53.
+    expect(gaugeTextScale('WWWW', 20, 52, 0, 192)).toBe(0.53)
+  })
+})

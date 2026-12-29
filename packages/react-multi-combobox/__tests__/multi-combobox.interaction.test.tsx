@@ -584,3 +584,12 @@ describe('MultiCombobox (interaction, jsdom)', () => {
     })
   })
 })
+
+describe('an option label', () => {
+  it('reads and ends in the direction of its own words', () => {
+    render(<MultiCombobox options={people} aria-label="Reviewers" />)
+    focusInput()
+    type('Ada')
+    expect(options()[0].querySelector('span[dir="auto"]')?.textContent).toBe('Ada Lovelace')
+  })
+})

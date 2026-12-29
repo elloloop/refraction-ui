@@ -156,7 +156,8 @@ describe('the field', () => {
     render(ui('2'))
     click(trigger())
     click(option('v1'))
-    expect(chosen()).toBe('v1')
+    // The owner has not taken the choice over.
+    expect(chosen()).toBe('v2')
     render(ui('3'))
     expect(chosen()).toBe('v3Latest')
   })

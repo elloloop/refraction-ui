@@ -36,7 +36,11 @@ Widget blockSkeletons(BuildContext context) => const Center(
     mainAxisSize: MainAxisSize.min,
     spacing: 16,
     children: [
-      RefractionSkeleton(width: 112, height: 64),
+      RefractionSkeleton(
+        shape: SkeletonShape.rounded,
+        width: 112,
+        height: 64,
+      ),
       RefractionSkeleton(
         shape: SkeletonShape.rectangular,
         width: 112,

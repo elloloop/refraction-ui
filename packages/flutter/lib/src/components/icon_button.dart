@@ -8,6 +8,7 @@ import '../internal/pressable.dart';
 import '../internal/shortcut_keys.dart';
 import '../internal/theme_measures.dart';
 import '../internal/tooltip_look.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
@@ -107,8 +108,10 @@ class RefractionIconButtonStyle
 /// mouse, on a long press and while the keyboard's focus is on the button. Give
 /// [pressed] to make it a toggle.
 ///
-/// The button takes at least [minTapTarget] in both directions, 44 pixels
-/// unless told otherwise, so that a finger can hit it however small it is drawn.
+/// A press counts within at least [minTapTarget] in both directions, 44 pixels
+/// unless told otherwise, so that a finger can hit it however small it is
+/// drawn. That area takes no room in the layout; it ends where the parent does,
+/// and a press nearer to a sibling is the sibling's.
 ///
 /// ```dart
 /// RefractionIconButton(
@@ -132,6 +135,11 @@ class RefractionIconButton extends StatelessWidget {
   /// What a press does. Without it the button is disabled.
   final VoidCallback? onPressed;
 
+  /// Whether the keyboard's focus stays on the button, and can reach it, while
+  /// it is disabled: for one that is disabled by its own press, such as a step
+  /// that has reached the last one.
+  final bool focusableWhenDisabled;
+
   /// The button's colours.
   final RefractionButtonVariant variant;
 
@@ -141,7 +149,8 @@ class RefractionIconButton extends StatelessWidget {
   /// The icon's size. Defaults to the one of [size].
   final double? iconSize;
 
-  /// The least width and height that answer to a press.
+  /// The least width and height that answer to a press, without a change to the
+  /// room the button takes.
   final double minTapTarget;
 
   /// Whether a toggle is on. Leave it out for a button that is not a toggle.
@@ -170,6 +179,7 @@ class RefractionIconButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.focusableWhenDisabled = false,
     this.variant = RefractionButtonVariant.ghost,
     this.size = RefractionIconButtonSize.md,
     this.iconSize,
@@ -216,64 +226,59 @@ class RefractionIconButton extends StatelessWidget {
     final shortcutHint = this.shortcutHint;
     final keys = shortcutHint == null ? null : keysOfShortcut(shortcutHint);
 
-    return LabelTooltip(
+    final opacity = button?.disabledOpacity ?? theme.disabledOpacity;
+
+    final tooltip = LabelTooltip(
       label: label,
       enabled: showTooltip && enabled,
       trailing: keys == null ? null : _Keys(keys, style: look?.shortcut),
       child: Pressable(
         onPressed: onPressed,
+        busy: !enabled && focusableWhenDisabled,
         builder: (context, hovered, focused) {
           final colors = buttonColors(
             variant,
             theme,
             hovered: hovered,
-            enabled: enabled,
+            // The button fades as one piece below, not colour by colour.
+            enabled: true,
             style: button,
           );
           return Semantics(
             label: label,
             hint: ButtonShortcut.hintOf(shortcutHint),
             toggled: pressed,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minWidth: minTapTarget,
-                minHeight: minTapTarget,
-              ),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: ButtonBox(
-                  constraints: BoxConstraints.tightFor(
-                    width: dimension,
-                    height: dimension,
-                  ),
-                  focusRing: focused
-                      ? button?.focusRingColor ?? theme.colors.ring
-                      : null,
-                  decoration: BoxDecoration(
-                    color: colors.background,
-                    borderRadius:
-                        button?.borderRadius ??
-                        BorderRadius.circular(theme.buttonRadius),
-                    boxShadow:
-                        button?.shadow ??
-                        variant.shadowIn(theme, enabled: enabled),
-                    border: colors.border == null
-                        ? null
-                        : Border.all(
-                            color: colors.border!,
-                            width: button?.borderWidth ?? theme.lineWidth,
-                          ),
-                  ),
-                  child: Center(
-                    child: ExcludeSemantics(
-                      child: IconTheme.merge(
-                        data: IconThemeData(
-                          size: iconSize ?? look?.iconSize ?? size.iconSize,
-                          color: colors.foreground,
+            child: Opacity(
+              opacity: enabled ? 1 : opacity,
+              child: ButtonBox(
+                constraints: BoxConstraints.tightFor(
+                  width: dimension,
+                  height: dimension,
+                ),
+                focusRing: focused
+                    ? button?.focusRingColor ?? theme.colors.ring
+                    : null,
+                decoration: BoxDecoration(
+                  color: colors.background,
+                  borderRadius:
+                      button?.borderRadius ??
+                      BorderRadius.circular(theme.buttonRadius),
+                  boxShadow: button?.shadow ?? variant.shadowIn(theme),
+                  border: colors.border == null
+                      ? null
+                      : Border.all(
+                          color: colors.border!,
+                          width: button?.borderWidth ?? theme.lineWidth,
                         ),
-                        child: icon,
+                ),
+                child: Center(
+                  child: ExcludeSemantics(
+                    child: IconTheme.merge(
+                      data: IconThemeData(
+                        size: iconSize ?? look?.iconSize ?? size.iconSize,
+                        color: colors.foreground,
                       ),
+                      child: icon,
                     ),
                   ),
                 ),
@@ -283,6 +288,7 @@ class RefractionIconButton extends StatelessWidget {
         },
       ),
     );
+    return TouchArea(least: minTapTarget, mouse: true, child: tooltip);
   }
 }
 
@@ -303,9 +309,13 @@ class _Keys extends StatelessWidget {
       borderColor: ink.withValues(alpha: ink.a * 0.35),
       height: 18,
     );
-    return RefractionShortcutBadge(
-      keys: keys,
-      style: style?.merge(plain) ?? plain,
+    // Keys are named in the same order in every language.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: RefractionShortcutBadge(
+        keys: keys,
+        style: style?.merge(plain) ?? plain,
+      ),
     );
   }
 }

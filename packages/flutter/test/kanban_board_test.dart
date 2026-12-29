@@ -8,6 +8,8 @@ import 'package:refraction_ui/src/internal/kanban_mover.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
+import 'line_icon_find.dart';
+
 class TestCard {
   final String id;
   final String name;
@@ -292,7 +294,7 @@ void main() {
   });
 
   group('cards that move', () {
-    final grips = find.byIcon(Icons.drag_indicator);
+    final grips = findLineIcon(RefractionIcons.cardGrip);
     final line = find.byWidgetPredicate(
       (widget) =>
           widget is ColoredBox &&
@@ -662,12 +664,12 @@ void main() {
     await pump(3);
     expect(find.text('3/3'), findsOneWidget);
     expect(find.bySemanticsLabel('3 of 3'), findsOneWidget);
-    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+    expect(findLineIcon(RefractionIcons.overLimit), findsNothing);
 
     await pump(2);
     expect(find.text('3/2'), findsOneWidget);
     expect(find.bySemanticsLabel('3 of 2, over the limit'), findsOneWidget);
-    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(findLineIcon(RefractionIcons.overLimit), findsOneWidget);
   });
 
   testWidgets('a column has a place to add a card, below its cards', (
@@ -821,7 +823,7 @@ void main() {
       await tester.pumpWidget(opening(onCardMove: (_) {}));
       await tester.tap(find.text('Task A'));
       expect(opened, ['c1']);
-      expect(find.byIcon(Icons.drag_indicator), findsNWidgets(2));
+      expect(findLineIcon(RefractionIcons.cardGrip), findsNWidgets(2));
     });
   });
 
@@ -1008,4 +1010,201 @@ void main() {
       onAddCard: (_) {},
     ),
   );
+
+  testWidgets('a board is as high as its highest column', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        SingleChildScrollView(
+          child: RefractionKanbanBoard<String>(
+            columns: const [
+              KanbanColumnDef(id: 'a', title: 'A'),
+              KanbanColumnDef(id: 'b', title: 'B'),
+            ],
+            cards: const ['one'],
+            getCardColumnId: (_) => 'a',
+            getCardKey: (card) => card,
+            renderCard: (card, _) => RefractionKanbanCard(child: Text(card)),
+          ),
+        ),
+      ),
+    );
+    final columns = find.byType(RefractionKanbanColumn);
+    final first = tester.getSize(columns.first).height;
+    expect(first, lessThan(200));
+    expect(tester.getSize(columns.last).height, first);
+  });
+
+  testWidgets('a card with only onTap answers, and accents are CSS colors', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      buildTestApp(
+        Column(
+          children: [
+            RefractionKanbanCard(
+              onTap: () => taps++,
+              accent: '#11223380',
+              child: const Text('tap'),
+            ),
+            const RefractionKanbanCard(
+              accent: 'rgb(255, 0, 0)',
+              child: Text('red'),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.tap(find.text('tap'));
+    expect(taps, 1);
+    final colors = tester
+        .widgetList<Container>(find.byType(Container))
+        .map((box) => box.color);
+    expect(colors, contains(const Color(0x80112233)));
+    expect(colors, contains(const Color(0xFFFF0000)));
+  });
+
+  testWidgets('the menu of a card is as wide as other menus, without a bubble, '
+      'and its first row has the focus', (tester) async {
+    final moves = <KanbanMove>[];
+    await tester.pumpWidget(buildTestApp(MovingBoard(onMove: moves.add)));
+    await tester.tap(find.bySemanticsLabel('Move Task A').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Move Task A'), findsNothing);
+    final surface = find.ancestor(
+      of: find.text('Move down'),
+      matching: find.byType(Material),
+    );
+    expect(tester.getSize(surface.first).width, lessThan(200));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(moves.single.to, 'done');
+  });
+
+  testWidgets('an accent may be a CSS name or hsl', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const Column(
+          children: [
+            RefractionKanbanCard(accent: 'rebeccapurple', child: Text('a')),
+            RefractionKanbanCard(
+              accent: 'hsl(120, 100%, 50%)',
+              child: Text('b'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final colors = tester
+        .widgetList<Container>(find.byType(Container))
+        .map((box) => box.color);
+    expect(colors, contains(const Color(0xFF663399)));
+    expect(colors, contains(const Color(0xFF00FF00)));
+  });
+
+  testWidgets('an accent may have spaces inside its brackets', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionKanbanCard(
+          accent: 'rgb( 255, 0, 0 )',
+          child: Text('a'),
+        ),
+      ),
+    );
+    final colors = tester
+        .widgetList<Container>(find.byType(Container))
+        .map((box) => box.color);
+    expect(colors, contains(const Color(0xFFFF0000)));
+  });
+
+  testWidgets('a column keeps what it holds when columns change places', (
+    tester,
+  ) async {
+    Widget board(List<String> ids) => buildTestApp(
+      RefractionKanbanBoard<String>(
+        columns: [for (final id in ids) KanbanColumnDef(id: id, title: id)],
+        cards: const [],
+        getCardColumnId: (card) => card,
+        getCardKey: (card) => card,
+        renderCard: (card, _) => RefractionKanbanCard(child: Text(card)),
+      ),
+    );
+    Element column(String id) =>
+        tester.element(find.widgetWithText(RefractionKanbanColumn, id));
+
+    await tester.pumpWidget(board(['first', 'second']));
+    final second = column('second');
+    await tester.pumpWidget(board(['second', 'first']));
+    expect(column('second'), same(second));
+  });
+
+  testWidgets('without card names, the button also says what its card shows', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionKanbanBoard<String>(
+          columns: const [
+            KanbanColumnDef(id: 'a', title: 'A'),
+            KanbanColumnDef(id: 'b', title: 'B'),
+          ],
+          cards: const ['Write it'],
+          getCardColumnId: (_) => 'a',
+          getCardKey: (card) => card,
+          renderCard: (card, _) => RefractionKanbanCard(child: Text(card)),
+          onCardMove: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Move card')).hint,
+      'Write it',
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('from the right, the menu starts at the button\'s left', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: MovingBoard(onMove: (_) {}),
+        ),
+      ),
+    );
+    final button = find.bySemanticsLabel('Move Task A').first;
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final surface = find.ancestor(
+      of: find.text('Move down'),
+      matching: find.byType(Material),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(surface.first).left, greaterThanOrEqualTo(0));
+  });
+
+  testWidgets('with reduced motion, nothing takes time to change', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const MediaQuery(
+            data: MediaQueryData(disableAnimations: true),
+            child: Scaffold(body: RefractionKanbanCard(child: Text('a'))),
+          ),
+        ),
+      ),
+    );
+    final durations = tester
+        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+        .map((animated) => animated.duration);
+    expect(durations, isNotEmpty);
+    expect(durations, everyElement(Duration.zero));
+  });
 }

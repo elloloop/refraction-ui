@@ -1,0 +1,23 @@
+{
+  "dock": {
+    "hover": [["hover", "button", "Microphone"]],
+    "focus": [["key", "Tab"]],
+    "focus-arrow": [["key", "Tab"], ["key", "ArrowRight"]],
+    "pressed": [["down", "button", "Camera"]],
+    "more": [["click", "button", "More controls"]],
+    "more-closed": [["click", "button", "More controls"], ["key", "Escape"]]
+  },
+  "devices": {
+    "open": [["click", "button", "Microphone options"]],
+    "hover-arrow": [["hover", "button", "Microphone options"]]
+  },
+  "small": {},
+  "buttons": {
+    "focus": [["key", "Tab"], ["key", "Tab"]],
+    "hover": [["hover", "button", "Leave"]]
+  },
+  "pending": {},
+  "rtl": {
+    "more": [["click", "button", "More controls"]]
+  }
+}

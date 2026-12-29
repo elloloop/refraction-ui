@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -223,10 +225,12 @@ void main() {
           hasTapAction: true,
         ),
       );
-      expect(
-        tester.getSemantics(find.text('Content 1')),
-        isSemantics(role: SemanticsRole.tabPanel, label: 'Content 1'),
+      // The panel is named by its tab and holds what is shown.
+      final panel = find.semantics.byPredicate(
+        (node) => node.role == SemanticsRole.tabPanel,
       );
+      expect(panel, findsOne);
+      expect(panel.evaluate().single.label, 'Tab 1');
       handle.dispose();
     });
 
@@ -472,6 +476,8 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pumpAndSettle();
         expect(find.text('Content 1'), findsOneWidget);
+        // Outside a browser that arrow may have gone on to the panel.
+        await tester.tap(find.text('Tab 1'));
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pumpAndSettle();
         expect(find.text('Content 3'), findsOneWidget);
@@ -527,5 +533,122 @@ void main() {
         children: const [Text('One'), Text('Two'), Text('Three')],
       ),
     );
+  });
+
+  group('RefractionTabs as on the web', () {
+    testWidgets('each tab has its own panel state', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          RefractionTabs(
+            tabs: const ['One', 'Two'],
+            children: const [TextField(), TextField()],
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), 'typed in one');
+      await tester.tap(find.text('Two'));
+      await tester.pumpAndSettle();
+      expect(find.text('typed in one'), findsNothing);
+    });
+
+    testWidgets('Tab goes from the chosen tab to the panel', (tester) async {
+      await tester.pumpWidget(_app(_three()));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final panel = find.semantics.byPredicate(
+        (node) => node.role == SemanticsRole.tabPanel,
+      );
+      final data = panel.evaluate().single.getSemanticsData();
+      expect(data.flagsCollection.isFocused, Tristate.isTrue);
+      expect(data.label, 'Tab 1');
+    });
+
+    testWidgets('only the tab stop is focusable to a screen reader', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_app(_three()));
+      SemanticsData tab(String name) =>
+          tester.getSemantics(find.text(name)).getSemanticsData();
+      expect(tab('Tab 1').flagsCollection.isFocused, isNot(Tristate.none));
+      expect(tab('Tab 2').flagsCollection.isFocused, Tristate.none);
+      semantics.dispose();
+    });
+
+    testWidgets('starts on the first tab that can be chosen', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          const RefractionTabs.items(
+            items: [
+              RefractionTabItem(
+                label: 'Off',
+                enabled: false,
+                child: Text('off'),
+              ),
+              RefractionTabItem(label: 'On', child: Text('on')),
+            ],
+          ),
+        ),
+      );
+      expect(find.text('on'), findsOneWidget);
+    });
+
+    testWidgets('a tab is as wide as its words, padding and outline', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(_three()));
+      final words = tester.getSize(find.text('Tab 1')).width;
+      final tab = tester.getSize(
+        find.ancestor(
+          of: find.text('Tab 1'),
+          matching: find.byType(AnimatedContainer),
+        ),
+      );
+      expect(tab.width, words + 2 * (12 + 1));
+    });
+
+    testWidgets('a count stands after the name and is read with it', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(
+          const RefractionTabs.items(
+            items: [
+              RefractionTabItem(
+                label: 'Inbox',
+                trailing: Text('3'),
+                child: Text('mail'),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(
+        tester.getTopLeft(find.text('3')).dx,
+        greaterThan(tester.getTopRight(find.text('Inbox')).dx),
+      );
+      expect(
+        tester.getSemantics(find.text('Inbox')).getSemanticsData().label,
+        'Inbox\n3',
+      );
+      semantics.dispose();
+    });
+  });
+
+  testWidgets('the panel is as wide as the room there is', (tester) async {
+    await tester.pumpWidget(
+      _app(RefractionTabs(tabs: const ['One'], children: const [Text('1')])),
+    );
+    final panel = find
+        .ancestor(of: find.text('1'), matching: find.byType(DecoratedBox))
+        .first;
+    expect(
+      tester.getSize(panel).width,
+      tester.getSize(find.byType(RefractionTabs)).width,
+    );
+    expect(tester.getSize(panel).width, greaterThan(100));
   });
 }

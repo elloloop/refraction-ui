@@ -1,0 +1,12 @@
+{
+  "full": {
+    "hover": [["hover", "link", "Documentation"]],
+    "pressed": [["down", "link", "Documentation"]],
+    "focus": [["key", "Tab"]]
+  },
+  "plain": { "focus-second": [["key", "Tab"], ["key", "Tab"]] },
+  "long": {},
+  "disabled": { "hover": [["hover", "link", "Archive"]], "focus": [["key", "Tab"]] },
+  "custom": { "hover": [["hover", "text", "Your own content"]] },
+  "rtl": {}
+}

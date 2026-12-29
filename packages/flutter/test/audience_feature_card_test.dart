@@ -51,6 +51,32 @@ void main() {
     );
   }
 
+  testWidgets('the kicker keeps its proportions at the size of the theme', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionTheme(
+          data: RefractionThemeData.light().copyWith(
+            typography: const RefractionTypography(
+              kicker: TextStyle(fontSize: 20),
+            ),
+          ),
+          child: const RefractionAudienceFeatureCard(
+            kicker: Text('For teams'),
+            title: Text('Title'),
+            body: Text('Body'),
+          ),
+        ),
+      ),
+    );
+    final style = DefaultTextStyle.of(
+      tester.element(find.text('FOR TEAMS')),
+    ).style;
+    expect(style.height, 16 / 20);
+    expect(style.letterSpacing, 0.08 * 20);
+  });
+
   testWidgets(
     'RefractionAudienceFeatureCard renders kicker, title, body, and footer',
     (WidgetTester tester) async {
@@ -198,4 +224,74 @@ void main() {
       tester.getTopLeft(find.text('Two')).dy,
     );
   });
+
+  testWidgets('is named by its title, shows the kicker in capitals and takes '
+      'the width there is', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      const RefractionAudienceFeatureCard(
+        kicker: Text('For teams'),
+        title: Text('Ship'),
+        body: Text('Together'),
+        footer: Text('Free'),
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(find.text('FOR TEAMS'), findsOneWidget);
+    expect(find.bySemanticsLabel('For teams'), findsOneWidget);
+    expect(tester.getSemantics(find.text('Together')).label, 'Together');
+    expect(find.bySemanticsLabel('Ship'), findsWidgets);
+    expect(
+      tester.getSize(find.byType(RefractionAudienceFeatureCard)).width,
+      320,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('long words stay inside at twice the text size, and it reads '
+      'from the right', (tester) async {
+    await tester.pumpWidget(
+      _small(
+        const RefractionAudienceFeatureCard(
+          kicker: Text('For teams'),
+          title: Text('Donaudampfschifffahrtsgesellschaftskapitaensmuetze'),
+          body: Text('Donaudampfschifffahrtsgesellschaftskapitaensmuetze'),
+        ),
+        direction: TextDirection.rtl,
+        scale: 2,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getTopRight(find.text('FOR TEAMS')).dx, greaterThan(160));
+  });
 }
+
+Widget _small(
+  Widget child, {
+  TextDirection direction = TextDirection.ltr,
+  double width = 320,
+  double scale = 1,
+  bool still = false,
+}) => MaterialApp(
+  home: RefractionTheme(
+    data: RefractionThemeData.light(),
+    child: MediaQuery(
+      data: MediaQueryData(
+        textScaler: TextScaler.linear(scale),
+        disableAnimations: still,
+      ),
+      child: Directionality(
+        textDirection: direction,
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: SizedBox(width: width, child: child),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);

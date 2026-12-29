@@ -100,8 +100,9 @@ export const callControlButtonVariants = cva({
   ].join(' '),
   variants: {
     size: {
-      sm: 'h-[var(--rfr-call-controls-button-size-sm,2.25rem)]',
-      md: 'h-[var(--rfr-call-controls-button-size,2.75rem)]',
+      // An icon that gives no size of its own takes that of the built-in ones.
+      sm: 'h-[var(--rfr-call-controls-button-size-sm,2.25rem)] [&_svg:not([width]):not([class*=size-])]:size-[var(--rfr-call-controls-icon-size-sm,1.125rem)]',
+      md: 'h-[var(--rfr-call-controls-button-size,2.75rem)] [&_svg:not([width]):not([class*=size-])]:size-[var(--rfr-call-controls-icon-size,1.25rem)]',
     },
     content: {
       icon: '',

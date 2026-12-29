@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../internal/docked_bar.dart';
 import '../internal/nav_look.dart';
@@ -152,7 +155,8 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
   /// The width of a window from which the navigation is in the bar at the top.
   static const double breakpoint = 768;
 
-  /// The sections, in order. Each has its own value.
+  /// The sections, in order. Each should have its own value: of two with the
+  /// same one, only the first is shown as [active].
   final List<RefractionAdaptiveTabItem<T>> items;
 
   /// The section on screen, or null when it is none of them.
@@ -172,7 +176,7 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
   final RefractionAdaptiveTabNavStyle? style;
 
   /// Creates the navigation between the sections of an app.
-  RefractionAdaptiveTabNav({
+  const RefractionAdaptiveTabNav({
     super.key,
     required this.items,
     required this.active,
@@ -180,10 +184,7 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
     this.docked,
     this.semanticLabel = 'Main navigation',
     this.style,
-  }) : assert(
-         {for (final item in items) item.value}.length == items.length,
-         'two items have the same value',
-       );
+  });
 
   /// Whether the window is so narrow that the navigation goes to the bottom.
   static bool isDocked(BuildContext context) =>
@@ -202,13 +203,16 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
     final docked = this.docked ?? isDocked(context);
     final line = style?.borderWidth ?? theme.lineWidth;
     final background = style?.background ?? theme.colors.card;
-    final tabs = Row(
-      mainAxisSize: docked ? MainAxisSize.max : MainAxisSize.min,
-      spacing: style?.spacing ?? theme.spacingXs,
-      children: [
-        for (final item in items)
-          docked
-              ? Expanded(
+    final gap = style?.spacing ?? theme.spacingXs;
+    final pillPadding =
+        style?.pillPadding ?? EdgeInsets.symmetric(horizontal: theme.spacingLg);
+    final current = items.indexWhere((item) => item.value == active);
+    final tabs = docked
+        ? Row(
+            spacing: gap,
+            children: [
+              for (final (index, item) in items.indexed)
+                Expanded(
                   child: NavTabEntry(
                     look: look,
                     label: item.label,
@@ -217,23 +221,39 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
                     countLabel: item.countLabel,
                     badge: style?.badge,
                     surface: background,
-                    selected: item.value == active,
+                    selected: index == current,
                     minHeight: style?.tabHeight ?? theme.controlHeightLg,
                     verticalPadding: theme.spacingXs * 1.5,
                     onPressed: () => onSelected(item.value),
                   ),
-                )
-              : Flexible(child: _pill(context, item, look, style)),
-      ],
-    );
+                ),
+            ],
+          )
+        : _PillRow(
+            spacing: gap,
+            padding: pillPadding.resolve(Directionality.of(context)).horizontal,
+            children: [
+              for (final (index, item) in items.indexed)
+                _pill(
+                  context,
+                  item,
+                  look,
+                  style,
+                  pillPadding,
+                  index == current,
+                ),
+            ],
+          );
     return Semantics(
+      role: SemanticsRole.navigation,
       container: true,
       explicitChildNodes: true,
       label: semanticLabel,
       child: !docked
           ? tabs
           : DockedBar(
-              child: DecoratedBox(
+              // A Container, so that the line adds to the height of the bar.
+              child: Container(
                 decoration: BoxDecoration(
                   color: background,
                   border: line == 0
@@ -271,11 +291,13 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
     RefractionAdaptiveTabItem<T> item,
     NavLook look,
     RefractionAdaptiveTabNavStyle? style,
+    EdgeInsetsGeometry padding,
+    bool selected,
   ) {
     final theme = context.refractionTheme;
     return NavEntry(
       look: look,
-      selected: item.value == active,
+      selected: selected,
       onPressed: () => onSelected(item.value),
       label: navCountName(item.label, item.count, item.countLabel),
       borderRadius:
@@ -285,9 +307,7 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
           minHeight: style?.tabHeight ?? theme.controlHeightLg,
         ),
         child: Padding(
-          padding:
-              style?.pillPadding ??
-              EdgeInsets.symmetric(horizontal: theme.spacingLg),
+          padding: padding,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -309,4 +329,156 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The pills side by side, each as wide as its content. Where the row is too
+/// narrow they all give up the same part of what is between their side
+/// [padding], so that a short name is not cut while a long one has room.
+class _PillRow extends MultiChildRenderObjectWidget {
+  const _PillRow({
+    required this.spacing,
+    required this.padding,
+    required super.children,
+  });
+
+  final double spacing;
+
+  /// The room left and right in a pill, together.
+  final double padding;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPillRow(spacing, padding, Directionality.of(context));
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderPillRow renderObject) =>
+      renderObject.update(spacing, padding, Directionality.of(context));
+}
+
+class _PillParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderPillRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _PillParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _PillParentData> {
+  _RenderPillRow(this._spacing, this._padding, this._textDirection);
+
+  double _spacing;
+  double _padding;
+  TextDirection _textDirection;
+
+  void update(double spacing, double padding, TextDirection textDirection) {
+    if (spacing == _spacing &&
+        padding == _padding &&
+        textDirection == _textDirection) {
+      return;
+    }
+    _spacing = spacing;
+    _padding = padding;
+    _textDirection = textDirection;
+    markNeedsLayout();
+  }
+
+  /// What lies between the pills, together.
+  double get _spaces => _spacing * math.max(0, childCount - 1);
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _PillParentData) {
+      child.parentData = _PillParentData();
+    }
+  }
+
+  /// The width of each pill in a row of at most [max].
+  List<double> _widths(double max) {
+    final wanted = [
+      for (final child in getChildrenAsList())
+        child.getMaxIntrinsicWidth(double.infinity),
+    ];
+    final over = wanted.fold(_spaces, (sum, width) => sum + width) - max;
+    if (over <= 0) return wanted;
+    final inner = [for (final width in wanted) math.max(0.0, width - _padding)];
+    final all = inner.fold(0.0, (sum, width) => sum + width);
+    if (all == 0) return wanted;
+    final kept = math.max(0.0, 1 - over / all);
+    return [
+      for (final (index, width) in wanted.indexed)
+        width - inner[index] * (1 - kept),
+    ];
+  }
+
+  Size _layout(
+    BoxConstraints constraints,
+    Size Function(RenderBox child, BoxConstraints constraints) layoutChild, {
+    required bool place,
+  }) {
+    final widths = _widths(constraints.maxWidth);
+    final children = getChildrenAsList();
+    final sizes = [
+      for (final (index, child) in children.indexed)
+        layoutChild(child, BoxConstraints.tightFor(width: widths[index])),
+    ];
+    final size = constraints.constrain(
+      Size(
+        widths.fold(_spaces, (sum, width) => sum + width),
+        sizes.fold(0.0, (height, box) => math.max(height, box.height)),
+      ),
+    );
+    if (place) {
+      var x = 0.0;
+      for (final (index, child) in children.indexed) {
+        final box = sizes[index];
+        (child.parentData! as _PillParentData).offset = Offset(
+          _textDirection == TextDirection.rtl ? size.width - x - box.width : x,
+          (size.height - box.height) / 2,
+        );
+        x += box.width + _spacing;
+      }
+    }
+    return size;
+  }
+
+  @override
+  void performLayout() {
+    size = _layout(constraints, ChildLayoutHelper.layoutChild, place: true);
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _layout(constraints, ChildLayoutHelper.dryLayoutChild, place: false);
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => getChildrenAsList().fold(
+    _spaces,
+    (sum, child) => sum + child.getMaxIntrinsicWidth(double.infinity),
+  );
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      computeMaxIntrinsicWidth(height);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) {
+    final widths = _widths(width);
+    return [
+      for (final (index, child) in getChildrenAsList().indexed)
+        child.getMaxIntrinsicHeight(widths[index]),
+    ].fold(0.0, math.max);
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      computeMaxIntrinsicHeight(width);
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      defaultComputeDistanceToFirstActualBaseline(baseline);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
 }

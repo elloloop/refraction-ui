@@ -1,4 +1,5 @@
 export { default as Sheet } from './Sheet.astro'
+export { default as SheetBody } from './SheetBody.astro'
 export { default as SheetClose } from './SheetClose.astro'
 export { default as SheetContent } from './SheetContent.astro'
 export { default as SheetDescription } from './SheetDescription.astro'
@@ -17,6 +18,7 @@ export {
   sheetHeaderStyles,
   sheetFooterStyles,
   sheetTitleStyles,
+  sheetBodyStyles,
   sheetDescriptionStyles,
   type SheetSide,
 } from '@refraction-ui/sheet'

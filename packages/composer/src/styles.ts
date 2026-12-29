@@ -16,6 +16,7 @@ import {
   menuEnterClass,
   menuRowClass,
   menuRowActiveClass,
+  menuLabelClass,
 } from '@refraction-ui/dropdown-menu'
 
 /** Every custom property a composer reads. A brand sets any of them; each falls back to the theme's tokens. */
@@ -103,6 +104,9 @@ export const composerSurfaceVariants = cva({
     error: 'false',
   },
 })
+
+/** Holds the field. However many lines are allowed, it leaves most of the screen free. */
+export const composerFieldBoxClass = 'relative max-h-[40vh] overflow-hidden'
 
 /** The text field itself, without a frame of its own; its colour is the surface's. */
 export const composerFieldClass =
@@ -213,6 +217,9 @@ export const composerTokenPillClass =
 /** The suggestion menu above or below the field: the surface of every menu. */
 export const composerMenuClass =
   `z-50 w-72 min-w-[var(--rfr-menu-width,10rem)] max-w-full overflow-y-auto overflow-x-hidden ${menuSurfaceClass} ${menuPaddingClass} outline-none ${menuEnterClass}`
+
+/** The words above the rows of the suggestion menu: the heading of a group of rows of any menu. */
+export const composerMenuLabelClass = menuLabelClass
 
 /** A suggestion row; `active` follows keyboard/pointer last-input-wins, so there is no fill for the pointer alone. */
 export const composerMenuItemVariants = cva({

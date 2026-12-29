@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -18,6 +20,10 @@ void main() {
     );
   });
   tearDown(() => rail.dispose());
+
+  Finder shadeFill() => find.byWidgetPredicate(
+    (widget) => widget is ColoredBox && widget.child is SizedBox,
+  );
 
   void window(WidgetTester tester, double width) {
     tester.view
@@ -78,7 +84,7 @@ void main() {
     ),
   );
 
-  final arrow = find.byType(Icon);
+  final arrow = find.byType(RefractionIcon);
   AnimatedContainer button(WidgetTester tester) => tester.widget(
     find.ancestor(of: arrow, matching: find.byType(AnimatedContainer)),
   );
@@ -129,7 +135,9 @@ void main() {
     expect(rail.isOverlay, isTrue);
     expect(rail.isOpen, isFalse);
     expect(page(tester), const Rect.fromLTWH(0, 0, 500, 600));
-    expect(railRect(tester).right, lessThanOrEqualTo(-22));
+    // Off the page by its own width, without the button on its edge.
+    expect(railRect(tester).right, 0);
+    expect(find.byType(RefractionIcon), findsNothing);
     expect(find.semantics.byLabel('Go'), findsNothing);
 
     final menu = Focus.of(tester.element(find.text('Menu')));
@@ -391,16 +399,11 @@ void main() {
       await tester.pumpWidget(app(themed: themed, style: own));
       rail.open();
       await tester.pumpAndSettle();
-      final barrier = tester.widget<ModalBarrier>(
-        find.descendant(
-          of: find.byType(RefractionCollapsibleRail),
-          matching: find.byType(ModalBarrier),
-        ),
-      );
+      final shade = tester.widget<ColoredBox>(shadeFill());
       return (
-        barrier.color,
+        shade.color,
         (button(tester).decoration! as BoxDecoration).color,
-        tester.widget<Icon>(arrow).color,
+        tester.widget<RefractionIcon>(arrow).color,
       );
     }
 
@@ -452,4 +455,93 @@ void main() {
       size: const Size(900, 600),
     );
   }
+
+  testWidgets('a screen reader can close the rail by the shade', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    window(tester, 500);
+    await tester.pumpWidget(app());
+    rail.open();
+    await tester.pumpAndSettle();
+    final shade = tester.getSemantics(
+      find.bySemanticsLabel('Close navigation'),
+    );
+    expect(shade, isSemantics(isButton: true, hasTapAction: true));
+    tester.semantics.tap(find.semantics.byLabel('Close navigation'));
+    await tester.pumpAndSettle();
+    expect(rail.isOpen, isFalse);
+    semantics.dispose();
+  });
+
+  testWidgets('Escape closes it wherever the focus is', (tester) async {
+    window(tester, 500);
+    await tester.pumpWidget(app(empty: true));
+    rail.open();
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(rail.isOpen, isFalse);
+  });
+
+  testWidgets('the rail and the shade show that a press does something', (
+    tester,
+  ) async {
+    window(tester, 500);
+    await tester.pumpWidget(app(empty: true));
+    rail.open();
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(20, 300));
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    MouseCursor cursor() =>
+        RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1)!;
+    expect(cursor(), SystemMouseCursors.click);
+    await mouse.moveTo(const Offset(450, 300));
+    await tester.pump();
+    expect(cursor(), SystemMouseCursors.click);
+  });
+
+  testWidgets('a press on an entry that is turned off leaves the width', (
+    tester,
+  ) async {
+    window(tester, 1000);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: RefractionCollapsibleRail(
+            controller: rail,
+            railBuilder: (context) => const Material(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: TextButton(onPressed: null, child: Text('Off')),
+              ),
+            ),
+            child: const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Off'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(rail.isCollapsed, isFalse);
+  });
+
+  testWidgets('a mouse just beside the button presses the button', (
+    tester,
+  ) async {
+    window(tester, 1000);
+    await tester.pumpWidget(app(empty: false));
+    final edge = tester.getRect(arrow).center;
+    await tester.tapAt(
+      edge + const Offset(18, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(rail.isCollapsed, isTrue);
+  });
 }

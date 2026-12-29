@@ -52,8 +52,17 @@ describe('LogViewer', () => {
       '[10:15:00]WARNINGAPI rate limit approaching',
       '[10:20:00]ERRORFailed to fetch data{error: Timeout}',
     ])
-    expect(list()).toMatchObject({ tabIndex: 0 })
+    // Nothing to scroll to, so no tab stop.
+    expect(list()!.hasAttribute('tabindex')).toBe(false)
     expect(list()!.getAttribute('aria-label')).toBe('Log')
+  })
+
+  it('is a tab stop while there is something to scroll to', () => {
+    // jsdom lays nothing out, and so has no size of its own to stand in for.
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 500 })
+    show()
+    expect(list()).toMatchObject({ tabIndex: 0 })
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight')
   })
 
   it('hides a level and shows it again', async () => {

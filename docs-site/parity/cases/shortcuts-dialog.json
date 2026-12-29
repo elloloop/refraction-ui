@@ -1,0 +1,23 @@
+{
+  "list": {
+    "open": [["click", "button", "Shortcuts"], ["wait", 400]],
+    "typed": [["click", "button", "Shortcuts"], ["wait", 400], ["type", "undo"]],
+    "by-key": [["click", "button", "Shortcuts"], ["wait", 400], ["type", "ctrl"]],
+    "no-match": [["click", "button", "Shortcuts"], ["wait", 400], ["type", "zzz"]],
+    "tabbed": [["click", "button", "Shortcuts"], ["wait", 400], ["key", "Tab"]],
+    "tabbed-back": [["click", "button", "Shortcuts"], ["wait", 400], ["key", "Shift+Tab"]],
+    "close-hover": [["click", "button", "Shortcuts"], ["wait", 400], ["hover", "button", "Close"]],
+    "closed": [["click", "button", "Shortcuts"], ["wait", 400], ["click", "button", "Close"], ["wait", 400]],
+    "escaped": [["click", "button", "Shortcuts"], ["wait", 400], ["key", "Escape"], ["wait", 400]],
+    "escaped-after-typing": [["click", "button", "Shortcuts"], ["wait", 400], ["type", "undo"], ["key", "Escape"], ["wait", 400]],
+    "question-mark": [["key", "?"], ["wait", 400]],
+    "control-slash": [["key", "Control+/"], ["wait", 400]]
+  },
+  "many": {
+    "open": [["click", "button", "Shortcuts"], ["wait", 400]],
+    "scrolled": [["click", "button", "Shortcuts"], ["wait", 400], ["wheel", 0, 2000], ["wait", 300]]
+  },
+  "empty": {
+    "open": [["click", "button", "Shortcuts"], ["wait", 400]]
+  }
+}

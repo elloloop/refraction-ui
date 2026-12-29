@@ -1,0 +1,28 @@
+{
+  "single": {
+    "hover": [["hover", "text", "24"]],
+    "focus": [["key", "Tab"]],
+    "next-month": [["click", "button", "Next month"]],
+    "chosen": [["click", "text", "24"]],
+    "hover-arrow": [["hover", "button", "Next month"]],
+    "focus-day": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"]],
+    "arrow-right": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "ArrowRight"]],
+    "page-down": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "PageDown"]],
+    "cleared": [["click", "text", "18"]],
+    "previous-month": [["click", "button", "Previous month"]]
+  },
+  "limits": {
+    "press-disabled": [["click", "text", "16"]]
+  },
+  "multiple": {
+    "toggled": [["click", "text", "24"], ["click", "text", "9"]]
+  },
+  "range": {
+    "begun": [["click", "text", "12"], ["hover", "text", "20"]],
+    "chosen": [["click", "text", "12"], ["click", "text", "20"]]
+  },
+  "markers": {},
+  "rtl": {
+    "arrow-left": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"], ["key", "ArrowLeft"]]
+  }
+}

@@ -280,3 +280,82 @@ describe('Command interaction', () => {
     expect(groups()).toEqual([false, true])
   })
 })
+
+describe('rows that look alike', () => {
+  const selected = () => options().map((row) => row.getAttribute('aria-selected'))
+
+  it('highlights and chooses one of two rows with the same value', () => {
+    const chosen: string[] = []
+    render(
+      <Command>
+        <CommandInput />
+        <CommandList>
+          <CommandItem value="copy" onSelect={() => chosen.push('first')}>Copy</CommandItem>
+          <CommandItem value="copy" onSelect={() => chosen.push('second')}>Copy</CommandItem>
+        </CommandList>
+      </Command>,
+    )
+    expect(selected()).toEqual(['true', 'false'])
+    key('ArrowDown')
+    expect(selected()).toEqual(['false', 'true'])
+    expect(input().getAttribute('aria-activedescendant')).toBe(options()[1].id)
+    key('Enter')
+    expect(chosen).toEqual(['second'])
+  })
+
+  it('takes the value of a row from its words, without its keys', () => {
+    render(
+      <Command>
+        <CommandInput />
+        <CommandList>
+          <CommandItem>
+            <svg aria-hidden="true" />
+            <span>Open settings</span>
+            <CommandShortcut>Ctrl+Q</CommandShortcut>
+          </CommandItem>
+        </CommandList>
+      </Command>,
+    )
+    expect(options()[0].dataset.value).toBe('Open settings')
+    type('sett')
+    expect(options()).toHaveLength(1)
+    type('ctrl')
+    expect(options()).toHaveLength(0)
+  })
+
+  it('narrows to the value of a controlled field, and only to that', () => {
+    const list = (value: string) => (
+      <Command>
+        <CommandInput value={value} onChange={() => {}} />
+        <CommandList>
+          <CommandItem>One</CommandItem>
+          <CommandItem>Two</CommandItem>
+        </CommandList>
+      </Command>
+    )
+    render(list('tw'))
+    expect(options().map((row) => row.textContent)).toEqual(['Two'])
+    type('one')
+    expect(options().map((row) => row.textContent)).toEqual(['Two'])
+    render(list('on'))
+    expect(options().map((row) => row.textContent)).toEqual(['One'])
+  })
+})
+
+describe('CommandInput with a value from the start', () => {
+  it('does not scroll the page to the list', () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    render(
+      <Command>
+        <CommandInput value="set" onChange={() => {}} />
+        <CommandList>
+          <CommandItem value="settings">Settings</CommandItem>
+        </CommandList>
+      </Command>,
+    )
+    expect(options()).toHaveLength(1)
+    expect(scrolled).not.toHaveBeenCalled()
+    delete (Element.prototype as Partial<Element>).scrollIntoView
+  })
+})

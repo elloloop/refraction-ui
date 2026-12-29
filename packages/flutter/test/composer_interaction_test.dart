@@ -656,12 +656,7 @@ void main() {
           ]) {
             await edit(tester, value);
             await tester.pumpAndSettle();
-            expect(labels(), [
-              'Attach a file',
-              'Message',
-              'Emoji',
-              'Send',
-            ]);
+            expect(labels(), ['Message', 'Attach a file', 'Emoji', 'Send']);
             expectSession(tester);
           }
           semantics.dispose();

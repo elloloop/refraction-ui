@@ -117,7 +117,7 @@ const linksId = links.length > 0 && !hideMenu ? generateId('rfr-navbar-links') :
       ))}
     </ul>
     {Astro.slots.has('actions') && (
-      <div class={navbarActionsClass}>
+      <div class={navbarActionsClass} data-rfr-navbar-actions>
         <slot name="actions" />
       </div>
     )}
@@ -125,44 +125,7 @@ const linksId = links.length > 0 && !hideMenu ? generateId('rfr-navbar-links') :
 </header>
 
 <script>
-  import { navbarLinksCompactVariants, navbarLinksOpenClass } from '@refraction-ui/navbar'
-
-  function initNavbars() {
-    document.querySelectorAll<HTMLElement>('[data-rfr-navbar]').forEach((root) => {
-      const button = root.querySelector<HTMLElement>('[data-rfr-navbar-menu]')
-      const links = button?.nextElementSibling
-      if (!button || !links || root.hasAttribute('data-rfr-navbar-init')) return
-      root.setAttribute('data-rfr-navbar-init', '')
-
-      const isOpen = () => button.getAttribute('aria-expanded') === 'true'
-      const setOpen = (open: boolean) => {
-        button.setAttribute('aria-expanded', String(open))
-        button.querySelectorAll('[data-rfr-navbar-icon]').forEach((icon) =>
-          icon.toggleAttribute('hidden', (icon.getAttribute('data-rfr-navbar-icon') === 'open') !== open),
-        )
-        if (root.getAttribute('data-rfr-navbar') === 'compact') {
-          links.className = navbarLinksCompactVariants({ open: open ? 'true' : 'false' })
-        } else {
-          for (const name of navbarLinksOpenClass.split(' ')) links.classList.toggle(name, open)
-        }
-      }
-
-      button.addEventListener('click', () => setOpen(!isOpen()))
-      // A router stays on the page, so a chosen link has to close the menu.
-      links.addEventListener('click', (event) => {
-        if (isOpen() && (event.target as Element).closest('a')) setOpen(false)
-      })
-      button.parentElement!.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape' || !isOpen()) return
-        event.preventDefault()
-        setOpen(false)
-        button.focus()
-      })
-      document.addEventListener('pointerdown', (event) => {
-        if (isOpen() && !button.parentElement!.contains(event.target as Node)) setOpen(false)
-      })
-    })
-  }
+  import { initNavbars } from './navbar-client.js'
 
   initNavbars()
   document.addEventListener('astro:after-swap', initNavbars)

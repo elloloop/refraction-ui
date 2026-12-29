@@ -65,7 +65,7 @@ describe('AuthShell (React SSR)', () => {
     expect(html).toContain('my-auth')
   })
 
-  it('left position has justify-start', () => {
+  it('left position starts its parts at the start', () => {
     const html = renderToString(
       React.createElement(
         AuthShell,
@@ -73,8 +73,8 @@ describe('AuthShell (React SSR)', () => {
         'test',
       ),
     )
-    expect(html).toContain('justify-start')
-    expect(html).not.toContain('justify-center')
+    expect(html).toContain('items-start')
+    expect(html).not.toContain('items-center')
   })
 
   it('showBackground=false omits bg-muted', () => {

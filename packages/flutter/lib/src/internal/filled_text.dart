@@ -14,6 +14,43 @@ typedef TextFill = ({
   EdgeInsets padding,
 });
 
+/// [text] with [before] more room in front of it and [after] more behind it,
+/// which a fill that reaches past the letters beside it lies in. [spacing] is
+/// the letter spacing it has anyway.
+///
+/// The room is letter spacing of its first and last letter, so the text stays
+/// the same to copy, to hear and to break into lines.
+List<TextSpan> textWithRoom(
+  String text, {
+  TextStyle? style,
+  double spacing = 0,
+  double before = 0,
+  double after = 0,
+}) {
+  TextSpan span(String words, [double room = 0]) => TextSpan(
+    text: words,
+    style: room == 0
+        ? style
+        : (style ?? const TextStyle()).copyWith(letterSpacing: spacing + room),
+  );
+  if (text.isEmpty) return [span(text)];
+  final letters = text.characters;
+  // A line that ends here has no room to give.
+  final first = before > 0 && !text.startsWith('\n') ? letters.first : '';
+  final last = after > 0 && !text.endsWith('\n') ? letters.last : '';
+  if (letters.length < 2) {
+    return [
+      span(text, (first.isEmpty ? 0 : before) + (last.isEmpty ? 0 : after)),
+    ];
+  }
+  final middle = text.substring(first.length, text.length - last.length);
+  return [
+    if (first.isNotEmpty) span(first, before),
+    if (middle.isNotEmpty) span(middle),
+    if (last.isNotEmpty) span(last, after),
+  ];
+}
+
 /// The text that [box] draws, or null when it draws none.
 RenderParagraph? paragraphIn(RenderObject? box) {
   if (box == null || box is RenderParagraph) return box as RenderParagraph?;
@@ -41,10 +78,8 @@ class FilledText extends SingleChildRenderObjectWidget {
       _RenderFilledText(fills);
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    RenderObject renderObject,
-  ) => (renderObject as _RenderFilledText).fills = fills;
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderFilledText).fills = fills;
 }
 
 class _RenderFilledText extends RenderProxyBox {

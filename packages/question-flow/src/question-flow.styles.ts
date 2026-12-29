@@ -121,3 +121,6 @@ export const questionFlowCheckClass =
   'size-4 shrink-0 text-[color:var(--rfr-question-flow-choice-border-chosen,hsl(var(--primary)))]'
 
 export const questionFlowFieldClass = '[@media(pointer:coarse)]:min-h-11'
+
+/** A select with nothing chosen reads as a placeholder. */
+export const questionFlowEmptySelectClass = 'text-muted-foreground'

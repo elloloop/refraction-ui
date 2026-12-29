@@ -209,6 +209,7 @@ const hasFilterable = columns.some((c: ColumnDef) => c.filterable)
               {col.filterable ? (
                 <input
                   type="text"
+                  size="1"
                   aria-label={filterLabel(col)}
                   placeholder={filterPlaceholder}
                   data-rfr-data-table-filter={col.id}

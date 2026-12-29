@@ -106,7 +106,7 @@ export const menuRowHighlightedClass =
 
 /** The ring of a row reached with the keyboard, inside the row so that the surface does not cut it off. */
 export const menuRingClass =
-  'focus-visible:[outline:2px_solid_var(--rfr-menu-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]'
+  'focus-visible:[outline:2px_solid_var(--rfr-menu-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px] data-[pointer]:[outline:none]'
 
 /** A row with `data-disabled`. */
 export const menuRowDisabledClass =

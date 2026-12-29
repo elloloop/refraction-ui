@@ -64,7 +64,8 @@ class ChartTooltipLook {
     TextStyle? nameStyle,
   }) {
     final colors = theme.colors;
-    final text = theme.resolvedTypography.caption;
+    // The line height of the web's tooltip, which makes a row 18 high.
+    final text = theme.resolvedTypography.caption.copyWith(height: 1.5);
     return ChartTooltipLook._(
       surface: BoxDecoration(
         color: color ?? colors.popover,

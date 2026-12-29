@@ -4,10 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/menu_look.dart';
+
 import 'choice_helper.dart';
 import 'open_sweep.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 void main() {
   Widget buildTestWidget({required Widget child, RefractionThemeData? theme}) {
@@ -104,6 +107,27 @@ void main() {
         expect(find.text('Latest'), findsNothing);
       },
     );
+
+    testWidgets('a screen reader hears its name, and its value apart', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildTestWidget(
+          child: const RefractionVersionSelector(
+            versions: [
+              RefractionVersionOption(value: '2', label: 'v2', isLatest: true),
+            ],
+            value: '2',
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('v2')),
+        isSemantics(label: 'Version', value: 'v2, Latest', isButton: true),
+      );
+      handle.dispose();
+    });
 
     testWidgets('clicking trigger opens dropdown with options', (tester) async {
       await tester.pumpWidget(
@@ -292,7 +316,7 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+      expect(findLineIcon(RefractionIcons.chevronDown), findsOneWidget);
     });
 
     // We can add 30-40 more test cases easily by looping or explicit checks
@@ -380,6 +404,26 @@ void main() {
       expect(chosen, 'v2.0.0');
       expect(find.byType(MenuRow), findsNothing);
       expect(FocusManager.instance.primaryFocus, from);
+    });
+
+    testWidgets('typing goes to the version that starts so', (tester) async {
+      String? chosen;
+      await tester.pumpWidget(
+        buildTestWidget(
+          child: RefractionVersionSelector(
+            versions: defaultOptions,
+            onChanged: (value) => chosen = value,
+          ),
+        ),
+      );
+      await press(tester, LogicalKeyboardKey.tab);
+      for (final letter in 'v3'.split('')) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyV, character: letter);
+        await tester.pumpAndSettle();
+      }
+      await press(tester, LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(chosen, 'v3.0.0-beta');
     });
 
     testWidgets('is as high as an input, with the badge after its label', (
@@ -610,7 +654,7 @@ void main() {
       await tester.pumpWidget(themed(field));
       expect(
         tester.getSemantics(find.text('v1')),
-        isSemantics(label: 'Version\nv1', isButton: true),
+        isSemantics(label: 'Version', value: 'v1', isButton: true),
       );
       // The label over it says it better.
       await tester.pumpWidget(
@@ -618,7 +662,7 @@ void main() {
       );
       expect(
         tester.getSemantics(find.text('v1')),
-        isSemantics(label: 'Of the page\nv1', isButton: true),
+        isSemantics(label: 'Of the page', value: 'v1', isButton: true),
       );
       handle.dispose();
     });

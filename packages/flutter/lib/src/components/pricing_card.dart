@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
+import '../internal/button_look.dart';
 import '../internal/card_surface.dart';
+import '../internal/focus_ring.dart';
+import '../internal/link_address.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'badge.dart';
 import 'button.dart';
+import '../internal/line_icons.dart';
+import 'pricing_card/price_row.dart';
 
 /// Visual style of the CTA button in a [RefractionPricingCard].
 enum RefractionPricingCtaVariant {
@@ -165,8 +171,13 @@ class RefractionPricingCard extends StatelessWidget {
   /// shadow.
   final bool featured;
 
-  /// Click handler for the CTA button.
+  /// Click handler for the CTA button. In a web page with a [ctaHref] the
+  /// address is followed in its place.
   final VoidCallback? onCtaPressed;
+
+  /// Where the CTA leads, which makes it a link. Outside of a browser only
+  /// [onCtaPressed] can open it.
+  final String? ctaHref;
 
   /// The look of this one card, before the theme's own pricing card style.
   final RefractionPricingCardStyle? style;
@@ -185,6 +196,7 @@ class RefractionPricingCard extends StatelessWidget {
     this.ctaVariant = RefractionPricingCtaVariant.defaultVariant,
     this.featured = false,
     this.onCtaPressed,
+    this.ctaHref,
     this.style,
   }) : assert(
          headingLevel == null || (headingLevel >= 1 && headingLevel <= 6),
@@ -221,57 +233,57 @@ class RefractionPricingCard extends StatelessWidget {
       spacing: theme.spacingMd,
       runSpacing: theme.spacingSm,
       children: [
+        // The badge is read before the name, though it is written after it.
         Semantics(
+          sortKey: const OrdinalSortKey(1),
           header: headingLevel != null,
           headingLevel: headingLevel,
           child: Text(
             name,
             style: type.title
-                .apply(fontSizeFactor: 0.9)
-                .copyWith(color: foreground)
+                .apply(
+                  fontSizeFactor: 0.9,
+                  letterSpacingFactor: type.title.letterSpacing == null
+                      ? 1
+                      : 0.9,
+                )
+                .copyWith(color: foreground, height: 1.375)
                 .merge(look?.nameStyle),
           ),
         ),
         if (badge != null)
-          RefractionBadge(
-            style: (look?.badgeStyle ?? const RefractionBadgeStyle()).merge(
-              RefractionBadgeStyle(
-                background: colors.primarySoft,
-                foreground: colors.primarySoftForeground,
+          Semantics(
+            sortKey: const OrdinalSortKey(0),
+            child: RefractionBadge(
+              style: (look?.badgeStyle ?? const RefractionBadgeStyle()).merge(
+                RefractionBadgeStyle(
+                  background: colors.primarySoft,
+                  foreground: colors.primarySoftForeground,
+                ),
               ),
+              child: Text(badge!),
             ),
-            child: Text(badge!),
           ),
       ],
     );
 
-    // One paragraph, so that both stand on one line and a long period moves
-    // to the next.
-    final amount = Text.rich(
-      TextSpan(
-        style: aside,
-        children: [
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: Text(
-              price,
-              style: type.display
-                  .copyWith(color: foreground)
-                  .merge(look?.priceStyle),
-            ),
-          ),
-          if (period != null) ...[
-            const TextSpan(text: ' '),
-            WidgetSpan(
-              alignment: PlaceholderAlignment.baseline,
-              baseline: TextBaseline.alphabetic,
-              child: Text(period!, style: aside),
-            ),
-          ],
-        ],
+    final amount = PriceRow(
+      gap: _priceGap,
+      price: Text(
+        price,
+        style: type.display
+            .copyWith(
+              color: foreground,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            )
+            .merge(look?.priceStyle),
       ),
+      period: period == null ? null : Text(period!, style: aside),
     );
+    // A label on two lines keeps the room above and below it.
+    final ctaPadding = RefractionButtonSize.defaultSize
+        .paddingIn(theme)
+        .resolve(Directionality.of(context));
 
     return Semantics(
       container: true,
@@ -284,18 +296,25 @@ class RefractionPricingCard extends StatelessWidget {
           background: featured
               ? look?.featuredBackground ?? look?.background
               : look?.background,
-          borderColor: look?.borderColor,
+          borderColor: featured
+              ? look?.featuredBorderColor ?? colors.primary
+              : look?.borderColor,
           borderWidth: look?.borderWidth,
           borderRadius: look?.borderRadius,
           shadow: featured
               ? look?.featuredShadow ?? theme.elevationMd
               : look?.shadow,
         ),
+        // A second line outside the card, so its content sits where its
+        // neighbours' does.
         foregroundDecoration: featured
-            ? cardRing(
-                theme,
+            ? focusRing(
+                shown: true,
                 color: look?.featuredBorderColor ?? colors.primary,
-                borderRadius: look?.borderRadius,
+                width: _featuredLine,
+                gap: 0,
+                borderRadius:
+                    look?.borderRadius ?? BorderRadius.circular(theme.radiusLg),
               )
             : null,
         child: Column(
@@ -309,30 +328,51 @@ class RefractionPricingCard extends StatelessWidget {
               children: [
                 head,
                 SizedBox(height: theme.spacingMd),
-                amount,
+                Semantics(container: true, child: amount),
                 if (description != null) ...[
                   SizedBox(height: theme.spacingSm),
-                  Text(description!, style: aside),
+                  Semantics(
+                    container: true,
+                    child: Text(description!, style: aside),
+                  ),
                 ],
-                for (final (index, feature) in features.indexed)
+                if (features.isNotEmpty)
                   Padding(
-                    padding: EdgeInsets.only(
-                      top: index == 0 ? gap : _featureGap,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          height: tickHeight,
-                          child: Icon(
-                            Icons.check_rounded,
-                            size: theme.spacingLg,
-                            color: look?.tickColor ?? colors.primaryText,
-                          ),
-                        ),
-                        const SizedBox(width: _featureGap),
-                        Expanded(child: Text(feature, style: featureStyle)),
-                      ],
+                    padding: EdgeInsets.only(top: gap),
+                    child: Semantics(
+                      role: SemanticsRole.list,
+                      container: true,
+                      explicitChildNodes: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: _featureGap,
+                        children: [
+                          for (final feature in features)
+                            Semantics(
+                              role: SemanticsRole.listItem,
+                              container: true,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    height: tickHeight,
+                                    child: RefractionIcon(
+                                      RefractionIcons.priceTick,
+                                      size: theme.spacingLg,
+                                      color:
+                                          look?.tickColor ?? colors.primaryText,
+                                    ),
+                                  ),
+                                  const SizedBox(width: _featureGap),
+                                  Expanded(
+                                    child: Text(feature, style: featureStyle),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -341,12 +381,23 @@ class RefractionPricingCard extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.only(top: gap),
                 child: RefractionButton(
-                  onPressed: onCtaPressed,
+                  onPressed: ctaHref != null && linkBrowser != null
+                      ? null
+                      : onCtaPressed,
+                  href: ctaHref,
                   variant:
                       ctaVariant == RefractionPricingCtaVariant.defaultVariant
                       ? RefractionButtonVariant.primary
                       : RefractionButtonVariant.outline,
-                  style: look?.ctaStyle,
+                  style: (look?.ctaStyle ?? const RefractionButtonStyle())
+                      .merge(
+                        RefractionButtonStyle(
+                          padding: ctaPadding.copyWith(
+                            top: theme.spacingSm,
+                            bottom: theme.spacingSm,
+                          ),
+                        ),
+                      ),
                   child: Text(cta, textAlign: TextAlign.center),
                 ),
               ),
@@ -358,4 +409,10 @@ class RefractionPricingCard extends StatelessWidget {
 
   /// Between two features, and between a tick and its feature.
   static const _featureGap = 10.0;
+
+  /// Between the price and its period.
+  static const _priceGap = 6.0;
+
+  /// The line outside a featured card.
+  static const _featuredLine = 1.0;
 }

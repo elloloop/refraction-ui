@@ -33,6 +33,8 @@ class CanvasLayer extends StatelessWidget {
         width: bounds.maxX - bounds.minX,
         height: bounds.maxY - bounds.minY,
         child: Stack(
+          // From left to right on every page: coordinates are not words.
+          alignment: Alignment.topLeft,
           clipBehavior: Clip.none,
           children: [
             Transform.translate(

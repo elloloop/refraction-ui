@@ -162,4 +162,34 @@ describe('ResizableDivider (React)', () => {
     )
     expect(html).toContain('tabindex="0"')
   })
+
+  it('shares the room between as many panes as there are', () => {
+    const show = (layout: object) =>
+      renderToString(
+        React.createElement(
+          ResizableLayout,
+          layout,
+          [0, 1, 2].map((index) => React.createElement(ResizablePane, { key: index, index }, 'pane')),
+        ),
+      )
+    for (const html of [show({}), show({ defaultSizes: [50, 50] })]) {
+      const bases = [...html.matchAll(/--rfr-pane-\d+-size:([\d.]+)/g)].map((match) => Number(match[1]))
+      expect(bases).toHaveLength(3)
+      for (const size of bases) expect(size).toBeCloseTo(100 / 3)
+    }
+  })
+
+  it('keeps the sizes where a part of its own draws a pane', () => {
+    const Side = () => React.createElement(ResizablePane, { index: 1 }, 'side')
+    const html = renderToString(
+      React.createElement(
+        ResizableLayout,
+        { defaultSizes: [30, 70] },
+        React.createElement(ResizablePane, { index: 0 }, 'list'),
+        React.createElement(Side),
+      ),
+    )
+    const bases = [...html.matchAll(/--rfr-pane-\d+-size:([\d.]+)/g)].map((match) => Number(match[1]))
+    expect(bases).toEqual([30, 70])
+  })
 })

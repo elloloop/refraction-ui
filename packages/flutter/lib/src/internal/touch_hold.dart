@@ -20,6 +20,9 @@ class TouchHold extends StatelessWidget {
     required this.child,
   });
 
+  /// How far a resting finger may move, the same as in a browser.
+  static const slop = 10.0;
+
   @override
   Widget build(BuildContext context) => RawGestureDetector(
     excludeFromSemantics: true,
@@ -36,9 +39,9 @@ class TouchHold extends StatelessWidget {
                   PointerDeviceKind.invertedStylus,
                 },
               ),
-              (recognizer) =>
-                  recognizer.onLongPressStart = (details) =>
-                      onHeld(details.localPosition),
+              (recognizer) => recognizer
+                ..gestureSettings = const DeviceGestureSettings(touchSlop: slop)
+                ..onLongPressStart = (details) => onHeld(details.localPosition),
             ),
     },
     child: child,

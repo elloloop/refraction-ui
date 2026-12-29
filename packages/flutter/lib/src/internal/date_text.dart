@@ -17,12 +17,25 @@ const _yearsAhead = 20;
 final _letters = RegExp(r'[\p{L}\p{M}]+', unicode: true);
 final _marks = RegExp(r'\p{Cf}', unicode: true);
 
-/// Digits of other scripts and of full width.
-final _otherDigits = RegExp('[\u0660-\u0669\u06F0-\u06F9\uFF10-\uFF19]');
+/// Digits of other scripts.
+final _otherDigits = RegExp('[\u0660-\u0669\u06F0-\u06F9]');
 
-/// Text as it is compared: European digits, no marks for the direction of
-/// writing, lower case.
+/// The forms of full width, as a keyboard for Chinese or Japanese writes them.
+final _fullWidth = RegExp('[\uFF01-\uFF5E]');
+
+/// How far a form of full width lies from its usual one.
+const _fullWidthOffset = 0xFEE0;
+
+/// Text as it is compared: one width, European digits, no marks for the
+/// direction of writing, lower case.
 String _plain(String text) => text
+    .replaceAllMapped(
+      _fullWidth,
+      (match) =>
+          String.fromCharCode(match[0]!.codeUnitAt(0) - _fullWidthOffset),
+    )
+    // The space of full width.
+    .replaceAll('\u3000', ' ')
     .replaceAll(_marks, '')
     .replaceAllMapped(
       _otherDigits,
@@ -31,13 +44,20 @@ String _plain(String text) => text
     .toLowerCase()
     .trim();
 
-int _minutesOf(DateTime date) => date.hour * 60 + date.minute;
+/// The minutes since midnight on the reader's clock.
+int _minutesOf(DateTime date) {
+  final local = date.toLocal();
+  return local.hour * 60 + local.minute;
+}
 
 /// [date] at a time given in whole minutes since midnight.
 DateTime withMinutes(DateTime date, int minutes) =>
     DateTime(date.year, date.month, date.day, 0, minutes);
 
 /// How a date is written and read in one language.
+///
+/// A date is written as it falls on the reader's clock, so one given in UTC is
+/// turned into the reader's own.
 ///
 /// What is typed is taken in the order of the language, with any separator, a
 /// year of two digits or none, no separators at all, or the name of the month;
@@ -93,21 +113,25 @@ class DateText {
 
   static String _two(int number) => '$number'.padLeft(2, '0');
 
-  static String _fill(String pattern, DateTime date) => pattern
-      .replaceAll(_year, '${date.year}')
-      .replaceAll(_month, _two(date.month))
-      .replaceAll(_day, _two(date.day));
+  static String _fill(String pattern, DateTime date) {
+    final local = date.toLocal();
+    return pattern
+        .replaceAll(_year, '${local.year}')
+        .replaceAll(_month, _two(local.month))
+        .replaceAll(_day, _two(local.day));
+  }
 
   /// A date as the field shows it.
   String write(DateTime date) {
-    if (formatDate case final write?) return write(date);
+    final local = date.toLocal();
+    if (formatDate case final write?) return write(local);
     final day = _fill(_pattern, date);
     if (!showTime) return day;
     return format == null
         ? '$day ${writeTime(date)}'
         : day
-              .replaceAll('HH', _two(date.hour))
-              .replaceAll('mm', _two(date.minute));
+              .replaceAll('HH', _two(local.hour))
+              .replaceAll('mm', _two(local.minute));
   }
 
   /// The time of [date] alone.
@@ -165,7 +189,10 @@ class DateText {
   /// more is to come.
   bool isWhole(String text, DateTime date) {
     final day = '${_fill('YYYY-MM-DD', date)}${showTime ? 'T' : ''}';
-    final iso = showTime ? '$day${_two(date.hour)}:${_two(date.minute)}' : day;
+    final local = date.toLocal();
+    final iso = showTime
+        ? '$day${_two(local.hour)}:${_two(local.minute)}'
+        : day;
     return [write(date), iso].contains(text.trim());
   }
 
@@ -178,7 +205,7 @@ class DateText {
   /// A day such as those of a range, without a time.
   String writeDay(DateTime date) => formatDate == null || showTime
       ? _fill(_pattern.replaceFirst(RegExp(r'[\s,T]*HH.*$'), ''), date)
-      : formatDate!(date);
+      : formatDate!(date.toLocal());
 
   /// The names of the twelve months, long and short, alone and beside a day.
   late final List<Set<String>> _months = [

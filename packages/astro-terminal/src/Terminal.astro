@@ -40,10 +40,19 @@ const {
 } = Astro.props
 
 const { ariaProps, dataAttributes } = createTerminal({ label: ariaLabel })
+// A `tabindex` of the page's own stays as it is.
+const whileScrolls = !('tabindex' in Astro.props)
 ---
 
 {/* The lines keep their spaces, so there is none in the markup around them. */}
 <div
   class={cn(terminalVariants({ maxHeight }), className)}
+  data-rfr-terminal-tabstop={whileScrolls ? '' : undefined}
   {...{ tabindex: '0', ...ariaProps, ...dataAttributes, ...rest }}
 >{lines.map((line) => <span class={terminalLineVariants({ kind: line.kind })}>{line.kind === 'command' && <span class={terminalPromptClass}>{promptSymbol}</span>}{line.text}</span>)}</div>
+
+<script>
+  import { initTabStops } from './terminal-client.js'
+
+  initTabStops()
+</script>

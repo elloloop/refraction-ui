@@ -40,6 +40,20 @@ void main() {
     expect(dot(tester).color, theme.colors.success);
   });
 
+  testWidgets('a destructive dot has the colour of destructive words', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        RefractionStatusBadge(
+          label: 'Failed',
+          dotColor: theme.colors.destructive,
+        ),
+      ),
+    );
+    expect(dot(tester).color, theme.colors.destructiveText);
+  });
+
   testWidgets('breathes while pulsing, also in place of an icon', (
     tester,
   ) async {
@@ -175,8 +189,9 @@ void main() {
         ),
       ),
     );
-    final style = DefaultTextStyle.of(tester.element(find.text('Online')))
-        .style;
+    final style = DefaultTextStyle.of(
+      tester.element(find.text('Online')),
+    ).style;
     expect(style.fontFamily, 'Example Sans');
     expect(style.fontSize, 12);
   });

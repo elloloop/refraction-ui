@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../internal/field_action.dart';
 import '../theme/refraction_component_style.dart';
 import 'input.dart';
+import '../internal/line_icons.dart';
 
 /// The eye of a [RefractionPasswordInput]. What it leaves out comes from the look
 /// of the field, and that from the theme. The field itself is a
@@ -74,6 +75,9 @@ class RefractionPasswordInput extends StatefulWidget {
   /// Hint text shown when the field is empty.
   final String? placeholder;
 
+  /// The name a screen reader says, in place of the [placeholder].
+  final String? semanticLabel;
+
   /// When true, the field is dimmed and takes no input.
   final bool disabled;
 
@@ -133,6 +137,7 @@ class RefractionPasswordInput extends StatefulWidget {
     this.controller,
     this.focusNode,
     this.placeholder,
+    this.semanticLabel,
     this.disabled = false,
     this.readOnly = false,
     this.required = false,
@@ -182,6 +187,7 @@ class _RefractionPasswordInputState extends State<RefractionPasswordInput> {
       controller: widget.controller,
       focusNode: widget.focusNode,
       placeholder: widget.placeholder,
+      semanticLabel: widget.semanticLabel,
       disabled: widget.disabled,
       readOnly: widget.readOnly,
       required: widget.required,
@@ -200,12 +206,9 @@ class _RefractionPasswordInputState extends State<RefractionPasswordInput> {
       autocorrect: false,
       style: widget.style,
       suffix: FieldAction(
-        icon: _revealed
-            ? Icons.visibility_off_outlined
-            : Icons.visibility_outlined,
+        icon: _revealed ? RefractionIcons.eyeOff : RefractionIcons.eye,
         label: _revealed ? widget.hideLabel : widget.revealLabel,
         onPressed: widget.disabled ? null : _toggle,
-        toggled: _revealed,
         color: toggle?.toggleForeground,
         hoverColor: toggle?.toggleHoverForeground ?? style?.foreground,
         focusRingColor: toggle?.toggleFocusRingColor ?? style?.focusRingColor,

@@ -13,10 +13,12 @@ import {
   composerChipNameClass,
   composerChipRemoveClass,
   composerCounterVariants,
+  composerFieldBoxClass,
   composerFieldClass,
   composerMenuClass,
   composerMenuHintVariants,
   composerMenuItemVariants,
+  composerMenuLabelClass,
   composerMenuMessageVariants,
   composerNoticeVariants,
   composerPrimaryActionVariants,
@@ -78,6 +80,8 @@ export interface RefractionComposerStrings {
   suggestionsLabel: string
   noMatchesLabel: (query: string) => string
   loadingLabel: string
+  /** Said in the menu when the suggestions could not be had. */
+  errorLabel: string
   retryLabel: string
   pasteFailedNotice: string
   trimmedNotice: string
@@ -90,6 +94,8 @@ export interface RefractionComposerStrings {
   resultsAnnouncement: (count: number) => string
 }
 
+const DEFAULT_PLACEHOLDER = 'Message'
+
 export const DEFAULT_COMPOSER_STRINGS: RefractionComposerStrings = {
   composerLabel: 'Message composer',
   messageLabel: 'Message',
@@ -100,8 +106,9 @@ export const DEFAULT_COMPOSER_STRINGS: RefractionComposerStrings = {
   suggestionsLabel: 'Suggestions',
   noMatchesLabel: (query) => `No matches for "${query}"`,
   loadingLabel: 'Loading suggestions…',
+  errorLabel: "Couldn't load suggestions",
   retryLabel: 'Retry',
-  pasteFailedNotice: 'Could not paste images. Try attaching the file instead.',
+  pasteFailedNotice: 'Could not paste the clipboard. Try again or attach a file.',
   trimmedNotice: 'Pasted text was trimmed to fit the length limit',
   counterLabel: (remaining) => `${remaining} characters remaining`,
   editingLabel: 'Editing message',
@@ -181,6 +188,8 @@ export interface RefractionComposerProps
   dir?: 'ltr' | 'rtl' | 'auto'
   /** Trigger configs (mention '@', slash '/', emoji ':', …). Fixed at mount. */
   triggers?: ComposerTrigger[]
+  /** Words above the rows of the list that a trigger opened; nothing for none. They name the group of rows. */
+  suggestionsHeading?: (trigger: ComposerTrigger) => string | null | undefined
   /**
    * Whether a plain Enter submits. Defaults to true (SSR-deterministic);
    * after mount a coarse pointer (`(pointer: coarse)`) flips the default to
@@ -290,6 +299,11 @@ function IconArrowUp() {
     </svg>
   )
 }
+
+/** What the list of suggestions has above and below its rows. */
+const MENU_PADDING = '0.5rem'
+/** How tall the words above the rows are: their line and the room above and below it. */
+const MENU_HEADING_HEIGHT = '1.75rem'
 
 function IconStop() {
   return (
@@ -407,7 +421,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       value: valueProp,
       defaultValue,
       onChange,
-      placeholder,
+      placeholder = DEFAULT_PLACEHOLDER,
       disabledPlaceholder,
       minLines = 1,
       maxLines = 6,
@@ -430,6 +444,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       autoFocus,
       dir,
       triggers,
+      suggestionsHeading,
       submitOnEnter,
       strings: stringsProp,
       leading,
@@ -792,6 +807,12 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
         }
         // While composing the IME owns Enter entirely (core reports 'noop').
         if (snapshot.isComposing) return
+        // Enter with Control or Command is kept free: it neither sends nor
+        // starts a line.
+        if (event.ctrlKey || event.metaKey) {
+          event.preventDefault()
+          return
+        }
         // Shift+Enter — and any Enter on touch modality — is a native newline.
         if (event.shiftKey || !submitEnabled) return
         // Guarded submit: whitespace-only/busy/disabled Enter is swallowed
@@ -946,7 +967,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
 
     const hasTriggers = (triggers?.length ?? 0) > 0
     const menuOpen = state.suggestion.isOpen
-    const visibleItems = state.suggestion.visibleItems
+    const items = state.suggestion.items
     const activeIndex = state.suggestion.activeIndex
 
     // Space-aware suggestion menu: 'above' is the SSR-stable default; once
@@ -979,6 +1000,20 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       if (!menuOpen) return
       document.getElementById(`${idBase}-option-${activeIndex}`)?.scrollIntoView?.({ block: 'nearest' })
     }, [menuOpen, activeIndex, idBase])
+    // Every match is in the list; as many rows as the trigger names show at
+    // once, and the rest scroll.
+    const shownRows = state.suggestion.visibleItems.length
+    const openTrigger = triggers?.find((trigger) => trigger.id === state.activeTrigger?.triggerId)
+    const heading = openTrigger && items.length > 0 ? suggestionsHeading?.(openTrigger) : undefined
+    const headingId = `${idBase}-suggestions-heading`
+    const rowsMaxHeight =
+      items.length > shownRows
+        ? `calc(var(--rfr-menu-item-height,2rem) * ${shownRows} + ${MENU_PADDING}${heading ? ` + ${MENU_HEADING_HEIGHT}` : ''})`
+        : undefined
+    const listMaxHeight =
+      rowsMaxHeight !== undefined && menuMaxHeight !== undefined
+        ? `min(${menuMaxHeight}px, ${rowsMaxHeight})`
+        : (rowsMaxHeight ?? menuMaxHeight)
     const hasText = state.value.trim().length > 0
     const effectivePlaceholder =
       state.disabled && disabledPlaceholder !== undefined ? disabledPlaceholder : placeholder
@@ -1023,7 +1058,8 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
     )
 
     const menuBody = () => {
-      if (state.suggestion.loading) {
+      // Rows already there stay while the next ones are on their way.
+      if (state.suggestion.loading && items.length === 0) {
         return (
           <div className={composerMenuMessageVariants({ tone: 'neutral' })}>{strings.loadingLabel}</div>
         )
@@ -1031,7 +1067,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       if (state.suggestion.error !== null) {
         return (
           <div className={composerMenuMessageVariants({ tone: 'error' })}>
-            <span className="max-w-full">{state.suggestion.error}</span>
+            <span className="max-w-full">{strings.errorLabel}</span>
             <button
               type="button"
               className={composerTextButtonClass}
@@ -1043,14 +1079,14 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
           </div>
         )
       }
-      if (visibleItems.length === 0) {
+      if (items.length === 0) {
         return (
           <div className={composerMenuMessageVariants({ tone: 'neutral' })}>
             {strings.noMatchesLabel(state.activeTrigger?.query ?? '')}
           </div>
         )
       }
-      return visibleItems.map((candidate, index) => {
+      return items.map((candidate, index) => {
         const active = index === activeIndex
         return (
           <button
@@ -1102,15 +1138,28 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
             className={cn(
               composerMenuClass,
               'absolute start-0',
+              // The rows scroll below the heading, which stays.
+              heading && 'flex flex-col',
               menuSide === 'above' ? 'bottom-full mb-1 origin-bottom' : 'top-full mt-1 origin-top',
             )}
             style={
-              menuMaxHeight !== undefined
-                ? { maxHeight: menuMaxHeight, overflowY: 'auto' }
+              listMaxHeight !== undefined
+                ? { maxHeight: listMaxHeight, overflowY: 'auto' }
                 : undefined
             }
           >
-            {menuBody()}
+            {heading ? (
+              <div role="group" aria-labelledby={headingId} className="flex min-h-0 flex-col">
+                <div id={headingId} role="presentation" className={cn(composerMenuLabelClass, 'shrink-0')}>
+                  {heading}
+                </div>
+                <div role="presentation" className="min-h-0 overflow-y-auto">
+                  {menuBody()}
+                </div>
+              </div>
+            ) : (
+              menuBody()
+            )}
           </div>
         )}
 
@@ -1190,7 +1239,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
             </div>
           )}
 
-          <div className="relative">
+          <div className={composerFieldBoxClass}>
             {/* Height driver + token highlight mirror: an in-flow copy of the
                 value gives measure-free auto-grow (its height IS the content
                 height between the min/max rails); token spans paint the pill
@@ -1246,7 +1295,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
                     'aria-expanded': menuOpen,
                     'aria-controls': listId,
                     'aria-activedescendant':
-                      menuOpen && visibleItems.length > 0 ? optionId(activeIndex) : undefined,
+                      menuOpen && items.length > 0 ? optionId(activeIndex) : undefined,
                   }
                 : {})}
               className={cn(
@@ -1311,11 +1360,15 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
         </div>
 
         <div aria-live="polite" className="sr-only">
-          {menuOpen && !state.suggestion.loading && state.suggestion.error === null
-            ? visibleItems.length === 0
-              ? strings.noMatchesLabel(state.activeTrigger?.query ?? '')
-              : strings.resultsAnnouncement(visibleItems.length)
-            : ''}
+          {!menuOpen
+            ? ''
+            : state.suggestion.loading && items.length === 0
+              ? strings.loadingLabel
+              : state.suggestion.error !== null
+                ? strings.errorLabel
+                : items.length === 0
+                  ? strings.noMatchesLabel(state.activeTrigger?.query ?? '')
+                  : strings.resultsAnnouncement(items.length)}
         </div>
       </div>
     )

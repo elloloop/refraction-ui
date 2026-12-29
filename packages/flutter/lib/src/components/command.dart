@@ -254,7 +254,21 @@ class RefractionCommand extends StatelessWidget {
   /// the list has a limit, [RefractionCommandStyle.listHeight].
   final double? maxHeight;
 
-  /// The look of the search field, before the theme's own.
+  /// The text of the search field, when you keep it yourself. Goes with
+  /// [onQueryChanged].
+  final String? query;
+
+  /// Called with what was typed in the search field.
+  final ValueChanged<String>? onQueryChanged;
+
+  /// Whether the search field can be typed in.
+  final bool enabled;
+
+  /// Whether the search field takes the focus as it appears.
+  final bool autofocus;
+
+  /// The look of the search field, before the theme's own. It has no edge
+  /// unless [RefractionCommandStyle.borderWidth] gives it one.
   final RefractionCommandStyle? style;
 
   /// The look of the surface and the rows, before the theme's own menu style.
@@ -271,6 +285,10 @@ class RefractionCommand extends StatelessWidget {
     this.showSeparators = false,
     this.semanticLabel,
     this.maxHeight,
+    this.query,
+    this.onQueryChanged,
+    this.enabled = true,
+    this.autofocus = false,
     this.style,
     this.menuStyle,
   });
@@ -289,5 +307,9 @@ class RefractionCommand extends StatelessWidget {
     menuStyle: menuStyle,
     takesFocus: false,
     lifted: false,
+    query: query,
+    onQueryChanged: onQueryChanged,
+    enabled: enabled,
+    autofocus: autofocus,
   );
 }

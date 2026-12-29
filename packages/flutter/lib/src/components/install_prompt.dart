@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
-import '../internal/rise_in.dart';
+import '../internal/focus_ring.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -79,8 +81,9 @@ class RefractionInstallPromptStyle
 
 /// A bottom banner prompting the user to install the application.
 ///
-/// Simulates a PWA install prompt. It waits for a specified [delay],
-/// and then shows itself. Users can click the install or dismiss buttons.
+/// It waits for a specified [delay], and then shows itself once there is
+/// something to install: see [canInstall]. Users can click the install or
+/// dismiss buttons.
 ///
 /// Mirrors the headless `@refraction-ui/install-prompt` and React/Astro adapters.
 /// Note: Real PWA installation via `beforeinstallprompt` is a web-only API.
@@ -122,6 +125,11 @@ class RefractionInstallPrompt extends StatefulWidget {
   /// nothing itself: remember it in [onDismiss], and give it back here.
   final bool initialDismissed;
 
+  /// Whether there is something to install. Flutter cannot ask: in a web page
+  /// pass false until the browser has offered it (`beforeinstallprompt`), and
+  /// on a phone while the app knows of no way to be installed.
+  final bool canInstall;
+
   /// The look of this one banner, before the theme's own install prompt style.
   final RefractionInstallPromptStyle? style;
 
@@ -136,6 +144,7 @@ class RefractionInstallPrompt extends StatefulWidget {
     this.onInstall,
     this.onDismiss,
     this.initialDismissed = false,
+    this.canInstall = true,
     this.style,
   });
 
@@ -227,7 +236,7 @@ class RefractionInstallPromptState extends State<RefractionInstallPrompt> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_isVisible) return const SizedBox.shrink();
+    if (!_isVisible || !widget.canInstall) return const SizedBox.shrink();
 
     final theme = RefractionTheme.of(context).data;
     final style = RefractionComponentStyle.resolve(context, widget.style);
@@ -268,10 +277,20 @@ class RefractionInstallPromptState extends State<RefractionInstallPrompt> {
     );
 
     return Semantics(
+      role: SemanticsRole.region,
       container: true,
+      explicitChildNodes: true,
       label: widget.semanticLabel,
-      child: RiseIn(
-        duration: style?.duration ?? const Duration(milliseconds: 250),
+      // From below the edge of the screen, its own height.
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 1, end: 0),
+        duration: motionOf(
+          context,
+          style?.duration ?? const Duration(milliseconds: 250),
+        ),
+        curve: _slide,
+        builder: (context, below, child) =>
+            FractionalTranslation(translation: Offset(0, below), child: child),
         child: Container(
           width: double.infinity,
           decoration: BoxDecoration(
@@ -293,29 +312,15 @@ class RefractionInstallPromptState extends State<RefractionInstallPrompt> {
               heightFactor: 1,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 1024),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    // Large text needs more of the width.
-                    final width =
-                        constraints.maxWidth /
-                        MediaQuery.textScalerOf(context).scale(1);
-                    return width >= 272
-                        ? Row(
-                            children: [
-                              Expanded(child: message),
-                              SizedBox(width: gap),
-                              buttons,
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            spacing: gap,
-                            children: [
-                              SizedBox(width: double.infinity, child: message),
-                              buttons,
-                            ],
-                          );
-                  },
+                child: _MessageAndActions(
+                  gap: gap,
+                  actionGap: theme.spacingSm,
+                  // Large text needs more of the width.
+                  messageMinWidth: MediaQuery.textScalerOf(
+                    context,
+                  ).scale(_messageMinWidth),
+                  message: message,
+                  actions: buttons,
                 ),
               ),
             ),
@@ -324,4 +329,107 @@ class RefractionInstallPromptState extends State<RefractionInstallPrompt> {
       ),
     );
   }
+}
+
+/// The curve of the web page's entrance.
+const _slide = Cubic(0.16, 1, 0.3, 1);
+
+/// The least room the message has beside the buttons.
+const _messageMinWidth = 96.0;
+
+/// The message with the buttons at its end or, where that would leave it less
+/// than [messageMinWidth], below it.
+class _MessageAndActions extends MultiChildRenderObjectWidget {
+  _MessageAndActions({
+    required this.gap,
+    required this.actionGap,
+    required this.messageMinWidth,
+    required Widget message,
+    required Widget actions,
+  }) : super(children: [message, actions]);
+
+  final double gap;
+
+  /// The room between two buttons, which a [Wrap] leaves out of its width.
+  final double actionGap;
+
+  final double messageMinWidth;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMessageAndActions()..update(this, Directionality.of(context));
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderMessageAndActions).update(
+        this,
+        Directionality.of(context),
+      );
+}
+
+class _Place extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderMessageAndActions extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _Place>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _Place> {
+  late double _gap;
+  late double _actionGap;
+  late double _messageMinWidth;
+  late TextDirection _direction;
+
+  void update(_MessageAndActions widget, TextDirection direction) {
+    _gap = widget.gap;
+    _actionGap = widget.actionGap;
+    _messageMinWidth = widget.messageMinWidth;
+    _direction = direction;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _Place) child.parentData = _Place();
+  }
+
+  @override
+  void performLayout() {
+    final message = firstChild!;
+    final actions = lastChild!;
+    final width = constraints.maxWidth;
+    final wanted = math.min(
+      width,
+      actions.getMaxIntrinsicWidth(double.infinity) + _actionGap,
+    );
+    final beside = _messageMinWidth + _gap + wanted <= width;
+    actions.layout(
+      BoxConstraints(maxWidth: beside ? wanted : width),
+      parentUsesSize: true,
+    );
+    final room = beside ? width - _gap - actions.size.width : width;
+    message.layout(BoxConstraints.tightFor(width: room), parentUsesSize: true);
+    final height = beside
+        ? math.max(message.size.height, actions.size.height)
+        : message.size.height + _gap + actions.size.height;
+    size = constraints.constrain(Size(width, height));
+
+    final rtl = _direction == TextDirection.rtl;
+    (message.parentData! as _Place).offset = Offset(
+      rtl ? width - room : 0,
+      beside ? (height - message.size.height) / 2 : 0,
+    );
+    (actions.parentData! as _Place).offset = Offset(
+      rtl ? 0 : width - actions.size.width,
+      beside
+          ? (height - actions.size.height) / 2
+          : height - actions.size.height,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }

@@ -1,0 +1,16 @@
+{
+  "speakers": {},
+  "details": {},
+  "mute": {
+    "muted": [["click", "button", "Mute voice"]],
+    "hover": [["hover", "button", "Mute voice"]],
+    "focus": [["key", "Tab"]],
+    "pressed": [["down", "button", "Mute voice"]]
+  },
+  "intensity": {},
+  "long": {},
+  "avatar": {},
+  "floating": {},
+  "floating-corner": {},
+  "right-to-left": {}
+}

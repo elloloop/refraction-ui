@@ -1,0 +1,6 @@
+{
+  "variants": {},
+  "titles": {},
+  "action": {"hover": [["hover", "button", "Retry"]], "focus": [["key", "Tab"]]},
+  "rtl": {}
+}

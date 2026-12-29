@@ -1,5 +1,14 @@
 [
   {
+    "component": "badge",
+    "option": [
+      "RefractionBadge.href",
+      "RefractionBadge.link",
+      "RefractionBadge.announced"
+    ],
+    "reason": "On the web the element says whether a badge is a link, a button or a status, and a linked one is your own anchor through asChild."
+  },
+  {
     "component": "native-select",
     "reason": "It is the browser's own <select>, and Flutter has Select."
   },
@@ -20,16 +29,6 @@
     "component": "theme",
     "option": "ThemeProvider.attribute",
     "reason": "It says how the page's <html> carries the theme, and a Flutter app has no such element."
-  },
-  {
-    "component": "skeleton",
-    "option": "Skeleton.shape default",
-    "reason": "Without a shape it is a line of text on the web and a rounded block in Flutter, and apps count on both."
-  },
-  {
-    "component": "progress-display",
-    "option": "ProgressBar.max default",
-    "reason": "Progress is a percentage on the web and a fraction in Flutter, as in the platform's own indicator."
   },
   {
     "component": "progress-display",
@@ -205,7 +204,7 @@
   {
     "component": "adaptive-tab-nav",
     "option": "RefractionAdaptiveTabItem.value",
-    "reason": "On the web the address of a section tells it from the others."
+    "reason": "The web item is named by its id, and the Flutter one by its value."
   },
   {
     "component": "adaptive-tab-nav",
@@ -222,7 +221,7 @@
   },
   {
     "component": "analytics",
-    "reason": "It records what happens on a web page, and it draws nothing."
+    "reason": "It draws nothing, and Flutter has it as functions of the package, outside the catalogue of components."
   },
   {
     "component": "animated-text",
@@ -261,7 +260,8 @@
       "RefractionAppShell.leftSidebarCollapsedOnTablet",
       "RefractionAppShellHeader",
       "RefractionAppShellMobileNav",
-      "RefractionAuthShellCard"
+      "RefractionAuthShellCard",
+      "RefractionAppShell.footerBesideSidebar"
     ],
     "reason": "The web shell is made of parts that share one state and keep their sizes in it, and the Flutter shell takes its parts as widgets and lets the app keep the state."
   },
@@ -311,11 +311,6 @@
     "reason": "It keeps a session in a browser, and it draws nothing."
   },
   {
-    "component": "badge",
-    "option": "--rfr-badge-gap",
-    "reason": "A Flutter badge has one child, which sets the room between its own parts."
-  },
-  {
     "component": "bottom-nav",
     "option": "BottomNav.position",
     "reason": "In Flutter the bar stands where its parent puts it."
@@ -324,6 +319,19 @@
     "component": "button",
     "option": "Button.action values",
     "reason": "They are the same names, and a web app can add its own."
+  },
+  {
+    "component": "button",
+    "option": "RefractionButton.href",
+    "reason": "On the web a button that leads somewhere is your own anchor through asChild."
+  },
+  {
+    "component": "button",
+    "option": [
+      "RefractionButtonStyle.focusRingInside",
+      "RefractionButtonStyle.ringGap"
+    ],
+    "reason": "On the web a class sets where the focus ring lies."
   },
   {
     "component": "calendar",
@@ -342,12 +350,10 @@
   {
     "component": "calendar",
     "option": [
-      "CalendarLabels.previousMonth",
-      "CalendarLabels.nextMonth",
       "RefractionCalendar.weekdayLabels",
       "RefractionCalendar.monthLabels"
     ],
-    "reason": "Flutter takes the names of its two buttons from the app's language, and the names of months and weekdays as lists."
+    "reason": "In Flutter the names of months and weekdays are lists that you can give."
   },
   {
     "component": "call-controls",
@@ -373,6 +379,11 @@
     "component": "card",
     "option": "RefractionCardFooter.mainAxisAlignment",
     "reason": "On the web a justify class sets it."
+  },
+  {
+    "component": "card",
+    "option": "RefractionCard.href",
+    "reason": "On the web a card that leads somewhere is your own anchor through asChild."
   },
   {
     "component": "card-grid",
@@ -407,7 +418,6 @@
       "Histogram.width",
       "Histogram.height",
       "Histogram.fill",
-      "Histogram.margin",
       "Line",
       "PieChart.width",
       "PieChart.height",
@@ -418,7 +428,6 @@
       "ScatterPlot.height",
       "ScatterPlot.r",
       "ScatterPlot.fill",
-      "ScatterPlot.margin",
       "XAxis",
       "YAxis",
       "RefractionBarChart.minY",
@@ -437,6 +446,19 @@
       "RefractionChartsStyle.baselineColor"
     ],
     "reason": "They are the same settings under a name of each library."
+  },
+  {
+    "component": "charts",
+    "option": "RefractionPieChart.meantSize",
+    "reason": "On the web it is the width and height of PieChart, the size that holeRadius is given for."
+  },
+  {
+    "component": "charts",
+    "option": [
+      "Histogram.margin",
+      "ScatterPlot.margin"
+    ],
+    "reason": "Flutter calls this padding, with the same default room around the plot."
   },
   {
     "component": "chat-bubble",
@@ -467,12 +489,17 @@
   {
     "component": "checklist",
     "option": "--rfr-checklist-item-radius",
-    "reason": "A row has a fill only under the pointer on the web, and Flutter fills the whole line."
+    "reason": "In Flutter it is the borderRadius of the checklist style."
   },
   {
     "component": "code-block",
     "option": "CodeBlockContent",
     "reason": "Flutter takes the text as code."
+  },
+  {
+    "component": "code-block",
+    "option": "RefractionCodeBlock.highlighted",
+    "reason": "On the web code that your own highlighter marked up is the content of a CodeBlockContent."
   },
   {
     "component": "code-editor",
@@ -517,13 +544,11 @@
     "option": [
       "Combobox.options",
       "ComboboxContent.portal",
-      "ComboboxContent.align",
-      "ComboboxContent.sideOffset",
       "ComboboxField",
       "ComboboxMatch",
       "RefractionCombobox.marksMatches"
     ],
-    "reason": "On the web the list, the field and the marked letters are parts, and in Flutter one widget draws them and its menu places itself."
+    "reason": "On the web the list, the field and the marked letters are parts, and in Flutter one widget draws them."
   },
   {
     "component": "command",
@@ -562,6 +587,14 @@
     "reason": "On the web they are the properties of CommandDialog, which draws the dialog and the chips."
   },
   {
+    "component": "command",
+    "option": [
+      "RefractionCommand.query",
+      "RefractionCommand.onQueryChanged"
+    ],
+    "reason": "On the web you keep the text on CommandInput, with its value and onChange."
+  },
+  {
     "component": "command-dialog",
     "option": "CommandDialog.platform=mac",
     "reason": "It is an older word for apple."
@@ -572,8 +605,7 @@
       "CommandDialog.groups",
       "CommandDialog.groupOrder",
       "CommandDialog.onQueryChange",
-      "RefractionCommandDialog.onSearch",
-      "CommandDialog.activeFilter"
+      "RefractionCommandDialog.onSearch"
     ],
     "reason": "On the web the app searches and hands over the results, and in Flutter the dialog calls a search and waits for it."
   },
@@ -601,11 +633,6 @@
   },
   {
     "component": "composer",
-    "option": "RefractionComposer.surface default",
-    "reason": "Each side keeps the look that apps already have."
-  },
-  {
-    "component": "composer",
     "option": "RefractionComposer.busy",
     "reason": "In Flutter the controller of the composer knows it."
   },
@@ -616,7 +643,6 @@
       "RefractionComposer.accessoryPanelOpen",
       "RefractionComposer.accessoryPanelBuilder",
       "RefractionComposer.defaultAccessoryPanelOpen",
-      "RefractionComposer.onAccessoryPanelToggle",
       "RefractionComposer.showAccessoryPanel",
       "RefractionComposer.leading",
       "RefractionComposer.leadingBuilder",
@@ -641,7 +667,6 @@
     "option": [
       "RefractionComposer.initialAttachments",
       "RefractionComposer.attachmentTray",
-      "RefractionComposer.onAttachmentAdd",
       "RefractionComposer.onAttachRequested",
       "RefractionComposer.onEvent"
     ],
@@ -663,13 +688,12 @@
   {
     "component": "composer",
     "option": [
-      "RefractionComposerStrings.composerLabel",
+      "RefractionComposerStrings.errorLabel",
       "RefractionComposerStrings.messageLabel",
       "RefractionComposerStrings.removeAttachmentLabel",
       "RefractionComposerStrings.noMatchesLabel",
       "RefractionComposerStrings.loadingLabel",
       "RefractionComposerStrings.counterLabel",
-      "RefractionComposerStrings.accessoryPanelLabel",
       "RefractionComposerStrings.resultsAnnouncement",
       "RefractionComposerStrings.fieldLabel",
       "RefractionComposerStrings.suggestionsEmpty",
@@ -691,12 +715,14 @@
     "reason": "On the web the words over a token are those of the text field, which has one colour."
   },
   {
-    "component": "content-protection",
-    "option": [
-      "ContentProtection.disableContextMenu",
-      "ContentProtection.isLocked default"
-    ],
-    "reason": "Only a browser has a menu of its own to block, and existing Flutter code relies on the default there."
+    "component": "composer",
+    "option": "RefractionComposerStrings.suggestionsLoading",
+    "reason": "On the web the same words are loadingLabel."
+  },
+  {
+    "component": "composer",
+    "option": "RefractionComposer.takesFiles",
+    "reason": "The web composer always takes pasted and dropped files and has no switch for it."
   },
   {
     "component": "content-protection",
@@ -845,14 +871,6 @@
     "reason": "It is the browser's own date field, and Flutter has none."
   },
   {
-    "component": "date-picker",
-    "option": [
-      "DatePickerLabels.previousMonth",
-      "DatePickerLabels.nextMonth"
-    ],
-    "reason": "In Flutter they come from the app's MaterialLocalizations."
-  },
-  {
     "component": "dialog",
     "option": [
       "RefractionDialog.closeLabel",
@@ -965,11 +983,6 @@
   },
   {
     "component": "empty-state",
-    "option": "ConfirmationCard.bordered default",
-    "reason": "Each side keeps the look that apps already have."
-  },
-  {
-    "component": "empty-state",
     "option": "--rfr-empty-state-glyph-size",
     "reason": "In Flutter an icon has a size of its own."
   },
@@ -1054,19 +1067,24 @@
     "reason": "They are the same settings under a name of each library."
   },
   {
-    "component": "file-card",
-    "option": "FileCard.href",
-    "reason": "A Flutter app opens an address itself, and a browser follows the link."
+    "component": "field",
+    "option": "RefractionField.hintStaysWithError",
+    "reason": "On the web you compose a field from parts, so the hint stays when you keep it there."
+  },
+  {
+    "component": "field",
+    "option": "RefractionFieldStyle.labelDisabledOpacity",
+    "reason": "On the web only the label of a form fades, with --rfr-form-label-disabled-opacity."
   },
   {
     "component": "file-card",
     "option": "FileCard.formatNumber",
-    "reason": "In Flutter the text of the size is yours to give."
+    "reason": "In Flutter formatSize writes the whole size, its number included."
   },
   {
     "component": "file-card",
     "option": "FileCardKindIcon",
-    "reason": "In Flutter the kind has an icon, which you draw with Icon."
+    "reason": "In Flutter a kind is drawn with a RefractionIcon or an icon of your own."
   },
   {
     "component": "file-tree",
@@ -1077,6 +1095,11 @@
     "component": "file-tree",
     "option": "RefractionFileTreeNode.isFolder",
     "reason": "On the web it is the type of the node."
+  },
+  {
+    "component": "file-tree",
+    "option": "RefractionFileTree.levelLabel",
+    "reason": "A browser says the depth of a row from aria-level, in the reader's language."
   },
   {
     "component": "file-upload",
@@ -1161,18 +1184,11 @@
     "option": [
       "--rfr-form-description-fg",
       "--rfr-form-description-font-size",
-      "--rfr-form-gap",
-      "--rfr-form-label-disabled-opacity",
-      "--rfr-form-label-fg",
-      "--rfr-form-label-font-size",
-      "--rfr-form-label-font-weight",
       "--rfr-form-message-fg",
       "--rfr-form-message-font-size",
-      "--rfr-form-message-font-weight",
-      "--rfr-form-optional-fg",
-      "--rfr-form-required-fg"
+      "--rfr-form-message-font-weight"
     ],
-    "reason": "In Flutter a field in a form has the look of its field style."
+    "reason": "In Flutter the description and the message take the hint and error styles of the fieldStyle in RefractionFormStyle."
   },
   {
     "component": "gif-picker",
@@ -1227,8 +1243,13 @@
     "reason": "They are the same settings under a name of each library."
   },
   {
+    "component": "icon-button",
+    "option": "RefractionIconButton.focusableWhenDisabled",
+    "reason": "On the web you give aria-disabled in place of disabled, which keeps the focus on the button."
+  },
+  {
     "component": "icon-system",
-    "reason": "The web part is a placeholder without a function, and Flutter has IconData."
+    "reason": "The web part is a placeholder without a function, and Flutter has RefractionIcon and IconData."
   },
   {
     "component": "image-viewer",
@@ -1270,11 +1291,6 @@
       "RefractionIncomingCallCardStyle.haloWidth"
     ],
     "reason": "They are the same settings under a name of each library."
-  },
-  {
-    "component": "incoming-call-card",
-    "option": "RefractionIncomingCallCardStyle.avatarSize",
-    "reason": "On the web the avatar is an element of your own."
   },
   {
     "component": "infinite-canvas",
@@ -1327,6 +1343,11 @@
     "reason": "A browser remembers it in localStorage, and a Flutter app remembers it in its own way."
   },
   {
+    "component": "install-prompt",
+    "option": "RefractionInstallPrompt.canInstall",
+    "reason": "The web prompt hears the browser's beforeinstallprompt itself, and in Flutter the app says whether it can install."
+  },
+  {
     "component": "kanban-board",
     "option": [
       "KanbanBoard.scrollCards",
@@ -1350,11 +1371,6 @@
   },
   {
     "component": "keyboard-shortcut",
-    "option": "ShortcutHint.semanticLabel",
-    "reason": "In Flutter the hint reads its keys out by itself."
-  },
-  {
-    "component": "keyboard-shortcut",
     "option": "ShortcutListener.preventDefault",
     "reason": "Only a browser has shortcuts of its own."
   },
@@ -1367,10 +1383,14 @@
     "component": "keycap",
     "option": [
       "KeyLegend.platform=mac",
-      "KeyLegend.platform=windows",
-      "Keycap.platform"
+      "KeyLegend.platform=windows"
     ],
     "reason": "They are older words for apple and other, which the web still takes."
+  },
+  {
+    "component": "keycap",
+    "option": "Keycap.platform",
+    "reason": "In Flutter the platform is given to the RefractionKeyLegend inside the key."
   },
   {
     "component": "language-selector",
@@ -1391,11 +1411,6 @@
       "RefractionSeriesLineChartStyle.pointBorderWidth"
     ],
     "reason": "They are the same settings under a name of each library."
-  },
-  {
-    "component": "link-preview",
-    "option": "LinkPreview.newTabLabel",
-    "reason": "Only a browser opens a link in a new tab."
   },
   {
     "component": "link-preview",
@@ -1430,7 +1445,7 @@
   },
   {
     "component": "logger",
-    "reason": "Its hooks, provider and error boundary are React's, and Flutter has the same telemetry as functions."
+    "reason": "It draws nothing, and Flutter has the same telemetry with a provider, where a failed build reaches FlutterError in place of an error boundary."
   },
   {
     "component": "markdown-renderer",
@@ -1498,9 +1513,9 @@
     "reason": "In Flutter they are the fields of its badge style."
   },
   {
-    "component": "navbar",
-    "option": "Navbar.variant default",
-    "reason": "Each side keeps the look that apps already have."
+    "component": "nav-item",
+    "option": "RefractionNavItem.href",
+    "reason": "On the web an item that leads somewhere is your own anchor through asChild."
   },
   {
     "component": "pagination",
@@ -1550,7 +1565,8 @@
       "RefractionPaymentStyle.headingStyle",
       "RefractionPaymentStyle.summaryStyle",
       "RefractionPaymentStyle.summaryLabelStyle",
-      "RefractionPaymentStyle.itemSpacing"
+      "RefractionPaymentStyle.itemSpacing",
+      "RefractionPayment.paymentMethodId"
     ],
     "reason": "On the web a checkout is put together from parts around the fields of a payment provider, and in Flutter one widget draws the summary, the methods and the button."
   },
@@ -1575,11 +1591,6 @@
     "reason": "On the web it is --rfr-pre-call-lobby-level-bg."
   },
   {
-    "component": "pricing-card",
-    "option": "PricingCard.ctaHref",
-    "reason": "A Flutter app opens an address itself, and a browser follows the link."
-  },
-  {
     "component": "progress-display",
     "option": "StatsGridItem.color values",
     "reason": "They are the same names, and the web draws any other as the default."
@@ -1587,7 +1598,12 @@
   {
     "component": "progress-display",
     "option": "BadgeDisplayItem.unlockedAt",
-    "reason": "In Flutter the line under a badge says it in your own words."
+    "reason": "The web never draws unlockedAt, and Flutter has no field for it."
+  },
+  {
+    "component": "progress-display",
+    "option": "RefractionProgressDisplay.labelChild",
+    "reason": "On the web label takes any element."
   },
   {
     "component": "radio",
@@ -1598,6 +1614,11 @@
       "RefractionRadioGroup.groupValue"
     ],
     "reason": "On the web a radio reads its group, and in Flutter each has the chosen value or the group has a list."
+  },
+  {
+    "component": "radio",
+    "option": "RefractionRadioSet",
+    "reason": "On the web radios in a layout of your own stand in RadioGroup, and RefractionRadioGroup in Flutter takes a list."
   },
   {
     "component": "reaction-bar",
@@ -1651,11 +1672,6 @@
     "reason": "A web editor grows by its CSS height."
   },
   {
-    "component": "rich-editor",
-    "option": "--rfr-rich-editor-code-bg",
-    "reason": "Flutter shows the Markdown marks, not styled code."
-  },
-  {
     "component": "search-bar",
     "option": "RefractionSearchBar.results",
     "reason": "On the web the results are the children of the bar."
@@ -1674,11 +1690,6 @@
     "component": "separator",
     "option": "Separator.decorative",
     "reason": "It takes the ARIA role away, and a line has no role in Flutter."
-  },
-  {
-    "component": "sheet",
-    "option": "SheetContent.withOverlay",
-    "reason": "In Flutter showing a sheet always shades the page."
   },
   {
     "component": "sheet",
@@ -1734,11 +1745,6 @@
   },
   {
     "component": "slider",
-    "option": "Slider.max default",
-    "reason": "A range goes from 0 to 100 in a browser and from 0 to 1 in Flutter, as in the slider of each platform."
-  },
-  {
-    "component": "slider",
     "option": "Slider.onValueChange",
     "reason": "It is a second name of onChange."
   },
@@ -1773,17 +1779,13 @@
   },
   {
     "component": "social-auth-button",
-    "option": [
-      "SocialAuthButton.shortcut",
-      "SocialAuthButton.action",
-      "SocialAuthButton.touchTarget"
-    ],
-    "reason": "They come with the web Button, and a Flutter button has its room for a finger by itself."
+    "option": "RefractionSocialAuthRow.breakpoint",
+    "reason": "On the web the row wraps when its buttons no longer fit."
   },
   {
     "component": "social-auth-button",
-    "option": "RefractionSocialAuthRow.breakpoint",
-    "reason": "On the web the row wraps when its buttons no longer fit."
+    "option": "SocialAuthButton.action values",
+    "reason": "They are the same names, and a web app can add its own."
   },
   {
     "component": "sortable-list",
@@ -1825,7 +1827,8 @@
       "RefractionSwatchPickerStyle.hoverRingColor",
       "--rfr-swatch-picker-border",
       "RefractionSwatchPickerStyle.focusRingColor",
-      "RefractionSwatchPickerStyle.checkColor"
+      "RefractionSwatchPickerStyle.checkColor",
+      "RefractionSwatchPickerStyle.checkEdgeColor"
     ],
     "reason": "They are the same settings under a name of each library."
   },
@@ -1833,6 +1836,11 @@
     "component": "table",
     "option": "--rfr-table-caption-gap",
     "reason": "In Flutter it is part of captionPadding."
+  },
+  {
+    "component": "table",
+    "option": "RefractionTable.selectedLabel",
+    "reason": "A browser says that a row is selected from aria-selected, in the reader's language."
   },
   {
     "component": "table-of-contents",
@@ -1850,6 +1858,11 @@
     "reason": "They are the same settings under a name of each library."
   },
   {
+    "component": "table-of-contents",
+    "option": "RefractionTocItem.heading",
+    "reason": "On the web a press goes to the element with the id of the item."
+  },
+  {
     "component": "tabs",
     "option": [
       "Tabs.value",
@@ -1858,11 +1871,6 @@
       "RefractionTabs.selectedIndex"
     ],
     "reason": "A tab has a name on the web and a place in the list in Flutter."
-  },
-  {
-    "component": "tabs",
-    "option": "--rfr-tabs-content-radius",
-    "reason": "In Flutter the panel has no focus ring of its own."
   },
   {
     "component": "tabs",
@@ -1948,23 +1956,13 @@
   },
   {
     "component": "tooltip",
-    "option": [
-      "Tooltip.open",
-      "Tooltip.defaultOpen",
-      "Tooltip.onOpenChange",
-      "TooltipContent.side"
-    ],
-    "reason": "In Flutter the tooltip opens itself and stands where there is room."
-  },
-  {
-    "component": "tooltip",
-    "option": "--rfr-tooltip-duration",
-    "reason": "In Flutter the tooltip of the platform keeps its own pace."
+    "option": "TooltipContent.side",
+    "reason": "The placement of the Flutter tooltip is the side of its content."
   },
   {
     "component": "tooltip",
     "option": "RefractionTooltipStyle.verticalOffset",
-    "reason": "Flutter's tooltip measures from the middle of its child, and the web from its edge."
+    "reason": "It stands the tooltip off from the middle of its child, for an app that set it, and the web has sideOffset from the edge."
   },
   {
     "component": "version-selector",
@@ -2022,7 +2020,7 @@
   {
     "component": "voice-pill",
     "option": "RefractionVoicePill.customSpeakerLabel",
-    "reason": "On the web label names every speaker."
+    "reason": "On the web speaker takes any name, and Flutter has a list of speakers with this name for one of your own."
   },
   {
     "component": "voice-pill",
@@ -2095,5 +2093,33 @@
     "component": "question-flow",
     "option": "RefractionQuestionFlow.pickFiles",
     "reason": "A browser has its own file picker, and a Flutter app brings one."
+  },
+  {
+    "component": "ai-provider",
+    "reason": "On the web it is AIProvider, in ai, and it draws nothing."
+  },
+  {
+    "component": "analytics-provider",
+    "reason": "On the web it is AnalyticsProvider, in analytics, and it draws nothing."
+  },
+  {
+    "component": "auth-guard",
+    "reason": "On the web it is AuthGuard, in auth."
+  },
+  {
+    "component": "auth-provider",
+    "reason": "On the web it is AuthProvider, in auth, and it draws nothing."
+  },
+  {
+    "component": "line-icons",
+    "reason": "It draws one of the package's own icons, which the web draws inside its components."
+  },
+  {
+    "component": "telemetry-provider",
+    "reason": "On the web it is the provider in logger, and it draws nothing."
+  },
+  {
+    "component": "tts-provider",
+    "reason": "On the web it is TTSProvider, in ai, and it draws nothing."
   }
 ]

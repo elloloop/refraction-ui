@@ -9,6 +9,7 @@ import {
   callControlsCollapseClass,
   callControlsDefaultLabels,
   callControlsDockButtonClass,
+  callControlsTooltipClass,
   callControlsGroupVariants,
   callControlsLeaveVariants,
   callControlsMoreClass,
@@ -246,10 +247,10 @@ function MoreControls({ items, hasBadge, label, size, icons, onActivate }: MoreC
         ref={buttonRef}
         type="button"
         aria-label={label}
-        title={label}
+        data-tooltip={label}
         aria-expanded={open}
         aria-controls={panelId}
-        className={cn(callControlButtonVariants({ size, tone: open ? 'active' : 'default' }), callControlsDockButtonClass)}
+        className={cn(callControlButtonVariants({ size, tone: open ? 'active' : 'default' }), callControlsDockButtonClass, callControlsTooltipClass)}
         onClick={() => setOpen((value) => !value)}
       >
         {callControlsIcon('more', size, icons)}
@@ -327,9 +328,9 @@ export function CallControlsDockContent(props: CallControlsDockContentProps) {
           <button
             type="button"
             data-control={item.id}
-            title={item.name}
+            data-tooltip={item.name}
             {...controlAria(item)}
-            className={callControlsCapsuleButtonVariants({ size })}
+            className={cn(callControlsCapsuleButtonVariants({ size }), callControlsTooltipClass)}
             onClick={(event) => activate(item, event.currentTarget)}
           >
             {icon}
@@ -345,9 +346,9 @@ export function CallControlsDockContent(props: CallControlsDockContentProps) {
         key={item.id}
         type="button"
         data-control={item.id}
-        title={item.name}
+        data-tooltip={item.name}
         {...controlAria(item)}
-        className={cn(callControlButtonVariants({ size, tone: item.tone }), callControlsDockButtonClass)}
+        className={cn(callControlButtonVariants({ size, tone: item.tone }), callControlsDockButtonClass, callControlsTooltipClass)}
         onClick={(event) => activate(item, event.currentTarget)}
       >
         {icon}
@@ -391,8 +392,8 @@ export function CallControlsDockContent(props: CallControlsDockContentProps) {
             type="button"
             data-control="leave"
             aria-label={resolved.leave}
-            title={resolved.leave}
-            className={callControlsLeaveVariants({ size })}
+            data-tooltip={resolved.leave}
+            className={cn('relative', callControlsLeaveVariants({ size }), callControlsTooltipClass)}
             onClick={onLeave}
           >
             {callControlsIcon('leave', size, icons)}

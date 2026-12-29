@@ -90,7 +90,7 @@ function withSpinner(content: React.ReactNode, loading: boolean, words: string |
       {loading && (
         <span className={buttonStackPartVariants({ part: 'words', loading: state })}>
           {spinner}
-          {words}
+          <span className="truncate">{words}</span>
         </span>
       )}
     </span>
@@ -112,7 +112,12 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const api = createButton({ variant: resolvedVariant, size, disabled, loading, loadingLabel, asChild, type: props.type, touchTarget })
     const words = api.loadingWords
     const classes = cn(
-      buttonVariants({ variant: resolvedVariant, size, touchTarget: touchTarget ? 'true' : 'false' }),
+      buttonVariants({
+        variant: resolvedVariant,
+        size,
+        touchTarget: touchTarget ? 'true' : 'false',
+        pressable: api.isInteractive ? 'true' : 'false',
+      }),
       loading && words === undefined && buttonLoadingClass,
       className,
     )
@@ -145,6 +150,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const whileLoading = loading
       ? { onClick: ignoreClick, ...(loadingLabel ? { 'aria-label': loadingLabel } : {}) }
       : undefined
+    // A link has no `disabled` of its own: it would still be followed.
+    const whileOff = disabled ? { onClick: ignoreClick } : undefined
     const hint = pressable && (shortcut || action) && (
       <ShortcutHint shortcut={shortcut} action={action} className={isSquareButtonSize(size) ? undefined : 'end-4'} />
     )
@@ -162,6 +169,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ...ariaProps,
         ...api.dataAttributes,
         ...props,
+        ...whileOff,
+        ...(disabled && child.type === 'button' ? { disabled: true } : {}),
         ...whileLoading,
         children: (
           <>

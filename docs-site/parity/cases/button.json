@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "hover": [["hover", "button", "Publish"]],
+    "hover-outline": [["hover", "button", "Save a draft"]],
+    "hover-ghost": [["hover", "button", "Cancel"]],
+    "pressed": [["down", "button", "Publish"]],
+    "focus": [["key", "Tab"]],
+    "focus-outline": [["key", "Tab"], ["key", "Tab"], ["key", "Tab"]]
+  },
+  "sizes": {},
+  "loading": {
+    "focus": [["key", "Tab"]]
+  },
+  "disabled": {
+    "hover": [["hover", "button", "Delete"]]
+  },
+  "icons": {},
+  "long": {},
+  "rtl": {
+    "focus": [["key", "Tab"]]
+  }
+}

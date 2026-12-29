@@ -58,14 +58,16 @@ export const Cursor = React.memo(function Cursor({
       >
         <path d={CURSOR_ARROW_PATH} strokeWidth="3" strokeLinejoin="round" />
       </svg>
-      {/* Name label chip */}
-      <span
-        className={cursorLabelClass}
-        dir="auto"
-        style={getCursorLabelStyle(color)}
-      >
-        {name}
-      </span>
+      {/* Name label chip; without a name there is nothing to label. */}
+      {name && (
+        <span
+          className={cursorLabelClass}
+          dir="auto"
+          style={getCursorLabelStyle(color)}
+        >
+          {name}
+        </span>
+      )}
     </div>
   )
 })

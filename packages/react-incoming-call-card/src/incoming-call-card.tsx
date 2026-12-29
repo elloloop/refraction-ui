@@ -274,7 +274,8 @@ export const IncomingCallCard = React.forwardRef<HTMLDivElement, IncomingCallCar
       onKeyDown?.(event)
       if (event.defaultPrevented) return
       const action = getIncomingCallEscapeAction(event.key, escapeBehavior)
-      if (action === null) return
+      // With nobody to tell that it is dismissed, the key goes on to the page.
+      if (action === null || (action !== 'decline' && !onDismiss)) return
       event.preventDefault()
       event.stopPropagation()
       if (action === 'decline') onDecline()

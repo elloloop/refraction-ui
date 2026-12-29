@@ -165,7 +165,7 @@ const icon = {
             data-conversation-id={conv.id}
             class={conversationEntryButtonVariants({ current: conv.id === state.activeConversationId ? 'true' : 'false' })}
           >
-            <span class="w-full truncate">{conv.title}</span>
+            <span dir="auto" class="w-full truncate ltr:text-left rtl:text-right">{conv.title}</span>
             <span class={conversationEntryDateStyles}>{formatRelativeTime(conv.updatedAt)}</span>
           </button>
           <button
@@ -184,7 +184,7 @@ const icon = {
 
   <div class={conversationMainStyles}>
     <div class={conversationHeaderStyles}>
-      <span class={conversationTitleStyles}>{activeConv?.title ?? 'Chat'}</span>
+      <span dir="auto" class={conversationTitleStyles}>{activeConv?.title ?? 'Chat'}</span>
       {showModeToggle && (
         <div class={conversationModeStyles} role="group" aria-label="Threading mode">
           {modes.map(({ mode, label }) => (
@@ -230,7 +230,7 @@ const icon = {
                 )}
                 <Content {...content}>
                   <div class={conversationMessageHeaderVariants({ own })}>
-                    <span class={threadAuthorStyles}>{message.author.name}</span>
+                    <span dir="auto" class={threadAuthorStyles}>{message.author.name}</span>
                     <span class={threadTimestampStyles} title={message.timestamp.toISOString()}>{formatTimestamp(message.timestamp)}</span>
                     {message.edited && <span class={threadEditedStyles}>(edited)</span>}
                     <div class={conversationActionsVariants({ own })}>
@@ -244,7 +244,7 @@ const icon = {
                   <Column {...column}>
                     {parent && (
                       <button type="button" class={conversationQuoteStyles} data-rfr-open-thread data-root-id={rootIdOf(state.messages, parent.id)}>
-                        <span class="shrink-0 font-medium">{parent.author.name}</span>
+                        <span dir="auto" class="shrink-0 font-medium">{parent.author.name}</span>
                         <span class="min-w-0 truncate">{getQuoteSnippet(parent.content)}</span>
                       </button>
                     )}

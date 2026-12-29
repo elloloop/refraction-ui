@@ -1,3 +1,4 @@
+import { jumpToLatestTokens } from '@refraction-ui/jump-to-latest'
 import { describe, it, expect, vi } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -124,5 +125,20 @@ describe('useJumpToLatest (SSR)', () => {
     const { button } = parse(renderToString(<Harness />))
     expect(button).toContain('data-state="hidden"')
     expect(button).toContain('aria-hidden="true"')
+  })
+})
+
+describe('JumpToLatest while pressed', () => {
+  it('moves away from the words on it, towards the foreground', () => {
+    const variable = jumpToLatestTokens.tokens['bg-active']!.fallback
+    expect(variable).toContain('80%,hsl(var(--foreground))')
+  })
+})
+
+describe('JumpToLatest with long words', () => {
+  it('is never wider than its place and cuts the label', () => {
+    const html = render({ controller: controller(), latestLabel: 'A very long way back down' })
+    expect(parse(html).button).toContain('max-w-full')
+    expect(html).toContain('<span class="min-w-0 truncate">A very long way back down</span>')
   })
 })

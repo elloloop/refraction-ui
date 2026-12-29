@@ -22,12 +22,13 @@ export const LIVE_DOT_SIZES = ['xs', 'sm', 'md', 'lg'] as const
 export type LiveDotSizeName = (typeof LIVE_DOT_SIZES)[number]
 
 /**
- * A dot size: a named step on the scale, or a positive number of `rem` for the
- * rare case the scale does not fit (e.g. matching a custom icon).
+ * A dot size: a named step on the scale, or a positive number of pixels (at the
+ * default text size) for the rare case the scale does not fit (e.g. matching a
+ * custom icon).
  */
 export type LiveDotSize = LiveDotSizeName | number
 
-/** Size variant key used when the size is a custom rem value. */
+/** Size variant key used when the size is a number. */
 export const LIVE_DOT_CUSTOM_SIZE = 'custom'
 
 export type LiveDotSizeVariant = LiveDotSizeName | typeof LIVE_DOT_CUSTOM_SIZE
@@ -40,7 +41,7 @@ export interface LiveDotOptions {
   live?: boolean
   /** Semantic colour token. Defaults to `success`. */
   color?: LiveDotColor
-  /** Named size or a positive rem value. Defaults to `sm`. */
+  /** Named size or a positive number of pixels. Defaults to `sm`. */
   size?: LiveDotSize
   /**
    * Accessible name for when the dot stands alone. Omit it (the default) when
@@ -51,9 +52,9 @@ export interface LiveDotOptions {
 }
 
 export interface ResolvedLiveDotSize {
-  /** The size variant to apply (`custom` when a rem value was given). */
+  /** The size variant to apply (`custom` when a number was given). */
   variant: LiveDotSizeVariant
-  /** CSS width/height (e.g. `0.875rem`) for a custom size; absent otherwise. */
+  /** CSS width/height (e.g. `0.875rem` for 14) for a custom size; absent otherwise. */
   dimension?: string
 }
 
@@ -73,11 +74,12 @@ export interface LiveDotAPI {
   ariaProps: Record<string, string | number | boolean>
   /** Data attributes for styling hooks and tests. */
   dataAttributes: Record<string, string>
-  /** Inline style for a custom rem size; empty for named sizes. */
+  /** Inline style for a custom size; empty for named sizes. */
   style: Record<string, string>
 }
 
-const REM_UNIT = 'rem'
+/** Pixels in a rem at the default text size, so a number grows with the text like the named sizes. */
+const PIXELS_PER_REM = 16
 
 /** Type guard: is `value` one of the supported colour token names? */
 export function isLiveDotColor(value: unknown): value is LiveDotColor {
@@ -96,7 +98,7 @@ export function isLiveDotSizeName(value: unknown): value is LiveDotSizeName {
 }
 
 /**
- * Resolve a size prop into a variant plus, for rem values, a CSS dimension.
+ * Resolve a size prop into a variant plus, for numbers, a CSS dimension.
  *
  * Unknown names and non-positive / non-finite numbers fall back to the default
  * size rather than rendering an invisible or broken dot.
@@ -104,7 +106,7 @@ export function isLiveDotSizeName(value: unknown): value is LiveDotSizeName {
 export function resolveLiveDotSize(size: LiveDotSize | undefined): ResolvedLiveDotSize {
   if (isLiveDotSizeName(size)) return { variant: size }
   if (typeof size === 'number' && Number.isFinite(size) && size > 0) {
-    return { variant: LIVE_DOT_CUSTOM_SIZE, dimension: `${size}${REM_UNIT}` }
+    return { variant: LIVE_DOT_CUSTOM_SIZE, dimension: `${size / PIXELS_PER_REM}rem` }
   }
   return { variant: LIVE_DOT_DEFAULT_SIZE }
 }

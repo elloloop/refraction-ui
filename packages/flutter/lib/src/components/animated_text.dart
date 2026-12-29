@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../internal/filled_text.dart' show paragraphIn;
+import '../internal/selectable_words.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -27,7 +28,7 @@ enum RefractionTextAnimationType {
 /// What a field leaves out comes from the theme's tokens.
 class RefractionAnimatedTextStyle
     extends RefractionComponentStyle<RefractionAnimatedTextStyle> {
-  /// The text. What it leaves out comes from the theme.
+  /// The text. What it leaves out comes from the text around it.
   final TextStyle? textStyle;
 
   /// The pace of a text that comes in, from its start to its end.
@@ -114,7 +115,7 @@ class RefractionAnimatedText extends StatelessWidget {
   /// half for the new one to fade in.
   final Duration transitionDuration;
 
-  /// The text style to apply. If null, the theme's default text style is used.
+  /// The style of the text, on top of that of the text around it.
   final TextStyle? style;
 
   /// The duration of the animation.
@@ -162,21 +163,22 @@ class RefractionAnimatedText extends StatelessWidget {
     final look = RefractionComponentStyle.resolve(context, this.look);
     final style = _styleOf(context, this.style, look);
     final words = this.words;
-    if (words != null) {
-      return _WordCarousel(
-        words: words,
-        interval: interval,
-        transitionDuration: transitionDuration,
-        style: style,
-      );
-    }
-    return _EnteringText(
-      text: text,
-      style: style,
-      duration: duration,
-      type: type,
-      onFinished: onFinished,
-      look: look,
+    return SelectableWords(
+      child: words != null
+          ? _WordCarousel(
+              words: words,
+              interval: interval,
+              transitionDuration: transitionDuration,
+              style: style,
+            )
+          : _EnteringText(
+              text: text,
+              style: style,
+              duration: duration,
+              type: type,
+              onFinished: onFinished,
+              look: look,
+            ),
     );
   }
 }
@@ -185,7 +187,13 @@ TextStyle _styleOf(
   BuildContext context,
   TextStyle? own,
   RefractionAnimatedTextStyle? look,
-) => own ?? context.refractionTheme.textStyle.merge(look?.textStyle);
+) {
+  // The theme lies under the text around it, which says the colour and the font.
+  final around = context.refractionTheme.textStyle.merge(
+    DefaultTextStyle.of(context).style,
+  );
+  return around.merge(look?.textStyle).merge(own);
+}
 
 class _WordCarousel extends StatefulWidget {
   final List<String> words;
@@ -401,7 +409,7 @@ class RefractionTypewriterText extends StatefulWidget {
   /// less motion.
   final VoidCallback? onFinished;
 
-  /// The text style to apply. If null, the theme's default text style is used.
+  /// The style of the text, on top of that of the text around it.
   final TextStyle? style;
 
   /// The look of this one text and of its cursor. What it leaves out comes from
@@ -494,12 +502,22 @@ class _RefractionTypewriterTextState extends State<RefractionTypewriterText> {
   @override
   Widget build(BuildContext context) {
     final look = _look;
-    return _TypedText(
-      widget.text,
-      typed: _typed,
-      style: _styleOf(context, widget.style, look),
-      look: look,
-      showCursor: _cursorOn,
+    // One picture with a name, so that a screen reader does not read the text
+    // again with each letter.
+    return Semantics(
+      image: true,
+      label: widget.text,
+      child: ExcludeSemantics(
+        child: SelectableWords(
+          child: _TypedText(
+            widget.text,
+            typed: _typed,
+            style: _styleOf(context, widget.style, look),
+            look: look,
+            showCursor: _cursorOn,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -540,8 +558,9 @@ class _TypedText extends StatelessWidget {
     if (seen.length == text.length) return Text(text, style: style);
 
     final drawn = DefaultTextStyle.of(context).style.merge(style);
-    final size = MediaQuery.textScalerOf(context)
-        .scale(drawn.fontSize ?? kDefaultFontSize);
+    final size = MediaQuery.textScalerOf(
+      context,
+    ).scale(drawn.fontSize ?? kDefaultFontSize);
     return Semantics(
       label: text,
       child: ExcludeSemantics(

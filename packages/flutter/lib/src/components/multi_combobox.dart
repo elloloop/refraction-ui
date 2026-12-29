@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/anchored_panel.dart';
@@ -20,6 +20,8 @@ import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'dropdown_menu.dart';
 import 'field.dart';
+import '../internal/line_icons.dart';
+import '../internal/line_icon_spin.dart';
 
 /// One choice of a [RefractionMultiCombobox].
 @immutable
@@ -687,8 +689,8 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
                           gap: 0,
                         ),
                         child: ExcludeSemantics(
-                          child: Icon(
-                            Icons.close,
+                          child: RefractionIcon(
+                            RefractionIcons.close,
                             size: 14,
                             color: hovered
                                 ? ink
@@ -729,63 +731,67 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
     // Above the first line and below the last the room is that between them, as
     // far as one line of chips leaves the field as high as an input.
     final around = ((height - outline * 2 - line) / 2).clamp(0.0, _chipGap / 2);
-    return ListenableBuilder(
-      listenable: _focus,
-      builder: (context, child) => FieldFrame(
-        focused: _focus.hasFocus,
-        disabled: !widget.enabled,
-        disabledOpacity: style?.disabledOpacity,
-        stateColor: widget.invalid || FieldStatus.invalidOf(context)
-            ? style?.invalidColor ?? colors.destructiveText
-            : null,
-        onTap: () {
-          _focus.requestFocus();
-          _show();
-        },
-        background: style?.background,
-        borderColor: style?.borderColor,
-        hoverBorderColor: style?.hoverBorderColor,
-        focusRingColor: style?.focusRingColor,
-        borderWidth: style?.borderWidth,
-        borderRadius: style?.borderRadius,
-        minHeight: height,
-        // With the room inside a chip, all text starts where an input's does.
-        padding:
-            style?.padding ??
-            EdgeInsets.symmetric(
-              horizontal: data.spacingMd - _chipGap,
-              vertical: around,
-            ),
-        shadow: style?.shadow ?? fieldShadow(data),
-        child: child!,
-      ),
-      child: GroupedWrap(
-        label: widget.messages.selectedListLabel,
-        spacing: _chipGap,
-        // In the middle of a field that is higher than its lines.
-        runAlignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        grouped: [
-          for (final option in _value)
-            _chip(
-              option,
-              style,
-              textStyle: textStyle,
-              height: chip,
-              line: line,
-            ),
-        ],
-        // As wide as its text, so that it stays beside the chips while there is
-        // room.
-        last: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: 32, minHeight: line),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: _chipGap),
-              child: IntrinsicWidth(child: _input(style, textStyle)),
+    // As wide as there is room for, like an input, and no narrower when little
+    // is chosen.
+    return _FillWidth(
+      child: ListenableBuilder(
+        listenable: _focus,
+        builder: (context, child) => FieldFrame(
+          focused: _focus.hasFocus,
+          disabled: !widget.enabled,
+          disabledOpacity: style?.disabledOpacity,
+          stateColor: widget.invalid || FieldStatus.invalidOf(context)
+              ? style?.invalidColor ?? colors.destructiveText
+              : null,
+          onTap: () {
+            _focus.requestFocus();
+            _show();
+          },
+          background: style?.background,
+          borderColor: style?.borderColor,
+          hoverBorderColor: style?.hoverBorderColor,
+          focusRingColor: style?.focusRingColor,
+          borderWidth: style?.borderWidth,
+          borderRadius: style?.borderRadius,
+          minHeight: height,
+          // With the room inside a chip, all text starts where an input's does.
+          padding:
+              style?.padding ??
+              EdgeInsets.symmetric(
+                horizontal: data.spacingMd - _chipGap,
+                vertical: around,
+              ),
+          shadow: style?.shadow ?? fieldShadow(data),
+          child: child!,
+        ),
+        child: GroupedWrap(
+          label: widget.messages.selectedListLabel,
+          spacing: _chipGap,
+          // In the middle of a field that is higher than its lines.
+          runAlignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          grouped: [
+            for (final option in _value)
+              _chip(
+                option,
+                style,
+                textStyle: textStyle,
+                height: chip,
+                line: line,
+              ),
+          ],
+          // As wide as its text, so that it stays beside the chips while there is
+          // room.
+          last: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: 32, minHeight: line),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _chipGap),
+                child: IntrinsicWidth(child: _input(style, textStyle)),
+              ),
             ),
           ),
         ),
@@ -835,6 +841,7 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
     final option = item.option;
     return ChoiceRow(
       chosen: item.selected,
+      keepsCheckRoom: false,
       active: active,
       enabled: item.enabled,
       onTap: () => _choose(item),
@@ -844,8 +851,11 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
       child: ChoiceLabel(
         option?.label ?? widget.messages.create(_text.text.trim()),
         chosen: item.selected,
+        weighted: false,
         oneLine: true,
-        leading: option == null ? const Icon(Icons.add) : option.leading,
+        leading: option == null
+            ? const RefractionIcon(RefractionIcons.plus)
+            : option.leading,
       ),
     );
   }
@@ -889,14 +899,10 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
               color: emptyColor,
               top: rows ? 4 : null,
               bottom: rows ? 10 : null,
-              leading: SizedBox.square(
-                dimension: look.iconSize,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: emptyColor ?? look.iconColor,
-                  // Holds still when motion is turned off.
-                  value: MediaQuery.disableAnimationsOf(context) ? 0.75 : null,
-                ),
+              leading: SpinningLineIcon(
+                RefractionIcons.loading,
+                size: look.iconSize,
+                color: emptyColor ?? look.iconColor,
               ),
             )
           else if (!rows)
@@ -943,4 +949,33 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
       ),
     );
   }
+}
+
+/// Makes its child as wide as the room it has. Where the width has no limit, as
+/// in a row that scrolls sideways, the child keeps its own.
+class _FillWidth extends SingleChildRenderObjectWidget {
+  const _FillWidth({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFillWidth();
+}
+
+class _RenderFillWidth extends RenderProxyBox {
+  @override
+  void performLayout() {
+    child!.layout(
+      constraints.hasBoundedWidth
+          ? constraints.tighten(width: constraints.maxWidth)
+          : constraints,
+      parentUsesSize: true,
+    );
+    size = child!.size;
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => child!.getDryLayout(
+    constraints.hasBoundedWidth
+        ? constraints.tighten(width: constraints.maxWidth)
+        : constraints,
+  );
 }

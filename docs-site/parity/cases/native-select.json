@@ -1,0 +1,14 @@
+{
+  "states": {
+    "hover": [["hover", "combobox", "Role"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "combobox", "Role"]],
+    "open-with-choice": [["click", "combobox", "Reviewer"]],
+    "arrow-down": [["key", "Tab"], ["key", "ArrowDown"]],
+    "chosen-by-key": [["key", "Tab"], ["key", "ArrowDown"], ["key", "Enter"]]
+  },
+  "sizes": {},
+  "rtl": {
+    "focus": [["key", "Tab"]]
+  }
+}

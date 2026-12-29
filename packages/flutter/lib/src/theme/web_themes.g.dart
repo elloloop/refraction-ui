@@ -86,27 +86,27 @@ RefractionThemeData refractionLight() => RefractionThemeData(
   disabledOpacity: 0.5,
   overlayOpacity: 0.5,
   softShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 0.866),
   ],
   elevationMd: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -1),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 2, spreadRadius: -1),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -1),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 0.866, spreadRadius: -1),
   ],
   heavyShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.05), offset: Offset(0, 6), blurRadius: 10, spreadRadius: -2),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.05), offset: Offset(0, 6), blurRadius: 7.7942, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   cardShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 0.866),
   ],
   buttonShadow: const [],
   dropdownShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.05), offset: Offset(0, 6), blurRadius: 10, spreadRadius: -2),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.05), offset: Offset(0, 6), blurRadius: 7.7942, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   dialogShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 12), blurRadius: 20, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 12), blurRadius: 16.4545, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
 );
 
@@ -187,27 +187,27 @@ RefractionThemeData refractionDark() => RefractionThemeData(
   disabledOpacity: 0.5,
   overlayOpacity: 0.65,
   softShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 0.866),
   ],
   elevationMd: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -1),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 2, spreadRadius: -1),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -1),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 0.866, spreadRadius: -1),
   ],
   heavyShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.05), offset: Offset(0, 6), blurRadius: 10, spreadRadius: -2),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.05), offset: Offset(0, 6), blurRadius: 7.7942, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   cardShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 1), blurRadius: 0.866),
   ],
   buttonShadow: const [],
   dropdownShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.05), offset: Offset(0, 6), blurRadius: 10, spreadRadius: -2),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.05), offset: Offset(0, 6), blurRadius: 7.7942, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   dialogShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 12), blurRadius: 20, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 12), blurRadius: 16.4545, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
 );
 
@@ -289,30 +289,30 @@ RefractionThemeData luxeLight() => RefractionThemeData(
   disabledOpacity: 0.4,
   overlayOpacity: 0.35,
   softShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 1), blurRadius: 3),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 1), blurRadius: 1.7321),
   ],
   elevationMd: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 4), blurRadius: 8, spreadRadius: -2),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 4), blurRadius: 6.0622, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   heavyShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 16, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 12.9904, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   cardShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 4), blurRadius: 8, spreadRadius: -2),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 4), blurRadius: 6.0622, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   buttonShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 1), blurRadius: 3),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 1), blurRadius: 1.7321),
   ],
   dropdownShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 16, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 12.9904, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   dialogShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 16, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 12.9904, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
 );
 
@@ -394,30 +394,30 @@ RefractionThemeData luxeDark() => RefractionThemeData(
   disabledOpacity: 0.4,
   overlayOpacity: 0.5,
   softShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 1), blurRadius: 3),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 1), blurRadius: 1.7321),
   ],
   elevationMd: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 4), blurRadius: 8, spreadRadius: -2),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 4), blurRadius: 6.0622, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   heavyShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 16, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 12.9904, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   cardShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 4), blurRadius: 8, spreadRadius: -2),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 4), blurRadius: 6.0622, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   buttonShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 1), blurRadius: 3),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 1), blurRadius: 1.7321),
   ],
   dropdownShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 16, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 12.9904, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   dialogShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 16, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 8), blurRadius: 12.9904, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
 );
 
@@ -498,27 +498,27 @@ RefractionThemeData warmLight() => RefractionThemeData(
   disabledOpacity: 0.5,
   overlayOpacity: 0.45,
   softShadow: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 1), blurRadius: 3),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 1), blurRadius: 1.7321),
   ],
   elevationMd: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -1),
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -1),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   heavyShadow: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   cardShadow: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 1), blurRadius: 3),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 1), blurRadius: 1.7321),
   ],
   buttonShadow: const [],
   dropdownShadow: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   dialogShadow: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
 );
 
@@ -599,27 +599,27 @@ RefractionThemeData warmDark() => RefractionThemeData(
   disabledOpacity: 0.5,
   overlayOpacity: 0.6,
   softShadow: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 1), blurRadius: 3),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 1), blurRadius: 1.7321),
   ],
   elevationMd: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -1),
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -1),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   heavyShadow: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   cardShadow: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 1), blurRadius: 3),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 1), blurRadius: 1.7321),
   ],
   buttonShadow: const [],
   dropdownShadow: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   dialogShadow: const [
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.08), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(120, 80, 40, 0.06), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
 );
 
@@ -703,27 +703,27 @@ RefractionThemeData signalLight() => RefractionThemeData(
   disabledOpacity: 0.4,
   overlayOpacity: 0.6,
   softShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 1), blurRadius: 0.866),
   ],
   elevationMd: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -1),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -1),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   heavyShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   cardShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 1), blurRadius: 0.866),
   ],
   buttonShadow: const [],
   dropdownShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   dialogShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
 );
 
@@ -807,27 +807,27 @@ RefractionThemeData signalDark() => RefractionThemeData(
   disabledOpacity: 0.4,
   overlayOpacity: 0.75,
   softShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 1), blurRadius: 0.866),
   ],
   elevationMd: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -1),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -1),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 2.5981, spreadRadius: -2),
   ],
   heavyShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   cardShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.06), offset: Offset(0, 1), blurRadius: 0.866),
   ],
   buttonShadow: const [],
   dropdownShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
   dialogShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 15, spreadRadius: -3),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 10), blurRadius: 12.1244, spreadRadius: -3),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 4), blurRadius: 4.3301, spreadRadius: -4),
   ],
 );
 
@@ -908,29 +908,29 @@ RefractionThemeData pulseLight() => RefractionThemeData(
   disabledOpacity: 0.4,
   overlayOpacity: 0.5,
   softShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 2.5981),
   ],
   elevationMd: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.12), offset: Offset(0, 6), blurRadius: 10, spreadRadius: -2),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 3), blurRadius: 5, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.12), offset: Offset(0, 6), blurRadius: 7.7942, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 3), blurRadius: 3.4641, spreadRadius: -2),
   ],
   heavyShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 20, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 8, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 16.4545, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 6.0622, spreadRadius: -4),
   ],
   cardShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 2.5981),
   ],
   buttonShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 2.5981),
   ],
   dropdownShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 20, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 8, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 16.4545, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 6.0622, spreadRadius: -4),
   ],
   dialogShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 20, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 8, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 16.4545, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 6.0622, spreadRadius: -4),
   ],
 );
 
@@ -1011,29 +1011,29 @@ RefractionThemeData pulseDark() => RefractionThemeData(
   disabledOpacity: 0.4,
   overlayOpacity: 0.65,
   softShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 2.5981),
   ],
   elevationMd: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.12), offset: Offset(0, 6), blurRadius: 10, spreadRadius: -2),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 3), blurRadius: 5, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.12), offset: Offset(0, 6), blurRadius: 7.7942, spreadRadius: -2),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 3), blurRadius: 3.4641, spreadRadius: -2),
   ],
   heavyShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 20, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 8, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 16.4545, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 6.0622, spreadRadius: -4),
   ],
   cardShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 2.5981),
   ],
   buttonShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.08), offset: Offset(0, 2), blurRadius: 2.5981),
   ],
   dropdownShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 20, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 8, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 16.4545, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 6.0622, spreadRadius: -4),
   ],
   dialogShadow: const [
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 20, spreadRadius: -4),
-    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 8, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.14), offset: Offset(0, 14), blurRadius: 16.4545, spreadRadius: -4),
+    BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.1), offset: Offset(0, 6), blurRadius: 6.0622, spreadRadius: -4),
   ],
 );
 

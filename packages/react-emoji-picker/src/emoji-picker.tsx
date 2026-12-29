@@ -17,6 +17,8 @@ import {
   emojiPickerSearchRowStyles,
   emojiPickerSearchIconStyles,
   emojiPickerSearchStyles,
+  emojiPickerSearchClearRoomStyles,
+  emojiPickerSearchClearStyles,
   emojiPickerCategoryBarStyles,
   emojiPickerCategoryTabVariants,
   emojiPickerGridStyles,
@@ -224,6 +226,7 @@ export const EmojiPicker = React.forwardRef<HTMLDivElement, EmojiPickerProps>(
     }: EmojiPickerProps,
     ref,
   ) {
+  const searchRef = React.useRef<HTMLInputElement>(null)
   const [search, setSearch] = React.useState(givenSearch)
   const [lastGivenSearch, setLastGivenSearch] = React.useState(givenSearch)
   const [activeCategory, setActiveCategory] = React.useState<EmojiCategory>('smileys')
@@ -331,9 +334,17 @@ export const EmojiPicker = React.forwardRef<HTMLDivElement, EmojiPickerProps>(
       <div className={emojiPickerSearchRowStyles}>
         <input
           {...api.searchInputProps}
-          className={emojiPickerSearchStyles}
+          ref={searchRef}
+          className={cn(emojiPickerSearchStyles, search !== '' && emojiPickerSearchClearRoomStyles)}
           value={search}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => searchFor(e.target.value)}
+          onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>) => {
+            if (event.key !== 'Escape' || search === '') return
+            // Escape empties the field, and only that.
+            event.preventDefault()
+            event.stopPropagation()
+            searchFor('')
+          }}
         />
         <svg
           aria-hidden="true"
@@ -348,6 +359,21 @@ export const EmojiPicker = React.forwardRef<HTMLDivElement, EmojiPickerProps>(
           <circle cx="11" cy="11" r="8" />
           <path d="m21 21-4.3-4.3" />
         </svg>
+        {search !== '' && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            className={emojiPickerSearchClearStyles}
+            onClick={() => {
+              searchFor('')
+              searchRef.current?.focus()
+            }}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        )}
       </div>
 
       {!searching && (

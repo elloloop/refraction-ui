@@ -96,6 +96,27 @@ void main() {
   bool focused(WidgetTester tester, String label) =>
       Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
 
+  testWidgets('by the window\'s edge it ends at the pointer, clear of it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        Align(
+          alignment: Alignment.bottomRight,
+          child: menu(child: const SizedBox(width: 60, height: 40)),
+        ),
+      ),
+    );
+    final window = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final point = Offset(window.width - 20, window.height - 4);
+    await tester.tapAt(point, buttons: kSecondaryMouseButton);
+    await tester.pumpAndSettle();
+    final first = tester.getRect(find.text('Rename'));
+    final last = tester.getRect(find.text('By Date'));
+    expect(first.right, lessThan(point.dx));
+    expect(last.bottom, lessThanOrEqualTo(window.height - 8));
+  });
+
   testWidgets('a secondary click opens at the pointer and chooses', (
     tester,
   ) async {
@@ -140,6 +161,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rename'), findsOneWidget);
     expect(done, isEmpty);
+  });
+
+  testWidgets('a screen reader hears a menu by its name, and its rows', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      app(
+        RefractionContextMenu(
+          semanticLabel: 'File actions',
+          items: items(),
+          child: const Text('notes.txt'),
+        ),
+      ),
+    );
+    await rightClick(tester, tester.getCenter(target));
+    expect(find.bySemanticsLabel('File actions'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
+
+  testWidgets('a finger that moves as a scroll does is not held', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(menu()));
+    final finger = await tester.startGesture(tester.getCenter(target));
+    await finger.moveBy(const Offset(0, 12));
+    await tester.pump(kLongPressTimeout * 2);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(openings, isEmpty);
+  });
+
+  testWidgets('the ring of its focused child stands outside of it', (
+    tester,
+  ) async {
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(
+      () => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic,
+    );
+    await tester.pumpWidget(app(menu()));
+    await key(tester, LogicalKeyboardKey.tab);
+    final ring = tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .where((box) => box.position == DecorationPosition.foreground)
+        .map((box) => (box.decoration as BoxDecoration).border)
+        .nonNulls
+        .single;
+    expect((ring as Border).top.strokeAlign, greaterThan(1));
   });
 
   testWidgets('longPressDelay is how long the finger rests', (tester) async {

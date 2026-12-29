@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@refraction-ui/sidebar": "workspace:*",
+    "@refraction-ui/react-tooltip": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },
   "peerDependencies": {

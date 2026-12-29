@@ -1,0 +1,11 @@
+{
+  "bar": {
+    "hover": [["hover", "link", "Search"]],
+    "down": [["down", "link", "Search"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "variants": {},
+  "long": {},
+  "rtl": {}
+}

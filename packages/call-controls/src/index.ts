@@ -40,6 +40,7 @@ export {
   callControlsCollapseClass,
   callControlsMoreClass,
   callControlsDockButtonClass,
+  callControlsTooltipClass,
   callControlsIconVariants,
   callControlsCapsuleVariants,
   callControlsCapsuleButtonVariants,

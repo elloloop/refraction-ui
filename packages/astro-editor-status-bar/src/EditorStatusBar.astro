@@ -6,6 +6,7 @@ import {
   editorStatusBarVariants,
   statusBarGroupClass,
   statusBarGroupEndClass,
+  statusBarGroupStartClass,
   statusBarSegmentVariants,
   type EditorStatusBarConvenienceProps,
   type StatusSegment,
@@ -40,7 +41,7 @@ const { ariaProps, dataAttributes } = createEditorStatusBar()
 ---
 
 <div class={cn(editorStatusBarVariants(), className)} {...{ ...ariaProps, ...dataAttributes, ...rest }}>
-  <div class={statusBarGroupClass}>
+  <div class={cn(statusBarGroupClass, statusBarGroupStartClass)}>
     {left.map((seg) => (
       <span aria-live={seg.quiet ? 'off' : undefined} class={statusBarSegmentVariants({ tone: (seg.tone ?? 'default') as StatusSegmentTone })}>
         {seg.label}

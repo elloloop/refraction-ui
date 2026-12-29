@@ -86,6 +86,7 @@ class HttpSink implements AnalyticsSink {
       _consentCategories = options.consentCategories,
       _transport = options.transport ?? resolveHttpTransport(),
       _sleep = options.sleep ?? ((d) => Future<void>.delayed(d)),
+      _now = options.now ?? (() => DateTime.now().millisecondsSinceEpoch),
       _url =
           '${options.endpoint.replaceAll(RegExp(r"/+$"), "")}'
           '/v$kSchemaVersion/batch',
@@ -100,6 +101,7 @@ class HttpSink implements AnalyticsSink {
   final List<String> _consentCategories;
   final HttpTransport _transport;
   final Future<void> Function(Duration) _sleep;
+  final int Function() _now;
   final String _url;
   final String _authHeader;
 
@@ -111,7 +113,10 @@ class HttpSink implements AnalyticsSink {
 
   Map<String, Object?> _envelope(List<AnalyticsEvent> batch) => {
     'batch': batch.map((e) => e.toJson()).toList(),
-    'sentAt': DateTime.now().toUtc().toIso8601String(),
+    'sentAt': DateTime.fromMillisecondsSinceEpoch(
+      _now(),
+      isUtc: true,
+    ).toIso8601String(),
     'batchId': uuidv4(),
   };
 

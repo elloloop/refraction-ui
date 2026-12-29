@@ -1,8 +1,8 @@
 import { codeTokenClass, highlightCode } from '@refraction-ui/shared'
 import { escapeExact, parseInline, referenceName } from './parse-inline.js'
-import type { InlineOptions, LinkReferences } from './parse-inline.js'
+import type { Footnotes, InlineOptions, LinkReferences } from './parse-inline.js'
 
-export interface BlockOptions extends Omit<InlineOptions, 'references'> {
+export interface BlockOptions extends Omit<InlineOptions, 'references' | 'footnotes'> {
   headingIds?: boolean
   /** Marks up code of the languages that `highlightCode` knows. */
   highlight?: boolean
@@ -161,6 +161,48 @@ function interrupts(lines: string[], index: number): boolean {
 }
 
 const definition = /^\[([^[\]]+)\]:\s*(?:<([^<>\s]+)>|([^\s<]\S*))(?:\s+(?:"([^"]*)"|'([^']*)'|\(([^()]*)\)))?$/
+
+const footnoteDefinition = /^ {0,3}\[\^([^[\]\s]+)\]:(.*)$/
+
+/** Takes `[^name]: text` out of the lines, with the indented lines that go on with it. */
+function takeFootnotes(lines: string[]): { lines: string[]; texts: Footnotes['texts'] } {
+  const rest: string[] = []
+  const texts: Footnotes['texts'] = new Map()
+  let open: Fence | null = null
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]
+    const match = open ? null : footnoteDefinition.exec(line)
+    if (!match) {
+      open = open ? (closes(line, open) ? null : open) : fence(line)
+      rest.push(line)
+      continue
+    }
+    const words = [match[2].trim()]
+    while (index + 1 < lines.length && indentOf(lines[index + 1]) >= 2 && !isBlank(lines[index + 1])) {
+      words.push(lines[++index].trim())
+    }
+    if (!texts.has(match[1])) texts.set(match[1], words.join('\n').trim())
+  }
+  return { lines: rest, texts }
+}
+
+/** What the footnotes that are pointed to say, numbered, each with the way back. */
+function footnoteSection(footnotes: Footnotes, options: InlineOptions): string {
+  const items: string[] = []
+  // One footnote may point to another, which adds to the list while it is read.
+  // A map is walked in the order of its entries, with those added on the way.
+  for (const [name, found] of footnotes.used) {
+    const { number } = found
+    const words = parseInline(footnotes.texts.get(name) ?? '', options)
+    const back = Array.from({ length: found.times }, (_, time) => {
+      const id = time > 0 ? `fnref-${number}-${time + 1}` : `fnref-${number}`
+      const count = time > 0 ? `<sup>${time + 1}</sup>` : ''
+      return `<a href="#${id}" class="footnote-backref" aria-label="Back to reference ${number}">\u21a9\ufe0e${count}</a>`
+    }).join(' ')
+    items.push(`<li id="fn-${number}">\n<p>${words} ${back}</p>\n</li>`)
+  }
+  return items.length > 0 ? `\n<section class="footnotes">\n<ol>\n${items.join('\n')}\n</ol>\n</section>` : ''
+}
 
 /** Collects `[name]: address "title"`, which may stand after the text that uses it. */
 function findReferences(lines: string[]): LinkReferences {
@@ -432,11 +474,15 @@ function headingIdAttribute(): (html: string) => string {
 /** Reads Markdown, with the tables, tasks and struck text that GitHub adds to it, and writes HTML. */
 export function parseMarkdown(content: string, options: BlockOptions = {}): string {
   const { headingIds, highlight = false, ...inline } = options
-  const lines = withoutCommonIndent(content.split(/\r\n?|\n/).map((line) => widenIndent(line)))
+  const { lines, texts } = takeFootnotes(
+    withoutCommonIndent(content.split(/\r\n?|\n/).map((line) => widenIndent(line))),
+  )
+  const footnotes: Footnotes = { texts, used: new Map() }
   const context: Context = {
-    options: { ...inline, references: findReferences(lines) },
+    options: { ...inline, references: findReferences(lines), footnotes },
     highlight,
     headingId: headingIds ? headingIdAttribute() : undefined,
   }
-  return toHtml(parseBlocks(lines, context, 0).blocks)
+  const body = toHtml(parseBlocks(lines, context, 0).blocks)
+  return body + footnoteSection(footnotes, context.options)
 }

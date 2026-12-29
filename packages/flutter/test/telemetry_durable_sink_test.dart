@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -121,6 +123,27 @@ void main() {
       expect(sink.pending, 3);
     });
 
+    test('a record stays in the store until it is delivered, also while others '
+        'arrive', () async {
+      final store = MemoryDurableStore();
+      final transport = _HeldTransport();
+      final sink = createDurableSink(transport, store: store);
+      sink.log(_log('first'));
+      final flushing = sink.flush();
+      // Arrives during the delivery: the store is written again, and a sink
+      // started from it now, as after a crash, has both.
+      sink.log(_log('second'));
+      expect(createDurableSink(transport, store: store).pending, 2);
+      expect(sink.pending, 2);
+
+      transport.answer.complete(true);
+      await flushing;
+      expect(sink.pending, 1);
+      expect(store.read('telemetry.queue'), isNot(contains('first')));
+      expect(store.read('telemetry.queue'), contains('second'));
+      (sink as StoppableSink).stop();
+    });
+
     test('corrupt persisted queue is dropped, not crash-looped', () {
       final store = MemoryDurableStore()
         ..write('telemetry.queue', '{not json\nstill not json');
@@ -155,6 +178,16 @@ LogRecord _log(String message) => LogRecord(
   env: TelemetryEnv.production,
   context: const <String, Object?>{},
 );
+
+class _HeldTransport implements DurableSinkTransport {
+  final Completer<bool> answer = Completer<bool>();
+
+  @override
+  Future<bool> deliver({
+    required String kind,
+    required Map<String, Object?> record,
+  }) => answer.future;
+}
 
 class _FlakyTransport implements DurableSinkTransport {
   _FlakyTransport({required this.failIndex});

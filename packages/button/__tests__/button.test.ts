@@ -352,3 +352,27 @@ describe('buttonVariants sizes own their text size and radius', () => {
     expect(tokens(buttonVariants({ size: 'icon-xs' }))).toContain('[:where(&)]:w-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))]')
   })
 })
+
+describe('buttonVariants - how a button answers', () => {
+  const variants = ['default', 'primary', 'destructive', 'outline', 'secondary', 'soft', 'tertiary', 'ghost', 'link'] as const
+
+  it('answers the pointer only while it takes a press', () => {
+    for (const variant of variants) {
+      expect(buttonVariants({ variant })).toContain('hover:')
+      expect(buttonVariants({ variant, pressable: 'false' })).not.toContain('hover:')
+    }
+  })
+
+  it('shows the not-allowed cursor while it is turned off', () => {
+    const off = buttonVariants({ pressable: 'false' })
+    expect(off).toContain('disabled:cursor-not-allowed')
+    expect(off).not.toContain('disabled:pointer-events-none')
+  })
+
+  it('grows with a label that needs more lines', () => {
+    for (const size of ['xs', 'sm', 'default', 'lg'] as const) {
+      expect(buttonVariants({ size })).toContain('[:where(&)]:min-h-fit')
+    }
+    expect(buttonVariants()).not.toContain('whitespace-nowrap')
+  })
+})

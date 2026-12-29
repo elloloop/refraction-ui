@@ -143,6 +143,10 @@ describe('voice pill styles', () => {
     expect(voicePillRootStyles).toContain('var(--rfr-voice-pill-max-width,22rem)')
   })
 
+  it('leaves a margin on each side of a narrow window', () => {
+    expect(voicePillRootStyles).toContain('calc(100vw-2rem)')
+  })
+
   it('lets a brand set the accent from outside', () => {
     // Setting the public property here would override the brand's value.
     expect(voicePillSpeakerStyles).not.toContain('[--rfr-')

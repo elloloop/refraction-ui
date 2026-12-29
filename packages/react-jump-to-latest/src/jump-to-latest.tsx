@@ -12,6 +12,7 @@ import {
   isJumpToLatestAtEnd,
   isJumpToLatestVisible,
   jumpToLatestIconClass,
+  jumpToLatestLabelClass,
   jumpToLatestLiveRegionClass,
   jumpToLatestReducer,
   jumpToLatestVariants,
@@ -465,7 +466,7 @@ export const JumpToLatest = React.forwardRef<HTMLButtonElement, JumpToLatestProp
           onClick={handleClick}
         >
           <ArrowDownIcon />
-          <span>{label}</span>
+          <span className={jumpToLatestLabelClass}>{label}</span>
         </button>
         <span className={jumpToLatestLiveRegionClass} {...getJumpToLatestLiveRegionProps()}>
           {announcement}

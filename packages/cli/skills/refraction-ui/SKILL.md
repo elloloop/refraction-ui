@@ -38,6 +38,8 @@ is longer: use it in scripts, not to read.
   `<textarea>` or `<dialog>` only when `refraction search` has nothing that fits.
 - Colours come from tokens: `bg-card`, `text-muted-foreground`, `border-border`. `refraction tokens`
   lists them and `refraction tokens primary` shows values. A hex value or `bg-gray-100` ignores the theme and breaks dark mode.
+- `styles.css` brings Inter and JetBrains Mono. Do not load them again; for other fonts set
+  `--font-sans`, `--font-heading` and `--font-mono`.
 - Do not restyle a component to imitate one of its own variants. Look for the variant first.
 
 ## Before you say it is done

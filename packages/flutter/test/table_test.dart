@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/at_least_wide.dart';
 
 import 'theme_sweep.dart';
 
@@ -54,7 +57,7 @@ void main() {
     await tester.pumpWidget(
       app(const RefractionTable(columns: columns, rows: rows)),
     );
-    expect(tester.getSize(find.byType(Table)).width, 400);
+    expect(tester.getSize(find.byType(NamedTable)).width, 400);
     final box = tester.getRect(table);
     expect(tester.getRect(find.text('Name')).left, box.left + 12);
     expect(tester.getRect(find.text('98')).right, box.right - 12);
@@ -78,7 +81,7 @@ void main() {
     await tester.pumpWidget(
       app(const RefractionTable(columns: columns, rows: rows)),
     );
-    final tall = tester.getSize(find.byType(Table)).height;
+    final tall = tester.getSize(find.byType(NamedTable)).height;
     await tester.pumpWidget(
       app(
         const RefractionTable(
@@ -90,7 +93,7 @@ void main() {
         ),
       ),
     );
-    expect(tester.getSize(find.byType(Table)).height, lessThan(tall));
+    expect(tester.getSize(find.byType(NamedTable)).height, lessThan(tall));
     expect(find.text('NAME'), findsOneWidget);
     expect(find.text('Scores'), findsOneWidget);
   });
@@ -139,7 +142,7 @@ void main() {
         width: 160,
       ),
     );
-    expect(tester.getSize(find.byType(Table)).width, 160);
+    expect(tester.getSize(find.byType(NamedTable)).width, 160);
     expect(tester.takeException(), isNull);
   });
 
@@ -169,7 +172,7 @@ void main() {
       await tester.sendKeyEvent(
         rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight,
       );
-      expect(scroll.position.pixels, 48);
+      expect(scroll.position.pixels, 40);
       await tester.sendKeyEvent(
         rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft,
       );
@@ -251,7 +254,7 @@ void main() {
         width: 160,
       ),
     );
-    expect(tester.getSize(find.byType(Table)).width, 160);
+    expect(tester.getSize(find.byType(NamedTable)).width, 160);
     expect(
       find.descendant(of: table, matching: find.byType(Scrollable)),
       findsNothing,
@@ -270,7 +273,8 @@ void main() {
         ),
       ),
     );
-    expect(find.semantics.byLabel('Scores'), findsOne);
+    // The table, and the region that takes the focus while it can scroll.
+    expect(find.semantics.byLabel('Scores'), findsWidgets);
     Iterable<SemanticsNode> withRole(SemanticsRole role) =>
         find.semantics.byPredicate((node) => node.role == role).evaluate();
     expect(withRole(SemanticsRole.table), hasLength(1));
@@ -279,6 +283,123 @@ void main() {
     expect(find.semantics.byLabel('Name'), findsOne);
     expect(find.semantics.byLabel('Ada Lovelace'), findsOne);
     semantics.dispose();
+  });
+
+  testWidgets('a table without a name is called nothing', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      app(const RefractionTable(columns: columns, rows: rows)),
+    );
+    expect(find.semantics.byLabel('Table'), findsNothing);
+    final table = find.semantics.byPredicate(
+      (node) => node.role == SemanticsRole.table,
+    );
+    expect(table.evaluate().single.label, isEmpty);
+    semantics.dispose();
+  });
+
+  testWidgets('names the table itself by its caption', (tester) async {
+    final semantics = tester.ensureSemantics();
+    for (final fixed in [false, true]) {
+      await tester.pumpWidget(
+        app(
+          RefractionTable(
+            columns: columns,
+            rows: rows,
+            fixed: fixed,
+            caption: 'Balances',
+          ),
+        ),
+      );
+      final named = find.semantics.byPredicate(
+        (node) => node.role == SemanticsRole.table,
+      );
+      expect(named.evaluate().single.label, 'Balances');
+      // Nothing around the table takes the name too: it is said once.
+      expect(
+        find.semantics.byPredicate(
+          (node) =>
+              node.label == 'Balances' && node.role != SemanticsRole.table,
+        ),
+        findsOne,
+      );
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('shares the width in proportion to what columns hold', (
+    tester,
+  ) async {
+    const long = [
+      RefractionTableRow(cells: [Text('mmmm mmmm mmmm mmmm mmmm'), Text('mm')]),
+    ];
+    Future<List<double>> widths(double width) async {
+      await tester.pumpWidget(
+        app(
+          const RefractionTable(columns: columns, rows: long),
+          width: width,
+        ),
+      );
+      final render = tester.renderObject<RenderTable>(find.byType(NamedTable));
+      return [for (var x = 0; x < 2; x++) render.column(x).last.size.width];
+    }
+
+    // What each column holds on one line, and at the least.
+    await widths(600);
+    final cells = tester.renderObject<RenderTable>(find.byType(NamedTable));
+    double widest(int x, double Function(RenderBox) of) =>
+        cells.column(x).map(of).reduce(math.max);
+    final most = [
+      for (var x = 0; x < 2; x++)
+        widest(x, (c) => c.getMaxIntrinsicWidth(double.infinity)),
+    ];
+    final least = [
+      for (var x = 0; x < 2; x++)
+        widest(x, (c) => c.getMinIntrinsicWidth(double.infinity)),
+    ];
+
+    final wide = await widths(600);
+    expect(wide[0], moreOrLessEquals(600 * most[0] / (most[0] + most[1])));
+
+    final between = (most[0] + most[1] + least[0] + least[1]) / 2;
+    final narrow = await widths(between);
+    expect(narrow[0], moreOrLessEquals((most[0] + least[0]) / 2));
+    expect(narrow[1], moreOrLessEquals((most[1] + least[1]) / 2));
+  });
+
+  testWidgets('presses a row', (tester) async {
+    var pressed = 0;
+    await tester.pumpWidget(
+      app(
+        RefractionTable(
+          columns: columns,
+          rows: [
+            RefractionTableRow(
+              cells: const [Text('Ada'), Text('98')],
+              onTap: () => pressed++,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.tap(find.text('98'));
+    expect(pressed, 1);
+  });
+
+  testWidgets('sets text on the lines and spacing of the web', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const RefractionTable(
+          columns: columns,
+          rows: rows,
+          headTone: RefractionTableHeadTone.eyebrow,
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('98')).height, 20);
+    final head = DefaultTextStyle.of(tester.element(find.text('NAME'))).style;
+    expect(head.letterSpacing, moreOrLessEquals(0.55));
+    expect(head.fontSize! * head.height!, moreOrLessEquals(44 / 3));
   });
 
   testWidgets('fills a row that is selected, and says so', (tester) async {
@@ -307,7 +428,9 @@ void main() {
           ),
         ),
       );
-      final [_, ada, alan] = tester.widget<Table>(find.byType(Table)).children;
+      final [_, ada, alan] = tester
+          .widget<Table>(find.byType(NamedTable))
+          .children;
       return [
         ada.decoration as BoxDecoration?,
         alan.decoration as BoxDecoration?,
@@ -327,7 +450,7 @@ void main() {
     expect(alan.border, isNull);
     expect(
       tester.getSemantics(find.text('87')),
-      isSemantics(label: '87', isSelected: true),
+      isSemantics(label: '87', value: 'Selected'),
     );
     // The box that selects it is still the same one, so it keeps its focus.
     expect(tester.state(find.byType(Checkbox).last), same(box));
@@ -349,7 +472,7 @@ void main() {
     await tester.pumpWidget(
       app(const RefractionTable(columns: columns, rows: []), width: 300),
     );
-    expect(tester.getSize(find.byType(Table)).width, 300);
+    expect(tester.getSize(find.byType(NamedTable)).width, 300);
     expect(find.text('Ada Lovelace'), findsNothing);
   });
 
@@ -379,13 +502,17 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      return tester.widget<Table>(find.byType(Table)).children.first.decoration!
+      return tester
+              .widget<Table>(find.byType(NamedTable))
+              .children
+              .first
+              .decoration!
           as BoxDecoration;
     }
 
     expect((await head(light)).color, light.colors.surfaceSubtle);
     expect(
-      tester.widget<Table>(find.byType(Table)).children.last.decoration,
+      tester.widget<Table>(find.byType(NamedTable)).children.last.decoration,
       isNull,
     );
 
@@ -413,7 +540,11 @@ void main() {
       style: const RefractionTableStyle(headBackground: own),
     );
     expect(box.color, own);
-    expect(box.border!.bottom.width, 3);
+    // The line under the head is at the top of the first row.
+    final first =
+        tester.widget<Table>(find.byType(NamedTable)).children[1].decoration!
+            as BoxDecoration;
+    expect(first.border!.top.width, 3);
   });
 
   testWidgets('the caption is in the middle, or where a style puts it', (
@@ -484,4 +615,46 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('gives the line under a row room of its own', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const Scaffold(
+            body: RefractionTable(
+              columns: [RefractionTableColumn(label: 'Name')],
+              rows: [
+                RefractionTableRow(cells: [Text('One')]),
+                RefractionTableRow(cells: [Text('Two')]),
+                RefractionTableRow(cells: [Text('Three')]),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    double at(String text) => tester.getCenter(find.text(text)).dy;
+    final top = tester.getTopLeft(find.byType(RefractionTable)).dy;
+    // A header of 36, then rows of 40 and a line of 1. The line under the head
+    // is at the top of the first row.
+    expect(at('One') - top, 36 + 1 + 20);
+    expect(at('Two') - at('One'), 40);
+    expect(at('Three') - at('Two'), 41);
+  });
+
+  testWidgets('a head with no rows keeps its line under it', (tester) async {
+    await tester.pumpWidget(
+      app(const RefractionTable(columns: columns, rows: [])),
+    );
+    final head =
+        tester
+                .widget<Table>(find.byType(NamedTable))
+                .children
+                .single
+                .decoration!
+            as BoxDecoration;
+    expect(head.border!.bottom.width, greaterThan(0));
+    expect(tester.getSize(find.byType(NamedTable)).height, 36 + 1);
+  });
 }

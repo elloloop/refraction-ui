@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../internal/button_look.dart';
 import '../internal/provider_mark.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'badge.dart';
 import 'button.dart';
+import 'shortcut_listener.dart';
 
 /// Identity provider a [RefractionSocialAuthButton] authenticates against.
 enum RefractionSocialProvider {
@@ -134,6 +136,16 @@ class RefractionSocialAuthButton extends StatelessWidget {
   /// Called when the button is tapped. Pass `null` to disable the button.
   final VoidCallback? onPressed;
 
+  /// The keys that press the button, as in [RefractionButton.shortcut].
+  final String? shortcut;
+
+  /// In place of [shortcut]: a common action with its usual keys.
+  final RefractionShortcutAction? action;
+
+  /// Takes the press of a finger within at least 44×44, as
+  /// [RefractionButton.touchTarget] does.
+  final bool touchTarget;
+
   /// The look of this one button, before the theme's own style.
   final RefractionSocialAuthButtonStyle? style;
 
@@ -146,6 +158,9 @@ class RefractionSocialAuthButton extends StatelessWidget {
     this.loading = false,
     this.loadingLabel,
     this.onPressed,
+    this.shortcut,
+    this.action,
+    this.touchTarget = false,
     this.style,
   });
 
@@ -167,7 +182,7 @@ class RefractionSocialAuthButton extends StatelessWidget {
         size == RefractionButtonSize.xs || size == RefractionButtonSize.sm;
     final label = _providerLabels[provider]!;
 
-    return Stack(
+    final content = Stack(
       clipBehavior: Clip.none,
       // As wide as the space around the button asks for.
       fit: StackFit.passthrough,
@@ -178,6 +193,8 @@ class RefractionSocialAuthButton extends StatelessWidget {
           isLoading: loading,
           loadingLabel: loadingLabel ?? label,
           onPressed: onPressed,
+          shortcut: shortcut,
+          action: action,
           // Settled already, so nothing in it is corrected a second time.
           style: RefractionButtonStyle(
             variants: {
@@ -193,13 +210,9 @@ class RefractionSocialAuthButton extends StatelessWidget {
             spacing: gap,
             children: [
               ProviderMark(provider: provider),
-              Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                ),
-              ),
+              // Where the button is too narrow for the words they take a
+              // second line.
+              Flexible(child: Text(label, textAlign: TextAlign.center)),
             ],
           ),
         ),
@@ -228,6 +241,8 @@ class RefractionSocialAuthButton extends StatelessWidget {
           ),
       ],
     );
+    // Outside the stack, whose box is the button's own.
+    return touchTarget ? TouchArea(child: content) : content;
   }
 }
 

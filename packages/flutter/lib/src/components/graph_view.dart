@@ -284,21 +284,52 @@ class RefractionGraphView extends StatelessWidget {
     this.style,
   });
 
-  /// About half of a node, which lies around its place, and some air.
-  static const double _margin = 80;
-
-  CanvasBounds _bounds() {
-    if (nodes.isEmpty) {
-      return const CanvasBounds(minX: 0, minY: 0, maxX: 0, maxY: 0);
+  /// The box around the nodes, each as large as its name makes it.
+  CanvasBounds _bounds(BuildContext context, RefractionGraphViewStyle? style) {
+    Rect? all;
+    for (final node in nodes) {
+      final size = _nodeSize(context, node.label, style);
+      final box = Rect.fromCenter(
+        center: Offset(node.x, node.y),
+        width: size.width,
+        height: size.height,
+      );
+      all = all?.expandToInclude(box) ?? box;
     }
-    final xs = nodes.map((node) => node.x);
-    final ys = nodes.map((node) => node.y);
     return CanvasBounds(
-      minX: xs.reduce(math.min) - _margin,
-      minY: ys.reduce(math.min) - _margin,
-      maxX: xs.reduce(math.max) + _margin,
-      maxY: ys.reduce(math.max) + _margin,
+      minX: all?.left ?? 0,
+      minY: all?.top ?? 0,
+      maxX: all?.right ?? 0,
+      maxY: all?.bottom ?? 0,
     );
+  }
+
+  static Size _nodeSize(
+    BuildContext context,
+    String label,
+    RefractionGraphViewStyle? style,
+  ) {
+    final theme = context.refractionTheme;
+    final direction = Directionality.of(context);
+    final text = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: DefaultTextStyle.of(
+          context,
+        ).style.merge(_nodeTextStyle(theme, style)),
+      ),
+      textDirection: direction,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final padding = _nodePadding(style).resolve(direction);
+    final line = (style?.borderWidth ?? CanvasFrame.lineWidth(context)) * 2;
+    final size = Size(
+      text.width + padding.horizontal + line,
+      text.height + padding.vertical + line,
+    );
+    text.dispose();
+    return size;
   }
 
   /// How far above the middle of a node an arrow to it ends, or it would be
@@ -306,25 +337,7 @@ class RefractionGraphView extends StatelessWidget {
   static double _nodeReach(
     BuildContext context,
     RefractionGraphViewStyle? style,
-  ) {
-    final theme = context.refractionTheme;
-    final direction = Directionality.of(context);
-    final text = TextPainter(
-      text: TextSpan(
-        text: ' ',
-        style: DefaultTextStyle.of(context).style
-            .merge(_nodeTextStyle(theme, style)),
-      ),
-      textDirection: direction,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final height =
-        text.height +
-        _nodePadding(style).resolve(direction).vertical +
-        (style?.borderWidth ?? CanvasFrame.lineWidth(context)) * 2;
-    text.dispose();
-    return height / 2 + _glow;
-  }
+  ) => _nodeSize(context, ' ', style).height / 2 + _glow;
 
   @override
   Widget build(BuildContext context) {
@@ -332,7 +345,7 @@ class RefractionGraphView extends StatelessWidget {
     final colors = theme.colors;
     final style = RefractionComponentStyle.resolve(context, this.style);
     final background = style?.background ?? colors.background;
-    final bounds = _bounds();
+    final bounds = _bounds(context, style);
 
     return CanvasFrame(
       semanticLabel: semanticLabel,
@@ -372,13 +385,19 @@ class RefractionGraphView extends StatelessWidget {
                       key: ValueKey(node.id),
                       child: FractionalTranslation(
                         translation: const Offset(-0.5, -0.5),
-                        child: _GraphNodeChip(
-                          node: node,
-                          state: labels.of(node.state),
-                          style: style,
-                          onPressed: onNodeClick == null
-                              ? null
-                              : () => onNodeClick!(node),
+                        // Tab goes to the nodes in the order of the list.
+                        child: FocusTraversalOrder(
+                          order: NumericFocusOrder(
+                            1 + nodes.indexOf(node) / nodes.length,
+                          ),
+                          child: _GraphNodeChip(
+                            node: node,
+                            state: labels.of(node.state),
+                            style: style,
+                            onPressed: onNodeClick == null
+                                ? null
+                                : () => onNodeClick!(node),
+                          ),
                         ),
                       ),
                     ),
@@ -464,15 +483,18 @@ class RefractionGraphView extends StatelessWidget {
             horizontal: theme.spacingMd + lineWidth,
             vertical: theme.spacingSm + lineWidth,
           ),
-          child: Wrap(
-            spacing: theme.spacingLg,
-            runSpacing: 6,
-            children: [
-              for (final state in GraphNodeState.values)
-                if (nodes.where((node) => node.state == state).length
-                    case final count when count > 0)
-                  entry(state, count),
-            ],
+          // As wide as a row of all of them, or all the room once they wrap.
+          child: IntrinsicWidth(
+            child: Wrap(
+              spacing: theme.spacingLg,
+              runSpacing: 6,
+              children: [
+                for (final state in GraphNodeState.values)
+                  if (nodes.where((node) => node.state == state).length
+                      case final count when count > 0)
+                    entry(state, count),
+              ],
+            ),
           ),
         ),
       ),
@@ -578,7 +600,10 @@ class _GraphNodeChip extends StatelessWidget {
     final look = _GraphNodeLook.of(context, node.state, style);
     final radius =
         style?.nodeBorderRadius ?? BorderRadius.circular(theme.radiusSm);
-    return AnimatedContainer(
+    final glows =
+        node.state == GraphNodeState.highlight &&
+        style?.highlightShadow == null;
+    final chip = AnimatedContainer(
       duration: motionOf(context, style?.duration),
       curve: theme.motionCurve,
       padding: _nodePadding(style),
@@ -596,13 +621,7 @@ class _GraphNodeChip extends StatelessWidget {
           style?.borderWidth ?? CanvasFrame.lineWidth(context),
         ),
         boxShadow: node.state == GraphNodeState.highlight
-            ? style?.highlightShadow ??
-                  [
-                    BoxShadow(
-                      color: theme.colors.primary.withValues(alpha: 0.2),
-                      spreadRadius: _glow,
-                    ),
-                  ]
+            ? style?.highlightShadow
             : style?.nodeShadow ?? theme.elevationSm,
       ),
       foregroundDecoration: focusRing(
@@ -612,7 +631,7 @@ class _GraphNodeChip extends StatelessWidget {
         borderRadius: radius,
       ),
       child: Semantics(
-        value: state,
+        hint: state,
         child: Text(
           node.label,
           maxLines: 1,
@@ -621,7 +640,35 @@ class _GraphNodeChip extends StatelessWidget {
         ),
       ),
     );
+    return glows
+        ? CustomPaint(
+            painter: _Glow(
+              color: theme.colors.primary.withValues(alpha: 0.2),
+              radius: radius,
+            ),
+            child: chip,
+          )
+        : chip;
   }
+}
+
+/// The glow of a node to look at. Its corners are round about those of the
+/// node, as a browser draws a spread shadow; a [BoxShadow] keeps the node's.
+class _Glow extends CustomPainter {
+  final Color color;
+  final BorderRadius radius;
+
+  const _Glow({required this.color, required this.radius});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final node = radius.toRRect(Offset.zero & size);
+    canvas.drawDRRect(node.inflate(_glow), node, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_Glow oldDelegate) =>
+      color != oldDelegate.color || radius != oldDelegate.radius;
 }
 
 class _GraphEdgePainter extends CustomPainter {

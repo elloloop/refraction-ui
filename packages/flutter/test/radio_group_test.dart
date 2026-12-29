@@ -167,8 +167,9 @@ void main() {
         themed(
           Builder(
             builder: (context) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(scale)),
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
               child: group(),
             ),
           ),
@@ -399,5 +400,57 @@ void main() {
     await tester.pumpWidget(row(width: 90));
     expect(circle(1).left, circle(0).left);
     expect(circle(1).top, greaterThan(circle(0).bottom));
+  });
+
+  testWidgets('keeps the choice by itself while it is given none', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    Widget own([String? value]) =>
+        themed(RefractionRadioGroup<String>(groupValue: value, items: plans));
+    await tester.pumpWidget(own());
+    await tester.tap(find.text('Monthly'));
+    await tester.pump();
+    expect(
+      tester.getSemantics(find.text('Monthly')),
+      isSemantics(isChecked: true, isEnabled: true),
+    );
+    // With a value and nobody to tell, it can only be read, and is not dimmed.
+    await tester.pumpWidget(own('day'));
+    await tester.tap(find.text('Monthly'));
+    await tester.pump();
+    expect(
+      tester.getSemantics(find.text('Daily')),
+      isSemantics(isChecked: true, isEnabled: true),
+    );
+    // The owner takes its choice back.
+    await tester.pumpWidget(own());
+    expect(
+      tester.getSemantics(find.text('Daily')),
+      isSemantics(isChecked: false),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('an option may be drawn, and lines are as high as the web', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionRadioGroup<int>(
+          items: [
+            RefractionRadioItem(value: 1, label: 'One', description: 'Words'),
+            RefractionRadioItem(
+              value: 2,
+              child: Text('Drawn'),
+              descriptionChild: Text('More'),
+            ),
+          ],
+        ),
+      ),
+    );
+    for (final words in ['One', 'Words', 'Drawn', 'More']) {
+      expect(tester.getSize(find.text(words)).height, 20, reason: words);
+    }
   });
 }

@@ -57,13 +57,16 @@ class ChoiceKeys {
   /// the choice it goes to.
   ///
   /// With [wrap] it goes on around the ends. With [upIsMore] the arrow up goes
-  /// to the next choice, as on a scale, and not to the one before.
+  /// to the next choice, as on a scale, and not to the one before. Without
+  /// [vertical] the arrows up and down are left alone, as for a row of tabs,
+  /// where they scroll the page.
   KeyEventResult onKey(
     KeyEvent event, {
     required TextDirection direction,
     required ValueChanged<int> onMove,
     bool wrap = true,
     bool upIsMore = false,
+    bool vertical = true,
   }) {
     final from = _focused;
     if (event is KeyUpEvent || from < 0 || shortcutModifierHeld()) {
@@ -75,8 +78,16 @@ class ChoiceKeys {
     final to = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowRight => nextFrom(from, forward, wrap: wrap),
       LogicalKeyboardKey.arrowLeft => nextFrom(from, -forward, wrap: wrap),
-      LogicalKeyboardKey.arrowDown => nextFrom(from, down, wrap: wrap),
-      LogicalKeyboardKey.arrowUp => nextFrom(from, -down, wrap: wrap),
+      LogicalKeyboardKey.arrowDown when vertical => nextFrom(
+        from,
+        down,
+        wrap: wrap,
+      ),
+      LogicalKeyboardKey.arrowUp when vertical => nextFrom(
+        from,
+        -down,
+        wrap: wrap,
+      ),
       LogicalKeyboardKey.home => nextFrom(-1, 1),
       LogicalKeyboardKey.end => nextFrom(_count, -1),
       _ => null,

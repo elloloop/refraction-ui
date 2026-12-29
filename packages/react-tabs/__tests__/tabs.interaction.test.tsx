@@ -366,26 +366,66 @@ describe('Tabs interaction — keyboard navigation', () => {
 })
 
 describe('Tabs interaction — edge cases', () => {
-  it('renders with no defaultValue: no tab selected, no panel, first tab is the tab stop', () => {
+  it('with no defaultValue chooses the first tab that can be chosen, telling nobody', () => {
+    const onValueChange = vi.fn()
+    render(
+      React.createElement(
+        Tabs,
+        { onValueChange },
+        React.createElement(
+          TabsList,
+          null,
+          React.createElement(TabsTrigger, { value: 'a', disabled: true }, 'Tab A'),
+          React.createElement(TabsTrigger, { value: 'b' }, 'Tab B'),
+        ),
+        React.createElement(TabsContent, { value: 'b' }, 'Panel B'),
+      ),
+    )
+    expect(panel()?.textContent).toBe('Panel B')
+    expect(tabs().map((tab) => tab.tabIndex)).toEqual([-1, 0])
+    expect(onValueChange).not.toHaveBeenCalled()
+  })
+
+  it('chooses the first tab also where a component of the app draws the tabs', () => {
+    const Triggers = () => React.createElement(TabsTrigger, { value: 'inner' }, 'Inner')
     render(
       React.createElement(
         Tabs,
         null,
-        React.createElement(
-          TabsList,
-          null,
-          React.createElement(TabsTrigger, { value: 'a' }, 'Tab A'),
-          React.createElement(TabsTrigger, { value: 'b' }, 'Tab B'),
-        ),
-        React.createElement(TabsContent, { value: 'a' }, 'Panel A'),
+        React.createElement(TabsList, null, React.createElement(Triggers)),
+        React.createElement(TabsContent, { value: 'inner' }, 'Inner panel'),
       ),
     )
+    expect(panel()?.textContent).toBe('Inner panel')
+  })
+
+  it('an empty defaultValue chooses none', () => {
+    render(React.createElement(BasicTabs, { defaultValue: '' }))
     expect(panel()).toBeNull()
-    expect(container.querySelector('[aria-selected="true"]')).toBeNull()
-    expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1])
-    // Clicking still selects from the empty state.
-    click(tabs()[0])
+  })
+
+  it('leaves arrows with a modifier to the browser', () => {
+    render(React.createElement(BasicTabs))
+    const event = new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true })
+    act(() => {
+      tabs()[0].dispatchEvent(event)
+    })
+    expect(event.defaultPrevented).toBe(false)
     expect(panel()?.textContent).toBe('Panel A')
+  })
+
+  it('mirrors the arrows where the text runs right to left', () => {
+    container.style.direction = 'rtl'
+    render(React.createElement(BasicTabs))
+    keyDown(tabs()[0], 'ArrowLeft')
+    expect(panel()?.textContent).toBe('Panel B')
+    keyDown(tabs()[1], 'ArrowRight')
+    expect(panel()?.textContent).toBe('Panel A')
+  })
+
+  it('a vertical list stands beside its panel', () => {
+    render(React.createElement(BasicTabs, { orientation: 'vertical' }))
+    expect((container.firstElementChild as HTMLElement).className).toContain('flex')
   })
 
   it('renders an empty tablist without crashing', () => {

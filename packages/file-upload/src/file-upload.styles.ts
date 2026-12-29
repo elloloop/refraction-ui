@@ -153,7 +153,7 @@ const itemButton = [
 ].join(' ')
 
 /** Uploads a failed file again. Sits close to the button that removes it. */
-export const fileUploadRetryButtonStyles = `me-[calc(0.25rem-var(--rfr-file-upload-item-gap,0.75rem))] ${itemButton}`
+export const fileUploadRetryButtonStyles = `me-[calc(0.25rem-var(--rfr-file-upload-item-gap,0.75rem))] last:-me-1 ${itemButton}`
 
 export const fileUploadRemoveButtonStyles = `-me-1 ${itemButton}`
 

@@ -40,6 +40,12 @@ import { uuidv4 } from './uuid.js'
 
 const NO_RETRY = new Set([400, 401, 413])
 
+/**
+ * Bytes a browser lets a `keepalive` request carry, with some spare; a larger
+ * one is refused outright.
+ */
+const KEEPALIVE_LIMIT = 60_000
+
 function base64(input: string): string {
   const g = globalThis as unknown as {
     btoa?: (s: string) => string
@@ -110,7 +116,8 @@ export function createHttpSink(options: HttpSinkOptions): AnalyticsSink {
     maxEventBytes = 32_000,
   } = options
 
-  const base = endpoint.replace(/\/+$/, '')
+  let base = endpoint
+  while (base.endsWith('/')) base = base.slice(0, -1)
   const url = `${base}/v${SCHEMA_VERSION}/batch`
   const authHeader = `Basic ${base64(`${writeKey}:`)}`
   // Injection boundary: `sentAt` defaults to ambient time; inject `now` for determinism.
@@ -167,7 +174,7 @@ export function createHttpSink(options: HttpSinkOptions): AnalyticsSink {
             Authorization: authHeader,
           },
           body,
-          keepalive: true,
+          keepalive: byteLength(body) <= KEEPALIVE_LIMIT,
         })
         status = res.status
       } catch {

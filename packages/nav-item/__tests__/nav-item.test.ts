@@ -16,6 +16,7 @@ import {
   navItemCountVariants,
   navItemLiveDotVariants,
   navItemTooltipTriggerVariants,
+  navItemLabelClass,
 } from '../src/index.js'
 import * as exported from '../src/index.js'
 
@@ -244,7 +245,10 @@ describe('navItemTokens', () => {
     [adaptiveTabNavTokens, flags.map((active) => adaptiveTabNavItemVariants({ active }))],
   ])('$name reads the same entry', ({ name, tokens }, classes) => {
     const written = navItemVariants({ selected: 'true' }) + ' ' + navItemVariants({ selected: 'false' })
-    const entry = written.split(' ').filter((c) => c.includes('--rfr-nav-') && !c.includes('--rfr-nav-item-'))
+    // Only a nav item can be turned off, so what it does then is its own.
+    const entry = written
+      .split(' ')
+      .filter((c) => c.includes('--rfr-nav-') && !c.includes('--rfr-nav-item-') && !c.startsWith('disabled:'))
     // Under an icon the text is smaller, so the bottom nav sizes its own.
     const shared = (text: string) => name !== 'bottom-nav' || !text.includes('--rfr-nav-font-size')
     for (const className of entry.filter(shared)) expect(classes.join(' ')).toContain(className)
@@ -253,3 +257,25 @@ describe('navItemTokens', () => {
     }
   })
 })
+
+describe('a turned-off nav item', () => {
+  it('shows it with its cursor and does not answer the pointer', () => {
+    expect(navItemVariants({ selected: 'false' })).toContain('disabled:cursor-not-allowed')
+    expect(navItemVariants({ selected: 'false' })).toContain('disabled:hover:bg-transparent')
+    expect(navItemVariants({ selected: 'true' })).not.toContain('disabled:hover:')
+    expect(navItemVariants()).not.toContain('pointer-events-none')
+  })
+})
+
+describe('the words of a nav item', () => {
+  it('start at the start of the row, though a button centres them', () => {
+    expect(navItemVariants()).toContain('text-start')
+  })
+})
+
+describe('the label of a nav item', () => {
+  it('starts at the start of the row in browsers that prefix the value', () => {
+    expect(navItemLabelClass).toContain('[text-align:-webkit-match-parent]')
+  })
+})
+

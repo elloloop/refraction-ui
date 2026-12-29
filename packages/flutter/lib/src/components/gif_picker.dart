@@ -3,13 +3,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 
 import '../internal/announce.dart';
+import '../internal/field_action.dart';
+import '../internal/focus_ring.dart';
 import '../internal/label_tooltip.dart';
 import '../internal/menu_look.dart';
 import '../internal/pressable.dart';
 import '../internal/roving_grid.dart';
+import '../internal/selectable_words.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -19,6 +23,7 @@ import 'dropdown_menu.dart';
 import 'input.dart';
 import 'segmented_control.dart';
 import 'skeleton.dart';
+import '../internal/line_icons.dart';
 
 /// One GIF in a [RefractionGifPicker].
 @immutable
@@ -434,6 +439,7 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
   void didUpdateWidget(RefractionGifPicker old) {
     super.didUpdateWidget(old);
     final before = _statusText(old);
+    if (old.tab != widget.tab) _toTop();
     _items = _unique(widget.results);
     _focus.resize(_items.length);
     final now = _statusText(widget);
@@ -459,13 +465,29 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
 
   void _onTyped(String _) {
     _focus.current = 0;
+    // The message for no GIFs names the words, and the field its clear button.
+    setState(() {});
+    if (widget.status == RefractionGifStatus.ready && _items.isEmpty) {
+      announce(context, _emptyText);
+    }
     _typing?.cancel();
     _typing = Timer(widget.debounce, () => _searchNow(_shownTab));
+  }
+
+  void _clearSearch() {
+    _query.clear();
+    _onTyped('');
+  }
+
+  /// Another tab is another list, which starts at its top.
+  void _toTop() {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   void _onTab(RefractionGifTab tab) {
     if (tab == _shownTab) return;
     _focus.current = 0;
+    _toTop();
     if (widget.tab == null) setState(() => _tab = tab);
     widget.onTabChanged?.call(tab);
     _searchNow(tab);
@@ -525,39 +547,73 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: widget.size.maxWidth),
         child: Container(
-          padding: EdgeInsets.all(look.padding),
+          // The results reach into the edge by the room of a focus ring, so
+          // that their GIFs stand in line with the rest.
+          padding: EdgeInsets.symmetric(
+            vertical: look.padding,
+            horizontal: math.max(0, look.padding - _ringRoom),
+          ),
           decoration: look.menu.surface(),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: look.padding,
             children: [
-              MergeSemantics(
-                child: Semantics(
-                  label: labels.search,
-                  child: RefractionInput(
-                    controller: _query,
-                    placeholder: labels.searchPlaceholder,
-                    leadingIcon: const Icon(Icons.search),
-                    style: look.style?.search,
-                    onChanged: _onTyped,
-                    onSubmitted: (_) => _searchNow(_shownTab),
+              _inLine(
+                MergeSemantics(
+                  child: Semantics(
+                    label: labels.search,
+                    // Escape empties the field, as it does a search field of
+                    // a web page.
+                    child: CallbackShortcuts(
+                      bindings: {
+                        if (_query.text.isNotEmpty)
+                          const SingleActivator(LogicalKeyboardKey.escape):
+                              _clearSearch,
+                      },
+                      child: RefractionInput(
+                        controller: _query,
+                        placeholder: labels.searchPlaceholder,
+                        leadingIcon: const RefractionIcon(
+                          RefractionIcons.pickerSearch,
+                        ),
+                        suffix: _query.text.isEmpty
+                            ? null
+                            : FieldAction(
+                                icon: RefractionIcons.close,
+                                label: 'Clear search',
+                                onPressed: _clearSearch,
+                                hoverColor: look.menu.foreground,
+                                focusRingColor: look.menu.ringColor,
+                              ),
+                        style: look.style?.search,
+                        onChanged: _onTyped,
+                        onSubmitted: (_) => _searchNow(_shownTab),
+                      ),
+                    ),
                   ),
                 ),
               ),
               if (widget.tabs.length > 1)
-                SizedBox(
-                  width: double.infinity,
-                  child: RefractionSegmentedControl<RefractionGifTab>(
-                    value: _shownTab,
-                    onChanged: _onTab,
-                    items: [
-                      for (final tab in widget.tabs)
-                        RefractionSegmentedControlItem(
-                          value: tab,
-                          label: labels.tab(tab),
-                        ),
-                    ],
+                _inLine(
+                  SizedBox(
+                    width: double.infinity,
+                    child: RefractionSegmentedControl<RefractionGifTab>(
+                      value: _shownTab,
+                      tabs: true,
+                      // The room between two tabs of the web's list.
+                      style: RefractionSegmentedControlStyle(
+                        segmentGap: look.theme.spacingXs,
+                      ),
+                      onChanged: _onTab,
+                      items: [
+                        for (final tab in widget.tabs)
+                          RefractionSegmentedControlItem(
+                            value: tab,
+                            label: labels.tab(tab),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               Semantics(
@@ -577,7 +633,7 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
               if (widget.attribution != null)
                 Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: look.theme.spacingXs,
+                    horizontal: _ringRoom + look.theme.spacingXs,
                   ),
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
@@ -594,6 +650,12 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
     );
   }
 
+  /// Lines a part up with the GIFs.
+  Widget _inLine(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: _ringRoom),
+    child: child,
+  );
+
   Widget _body(_Look look) {
     if (_items.isNotEmpty) return _results(look);
     return switch (widget.status) {
@@ -608,6 +670,7 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
           children: [
             for (var i = 0; i < _skeletonRows * widget.columns; i++)
               RefractionSkeleton(
+                shape: SkeletonShape.rounded,
                 animate: !MediaQuery.disableAnimationsOf(context),
                 color: look.placeholderColor,
                 style: RefractionSkeletonStyle(
@@ -647,10 +710,12 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
           horizontal: theme.spacingLg,
           vertical: theme.spacingXl,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: theme.spacingMd,
-          children: [message, ?action],
+        child: SelectableWords(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: theme.spacingMd,
+            children: [message, ?action],
+          ),
         ),
       ),
     );
@@ -688,10 +753,18 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
     final footer = [
       if (status == RefractionGifStatus.loading)
         Text(labels.loadingMore, style: look.quiet),
-      if (status == RefractionGifStatus.error) ...[
-        Text(labels.error, style: look.quiet),
-        ?_retry(),
-      ] else if (widget.hasMore && widget.onLoadMore != null)
+      if (status == RefractionGifStatus.error)
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            Text(labels.error, style: look.quiet),
+            ?_retry(),
+          ],
+        )
+      else if (widget.hasMore && widget.onLoadMore != null)
         _button(
           labels.loadMore,
           status == RefractionGifStatus.loading ? null : widget.onLoadMore,
@@ -742,11 +815,9 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: look.theme.spacingXs),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   spacing: spacing,
-                  runSpacing: spacing,
                   children: footer,
                 ),
               ),
@@ -780,7 +851,9 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
       builder: (context, hovered, focused) => Semantics(
         label: _name(item),
         image: true,
-        child: Container(
+        child: AnimatedContainer(
+          duration: motionOf(context),
+          curve: look.theme.motionCurve,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: look.placeholderColor,
@@ -805,8 +878,8 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
                   image: image,
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => Icon(
-                    Icons.broken_image_outlined,
+                  errorBuilder: (_, _, _) => RefractionIcon(
+                    RefractionIcons.brokenPicture,
                     size: 20,
                     color: look.theme.colors.mutedForeground,
                   ),
@@ -874,6 +947,10 @@ class _Look {
       background: theme.colors.background,
       foreground: theme.colors.foreground,
       shadow: theme.elevationSm,
+      // No edge: the fill and the shadow set it off.
+      borderColor: Colors.transparent,
+      borderWidth: 0,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
     );
     return style?.badge?.merge(own) ?? own;
   }

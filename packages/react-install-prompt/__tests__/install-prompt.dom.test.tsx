@@ -32,7 +32,7 @@ afterEach(() => {
 })
 
 const draw = (props: InstallPromptProps = {}) => act(() => root.render(<InstallPrompt {...props} />))
-const banner = () => container.querySelector<HTMLDivElement>('[role="banner"]')
+const banner = () => container.querySelector<HTMLDivElement>('[role="region"]')
 const button = (name: string) => [...container.querySelectorAll('button')].find((candidate) => candidate.textContent === name)!
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 function offer() {

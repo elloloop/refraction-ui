@@ -29,7 +29,7 @@ export {
   type ContextMenuSubContentProps,
 } from './context-menu.js'
 
-export { useMenuHost, type MenuHost, type MenuHostOptions } from './menu-host.js'
+export { useMenuHost, focusByPointer, takeDirection, type MenuHost, type MenuHostOptions } from './menu-host.js'
 
 // Headless helpers, constants and styles, re-exported for custom menus and tests.
 export {

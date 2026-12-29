@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../internal/at_most_wide.dart';
 import '../internal/card_surface.dart';
 import '../internal/focus_ring.dart';
+import '../internal/link_address.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import 'card/fill_width.dart';
 
 /// The tone of a [RefractionCard].
 enum RefractionCardVariant {
@@ -29,8 +32,8 @@ enum RefractionCardPadding {
   /// [RefractionThemeData.cardPadding].
   standard,
 
-  /// The card style's `compactPadding`, or the theme's
-  /// [RefractionThemeData.spacingLg].
+  /// The card style's `compactPadding`, or two thirds of the theme's
+  /// [RefractionThemeData.cardPadding].
   compact,
 }
 
@@ -187,9 +190,9 @@ class RefractionCardStyle
     RefractionCardStyle? own,
     RefractionCardVariant variant,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionCardStyle>()
-        ?.of(variant);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionCardStyle>()?.of(variant);
     return own?.of(variant).merge(themed) ?? themed;
   }
 }
@@ -204,10 +207,14 @@ class _CardScope extends InheritedWidget {
   /// Whether this is the first part of its card: nothing above it leaves room.
   final bool first;
 
+  /// Whether the whole card is one control.
+  final bool pressable;
+
   const _CardScope({
     required this.style,
     required this.variant,
     this.first = false,
+    this.pressable = false,
     required super.child,
   });
 
@@ -217,6 +224,10 @@ class _CardScope extends InheritedWidget {
   /// The tone of the card around [context].
   static RefractionCardVariant variantOf(BuildContext context) =>
       _of(context)?.variant ?? RefractionCardVariant.standard;
+
+  /// Whether the card around [context] is one control.
+  static bool pressableIn(BuildContext context) =>
+      _of(context)?.pressable ?? false;
 
   /// The style of the card around [context], before the theme's.
   static RefractionCardStyle? styleOf(BuildContext context) =>
@@ -237,7 +248,10 @@ class _CardScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(_CardScope old) =>
-      style != old.style || variant != old.variant || first != old.first;
+      style != old.style ||
+      variant != old.variant ||
+      first != old.first ||
+      pressable != old.pressable;
 }
 
 /// The colors and shadows of a card without a style.
@@ -283,8 +297,9 @@ _tone(RefractionThemeData theme, RefractionCardVariant variant) {
 /// [RefractionCardTitle] and a [RefractionCardDescription], then
 /// [RefractionCardContent] and [RefractionCardFooter] — or anything as [child].
 ///
-/// With [onTap] the whole card is one button, or one link: it answers to the
-/// pointer, takes the keyboard's focus, and Enter or Space presses it.
+/// With [onTap] or [href] the whole card is one button, or one link: it answers
+/// to the pointer, takes the keyboard's focus, and Enter presses it, as Space
+/// does a button.
 ///
 /// ```dart
 /// RefractionCard(
@@ -328,7 +343,8 @@ class RefractionCard extends StatelessWidget {
   /// The room inside, in place of [paddingSize].
   final EdgeInsetsGeometry? padding;
 
-  /// Optional explicit width. Null means hug content.
+  /// Optional explicit width. Null takes the width there is, or where that has
+  /// no end, the width of the content.
   final double? width;
 
   /// Optional explicit height. Null means hug content.
@@ -340,6 +356,10 @@ class RefractionCard extends StatelessWidget {
   /// Whether [onTap] opens another place: a screen reader then says "link",
   /// not "button".
   final bool isLink;
+
+  /// Where the card leads, which makes it a link. In a web page the browser
+  /// follows it when there is no [onTap].
+  final String? href;
 
   /// The look of this card and its parts, before the theme's own card style.
   final RefractionCardStyle? style;
@@ -356,13 +376,22 @@ class RefractionCard extends StatelessWidget {
     this.height,
     this.onTap,
     this.isLink = false,
+    this.href,
     this.style,
   });
+
+  bool get _pressable => onTap != null || linkAddress(href) != null;
 
   /// [part], which nothing in this card stands above.
   Widget _first(Widget part) =>
       part is RefractionCardContent || part is RefractionCardFooter
-      ? _CardScope(style: style, variant: variant, first: true, child: part)
+      ? _CardScope(
+          style: style,
+          variant: variant,
+          first: true,
+          pressable: _pressable,
+          child: part,
+        )
       : part;
 
   @override
@@ -379,17 +408,19 @@ class RefractionCard extends StatelessWidget {
             look?.padding ?? theme.cardPadding,
           ),
           RefractionCardPadding.compact => EdgeInsets.all(
-            look?.compactPadding ?? theme.spacingLg,
+            look?.compactPadding ?? theme.cardPadding / 1.5,
           ),
         };
     final parts = children;
-    final content = DefaultTextStyle(
+    // The text around the card keeps its size in it, as in a web page.
+    final content = DefaultTextStyle.merge(
       style: theme.textStyle.copyWith(
         color: look?.foreground ?? tone.foreground,
       ),
       child: _CardScope(
         style: style,
         variant: variant,
+        pressable: _pressable,
         child: parts == null
             ? (room == null ? _first(child) : child)
             : Column(
@@ -397,7 +428,7 @@ class RefractionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (final (index, part) in parts.indexed)
-                    index == 0 ? _first(part) : part,
+                    FillWidth(child: index == 0 ? _first(part) : part),
                 ],
               ),
       ),
@@ -421,17 +452,22 @@ class RefractionCard extends StatelessWidget {
           : look?.shadow ?? tone.shadow,
     );
 
-    if (onTap == null) {
-      return Container(
-        width: width,
-        height: height,
-        padding: room,
-        decoration: surface(),
-        child: content,
+    Widget wide(Widget card) => width == null ? FillWidth(child: card) : card;
+
+    if (!_pressable) {
+      return wide(
+        Container(
+          width: width,
+          height: height,
+          padding: room,
+          decoration: surface(),
+          child: content,
+        ),
       );
     }
-    return Pressable(
-      link: isLink,
+    final pressable = Pressable(
+      link: isLink || linkAddress(href) != null,
+      linkUrl: linkAddress(href),
       onPressed: onTap,
       builder: (context, hovered, focused) => AnimatedContainer(
         duration: motionOf(context, look?.duration),
@@ -449,6 +485,7 @@ class RefractionCard extends StatelessWidget {
         child: content,
       ),
     );
+    return wide(pressable);
   }
 }
 
@@ -536,10 +573,17 @@ class RefractionCardTitle extends StatelessWidget {
       RefractionCardTitleSize.standard => (1.0, null),
       RefractionCardTitleSize.lg => (1.2, look?.titleStyleLg),
     };
-    final sized = title.apply(fontSizeFactor: factor);
+    // The space between the letters is a share of their size.
+    final sized = title.apply(
+      fontSizeFactor: factor,
+      letterSpacingFactor: title.letterSpacing == null ? 1 : factor,
+    );
+    // A card that is one control is named by its words; a heading in it would
+    // take the control's place for a screen reader.
+    final heading = !_CardScope.pressableIn(context);
     return Semantics(
-      header: true,
-      headingLevel: headingLevel,
+      header: heading,
+      headingLevel: heading ? headingLevel : null,
       child: Text(
         text,
         style: sized
@@ -576,14 +620,17 @@ class RefractionCardDescription extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
-    return Text(
-      text,
-      style: theme.resolvedTypography.body
-          .copyWith(
-            color: _tone(theme, _CardScope.variantOf(context)).description,
-          )
-          .merge(_CardScope.styleOf(context)?.descriptionStyle)
-          .merge(style),
+    return Semantics(
+      container: !_CardScope.pressableIn(context),
+      child: Text(
+        text,
+        style: theme.resolvedTypography.body
+            .copyWith(
+              color: _tone(theme, _CardScope.variantOf(context)).description,
+            )
+            .merge(_CardScope.styleOf(context)?.descriptionStyle)
+            .merge(style),
+      ),
     );
   }
 }
@@ -603,8 +650,13 @@ class RefractionCardContent extends StatelessWidget {
   const RefractionCardContent({super.key, required this.child, this.padding});
 
   @override
-  Widget build(BuildContext context) =>
-      Padding(padding: padding ?? _CardScope.roomOf(context), child: child);
+  Widget build(BuildContext context) => Semantics(
+    container: !_CardScope.pressableIn(context),
+    child: Padding(
+      padding: padding ?? _CardScope.roomOf(context),
+      child: child,
+    ),
+  );
 }
 
 /// Bottom region of a [RefractionCard], typically holding action buttons.
@@ -656,9 +708,18 @@ class RefractionCardFooter extends StatelessWidget {
       runSpacing: gap,
       crossAxisAlignment: WrapCrossAlignment.center,
       alignment: alignment,
-      children: parts,
+      // Read in the order written, whichever side each one stands on.
+      children: [
+        for (final (index, part) in parts.indexed)
+          Semantics(sortKey: OrdinalSortKey(index.toDouble()), child: part),
+      ],
     );
-    return spread ? SizedBox(width: double.infinity, child: row) : row;
+    final ordered = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: row,
+    );
+    return spread ? SizedBox(width: double.infinity, child: ordered) : ordered;
   }
 
   @override

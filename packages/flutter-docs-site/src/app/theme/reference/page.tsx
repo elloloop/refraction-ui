@@ -51,7 +51,7 @@ const essentialCategories: Category[] = [
     vars: [
       { name: '--font-sans', controls: 'Body/UI text font stack', accepts: 'CSS font-family string', defaultValue: "'Inter', system-ui, sans-serif" },
       { name: '--font-heading', controls: 'Heading font stack (can differ from body for personality)', accepts: 'CSS font-family string', defaultValue: "'Inter', system-ui, sans-serif" },
-      { name: '--font-mono', controls: 'Code and monospace font stack', accepts: 'CSS font-family string', defaultValue: "'JetBrains Mono', ui-monospace, monospace" },
+      { name: '--font-mono', controls: 'Code and monospace font stack', accepts: 'CSS font-family string', defaultValue: "'JetBrains Mono', 'Inter', ui-monospace, monospace" },
     ],
   },
   {

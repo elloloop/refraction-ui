@@ -32,6 +32,8 @@ dependencies:
     sdk: flutter
   refraction_ui:
     path: ../
+  refraction_ui_media:
+    path: ../../flutter_media
 
   # The following adds the Cupertino Icons font to your application.
   cupertino_icons: 1.0.8
@@ -42,6 +44,11 @@ dependencies:
   file_picker: ^11.0.2
   # Imported by video_player_use_cases.dart / composer_full_demo.dart.
   video_player: ^2.11.1
+
+# The media package asks pub.dev for the core package; here both are this repo's.
+dependency_overrides:
+  refraction_ui:
+    path: ../
 
 dev_dependencies:
   integration_test:

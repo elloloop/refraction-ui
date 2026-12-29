@@ -143,25 +143,41 @@ export function useFloatingReactions(): UseFloatingReactionsResult {
   const [reactions, setReactions] = React.useState<FloatingReaction[]>([])
   const counter = React.useRef(0)
 
+  // One for each reaction that is up, by its id.
+  const timers = React.useRef(new Map<string, ReturnType<typeof setTimeout>>())
+
+  const stopTimers = React.useCallback(() => {
+    timers.current.forEach(clearTimeout)
+    timers.current.clear()
+  }, [])
+  React.useEffect(() => stopTimers, [stopTimers])
+
   const emit = React.useCallback(
     (emoji: string, options: { id?: string; lane?: number } = {}) => {
       counter.current += 1
       const id = options.id ?? `fr-${counter.current}`
       const lane = options.lane
+      // It is up already: it keeps its own time.
+      if (timers.current.has(id)) return
 
       const reaction: FloatingReaction = { id, emoji, lane }
       setReactions((prev) => addFloatingReaction(prev, reaction))
 
-      setTimeout(() => {
-        setReactions((prev) => prev.filter((r) => r.id !== id))
-      }, REACTION_LIFETIME_MS)
+      timers.current.set(
+        id,
+        setTimeout(() => {
+          timers.current.delete(id)
+          setReactions((prev) => prev.filter((r) => r.id !== id))
+        }, REACTION_LIFETIME_MS),
+      )
     },
     [],
   )
 
   const clear = React.useCallback(() => {
+    stopTimers()
     setReactions([])
-  }, [])
+  }, [stopTimers])
 
   return { reactions, emit, clear }
 }

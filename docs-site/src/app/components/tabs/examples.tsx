@@ -32,7 +32,7 @@ const sections = [
 export function VerticalTabsExample() {
   return (
     <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8">
-      <Tabs defaultValue="security" orientation="vertical" className="flex items-start gap-6 sm:gap-8">
+      <Tabs defaultValue="security" orientation="vertical">
         <TabsList className="shrink-0">
           {sections.map(({ value, name, disabled }) => (
             <TabsTrigger key={value} value={value} disabled={disabled}>

@@ -18,6 +18,7 @@ import {
   stepCardTitleClass,
   stepCardReasonClass,
   stepCardBodyClass,
+  stepCardActionClass,
   stepCardLiveHintClass,
   stepStatusPillVariants,
   stepStatusIconVariants,
@@ -310,7 +311,13 @@ export const StepCard = React.forwardRef<HTMLDivElement, StepCardProps>(function
             <InstructionList title={instructionsTitle} steps={steps} inline={inline} />
           )}
           {hasAction && (
-            <Button type="button" onClick={onAction} disabled={!onAction} data-slot="step-card-action">
+            <Button
+              type="button"
+              className={stepCardActionClass}
+              onClick={onAction}
+              disabled={!onAction}
+              data-slot="step-card-action"
+            >
               {actionLabel}
             </Button>
           )}

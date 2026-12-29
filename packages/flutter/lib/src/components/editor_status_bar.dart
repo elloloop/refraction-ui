@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../internal/announce.dart';
 import '../internal/code_text.dart';
 import '../internal/said_region.dart';
+import '../internal/selectable_words.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -281,22 +283,37 @@ class _RefractionEditorStatusBarState extends State<RefractionEditorStatusBar> {
       ),
       child: SizedBox(
         height: height,
-        child: SaidRegion(
-          said: _said,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: padding),
-            child: LayoutBuilder(
-              builder: (context, constraints) => Row(
-                spacing: gap,
-                children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: math.max(0, constraints.maxWidth - gap),
+        // Said in the order it reads, with the segments that do not fit.
+        child: Semantics(
+          container: true,
+          role: SemanticsRole.status,
+          label: [
+            for (final align in StatusSegmentAlign.values)
+              for (final segment in _segments)
+                if (segment.align == align) segment.label,
+          ].join(', '),
+          child: SaidRegion(
+            said: _said,
+            child: ExcludeSemantics(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: padding),
+                // Its words are no part of what a person selects.
+                child: UnselectableWords(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => Row(
+                      spacing: gap,
+                      children: [
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: math.max(0, constraints.maxWidth - gap),
+                          ),
+                          child: group(StatusSegmentAlign.left),
+                        ),
+                        Expanded(child: group(StatusSegmentAlign.right)),
+                      ],
                     ),
-                    child: group(StatusSegmentAlign.left),
                   ),
-                  Expanded(child: group(StatusSegmentAlign.right)),
-                ],
+                ),
               ),
             ),
           ),

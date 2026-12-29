@@ -6,6 +6,28 @@ import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 void main() {
+  testWidgets('its words are as large as those around it', (tester) async {
+    late TextStyle text;
+    await tester.pumpWidget(
+      themed(
+        DefaultTextStyle(
+          style: const TextStyle(fontSize: 19),
+          child: RefractionAuthShell(
+            child: RefractionAuthShellCard(
+              child: Builder(
+                builder: (context) {
+                  text = DefaultTextStyle.of(context).style;
+                  return const Text('Form');
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(text.fontSize, 19);
+  });
+
   void window(WidgetTester tester, double width, [double height = 800]) {
     tester.view
       ..physicalSize = Size(width, height)
@@ -173,4 +195,16 @@ void main() {
       ),
     ),
   );
+
+  testWidgets('large text fits a small phone', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 800)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(page());
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(card).width, lessThanOrEqualTo(320));
+  });
 }

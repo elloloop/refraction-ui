@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../internal/announce.dart';
 import '../internal/card_surface.dart';
@@ -11,34 +12,37 @@ import '../internal/theme_measures.dart';
 import '../theme/refraction_colors.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'badge.dart';
 import 'button.dart';
 import 'instruction_list.dart';
 import 'markup_text.dart';
+import '../internal/line_icons.dart';
+import 'step_card/title_row.dart';
 
 /// How far one step of a setup is.
 enum RefractionStepStatus {
   /// The app has not looked yet.
-  notDetermined('Not checked yet', Icons.schedule),
+  notDetermined('Not checked yet', RefractionIcons.pendingLabelled),
 
   /// The person still has something to do.
-  needed('Needed', Icons.error_outline),
+  needed('Needed', RefractionIcons.stepAlert),
 
   /// The app waits for the change to arrive.
-  checking('Checking…', Icons.autorenew),
+  checking('Checking…', RefractionIcons.loading),
 
   /// Done.
-  granted('Granted', Icons.check),
+  granted('Granted', RefractionIcons.check),
 
   /// The check failed, or the person said no.
-  failed('Failed', Icons.close);
+  failed('Failed', RefractionIcons.close);
 
   const RefractionStepStatus(this.defaultLabel, this._icon);
 
   /// The words for the status when the card gets none.
   final String defaultLabel;
 
-  final IconData _icon;
+  final RefractionIconShape _icon;
 
   Color _background(RefractionColors colors) => switch (this) {
     notDetermined => colors.muted,
@@ -312,6 +316,10 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
   String get _status =>
       _words(widget.statusLabel) ?? widget.status.defaultLabel;
 
+  /// What was last said of the status, for a live region. Null until the status
+  /// has changed.
+  String? _change;
+
   String? get _liveHint => widget.status == RefractionStepStatus.checking
       ? _words(widget.liveHint)
       : null;
@@ -319,12 +327,20 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
   @override
   void didUpdateWidget(RefractionStepCard old) {
     super.didUpdateWidget(old);
-    if (old.status == widget.status) return;
+    if (old.status == widget.status) {
+      // Words that changed under the same status take the place of what was
+      // said of it.
+      if (old.title != widget.title ||
+          old.statusLabel != widget.statusLabel ||
+          old.liveHint != widget.liveHint) {
+        _change = null;
+      }
+      return;
+    }
     final hint = _liveHint;
-    announce(
-      context,
-      '${widget.title}: $_status${hint == null ? '' : '. $hint'}',
-    );
+    final said = '${widget.title}: $_status${hint == null ? '' : '. $hint'}';
+    _change = said;
+    announce(context, said);
   }
 
   @override
@@ -408,29 +424,25 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // The status goes below the title where both do not fit.
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: data.spacingMd,
-                        runSpacing: data.spacingXs * 1.5,
-                        children: [
-                          Semantics(
-                            header: true,
-                            headingLevel: widget.headingLevel,
-                            child: Text(
-                              widget.title,
-                              style: body
-                                  .apply(fontSizeFactor: 8 / 7)
-                                  .copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.375,
-                                  )
-                                  .merge(style?.titleStyle)
-                                  .copyWith(color: foreground),
-                            ),
+                      TitleRow(
+                        gap: data.spacingMd,
+                        runGap: data.spacingXs * 1.5,
+                        title: Semantics(
+                          header: true,
+                          headingLevel: widget.headingLevel,
+                          child: Text(
+                            widget.title,
+                            style: body
+                                .apply(fontSizeFactor: 8 / 7)
+                                .copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.375,
+                                )
+                                .merge(style?.titleStyle)
+                                .copyWith(color: foreground),
                           ),
-                          _pill(style),
-                        ],
+                        ),
+                        status: _pill(style),
                       ),
                       if (reason != null)
                         Padding(
@@ -530,7 +542,7 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
     final data = RefractionTheme.of(context).data;
     final colors = data.colors;
     final status = widget.status;
-    final icon = Icon(status._icon, size: 14);
+    final icon = RefractionIcon(status._icon, size: 14);
     final meaning = RefractionBadgeStyle(
       background: status._background(colors),
       foreground: status._foreground(colors),
@@ -538,23 +550,29 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
           ? colors.border
           : null,
     );
+    final badge = RefractionBadge(
+      style: style?.statuses[status]?.merge(meaning) ?? meaning,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: data.spacingXs,
+        children: [
+          if (status == RefractionStepStatus.checking)
+            _Spinning(child: icon)
+          else
+            icon,
+          Flexible(child: Text(_status)),
+        ],
+      ),
+    );
+    if (!needsLiveRegion(context)) {
+      return Semantics(container: true, child: badge);
+    }
+    // Where nothing can be announced, the live region says the whole change.
     return Semantics(
       container: true,
-      liveRegion: needsLiveRegion(context),
-      child: RefractionBadge(
-        style: style?.statuses[status]?.merge(meaning) ?? meaning,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: data.spacingXs,
-          children: [
-            if (status == RefractionStepStatus.checking)
-              _Spinning(child: icon)
-            else
-              icon,
-            Flexible(child: Text(_status)),
-          ],
-        ),
-      ),
+      liveRegion: true,
+      label: _change ?? _status,
+      child: ExcludeSemantics(child: badge),
     );
   }
 }
@@ -622,6 +640,9 @@ class _Tips extends StatefulWidget {
   /// The least height that is easy to hit with a finger.
   static const double minHeight = 44;
 
+  /// How far the focus ring stands off the words.
+  static const double ringGap = 4;
+
   @override
   State<_Tips> createState() => _TipsState();
 }
@@ -632,7 +653,6 @@ class _TipsState extends State<_Tips> {
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
-    final style = widget.style;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -654,6 +674,7 @@ class _TipsState extends State<_Tips> {
                         shown: focused,
                         color: widget.ring,
                         width: data.focusRingWidth,
+                        gap: _Tips.ringGap,
                         borderRadius: BorderRadius.circular(data.radiusSm),
                       ) ??
                       const BoxDecoration(),
@@ -676,10 +697,10 @@ class _TipsState extends State<_Tips> {
                         turns: _open ? 0.5 : 0,
                         duration: motionOf(context),
                         curve: data.motionCurve,
-                        child: Icon(
-                          Icons.expand_more,
+                        child: RefractionIcon(
+                          RefractionIcons.chevronDown,
                           size: 16,
-                          color: style.color,
+                          color: widget.triggerStyle.color,
                         ),
                       ),
                     ],
@@ -689,35 +710,70 @@ class _TipsState extends State<_Tips> {
             ),
           ),
         ),
-        if (_open) ...[
-          for (final (index, tip) in widget.tips.indexed)
-            Padding(
-              padding: EdgeInsets.only(
-                top: index == 0 ? 0 : data.spacingXs * 1.5,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (widget.tips.length > 1)
-                    ExcludeSemantics(
-                      child: SizedBox(
-                        width: data.spacingLg * 1.25,
-                        child: Text('•', style: style),
-                      ),
-                    ),
-                  Expanded(
-                    child: RefractionMarkupText(
-                      tip,
-                      inline: widget.inline,
-                      style: style,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          SizedBox(height: widget.roomBelow),
-        ],
+        AnimatedSwitcher(
+          duration: motionOf(context),
+          switchInCurve: data.motionCurve,
+          switchOutCurve: data.motionCurve,
+          transitionBuilder: (child, shown) => SizeTransition(
+            sizeFactor: shown,
+            alignment: Alignment.topCenter,
+            child: FadeTransition(opacity: shown, child: child),
+          ),
+          layoutBuilder: (current, previous) => Stack(
+            alignment: AlignmentDirectional.topStart,
+            children: [...previous, ?current],
+          ),
+          child: _open ? _list(data) : const SizedBox.shrink(),
+        ),
       ],
+    );
+  }
+
+  Widget _list(RefractionThemeData data) {
+    final style = widget.style;
+    final several = widget.tips.length > 1;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: widget.title,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: widget.roomBelow),
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          role: several ? SemanticsRole.list : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: data.spacingXs * 1.5,
+            children: [
+              for (final tip in widget.tips)
+                Semantics(
+                  container: true,
+                  role: several ? SemanticsRole.listItem : null,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (several)
+                        ExcludeSemantics(
+                          child: SizedBox(
+                            width: data.spacingLg * 1.25,
+                            child: Text('•', style: style),
+                          ),
+                        ),
+                      Expanded(
+                        child: RefractionMarkupText(
+                          tip,
+                          inline: widget.inline,
+                          style: style,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

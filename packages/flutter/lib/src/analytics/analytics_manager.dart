@@ -18,11 +18,15 @@ library;
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
+import '../telemetry/lifecycle.dart';
 import 'consent.dart';
 import 'console_sink.dart';
 import 'http_sink.dart';
 import 'identity.dart';
 import 'noop.dart';
+import 'page.dart';
 import 'redaction.dart';
 import 'session.dart';
 import 'types.dart';
@@ -44,7 +48,8 @@ class _Core {
       identity = Identity(config.identity),
       consent = Consent(config.consent),
       redactor = Redactor(config.redactKeys),
-      random = config.random ?? Random().nextDouble {
+      random = config.random ?? Random().nextDouble,
+      now = config.now ?? (() => DateTime.now().millisecondsSinceEpoch) {
     if (config.endpoint != null) {
       registerSink(
         createHttpSink(
@@ -52,6 +57,7 @@ class _Core {
             endpoint: config.endpoint!,
             writeKey: config.writeKey ?? '',
             transport: config.httpTransport,
+            now: now,
           ),
         ),
       );
@@ -63,6 +69,7 @@ class _Core {
       registerSink(s);
     }
     _startTimer();
+    _bindLeaving();
   }
 
   final AnalyticsConfig config;
@@ -74,10 +81,11 @@ class _Core {
   final Consent consent;
   final Redactor redactor;
   final double Function() random;
+  final int Function() now;
 
   final Map<String, AnalyticsSink> sinks = {};
   final List<String> sinkOrder = [];
-  final Set<String> initialized = {};
+  final Map<String, Future<void>?> initialized = {};
 
   final List<AnalyticsEvent> buffer = [];
   Timer? _timer;
@@ -95,9 +103,10 @@ class _Core {
     }
   }
 
+  /// Starts [sink] at most once; a delivery made meanwhile waits for it too.
   Future<void>? _ensureInit(AnalyticsSink sink) {
-    if (initialized.contains(sink.name)) return null;
-    initialized.add(sink.name);
+    if (initialized.containsKey(sink.name)) return initialized[sink.name];
+    initialized[sink.name] = null;
     final r = sink.init(
       SinkInitContext(
         app: config.app,
@@ -105,8 +114,7 @@ class _Core {
         endpoint: config.endpoint,
       ),
     );
-    if (r is Future) return r;
-    return null;
+    return initialized[sink.name] = r is Future ? r : null;
   }
 
   void _startTimer() {
@@ -117,31 +125,59 @@ class _Core {
     );
   }
 
-  Future<void> deliverToSinks(List<AnalyticsEvent> batch, bool unload) async {
-    if (batch.isEmpty) return;
-    final ctx = SinkDeliverContext(unload: unload);
-    for (final sinkName in sinkOrder) {
-      final sink = sinks[sinkName];
-      if (sink == null) continue;
-      if (!consent.allows(sink.consentCategories)) continue;
-      final inited = _ensureInit(sink);
-      if (inited != null) await inited;
-      final r = sink.deliver(batch, ctx);
+  /// The sinks consent lets an event reach, in the order they were added.
+  List<AnalyticsSink> get _consented => [
+    for (final name in sinkOrder)
+      if (consent.allows(sinks[name]!.consentCategories)) sinks[name]!,
+  ];
+
+  /// Runs [work] for [sink]; its failure reaches neither the app nor the other
+  /// sinks. A synchronous sink is done before this returns.
+  Future<void> _guarded(
+    AnalyticsSink sink,
+    FutureOr<void> Function() work,
+  ) async {
+    try {
+      final r = work();
       if (r is Future) await r;
+    } catch (error) {
+      debugPrint('analytics: sink ${sink.name} failed ($error)');
     }
   }
 
-  Future<void> flush({bool unload = false}) async {
+  /// Fans [batch] out to every consented sink at once, so a slow sink holds up
+  /// no other.
+  Future<void> deliverToSinks(List<AnalyticsEvent> batch, bool unload) async {
+    if (batch.isEmpty) return;
+    final ctx = SinkDeliverContext(unload: unload);
+    await Future.wait([
+      for (final sink in _consented)
+        _guarded(sink, () {
+          final inited = _ensureInit(sink);
+          return inited == null
+              ? sink.deliver(batch, ctx)
+              : inited.then((_) => sink.deliver(batch, ctx));
+        }),
+    ]);
+  }
+
+  List<AnalyticsEvent> _drain() {
     final batch = List<AnalyticsEvent>.of(buffer);
     buffer.clear();
-    await deliverToSinks(batch, unload);
-    for (final sinkName in sinkOrder) {
-      final sink = sinks[sinkName];
-      if (sink != null && consent.allows(sink.consentCategories)) {
-        final r = sink.flush();
-        if (r is Future) await r;
-      }
-    }
+    return batch;
+  }
+
+  Future<void> flush() async {
+    await deliverToSinks(_drain(), false);
+    await Future.wait([
+      for (final sink in _consented) _guarded(sink, sink.flush),
+    ]);
+  }
+
+  /// In prod, what waits is sent when the app is hidden or closed.
+  void _bindLeaving() {
+    if (preset != 'prod') return;
+    LifecycleHook().onExit(() => unawaited(deliverToSinks(_drain(), true)));
   }
 
   bool _sampled() {
@@ -162,6 +198,7 @@ class _Core {
   }
 
   AnalyticsContext _buildContext(
+    AnalyticsPage? page,
     Map<String, Object?>? extra,
     Map<String, Object?> childCtx,
   ) {
@@ -169,7 +206,8 @@ class _Core {
       app: config.app,
       env: config.env,
       library: _library,
-      extra: {...childCtx, ...?extra},
+      page: page,
+      extra: jsonSafe({...childCtx, ...?extra}),
     );
   }
 
@@ -181,7 +219,8 @@ class _Core {
   ) {
     if (!_sampled()) return;
 
-    final sessionId = session.touch();
+    final page = readPage();
+    final sessionId = session.touch(campaignFingerprint(page?.search));
     final sessionProps = session.props();
 
     var properties = fields['properties'] as AnalyticsProperties?;
@@ -204,8 +243,13 @@ class _Core {
       sessionId: sessionId,
       properties: properties,
       traits: fields['traits'] as AnalyticsProperties?,
-      context: _buildContext(opts?.context, childCtx),
-      timestamp: opts?.timestamp ?? DateTime.now().toUtc().toIso8601String(),
+      context: _buildContext(page, opts?.context, childCtx),
+      timestamp:
+          opts?.timestamp ??
+          DateTime.fromMillisecondsSinceEpoch(
+            now(),
+            isUtc: true,
+          ).toIso8601String(),
       schemaVersion: kSchemaVersion,
     );
 
@@ -214,8 +258,9 @@ class _Core {
 }
 
 class _SessionFacade implements SessionApi {
-  _SessionFacade(this._s);
+  _SessionFacade(this._s, this._redactor);
   final Session _s;
+  final Redactor _redactor;
   @override
   String id() => _s.id();
   @override
@@ -223,7 +268,7 @@ class _SessionFacade implements SessionApi {
   @override
   void end() => _s.end();
   @override
-  void set(AnalyticsProperties props) => _s.set(props);
+  void set(AnalyticsProperties props) => _s.set(_redactor.redact(props)!);
 }
 
 /// A thin facade over a shared [_Core]. The root and every `withContext()`
@@ -314,7 +359,7 @@ class _Facade implements Analytics {
   }
 
   @override
-  SessionApi get session => _SessionFacade(_core.session);
+  SessionApi get session => _SessionFacade(_core.session, _core.redactor);
 
   @override
   ConsentApi get consent => _core.consent;

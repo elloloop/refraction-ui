@@ -55,7 +55,7 @@ export const threadSummaryAvatarsClass = threadSummaryAvatarsVariants()
 
 /** One avatar in the stack; the gap separates overlapping faces and takes the fill behind them. */
 export const threadSummaryAvatarClass =
-  '[box-shadow:0_0_0_var(--rfr-avatar-group-border-width,2px)_var(--rfr-avatar-group-border,hsl(var(--background)))] group-hover:[box-shadow:0_0_0_var(--rfr-avatar-group-border-width,2px)_var(--rfr-thread-summary-bg-hover,hsl(var(--muted)))]'
+  '[box-shadow:0_0_0_var(--rfr-avatar-group-border-width,2px)_var(--rfr-avatar-group-border,hsl(var(--background)))] group-hover:[box-shadow:0_0_0_var(--rfr-avatar-group-border-width,2px)_var(--rfr-thread-summary-bg-hover,hsl(var(--muted)))] group-active:[box-shadow:0_0_0_var(--rfr-avatar-group-border-width,2px)_var(--rfr-thread-summary-bg-active,color-mix(in_srgb,hsl(var(--muted)),hsl(var(--foreground))_6%))]'
 
 /**
  * The words beside the faces. In a narrow row the detail goes to a second line,

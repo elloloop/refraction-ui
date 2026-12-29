@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/field_action.dart';
 
 import 'theme_sweep.dart';
+
+import 'line_icon_find.dart';
 
 final _light = RefractionThemeData.light();
 
@@ -26,18 +29,45 @@ Future<void> _pump(
 bool _masked(WidgetTester tester) =>
     tester.widget<TextField>(find.byType(TextField)).obscureText;
 
-Color? _eyeColor(WidgetTester tester) => tester
-    .widget<RichText>(
-      find.descendant(
-        of: find.byIcon(Icons.visibility_outlined),
-        matching: find.byType(RichText),
-      ),
-    )
-    .text
-    .style
-    ?.color;
+Color? _eyeColor(WidgetTester tester) {
+  final eye = findLineIcon(RefractionIcons.eye);
+  return tester.widget<RefractionIcon>(eye).color ??
+      IconTheme.of(tester.element(eye)).color;
+}
 
 void main() {
+  testWidgets('a label of its own is its name, in place of the placeholder', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      const RefractionPasswordInput(
+        semanticLabel: 'New password',
+        placeholder: 'At least 12 characters',
+      ),
+    );
+    final said = tester.getSemantics(find.byType(TextField));
+    expect(said.label, 'New password');
+    expect(said.hint, isEmpty);
+    handle.dispose();
+  });
+
+  testWidgets('the eye takes its own width and a press just beside it', (
+    tester,
+  ) async {
+    await _pump(tester, const RefractionPasswordInput());
+    final toggle = find.byType(FieldAction);
+    expect(tester.getSize(toggle).width, 16);
+
+    await tester.tapAt(
+      tester.getRect(toggle).centerLeft - const Offset(3, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(_masked(tester), isFalse);
+  });
+
   expectReadableInEveryTheme(
     'a password field in every state',
     () => const Column(
@@ -62,7 +92,7 @@ void main() {
   ) async {
     await _pump(tester, const RefractionPasswordInput(placeholder: 'Password'));
     final field = tester.getRect(find.byType(RefractionPasswordInput));
-    final eye = tester.getRect(find.byIcon(Icons.visibility_outlined));
+    final eye = tester.getRect(findLineIcon(RefractionIcons.eye));
     expect(field.height, _light.controlHeightMd);
     expect(field.right - eye.right, _light.spacingMd + _light.borderWidth);
     expect(eye.center.dy, field.center.dy);
@@ -87,7 +117,6 @@ void main() {
       matchesSemantics(
         label: 'Show password',
         isButton: true,
-        hasToggledState: true,
         hasEnabledState: true,
         isEnabled: true,
         isFocusable: true,
@@ -95,18 +124,39 @@ void main() {
         hasFocusAction: true,
       ),
     );
-    await tester.tap(find.byIcon(Icons.visibility_outlined));
+    await tester.tap(findLineIcon(RefractionIcons.eye));
     await tester.pump();
     expect(
       tester.getSemantics(find.bySemanticsLabel('Hide password')),
-      isSemantics(isButton: true, isToggled: true),
+      isSemantics(isButton: true, hasToggledState: false),
     );
     semantics.dispose();
   });
 
+  testWidgets('the pointer on the eye is not on the field', (tester) async {
+    await _pump(tester, const RefractionPasswordInput());
+    Color border() =>
+        (tester
+                    .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+                    .decoration!
+                as BoxDecoration)
+            .border!
+            .top
+            .color;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byType(TextField)));
+    await tester.pumpAndSettle();
+    expect(border(), isNot(_light.colors.input));
+    await mouse.moveTo(tester.getCenter(findLineIcon(RefractionIcons.eye)));
+    await tester.pumpAndSettle();
+    expect(border(), _light.colors.input);
+  });
+
   testWidgets('the eye of a disabled field does nothing', (tester) async {
     await _pump(tester, const RefractionPasswordInput(disabled: true));
-    await tester.tap(find.byIcon(Icons.visibility_outlined));
+    await tester.tap(findLineIcon(RefractionIcons.eye));
     await tester.pump();
     expect(_masked(tester), isTrue);
   });
@@ -169,13 +219,13 @@ void main() {
     expect(tester.getSize(ring), const Size(28, 28));
     expect(
       tester.getCenter(ring),
-      tester.getCenter(find.byIcon(Icons.visibility_outlined)),
+      tester.getCenter(findLineIcon(RefractionIcons.eye)),
     );
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(
-      location: tester.getCenter(find.byIcon(Icons.visibility_outlined)),
+      location: tester.getCenter(findLineIcon(RefractionIcons.eye)),
     );
     await tester.pump();
     expect(_eyeColor(tester), Colors.purple);
@@ -254,7 +304,7 @@ void main() {
   testWidgets('one that is only read can still be shown', (tester) async {
     await _pump(tester, const RefractionPasswordInput(readOnly: true));
     expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
-    await tester.tap(find.byIcon(Icons.visibility_outlined));
+    await tester.tap(findLineIcon(RefractionIcons.eye));
     await tester.pump();
     expect(_masked(tester), isFalse);
   });

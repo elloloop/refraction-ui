@@ -9,6 +9,32 @@ import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 void main() {
+  testWidgets('a turned-off scale says so for the group', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const Scaffold(
+            body: RefractionRatingScale(
+              disabled: true,
+              semanticLabel: 'Difficulty',
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('Difficulty'))
+          .flagsCollection
+          .isEnabled
+          .toBoolOrNull(),
+      isFalse,
+    );
+    semantics.dispose();
+  });
+
   group('RefractionRatingScale Tests', () {
     testWidgets('Renders the correct number of points', (
       WidgetTester tester,
@@ -164,9 +190,11 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      await tester.pumpWidget(themed(const RefractionRatingScale(value: 2)));
+      await tester.pumpWidget(
+        themed(const RefractionRatingScale(semanticLabel: 'Stay', value: 2)),
+      );
       expect(
-        tester.getSemantics(find.bySemanticsLabel('Rating Scale')).role,
+        tester.getSemantics(find.bySemanticsLabel('Stay')).role,
         SemanticsRole.radioGroup,
       );
       expect(
@@ -386,6 +414,25 @@ void main() {
         selected().color,
         RefractionThemeData.minimalLight().colors.primary,
       );
+    });
+
+    testWidgets('has no name of its own', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(themed(const RefractionRatingScale()));
+      expect(find.bySemanticsLabel('Rating Scale'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('numbers are tabular, and lines as high as on the web', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(const RefractionRatingScale(minLabel: Text('Low'))),
+      );
+      final point = tester.widget<Text>(find.text('1')).style!;
+      expect(point.fontFeatures, const [FontFeature.tabularFigures()]);
+      expect(point.height, 1.25);
+      expect(tester.getSize(find.text('Low')).height, 18);
     });
   });
 }

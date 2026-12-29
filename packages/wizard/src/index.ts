@@ -4,6 +4,7 @@ export {
   getNextIndex,
   getPrevIndex,
   canAdvance,
+  clampStepIndex,
   showStep,
   wizardProgress,
   type WizardStep,

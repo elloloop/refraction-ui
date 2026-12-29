@@ -13,7 +13,7 @@ import { uuidv4 } from './uuid.js'
 import { createSession, campaignFingerprint } from './session.js'
 import { createIdentity } from './identity.js'
 import { createConsent } from './consent.js'
-import { createRedactor } from './redaction.js'
+import { createRedactor, jsonSafe } from './redaction.js'
 import { createHttpSink } from './http-sink.js'
 import { createConsoleSink } from './console-sink.js'
 import { createNoopAnalytics } from './noop.js'
@@ -68,7 +68,7 @@ export function createAnalytics(config: AnalyticsConfig): Analytics {
   const now = config.now ?? (() => new Date())
   const random = config.random ?? (() => Math.random())
 
-  const session = createSession(config.session)
+  const session = createSession(config.session, () => now().getTime())
   const identity = createIdentity(config.identity)
   const consent = createConsent(config.consent)
   const redactor = createRedactor(config.redactKeys)
@@ -76,7 +76,7 @@ export function createAnalytics(config: AnalyticsConfig): Analytics {
   // --- Sink registry ------------------------------------------------------
   const sinks = new Map<string, AnalyticsSink>()
   const sinkOrder: string[] = []
-  const initialized = new Set<string>()
+  const initialized = new Map<string, void | Promise<void>>()
 
   function registerSink(sink: AnalyticsSink): void {
     if (!sinks.has(sink.name)) sinkOrder.push(sink.name)
@@ -104,13 +104,41 @@ export function createAnalytics(config: AnalyticsConfig): Analytics {
   /**
    * Initialise a sink at most once. Returns a promise only when the sink's
    * own `init` is async — synchronous sinks stay on the synchronous path so
-   * the dev preset delivers without a microtask hop.
+   * the dev preset delivers without a microtask hop. A delivery made while
+   * `init` runs waits for it too.
    */
   function ensureInit(sink: AnalyticsSink): void | Promise<void> {
-    if (initialized.has(sink.name)) return
-    initialized.add(sink.name)
-    if (sink.init) {
-      return sink.init({ app, env, endpoint: config.endpoint })
+    if (initialized.has(sink.name)) return initialized.get(sink.name)
+    initialized.set(sink.name, undefined)
+    const started = sink.init?.({ app, env, endpoint: config.endpoint })
+    initialized.set(sink.name, started)
+    return started
+  }
+
+  function consented(): AnalyticsSink[] {
+    return sinkOrder
+      .map((name) => sinks.get(name)!)
+      .filter((sink) => consent.allows(sink.consentCategories))
+  }
+
+  /**
+   * Run `work` for a sink; its failure reaches neither the app nor the other
+   * sinks. A synchronous sink is done before this returns.
+   */
+  function guarded(
+    sink: AnalyticsSink,
+    work: () => void | Promise<void>,
+  ): void | Promise<void> {
+    const report = (error: unknown): void => {
+      console.warn(`analytics: sink ${sink.name} failed`, error)
+    }
+    try {
+      const result = work()
+      if (result && typeof result.then === 'function') {
+        return result.then(undefined, report)
+      }
+    } catch (error) {
+      report(error)
     }
   }
 
@@ -138,22 +166,15 @@ export function createAnalytics(config: AnalyticsConfig): Analytics {
   ): void | Promise<void> {
     if (batch.length === 0) return
     const ctx: SinkDeliverContext = { unload }
-    const pending: Array<Promise<unknown>> = []
-    for (const name of sinkOrder) {
-      const sink = sinks.get(name)
-      if (!sink) continue
-      if (!consent.allows(sink.consentCategories)) continue
-      const inited = ensureInit(sink)
-      if (inited && typeof (inited as Promise<void>).then === 'function') {
-        pending.push(
-          (inited as Promise<void>).then(() => sink.deliver(batch, ctx)),
-        )
-      } else {
-        const r = sink.deliver(batch, ctx)
-        if (r && typeof (r as Promise<void>).then === 'function') {
-          pending.push(r as Promise<void>)
-        }
-      }
+    const pending: Array<Promise<void>> = []
+    for (const sink of consented()) {
+      const delivery = guarded(sink, () => {
+        const inited = ensureInit(sink)
+        return inited && typeof inited.then === 'function'
+          ? inited.then(() => sink.deliver(batch, ctx))
+          : sink.deliver(batch, ctx)
+      })
+      if (delivery) pending.push(delivery)
     }
     if (pending.length) return Promise.all(pending).then(() => undefined)
   }
@@ -161,12 +182,9 @@ export function createAnalytics(config: AnalyticsConfig): Analytics {
   async function flush(unload = false): Promise<void> {
     const batch = buffer.splice(0, buffer.length)
     await deliverToSinks(batch, unload)
-    for (const name of sinkOrder) {
-      const sink = sinks.get(name)
-      if (sink?.flush && consent.allows(sink.consentCategories)) {
-        await sink.flush()
-      }
-    }
+    await Promise.all(
+      consented().map((sink) => guarded(sink, () => sink.flush?.())),
+    )
   }
 
   // --- Unload flush (prod) ------------------------------------------------
@@ -199,8 +217,7 @@ export function createAnalytics(config: AnalyticsConfig): Analytics {
       app,
       env,
       ...(page ? { page } : {}),
-      ...childCtx,
-      ...extra,
+      ...jsonSafe({ ...childCtx, ...extra }),
       library: LIBRARY,
     }
   }
@@ -313,7 +330,7 @@ export function createAnalytics(config: AnalyticsConfig): Analytics {
         id: () => session.id(),
         start: () => session.start(),
         end: () => session.end(),
-        set: (props) => session.set(props),
+        set: (props) => session.set(redactor.redact(props)!),
       },
 
       consent: {

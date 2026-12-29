@@ -90,12 +90,18 @@ export const iconButtonIconVariants = cva({
  */
 export const iconButtonTooltipTriggerClass = 'contents'
 
-/** On one line, and never in the pointer's way. */
-export const iconButtonTooltipClass = 'pointer-events-none whitespace-nowrap'
+/**
+ * Nothing of its own: the tooltip's words wrap where there is no room for them,
+ * and the pointer can move onto it and read it.
+ */
+export const iconButtonTooltipClass = ''
 
 /** The label and its keys. */
 export const iconButtonTooltipRowClass = 'inline-flex items-center gap-2'
 
-/** The keys, in the colours of the tooltip. */
+/**
+ * The keys, in the colours of the tooltip. They are named in the same order in
+ * every language, so they read left to right in a right-to-left one too.
+ */
 export const iconButtonShortcutClass =
-  '[--rfr-keyboard-shortcut-height:1.125rem] [--rfr-keyboard-shortcut-bg:var(--rfr-icon-button-shortcut-bg,transparent)] [--rfr-keyboard-shortcut-fg:var(--rfr-icon-button-shortcut-fg,currentColor)] [--rfr-keyboard-shortcut-separator-fg:var(--rfr-icon-button-shortcut-fg,currentColor)] [--rfr-keyboard-shortcut-border:var(--rfr-icon-button-shortcut-border,color-mix(in_srgb,currentColor_35%,transparent))]'
+  '[direction:ltr] [--rfr-keyboard-shortcut-height:1.125rem] [--rfr-keyboard-shortcut-bg:var(--rfr-icon-button-shortcut-bg,transparent)] [--rfr-keyboard-shortcut-fg:var(--rfr-icon-button-shortcut-fg,currentColor)] [--rfr-keyboard-shortcut-separator-fg:var(--rfr-icon-button-shortcut-fg,currentColor)] [--rfr-keyboard-shortcut-border:var(--rfr-icon-button-shortcut-border,color-mix(in_srgb,currentColor_35%,transparent))]'

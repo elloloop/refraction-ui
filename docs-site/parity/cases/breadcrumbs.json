@@ -1,0 +1,13 @@
+{
+  "basic": {
+    "hover": [["hover", "link", "Projects"]],
+    "pressed": [["down", "link", "Projects"]],
+    "focus": [["key", "Tab"]],
+    "focus-second": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "path": {},
+  "shortened": { "focus-second": [["key", "Tab"], ["key", "Tab"]] },
+  "separator": {},
+  "long": {},
+  "rtl": { "focus": [["key", "Tab"]] }
+}

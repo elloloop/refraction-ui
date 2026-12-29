@@ -10,6 +10,34 @@ import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 void main() {
+  testWidgets('the pointer on the label of its field changes its look', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionField(
+          label: 'Weekly summary',
+          layout: RefractionFieldLayout.inline,
+          child: RefractionCheckbox(value: false, onChanged: (_) {}),
+        ),
+      ),
+    );
+    BoxDecoration shown() =>
+        tester
+                .widget<AnimatedContainer>(
+                  find.descendant(
+                    of: find.byType(RefractionCheckbox),
+                    matching: find.byType(AnimatedContainer),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration;
+    final rest = shown();
+    await hover(tester, find.text('Weekly summary'));
+    await tester.pumpAndSettle();
+    expect(shown(), isNot(rest));
+  });
+
   expectReadableInEveryTheme(
     'a checkbox beside its label',
     () => Column(
@@ -314,5 +342,19 @@ void main() {
       expect(line.strokeInset, lessThanOrEqualTo(-2), reason: name);
       expect(line.width, greaterThanOrEqualTo(2), reason: name);
     }
+  });
+
+  testWidgets('a Space held down turns it once', (tester) async {
+    var turns = 0;
+    await tester.pumpWidget(
+      themed(RefractionCheckbox(value: false, onChanged: (_) => turns++)),
+    );
+    await press(tester, LogicalKeyboardKey.tab);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(turns, 1);
   });
 }

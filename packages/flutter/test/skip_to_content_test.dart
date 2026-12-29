@@ -66,7 +66,10 @@ void main() {
 
     final focusFinder = find.descendant(
       of: find.byType(RefractionSkipToContent),
-      matching: find.byType(Focus),
+      // The link's own, among the ones that shortcuts bring along.
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Focus && widget.focusNode != null,
+      ),
     );
     final FocusNode skipNode = tester.widget<Focus>(focusFinder).focusNode!;
 
@@ -94,7 +97,10 @@ void main() {
 
       final focusFinder = find.descendant(
         of: find.byType(RefractionSkipToContent),
-        matching: find.byType(Focus),
+        // The link's own, among the ones that shortcuts bring along.
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Focus && widget.focusNode != null,
+        ),
       );
       final FocusNode skipNode = tester.widget<Focus>(focusFinder).focusNode!;
 
@@ -129,7 +135,10 @@ void main() {
 
     final focusFinder = find.descendant(
       of: find.byType(RefractionSkipToContent),
-      matching: find.byType(Focus),
+      // The link's own, among the ones that shortcuts bring along.
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Focus && widget.focusNode != null,
+      ),
     );
     final FocusNode skipNode = tester.widget<Focus>(focusFinder).focusNode!;
     skipNode.requestFocus();
@@ -150,7 +159,10 @@ void main() {
 
     final focusFinder = find.descendant(
       of: find.byType(RefractionSkipToContent),
-      matching: find.byType(Focus),
+      // The link's own, among the ones that shortcuts bring along.
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Focus && widget.focusNode != null,
+      ),
     );
     final FocusNode skipNode = tester.widget<Focus>(focusFinder).focusNode!;
     skipNode.requestFocus();
@@ -169,7 +181,10 @@ void main() {
 
     final focusFinder = find.descendant(
       of: find.byType(RefractionSkipToContent),
-      matching: find.byType(Focus),
+      // The link's own, among the ones that shortcuts bring along.
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Focus && widget.focusNode != null,
+      ),
     );
     final FocusNode skipNode = tester.widget<Focus>(focusFinder).focusNode!;
     skipNode.requestFocus();
@@ -201,23 +216,22 @@ void main() {
 
     final focusFinder = find.descendant(
       of: find.byType(RefractionSkipToContent),
-      matching: find.byType(Focus),
+      // The link's own, among the ones that shortcuts bring along.
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Focus && widget.focusNode != null,
+      ),
     );
     final FocusNode skipNode = tester.widget<Focus>(focusFinder).focusNode!;
     skipNode.requestFocus();
     await tester.pumpAndSettle();
 
-    final semanticsFinder = find
-        .ancestor(
-          of: find.text('Skip to main content'),
-          matching: find.byType(Semantics),
-        )
-        .first;
-
-    final semantics = tester.widget<Semantics>(semanticsFinder);
-    expect(semantics.properties.link, isTrue);
-    expect(semantics.properties.focused, isTrue);
-    expect(semantics.properties.label, 'Skip to main content');
+    final handle = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Skip to main content')),
+      isSemantics(isLink: true, isFocused: true),
+    );
+    handle.dispose();
   });
 
   testWidgets('hides button when focus is lost', (WidgetTester tester) async {
@@ -226,7 +240,10 @@ void main() {
 
     final focusFinder = find.descendant(
       of: find.byType(RefractionSkipToContent),
-      matching: find.byType(Focus),
+      // The link's own, among the ones that shortcuts bring along.
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Focus && widget.focusNode != null,
+      ),
     );
     final FocusNode skipNode = tester.widget<Focus>(focusFinder).focusNode!;
 
@@ -253,7 +270,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -284,7 +304,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -315,7 +338,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -346,7 +372,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -377,7 +406,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -408,7 +440,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -439,7 +474,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -470,7 +508,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -501,7 +542,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -532,7 +576,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -563,7 +610,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -594,7 +644,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -625,7 +678,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -656,7 +712,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -687,7 +746,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -718,7 +780,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -749,7 +814,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -780,7 +848,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -811,7 +882,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -842,7 +916,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -873,7 +950,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -904,7 +984,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -935,7 +1018,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -966,7 +1052,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -997,7 +1086,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1028,7 +1120,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1059,7 +1154,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1090,7 +1188,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1121,7 +1222,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1152,7 +1256,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1183,7 +1290,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1214,7 +1324,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1245,7 +1358,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1276,7 +1392,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1307,7 +1426,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1338,7 +1460,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1369,7 +1494,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1400,7 +1528,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1431,7 +1562,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1462,7 +1596,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1493,7 +1630,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1524,7 +1664,10 @@ void main() {
         .widget<Focus>(
           find.descendant(
             of: find.byType(RefractionSkipToContent),
-            matching: find.byType(Focus),
+            // The link's own, among the ones that shortcuts bring along.
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.focusNode != null,
+            ),
           ),
         )
         .focusNode!;
@@ -1717,5 +1860,74 @@ void main() {
     const old = RefractionSkipToContentStyle(inset: 8);
     expect(old.offset, 8);
     expect(const RefractionSkipToContentStyle().merge(old).offset, 8);
+  });
+
+  testWidgets('a screen reader has the link while nobody sees it', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final target = FocusNode();
+    addTearDown(target.dispose);
+    await tester.pumpWidget(buildTestWidget(targetNode: target));
+    final link = find.bySemanticsLabel('Skip to main content');
+    expect(link, findsOneWidget);
+    expect(tester.getSemantics(link), isSemantics(isLink: true));
+    tester.semantics.tap(find.semantics.byLabel('Skip to main content'));
+    await tester.pump();
+    expect(target.hasFocus, isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('Enter follows it and Space does not, as a link', (tester) async {
+    final target = FocusNode();
+    addTearDown(target.dispose);
+    var followed = 0;
+    await tester.pumpWidget(
+      buildTestWidget(targetNode: target, onSkip: () => followed++),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(followed, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(followed, 1);
+  });
+
+  testWidgets('right to left and with large text, it stays on the screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 400);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final target = FocusNode();
+    addTearDown(target.dispose);
+    const label = 'انتقل إلى المحتوى الرئيسي';
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) =>
+            Directionality(textDirection: TextDirection.rtl, child: child!),
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: Scaffold(
+            body: Column(
+              children: [
+                RefractionSkipToContent(targetNode: target, label: label),
+                Focus(focusNode: target, child: const Text('Main Content')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final box = tester.getRect(find.text(label));
+    expect(box.left, greaterThanOrEqualTo(0));
+    expect(box.right, lessThanOrEqualTo(320));
   });
 }

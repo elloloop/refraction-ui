@@ -25,6 +25,7 @@ export {
   markupTextTokens,
   markupTextVariants,
   markupTextStrongClass,
+  markupTextMessageClass,
   markupTextCodeClass,
   markupTextLinkClass,
   markupTextMentionVariants,

@@ -1,0 +1,10 @@
+{
+  "site": { "scrolled": [["hover", "text", "Lessons that play"], ["wheel", 0, 500]], "footer": [["hover", "text", "Lessons that play"], ["wheel", 0, 3000]] },
+  "backgrounds": {},
+  "narrow-width": {},
+  "full-width": {},
+  "nav-not-sticky": { "scrolled": [["hover", "text", "Lessons that play"], ["wheel", 0, 500]] },
+  "transparent-nav": { "scrolled": [["hover", "text", "Lessons that play"], ["wheel", 0, 200]] },
+  "two-columns": {},
+  "rtl": {}
+}

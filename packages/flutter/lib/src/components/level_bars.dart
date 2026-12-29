@@ -115,9 +115,7 @@ class RefractionLevelBars extends StatelessWidget {
     this.gap,
     this.style,
     this.label,
-  }) : assert(height == null || height > 0, 'height must be more than 0'),
-       assert(barWidth == null || barWidth > 0, 'barWidth must be more than 0'),
-       assert(gap == null || gap >= 0, 'gap must be 0 or more');
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -198,18 +196,17 @@ class RefractionLiveLevelBars extends StatefulWidget {
   const RefractionLiveLevelBars({
     super.key,
     required this.level,
-    this.bars = 16,
-    this.interval = const Duration(milliseconds: 100),
+    this.bars = _defaultBars,
+    this.interval = _RefractionLiveLevelBarsState._defaultInterval,
     this.color,
     this.height,
     this.barWidth,
     this.gap,
     this.style,
     this.label,
-  }) : assert(bars > 0, 'bars must be more than 0'),
-       assert(height == null || height > 0, 'height must be more than 0'),
-       assert(barWidth == null || barWidth > 0, 'barWidth must be more than 0'),
-       assert(gap == null || gap >= 0, 'gap must be 0 or more');
+  });
+
+  static const int _defaultBars = 16;
 
   @override
   State<RefractionLiveLevelBars> createState() =>
@@ -219,6 +216,7 @@ class RefractionLiveLevelBars extends StatefulWidget {
 class _RefractionLiveLevelBarsState extends State<RefractionLiveLevelBars> {
   /// About one frame: a faster history could not be followed by eye.
   static const Duration _shortestInterval = Duration(milliseconds: 16);
+  static const Duration _defaultInterval = Duration(milliseconds: 100);
 
   /// The readings, the oldest first.
   late List<double> _history;
@@ -248,7 +246,9 @@ class _RefractionLiveLevelBarsState extends State<RefractionLiveLevelBars> {
   }
 
   void _start() {
-    final interval = widget.interval < _shortestInterval
+    final interval = widget.interval <= Duration.zero
+        ? _defaultInterval
+        : widget.interval < _shortestInterval
         ? _shortestInterval
         : widget.interval;
     _timer = Timer.periodic(interval, (_) {
@@ -258,7 +258,10 @@ class _RefractionLiveLevelBarsState extends State<RefractionLiveLevelBars> {
 
   /// The newest readings, with silence before them where there are too few.
   List<double> _fit(List<double> readings) {
-    final extra = readings.length - widget.bars;
+    final bars = widget.bars > 0
+        ? widget.bars
+        : RefractionLiveLevelBars._defaultBars;
+    final extra = readings.length - bars;
     return extra >= 0
         ? readings.sublist(extra)
         : [...List.filled(-extra, 0), ...readings];
@@ -308,8 +311,10 @@ class _Bars extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    final height = this.height ?? style?.height ?? 24;
-    final barWidth = this.barWidth ?? style?.barWidth ?? 3;
+    // A size that cannot be drawn is as if it were left out.
+    final height = _atLeast(this.height ?? style?.height, 24);
+    final barWidth = _atLeast(this.barWidth ?? style?.barWidth, 3);
+    final gap = _atLeast(this.gap ?? style?.gap, 2, allowsZero: true);
     final ease = live
         ? motionOf(context, style?.duration ?? theme.motionDuration * (2 / 3))
         : Duration.zero;
@@ -324,7 +329,7 @@ class _Bars extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         // Sound runs from left to right in every language.
         textDirection: TextDirection.ltr,
-        spacing: gap ?? style?.gap ?? 2,
+        spacing: gap,
         children: [
           for (final level in levels)
             AnimatedContainer(
@@ -349,6 +354,12 @@ class _Bars extends StatelessWidget {
           );
   }
 }
+
+/// [size] where it can be drawn, else [fallback].
+double _atLeast(double? size, double fallback, {bool allowsZero = false}) =>
+    size != null && size.isFinite && (size > 0 || (allowsZero && size == 0))
+    ? size
+    : fallback;
 
 /// A level from 0 to 1. A missing reading counts as silence: a full bar would
 /// claim a sound that is not there.

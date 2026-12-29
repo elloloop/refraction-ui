@@ -67,10 +67,17 @@ export const emojiPickerSearchRowStyles =
 
 /** The magnifier. */
 export const emojiPickerSearchIconStyles =
-  'pointer-events-none absolute left-[var(--rfr-emoji-picker-field-padding-x,0.75rem)] top-1/2 size-[var(--rfr-menu-icon-size,1rem)] -translate-y-1/2 text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))]'
+  'pointer-events-none absolute start-[var(--rfr-emoji-picker-field-padding-x,0.75rem)] top-1/2 size-[var(--rfr-menu-icon-size,1rem)] -translate-y-1/2 text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))]'
 
 /** The search field: an Input that leaves room for the magnifier. */
-export const emojiPickerSearchStyles = `${inputVariants()} pl-[calc(var(--rfr-emoji-picker-field-padding-x,0.75rem)+var(--rfr-menu-icon-size,1rem)+0.5rem)] [--rfr-input-height:var(--rfr-emoji-picker-field-height,var(--input-height,2.5rem))] [--rfr-input-bg:var(--rfr-emoji-picker-field-bg,hsl(var(--background)))] [--rfr-input-fg:var(--rfr-emoji-picker-field-fg,hsl(var(--foreground)))] [--rfr-input-placeholder:var(--rfr-emoji-picker-field-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] [--rfr-input-border:var(--rfr-emoji-picker-field-border,hsl(var(--input)))] [--rfr-input-border-hover:var(--rfr-emoji-picker-field-border-hover,hsl(var(--foreground)/0.25))] [--rfr-input-border-width:var(--rfr-emoji-picker-field-border-width,max(1px,var(--border-width,1px)))] [--rfr-input-ring:var(--rfr-emoji-picker-field-ring,hsl(var(--ring)))] [--rfr-input-radius:var(--rfr-emoji-picker-field-radius,calc(var(--radius)-2px))] [--rfr-input-shadow:var(--rfr-emoji-picker-field-shadow,var(--shadow-sm))] [--rfr-input-padding-x:var(--rfr-emoji-picker-field-padding-x,0.75rem)] [--rfr-input-font-size:var(--rfr-emoji-picker-field-font-size,var(--font-size-sm,0.875rem))]`
+export const emojiPickerSearchStyles = `${inputVariants()} ps-[calc(var(--rfr-emoji-picker-field-padding-x,0.75rem)+var(--rfr-menu-icon-size,1rem)+0.5rem)] [--rfr-input-height:var(--rfr-emoji-picker-field-height,var(--input-height,2.5rem))] [--rfr-input-bg:var(--rfr-emoji-picker-field-bg,hsl(var(--background)))] [--rfr-input-fg:var(--rfr-emoji-picker-field-fg,hsl(var(--foreground)))] [--rfr-input-placeholder:var(--rfr-emoji-picker-field-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] [--rfr-input-border:var(--rfr-emoji-picker-field-border,hsl(var(--input)))] [--rfr-input-border-hover:var(--rfr-emoji-picker-field-border-hover,hsl(var(--foreground)/0.25))] [--rfr-input-border-width:var(--rfr-emoji-picker-field-border-width,max(1px,var(--border-width,1px)))] [--rfr-input-ring:var(--rfr-emoji-picker-field-ring,hsl(var(--ring)))] [--rfr-input-radius:var(--rfr-emoji-picker-field-radius,calc(var(--radius)-2px))] [--rfr-input-shadow:var(--rfr-emoji-picker-field-shadow,var(--shadow-sm))] [--rfr-input-padding-x:var(--rfr-emoji-picker-field-padding-x,0.75rem)] [--rfr-input-font-size:var(--rfr-emoji-picker-field-font-size,var(--font-size-sm,0.875rem))] [&::-webkit-search-cancel-button]:hidden`
+
+/** Added to the field while it has a clear button, which the text stops short of. */
+export const emojiPickerSearchClearRoomStyles = 'pe-10'
+
+/** The button that empties the search field: a 24px area around a 16px cross. */
+export const emojiPickerSearchClearStyles =
+  'absolute end-2 top-1/2 flex [&[hidden]]:hidden size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[max(0px,calc(var(--rfr-emoji-picker-field-radius,calc(var(--radius)-2px))-2px))] text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))] transition-colors motion-reduce:transition-none hover:text-[color:var(--rfr-emoji-picker-field-fg,hsl(var(--foreground)))] focus-visible:[outline:2px_solid_var(--rfr-emoji-picker-field-ring,hsl(var(--ring)))] [&_svg]:size-4'
 
 /** The row of category tabs, closed by a line. */
 export const emojiPickerCategoryBarStyles =

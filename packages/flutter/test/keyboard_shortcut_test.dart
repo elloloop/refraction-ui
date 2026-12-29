@@ -343,7 +343,9 @@ void main() {
       expect(find.byType(Wrap), findsOneWidget);
     });
 
-    testWidgets('Wrap has center alignment (28)', (tester) async {
+    testWidgets('keys that wrap start where the line does (28)', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _build(
           const RefractionKeyboardShortcut(
@@ -354,7 +356,7 @@ void main() {
       );
       final wrap = tester.widget<Wrap>(find.byType(Wrap));
       expect(wrap.crossAxisAlignment, WrapCrossAlignment.center);
-      expect(wrap.alignment, WrapAlignment.center);
+      expect(wrap.alignment, WrapAlignment.start);
     });
   });
 

@@ -30,9 +30,8 @@ import 'web_themes.g.dart' as web;
 /// ```
 ///
 /// Every curated theme has the name and the values of the web theme of that
-/// name: colors, corners, shadows, heights, headings, motion. What an app gives
-/// itself is the font, since a font has to be bundled; the theme's own comment
-/// says which one the web asks for.
+/// name: colors, corners, shadows, heights, headings, motion, and the fonts,
+/// which are the two of [RefractionFonts].
 class RefractionThemeData {
   /// Semantic color tokens (`primary`, `background`, `border`, …) that all
   /// Refraction widgets paint themselves with.
@@ -42,8 +41,8 @@ class RefractionThemeData {
   /// [radiusLg], [radiusSheet] and [buttonRadius] come from. Defaults to `8.0`.
   final double borderRadius;
 
-  /// Optional font family applied through [textStyle]. When `null`, the
-  /// platform default is used.
+  /// The app's own font for text, in place of [RefractionFonts.sans]; also
+  /// applied through [textStyle].
   final String? fontFamily;
 
   /// Typography tokens — fonts-by-role, the role-based type scale, an optional
@@ -474,7 +473,7 @@ class RefractionThemeData {
   );
 
   /// Refraction theme in light mode — calm and professional, without visual
-  /// noise. On the web its font is Inter.
+  /// noise.
   static RefractionThemeData refractionLight() =>
       RefractionThemeData._web(web.refractionLight());
 
@@ -514,14 +513,19 @@ class RefractionThemeData {
   static RefractionThemeData pulseDark() =>
       RefractionThemeData._web(web.pulseDark());
 
-  /// Mono theme in light mode — technical and precise, without shadows.
-  /// On the web its font is JetBrains Mono for headings.
+  /// Mono theme in light mode — technical and precise, without shadows, with
+  /// headings in [RefractionFonts.mono].
   static RefractionThemeData monoLight() =>
-      RefractionThemeData._web(web.monoLight());
+      RefractionThemeData._web(_monoHeadings(web.monoLight()));
 
   /// Mono theme in dark mode; see [monoLight].
   static RefractionThemeData monoDark() =>
-      RefractionThemeData._web(web.monoDark());
+      RefractionThemeData._web(_monoHeadings(web.monoDark()));
+
+  static RefractionThemeData _monoHeadings(RefractionThemeData data) =>
+      data.copyWith(
+        typography: data.typography.copyWith(fontDisplay: RefractionFonts.mono),
+      );
 
   /// The default light theme, which is the web's default too: [refractionLight].
   factory RefractionThemeData.light() => RefractionThemeData.refractionLight();
@@ -529,23 +533,52 @@ class RefractionThemeData {
   /// The default dark theme, which is the web's default too: [refractionDark].
   factory RefractionThemeData.dark() => RefractionThemeData.refractionDark();
 
-  // Mobbin Aesthetics focus on highly diffused, floating, gentle layered shadows rather than stark dark lines.
+  // Soft, diffused shadows in layers: those of the web themes of the same
+  // names, where each blur is a CSS length. `(length - 1) * _perCssBlur` is the
+  // `blurRadius` that blurs as much, as CSS takes half the length for its sigma
+  // and Flutter `blurRadius / √3 + 0.5`.
+  static const double _perCssBlur = 0.8660254037844386;
+
   static const List<BoxShadow> _lightSoftShadow = [
-    BoxShadow(color: Color(0x05000000), blurRadius: 4, offset: Offset(0, 2)),
-    BoxShadow(color: Color(0x05000000), blurRadius: 10, offset: Offset(0, 4)),
+    BoxShadow(
+      color: Color(0x05000000),
+      blurRadius: 3 * _perCssBlur,
+      offset: Offset(0, 2),
+    ),
+    BoxShadow(
+      color: Color(0x05000000),
+      blurRadius: 9 * _perCssBlur,
+      offset: Offset(0, 4),
+    ),
   ];
 
   static const List<BoxShadow> _lightHeavyShadow = [
-    BoxShadow(color: Color(0x0A000000), blurRadius: 12, offset: Offset(0, 8)),
-    BoxShadow(color: Color(0x05000000), blurRadius: 32, offset: Offset(0, 12)),
+    BoxShadow(
+      color: Color(0x0A000000),
+      blurRadius: 11 * _perCssBlur,
+      offset: Offset(0, 8),
+    ),
+    BoxShadow(
+      color: Color(0x05000000),
+      blurRadius: 31 * _perCssBlur,
+      offset: Offset(0, 12),
+    ),
   ];
 
   static const List<BoxShadow> _darkSoftShadow = [
-    BoxShadow(color: Color(0x19000000), blurRadius: 8, offset: Offset(0, 2)),
+    BoxShadow(
+      color: Color(0x19000000),
+      blurRadius: 7 * _perCssBlur,
+      offset: Offset(0, 2),
+    ),
   ];
 
   static const List<BoxShadow> _darkHeavyShadow = [
-    BoxShadow(color: Color(0x2A000000), blurRadius: 24, offset: Offset(0, 10)),
+    BoxShadow(
+      color: Color(0x2A000000),
+      blurRadius: 23 * _perCssBlur,
+      offset: Offset(0, 10),
+    ),
   ];
 
   /// Returns a copy of this theme data with the given fields replaced.
@@ -645,13 +678,17 @@ class RefractionThemeData {
     return _theme == null ? copy : RefractionThemeData._of(copy, _theme);
   }
 
-  /// A base [TextStyle] honoring the theme's [fontFamily] and
-  /// [RefractionColors.foreground].
+  /// A base [TextStyle] in the theme's font and [RefractionColors.foreground].
+  /// The font is [fontFamily], else [RefractionTypography.fontBody], else
+  /// [RefractionFonts.sans].
   ///
   /// Use this as the starting point for body copy so text picks up the
   /// active palette automatically and stays readable across light/dark
   /// switches.
   TextStyle get textStyle {
-    return TextStyle(fontFamily: fontFamily, color: colors.foreground);
+    return TextStyle(
+      fontFamily: fontFamily ?? typography.fontBody ?? RefractionFonts.sans,
+      color: colors.foreground,
+    );
   }
 }

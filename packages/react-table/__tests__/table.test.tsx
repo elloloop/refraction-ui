@@ -44,6 +44,12 @@ describe('Table (SSR)', () => {
     expect(row({})).not.toContain('aria-selected')
   })
 
+  it('keeps the words of the caption in view while a wide table scrolls', () => {
+    const html = sample()
+    expect(html).toMatch(/<span class="[^"]*sticky start-0 block w-\[100cqw\][^"]*">Orders<\/span><\/caption>/)
+    expect(html).toContain('[container-type:inline-size]')
+  })
+
   it('applies density and head tone from the root to every cell', () => {
     const html = sample({ density: 'compact', headTone: 'eyebrow', fixed: true, containerClassName: 'max-h-64' })
     expect(html).toContain('py-[var(--rfr-table-padding-y-compact,0.375rem)]')

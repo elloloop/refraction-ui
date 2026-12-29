@@ -138,6 +138,10 @@ class RefractionCollapsibleState extends State<RefractionCollapsible>
   /// Runs from 0, closed, to 1, open.
   late AnimationController animationController;
 
+  /// Names the content to a screen reader, for the trigger that opens it.
+  late final String _contentId =
+      'refraction-collapsible-${identityHashCode(this)}';
+
   /// Whether the collapsible is currently open.
   bool get isOpen => widget.open ?? _isOpen;
 
@@ -264,7 +268,6 @@ class RefractionCollapsibleTrigger extends StatelessWidget {
     final style = RefractionComponentStyle.resolve(context, state.widget.style);
     final disabled = this.disabled ?? state.widget.disabled;
     final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusSm);
-    final hoverFill = style?.hoverBackground ?? Colors.transparent;
 
     return Opacity(
       opacity: disabled ? style?.disabledOpacity ?? theme.disabledOpacity : 1,
@@ -277,11 +280,12 @@ class RefractionCollapsibleTrigger extends StatelessWidget {
               },
         builder: (context, hovered, focused) => Semantics(
           expanded: state.isOpen,
-          child: AnimatedContainer(
-            duration: motionOf(context),
-            curve: theme.motionCurve,
+          // Closed content is out of the tree a screen reader reads, so there
+          // is nothing to name then.
+          controlsNodes: state.isOpen ? {state._contentId} : null,
+          child: Container(
             decoration: BoxDecoration(
-              color: hovered ? hoverFill : hoverFill.withValues(alpha: 0),
+              color: hovered ? style?.hoverBackground : null,
               borderRadius: radius,
             ),
             foregroundDecoration: focusRing(
@@ -310,8 +314,11 @@ class RefractionCollapsibleContent extends StatelessWidget {
   const RefractionCollapsibleContent({
     super.key,
     required this.child,
-    this.curve = Curves.easeInOut,
+    this.curve = _easeOut,
   });
+
+  /// Quick at first and slow at the end.
+  static const _easeOut = Cubic(0, 0, 0.2, 1);
 
   @override
   Widget build(BuildContext context) {
@@ -324,11 +331,16 @@ class RefractionCollapsibleContent extends StatelessWidget {
       excluding: !state.isOpen,
       child: ExcludeSemantics(
         excluding: !state.isOpen,
-        child: SizeTransition(
-          sizeFactor: open,
-          // The content stays where it is and is uncovered from the top.
-          alignment: AlignmentDirectional.topStart,
-          child: FadeTransition(opacity: open, child: child),
+        child: Semantics(
+          identifier: state._contentId,
+          container: true,
+          explicitChildNodes: true,
+          child: SizeTransition(
+            sizeFactor: open,
+            // The content stays where it is and is uncovered from the top.
+            alignment: AlignmentDirectional.topStart,
+            child: FadeTransition(opacity: open, child: child),
+          ),
         ),
       ),
     );

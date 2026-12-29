@@ -52,10 +52,15 @@ export const GAUGE_SIZE_PX: Record<GaugeSize, number> = {
 // Pure geometry helpers
 // ---------------------------------------------------------------------------
 
+/** What a screen reader calls a gauge that is given no name. */
+export const GAUGE_DEFAULT_NAME = 'Radial Gauge'
+
 /**
- * Clamp `value` to the inclusive range `[min, max]`.
+ * Clamp `value` to the inclusive range `[min, max]`. A missing reading (`NaN`,
+ * `Infinity`) is `min`: it must not show a full gauge.
  */
 export function clampValue(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min
   return Math.min(Math.max(value, min), max)
 }
 
@@ -160,10 +165,12 @@ const CHARACTER_WIDTH = 0.6
 /**
  * How much a text in the ring shrinks, from 0 to 1, so that it does not run
  * into it. `radius` is the inner edge of the ring and `dy` how far the text
- * sits from the middle, where the ring leaves less room.
+ * sits from the middle, where the ring leaves less room. `measured` is the
+ * width of the drawn text, where it is known; without it, it is estimated.
  */
-export function gaugeTextScale(text: string, fontSize: number, radius: number, dy = 0): number {
-  const width = [...text].reduce((sum, character) => sum + (character > '\u2e7f' ? 1 : CHARACTER_WIDTH), 0) * fontSize
+export function gaugeTextScale(text: string, fontSize: number, radius: number, dy = 0, measured?: number): number {
+  const width =
+    measured ?? [...text].reduce((sum, character) => sum + (character > '\u2e7f' ? 1 : CHARACTER_WIDTH), 0) * fontSize
   if (width === 0) return 1
   const farthest = Math.min(radius, Math.abs(dy) + fontSize / 2)
   const room = 2 * Math.sqrt(radius * radius - farthest * farthest)

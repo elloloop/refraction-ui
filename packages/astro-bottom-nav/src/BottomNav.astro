@@ -23,11 +23,13 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   position?: BottomNavPosition
   /** Whether the names are drawn below the icons. A screen reader says them all the same. Default: true. */
   showLabels?: boolean
+  /** Whether the bar is a header: fixed to the start of the screen, with its line below. Default: false. */
+  isHeader?: boolean
 }
 
-const { tabs = [], currentPath, position = 'fixed', showLabels = true, class: className, ...props } = Astro.props
+const { tabs = [], currentPath, position = 'fixed', showLabels = true, isHeader = false, class: className, ...props } = Astro.props
 const api = createBottomNav({ tabs, currentPath })
-const classes = cn(bottomNavVariants({ position }), className)
+const classes = cn(bottomNavVariants({ position, isHeader: isHeader ? 'true' : 'false' }), className)
 ---
 
 <nav data-slot="bottom-nav" data-position={position} class={classes} {...{ ...api.ariaProps, ...props }}>

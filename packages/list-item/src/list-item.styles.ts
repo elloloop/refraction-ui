@@ -122,7 +122,7 @@ export const listItemTitleRowClass = 'flex min-w-0 items-baseline gap-2'
 
 /** Title: single-line ellipsis; unread emphasis is a weight change (not colour). */
 export const listItemTitleVariants = cva({
-  base: 'min-w-0 flex-1 truncate text-[length:var(--rfr-list-item-font-size,var(--font-size-sm,0.875rem))] leading-[calc(1.25/0.875)]',
+  base: 'min-w-0 flex-1 truncate [unicode-bidi:plaintext] [text-align:-webkit-match-parent] [text-align:match-parent] text-[length:var(--rfr-list-item-font-size,var(--font-size-sm,0.875rem))] leading-[calc(1.25/0.875)]',
   variants: {
     emphasized: {
       true: '[font-weight:var(--rfr-list-item-font-weight-emphasized,700)]',
@@ -139,7 +139,7 @@ export const listItemTitleVariants = cva({
  * as the title in an emphasised row, and readable on the selected fill.
  */
 export const listItemMetaVariants = cva({
-  base: 'flex-none whitespace-nowrap text-[length:var(--rfr-list-item-meta-font-size,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)] tabular-nums',
+  base: 'flex-none whitespace-nowrap [unicode-bidi:plaintext] text-[length:var(--rfr-list-item-meta-font-size,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)] tabular-nums',
   variants: {
     emphasized: {
       true: '[font-weight:var(--rfr-list-item-meta-font-weight-emphasized,600)] text-inherit',
@@ -159,7 +159,7 @@ export const listItemMetaVariants = cva({
 
 /** Subtitle (a message preview): single-line ellipsis. */
 export const listItemSubtitleVariants = cva({
-  base: 'min-w-0 truncate text-[length:var(--rfr-list-item-subtitle-font-size,var(--font-size-sm,0.875rem))] leading-[calc(1.25/0.875)]',
+  base: 'min-w-0 truncate [unicode-bidi:plaintext] [text-align:-webkit-match-parent] [text-align:match-parent] text-[length:var(--rfr-list-item-subtitle-font-size,var(--font-size-sm,0.875rem))] leading-[calc(1.25/0.875)]',
   variants: {
     emphasized: { true: 'text-inherit', false: '' },
     selected: { true: '', false: '' },

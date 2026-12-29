@@ -14,7 +14,7 @@ A **headless, fully accessible, token-driven Flutter UI library**. The Flutter c
 
 ```yaml
 dependencies:
-  refraction_ui: ^0.47.0
+  refraction_ui: ^0.57.0
 ```
 
 ---
@@ -23,6 +23,7 @@ dependencies:
 
 - **Headless first.** Every widget exposes the right hooks for behavior + accessibility, but visual style is driven entirely by `RefractionThemeData`. Re-skin the entire library in one place — no per-widget overrides, no global `Theme` patching.
 - **One token model, every framework.** The same color/radius/typography scale powers `@refraction-ui/react`, `@refraction-ui/astro`, and this Flutter package. Mobile and web stay in lockstep without duplicated theme definitions.
+- **The same letters and icons on every device.** The package brings Inter, JetBrains Mono and the line icons of the web. See [Fonts](#fonts) and [Icons](#icons).
 - **Accessible by default.** Components ship with proper `Semantics`, focus traversal, and keyboard handling. Buttons announce their pressed/disabled state, inputs are labeled, dialogs trap focus, etc.
 - **Pure-Dart UI, small dependency footprint.** The components are plain Flutter widgets built on a small set of well-known packages (`characters`, `flutter_markdown`/`markdown`, `flutter_svg`, `lottie`) — no heavyweight vendor SDKs, no plugins and nothing for your build machines to compile. The parts that need native code are packages of their own: [`refraction_ui_media`](https://pub.dev/packages/refraction_ui_media) for video, and [`refraction_ui_clipboard`](https://pub.dev/packages/refraction_ui_clipboard) for images from the clipboard.
 - **Across Flutter platforms.** iOS, Android, web, macOS, Windows and Linux.
@@ -46,7 +47,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 ### Layout & navigation
 | Widget | Purpose |
 |---|---|
-| `RefractionSidebar` | Persistent side navigation with collapsible groups |
+| `RefractionSidebar` | Persistent side navigation with collapsible groups. In a window under 768 wide it is drawn only inside a shell, a sheet, a dialog or a drawer |
 | `RefractionNavItem` | One destination of a sidebar or a rail, with a count |
 | `RefractionTabs` | Top-bar / segmented tab controller |
 | `RefractionAccordion` | Disclosure list with optional `allowMultiple` |
@@ -97,7 +98,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionSkeleton` | Pulsing placeholder for loading states |
 | `RefractionSpinner` | A ring that turns while something loads |
 | `RefractionProgressDisplay` | Determinate / indeterminate progress bar |
-| `RefractionSlider` | Single-thumb range input |
+| `RefractionSlider` | Single-thumb range input, 0 to 100 in steps of 1 unless you say otherwise |
 
 ### Identity
 | Widget | Purpose |
@@ -170,7 +171,12 @@ class App extends StatelessWidget {
     return MaterialApp(
       title: 'My App',
       themeMode: RefractionThemeProvider.of(context).mode,
-      darkTheme: ThemeData.dark(),
+      // The font of your own Text widgets; components bring theirs.
+      theme: ThemeData(fontFamily: RefractionFonts.sans),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        fontFamily: RefractionFonts.sans,
+      ),
       home: const HomePage(),
     );
   }
@@ -223,9 +229,63 @@ RefractionTheme(
       primaryForeground: Colors.white,
     ),
     borderRadius: 12.0,
-    textStyle: GoogleFonts.inter(),
+    fontFamily: 'Figtree', // a font your app declares
   ),
   child: child,
+)
+```
+
+### Fonts
+
+The package brings **Inter** for text and **JetBrains Mono** (without ligatures) for code, and
+every theme uses them, so there is nothing to add to your `pubspec.yaml`. Both have weights 300
+to 700; Inter also has italics. They add about 1.35 MB, which a Flutter web app downloads when it
+starts. Both are under the SIL Open Font License.
+
+Components take their font from the theme, not from Material's `ThemeData`. For the `Text` widgets
+of your own app, give `ThemeData` the same font:
+
+```dart
+ThemeData(fontFamily: RefractionFonts.sans)   // RefractionFonts.mono for code
+```
+
+To use fonts of your own, declare them in your app's `pubspec.yaml` and name them in the theme:
+
+```dart
+RefractionThemeData.light().copyWith(
+  fontFamily: 'Figtree',                        // all text
+  typography: const RefractionTypography(
+    fontDisplay: 'Fraunces',                    // headings and titles only
+    fontMono: 'Fira Code',                      // code, file paths, time codes
+  ),
+)
+```
+
+Do this for the dark theme too, and give `ThemeData(fontFamily: …)` the same family.
+
+### Icons
+
+Components draw the line icons of the web, not Material icons, and you can use them too:
+
+```dart
+const RefractionIcon(RefractionIcons.search)
+const RefractionIcon(RefractionIcons.close, size: 16, semanticLabel: 'Close')
+const RefractionIcon(RefractionIcons.chevronRight, mirrorsInRtl: true)
+```
+
+- `RefractionIcons` holds the drawings; each is a `RefractionIconShape`.
+- `RefractionIcon` draws one. Size and colour come from the surrounding `IconTheme` unless you
+  give `size` or `color`, as with `Icon`. `strokeWidth` is on a 24-unit square, so it grows with
+  the size.
+- A screen reader passes over it unless it has a `semanticLabel`.
+- It flips where text is read from right to left only with `mirrorsInRtl: true`.
+
+Where a component takes an icon widget, any widget still works, `Icon(Icons.add)` included. In a
+test, find a default icon by its shape, not by `Icons.…`:
+
+```dart
+find.byWidgetPredicate(
+  (w) => w is RefractionIcon && w.shape == RefractionIcons.close,
 )
 ```
 
@@ -242,7 +302,11 @@ RefractionThemeProvider(
   child: Builder(
     builder: (context) => MaterialApp(
       themeMode: RefractionThemeProvider.of(context).mode,
-      darkTheme: ThemeData.dark(),
+      theme: ThemeData(fontFamily: RefractionFonts.sans),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        fontFamily: RefractionFonts.sans,
+      ),
       home: const HomePage(),
     ),
   ),
@@ -294,10 +358,13 @@ class _SignUpFormState extends State<SignUpForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RefractionInput(
-          controller: _email,
-          placeholder: 'name@example.com',
-          errorText: _error,
+        RefractionField(
+          label: 'Email',
+          error: _error,
+          child: RefractionInput(
+            controller: _email,
+            placeholder: 'name@example.com',
+          ),
         ),
         const SizedBox(height: 12),
         RefractionButton(
@@ -350,10 +417,21 @@ RefractionButton(
 
 ```dart
 RefractionCommandMenu(
-  items: [
-    CommandItem(label: 'New file',     icon: Icons.add,    onSelect: _newFile),
-    CommandItem(label: 'Open project', icon: Icons.folder, onSelect: _open),
-    CommandItem(label: 'Settings',     icon: Icons.tune,   onSelect: _settings),
+  groups: [
+    RefractionCommandGroup(
+      items: [
+        RefractionCommandItem(
+          label: 'New file',
+          icon: const RefractionIcon(RefractionIcons.plus),
+          onSelected: _newFile,
+        ),
+        RefractionCommandItem(
+          label: 'Open project',
+          icon: const RefractionIcon(RefractionIcons.folder),
+          onSelected: _open,
+        ),
+      ],
+    ),
   ],
 )
 ```
@@ -496,6 +574,9 @@ RefractionEmojiPicker(
   // ...or supply your own (Noto / Fluent / your asset set).
 )
 ```
+
+`RefractionEmojiText` draws the platform's own emoji, as the web does, unless you set
+`emojiArtwork: true` or give it an `emojiRenderer`.
 
 Keyboard and pasted Unicode in `RefractionComposer` use the same complete-grapheme
 artwork by default. The original text layout and UTF-16 offsets remain intact;

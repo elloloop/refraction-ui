@@ -20,7 +20,8 @@ for (const key of ['document', 'navigator', 'Node', 'NodeFilter', 'Element', 'HT
   Object.defineProperty(globalThis, key, { value: window[key as never], configurable: true, writable: true })
 Object.defineProperty(globalThis, 'window', { value: window, configurable: true })
 Object.assign(window, {
-  matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
+  // The window is wide, as a server draws it: Astro's scripts, which rearrange for a phone, do not run here.
+  matchMedia: (query: string) => ({ matches: query === '(min-width: 768px)', addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
   scrollTo() {},
 })
 class Observer {
@@ -136,8 +137,8 @@ async function ownAttributes(example: Example, twins: Twin[]): Promise<string[]>
   for (const asText of [true, false]) {
     const given: { name: string; named: boolean }[] = []
     const html = await renderAstro(example, twins, (name, _component, props) => {
-      // While it loads, the words for that time are its name.
-      const n = given.push({ name, named: !props.loading })
+      // While it loads, the words for that time are its name. A toaster has one only while it holds a toast.
+      const n = given.push({ name, named: !props.loading && name !== 'toast/Toaster' })
       const style = asText && !props.style ? `--own:${n}` : { ...(props.style as object), '--own': n }
       return { ...props, class: [props.class, `own-${n}`].filter(Boolean).join(' '), 'data-own': n, 'aria-label': `Own ${n}.`, style }
     })
@@ -206,6 +207,9 @@ describe('every Astro adapter renders what its React sibling renders', () => {
               for (const property of ['position', 'top', 'left', 'visibility', 'transform-origin', 'max-height', 'overflow-y']) el.style.removeProperty(property)
             }
           }
+          // A block of code and a log are tab stops until they find that nothing scrolls. React's
+          // effect has looked by now; Astro's script does not run here.
+          for (const side of [page, sibling]) side.querySelectorAll('pre, [role=log]').forEach((el) => el.removeAttribute('tabindex'))
           found.push(...compare(snapshot(page), snapshot(sibling)))
         }
         wrong.push(...found.map((line) => `${name}: ${line}`))

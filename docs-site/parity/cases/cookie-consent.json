@@ -1,0 +1,176 @@
+{
+  "bottom": {
+    "hover-accept": [
+      [
+        "hover",
+        "button",
+        "Accept all"
+      ]
+    ],
+    "focus": [
+      [
+        "key",
+        "Tab"
+      ]
+    ],
+    "accepted": [
+      [
+        "click",
+        "button",
+        "Accept all"
+      ],
+      [
+        "wait",
+        500
+      ]
+    ],
+    "customize": [
+      [
+        "click",
+        "button",
+        "Customize"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "toggled": [
+      [
+        "click",
+        "button",
+        "Customize"
+      ],
+      [
+        "wait",
+        400
+      ],
+      [
+        "click",
+        "switch",
+        "Preferences"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "back": [
+      [
+        "click",
+        "button",
+        "Customize"
+      ],
+      [
+        "wait",
+        400
+      ],
+      [
+        "click",
+        "button",
+        "\u2190 Back"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "saved": [
+      [
+        "click",
+        "button",
+        "Customize"
+      ],
+      [
+        "wait",
+        400
+      ],
+      [
+        "click",
+        "button",
+        "Save preferences"
+      ],
+      [
+        "wait",
+        500
+      ]
+    ],
+    "escape": [
+      [
+        "click",
+        "button",
+        "Customize"
+      ],
+      [
+        "wait",
+        400
+      ],
+      [
+        "key",
+        "Escape"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "customize-by-keyboard": [
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "Tab"
+      ],
+      [
+        "key",
+        "Enter"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ]
+  },
+  "top": {},
+  "policy": {
+    "hover-link": [
+      [
+        "hover",
+        "link",
+        "Cookie policy"
+      ]
+    ]
+  },
+  "words": {
+    "customize": [
+      [
+        "click",
+        "button",
+        "Choose"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ]
+  },
+  "rtl": {
+    "customize": [
+      [
+        "click",
+        "button",
+        "Customize"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ]
+  }
+}

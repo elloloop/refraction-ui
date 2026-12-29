@@ -122,6 +122,10 @@ class ButtonBox extends StatelessWidget {
   /// than the page is beside the button.
   final Color? ringGapColor;
 
+  /// How far the ring stands off the box: 0 for on its edge, and less for a
+  /// ring inside it.
+  final double ringGap;
+
   final BoxConstraints? constraints;
   final EdgeInsetsGeometry? padding;
 
@@ -135,6 +139,7 @@ class ButtonBox extends StatelessWidget {
     required this.focusRing,
     required this.child,
     this.ringGapColor,
+    this.ringGap = _gap,
     this.constraints,
     this.padding,
     this.duration,
@@ -168,12 +173,12 @@ class ButtonBox extends StatelessWidget {
         const BoxDecoration();
     return DecoratedBox(
       position: DecorationPosition.foreground,
-      decoration: line(ring, width, inside ? -width : _gap),
+      decoration: line(ring, width, inside ? -width : ringGap),
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: inside
             ? line(between, width * 1.5, width * -1.5)
-            : line(between, _gap, 0),
+            : line(between, math.max(0, ringGap), 0),
         child: _FadingBox(
           duration: focus.motionOf(context, duration),
           curve: theme.motionCurve,
@@ -214,11 +219,13 @@ class _FadingBoxState extends AnimatedWidgetBaseState<_FadingBox> {
 
   @override
   void forEachTween(TweenVisitor<dynamic> visitor) {
-    _decoration = visitor(
-      _decoration,
-      widget.decoration,
-      (value) => _FadingDecorationTween(begin: value as BoxDecoration),
-    ) as _FadingDecorationTween?;
+    _decoration =
+        visitor(
+              _decoration,
+              widget.decoration,
+              (value) => _FadingDecorationTween(begin: value as BoxDecoration),
+            )
+            as _FadingDecorationTween?;
   }
 
   @override

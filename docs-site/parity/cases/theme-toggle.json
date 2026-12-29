@@ -1,0 +1,29 @@
+{
+ "segmented": {
+  "hover": [["hover", "radio", "Dark"]],
+  "pressed": [["down", "radio", "Dark"]],
+  "focus": [["key", "Tab"]],
+  "arrow": [["key", "Tab"], ["key", "ArrowRight"]],
+  "chosen-dark": [["click", "radio", "Dark"]]
+ },
+ "dropdown": {
+  "hover": [["hover", "button", "Toggle theme"]],
+  "focus": [["key", "Tab"]],
+  "open": [["click", "button", "Toggle theme"]],
+  "open-key": [["key", "Tab"], ["key", "Enter"]],
+  "open-down": [["key", "Tab"], ["key", "Enter"], ["key", "ArrowDown"]],
+  "open-hover": [["click", "button", "Toggle theme"], ["hover", "text", "Dark"]],
+  "escaped": [["key", "Tab"], ["key", "Enter"], ["key", "Escape"]],
+  "tabbed": [["key", "Tab"], ["key", "Enter"], ["key", "Tab"]],
+  "chosen-dark": [["click", "button", "Toggle theme"], ["click", "text", "Dark"]]
+ },
+ "words": {
+  "hover": [["hover", "radio", "Night"]]
+ },
+ "words-menu": {
+  "open": [["click", "button", "Change appearance"]]
+ },
+ "rtl": {
+  "arrow": [["key", "Tab"], ["key", "ArrowLeft"]]
+ }
+}

@@ -27,7 +27,7 @@ export const collapsibleTriggerVariants = cva({
  * (`data-moved`) moves: what is open from the start is just there.
  */
 export const collapsibleContentVariants = cva({
-  base: 'overflow-hidden transition-[height,opacity,display] duration-[var(--rfr-collapsible-duration,var(--transition-duration,150ms))] ease-out [interpolate-size:allow-keywords] [transition-behavior:allow-discrete] motion-reduce:transition-none [&[hidden]]:h-0 [&[hidden]]:opacity-0',
+  base: 'overflow-hidden transition-[height,opacity,display] duration-[var(--rfr-collapsible-duration,var(--transition-duration,150ms))] ease-out [interpolate-size:allow-keywords] [transition-behavior:allow-discrete] motion-reduce:transition-none [&[hidden]]:hidden [&[hidden]]:h-0 [&[hidden]]:opacity-0',
   variants: {
     state: {
       open: 'data-[moved=true]:[@starting-style]:h-0 data-[moved=true]:[@starting-style]:opacity-0',

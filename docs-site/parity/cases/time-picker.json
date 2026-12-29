@@ -1,0 +1,29 @@
+{
+  "states": {
+    "hover": [["hover", "combobox", "Starts"]],
+    "focus": [["key", "Tab"]]
+  },
+  "single": {
+    "open": [["click", "combobox", "Starts"]],
+    "open-option-hover": [["click", "combobox", "Starts"], ["hover", "text", "10:00 AM"]],
+    "open-keys": [["key", "Tab"], ["key", "Alt+ArrowDown"], ["key", "ArrowDown"]],
+    "stepped": [["key", "Tab"], ["key", "ArrowUp"]],
+    "chosen": [["click", "combobox", "Starts"], ["click", "text", "10:00 AM"]],
+    "typing": [["click", "combobox", "Starts"], ["key", "Meta+a"], ["type", "1007"]]
+  },
+  "end": {
+    "open": [["click", "combobox", "Ends"]],
+    "open-option-hover": [["click", "combobox", "Ends"], ["hover", "text", "10:30 AM (1 h)"]]
+  },
+  "limits": {
+    "refused": [["click", "combobox", "Starts"], ["type", "someday"], ["key", "Enter"]],
+    "outside": [["click", "combobox", "Starts"], ["type", "7am"], ["key", "Enter"]],
+    "open": [["click", "combobox", "Starts"]]
+  },
+  "low": {
+    "open": [["click", "combobox", "Late"]]
+  },
+  "rtl": {
+    "open": [["click", "combobox", "Starts"]]
+  }
+}

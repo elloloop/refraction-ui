@@ -198,6 +198,8 @@ console.log('Astro meta-package built successfully. Copied packages:', copiedPac
 // 7. Ship the default theme, the same one the React package has.
 const stylesheet = path.join(rootPackagesDir, 'react-meta', 'src', 'styles.css');
 fs.copyFileSync(stylesheet, path.join(distDir, 'styles.css'));
+// The stylesheet asks for its fonts beside itself.
+fs.cpSync(path.join(path.dirname(stylesheet), 'fonts'), path.join(distDir, 'fonts'), { recursive: true });
 
 // 8. Put the `refraction` command and this version's catalogue into cli/.
 const { name, version } = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf-8'));

@@ -194,6 +194,19 @@ void main() {
     expect(FocusManager.instance.primaryFocus, from);
   });
 
+  testWidgets('typing goes to the language that starts so', (tester) async {
+    List<String>? chosen;
+    await tester.pumpWidget(
+      buildTestWidget(onChanged: (value) => chosen = value),
+    );
+    await press(tester, LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF, character: 'f');
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(chosen, ['fr']);
+  });
+
   testWidgets('with several, a key drops one and the list stays', (
     tester,
   ) async {
@@ -437,7 +450,7 @@ void main() {
     await tester.pumpWidget(themed(field));
     expect(
       tester.getSemantics(find.text('Welsh')),
-      isSemantics(label: 'Language\nWelsh', isButton: true),
+      isSemantics(label: 'Language', value: 'Welsh', isButton: true),
     );
     // The label over it says it better.
     await tester.pumpWidget(
@@ -445,7 +458,7 @@ void main() {
     );
     expect(
       tester.getSemantics(find.text('Welsh')),
-      isSemantics(label: 'Of the page\nWelsh', isButton: true),
+      isSemantics(label: 'Of the page', value: 'Welsh', isButton: true),
     );
     handle.dispose();
   });

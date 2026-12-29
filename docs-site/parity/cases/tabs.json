@@ -1,0 +1,27 @@
+{
+  "basic": {
+    "hover": [["hover", "tab", "Password"]],
+    "hover-chosen": [["hover", "tab", "Account"]],
+    "pressed": [["down", "tab", "Password"]],
+    "chosen": [["click", "tab", "Password"]],
+    "focus": [["key", "Tab"]],
+    "focus-arrow": [["key", "Tab"], ["key", "ArrowRight"]],
+    "focus-wrap": [["key", "Tab"], ["key", "ArrowLeft"]],
+    "focus-panel": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "icons": {
+    "hover-disabled": [["hover", "tab", "Archive"]],
+    "click-disabled": [["click", "tab", "Archive"]],
+    "arrow-past-disabled": [["key", "Tab"], ["key", "ArrowRight"], ["key", "ArrowRight"]]
+  },
+  "vertical": {
+    "hover": [["hover", "tab", "Members"]],
+    "focus-arrow": [["key", "Tab"], ["key", "ArrowDown"]]
+  },
+  "many": {
+    "focus-end": [["key", "Tab"], ["key", "End"]]
+  },
+  "rtl": {
+    "focus-arrow": [["key", "Tab"], ["key", "ArrowLeft"]]
+  }
+}

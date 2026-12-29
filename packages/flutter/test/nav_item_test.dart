@@ -70,6 +70,48 @@ void main() {
     (128, '99+', 'Chats, 99+ unread'),
   ]) {
     for (final collapsed in [false, true]) {
+      testWidgets(
+        'a label reads the way its words do, at the start of the row',
+        (tester) async {
+          await tester.pumpWidget(
+            app(
+              RefractionNavItem(label: 'Chats', onTap: () {}),
+              direction: TextDirection.rtl,
+            ),
+          );
+
+          final label = tester.widget<Text>(find.text('Chats'));
+          expect(label.textDirection, TextDirection.ltr);
+          expect(label.textAlign, TextAlign.right);
+        },
+      );
+
+      testWidgets('with an address it is a link to it', (tester) async {
+        await tester.pumpWidget(
+          app(RefractionNavItem(label: 'Shop', href: '/shop', onTap: () {})),
+        );
+        final data = tester.getSemantics(find.text('Shop')).getSemanticsData();
+        expect(data.linkUrl, Uri.parse('/shop'));
+        expect(data.flagsCollection.isLink, isTrue);
+      });
+
+      testWidgets('a cap below 1 is taken as 99, as on the web', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          app(
+            RefractionNavItem(
+              label: 'Chats',
+              count: 120,
+              maxCount: 0,
+              onTap: () {},
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text('99+'), findsOneWidget);
+      });
+
       testWidgets('$count is $shown, collapsed: $collapsed', (tester) async {
         await tester.pumpWidget(app(chats(count: count, collapsed: collapsed)));
         expect(

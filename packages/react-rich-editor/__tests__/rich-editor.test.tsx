@@ -232,4 +232,10 @@ describe('RichEditor', () => {
     type('<p>Three loaves</p>')
     expect(container.querySelector<HTMLInputElement>('input[name=note]')!.value).toBe('<p>Three loaves</p>')
   })
+
+  it('turns the icons of undo and redo round on a right-to-left page', () => {
+    show()
+    expect(button('Undo').querySelector('svg')!.getAttribute('class')).toContain('rtl:-scale-x-100')
+    expect(button('Redo').querySelector('svg')!.getAttribute('class')).toContain('rtl:-scale-x-100')
+  })
 })

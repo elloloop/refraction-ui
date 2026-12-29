@@ -1,0 +1,17 @@
+{
+  "full": {
+    "hover": [["hover", "text", "Notes on the analytical engine"]],
+    "focus": [["key", "Tab"]]
+  },
+  "compact": {
+    "hover-dismiss": [["hover", "button", "Remove preview"]],
+    "focus": [["key", "Tab"]],
+    "focus-dismiss": [["key", "Tab"], ["key", "Tab"]]
+  },
+  "noimage": {},
+  "address": {},
+  "long": {},
+  "broken": {},
+  "invalid": {},
+  "rtl": {}
+}

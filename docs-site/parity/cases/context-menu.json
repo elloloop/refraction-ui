@@ -1,0 +1,28 @@
+{
+  "actions": {
+    "hover": [["hover", "text", "Message"]],
+    "focus": [["key", "Tab"]],
+    "open": [["key", "Tab"], ["key", "Shift+F10"]],
+    "menu-key": [["key", "Tab"], ["key", "ContextMenu"]],
+    "arrows": [["key", "Tab"], ["key", "Shift+F10"], ["key", "ArrowDown"], ["key", "ArrowDown"]],
+    "up-wraps": [["key", "Tab"], ["key", "Shift+F10"], ["key", "ArrowUp"]],
+    "typeahead": [["key", "Tab"], ["key", "Shift+F10"], ["type", "d"]],
+    "item-hover": [["key", "Tab"], ["key", "Shift+F10"], ["hover", "text", "Forward"]],
+    "submenu-hover": [["key", "Tab"], ["key", "Shift+F10"], ["hover", "text", "Move to"], ["wait", 500]],
+    "submenu-by-key": [["key", "Tab"], ["key", "Shift+F10"], ["key", "ArrowDown"], ["key", "ArrowDown"], ["key", "ArrowRight"]],
+    "escape": [["key", "Tab"], ["key", "Shift+F10"], ["key", "Escape"]],
+    "chosen": [["key", "Tab"], ["key", "Shift+F10"], ["key", "Enter"]],
+    "press-outside": [["key", "Tab"], ["key", "Shift+F10"], ["drag", "text", "Message", 200, 300]]
+  },
+  "choices": {
+    "open": [["key", "Tab"], ["key", "Shift+F10"]],
+    "checked": [["key", "Tab"], ["key", "Shift+F10"], ["click", "text", "Comments"], ["key", "Shift+F10"]]
+  },
+  "corner": {
+    "open": [["key", "Tab"], ["key", "Shift+F10"]]
+  },
+  "rtl": {
+    "open": [["key", "Tab"], ["key", "Shift+F10"]],
+    "submenu-by-key": [["key", "Tab"], ["key", "Shift+F10"], ["key", "ArrowDown"], ["key", "ArrowDown"], ["key", "ArrowLeft"]]
+  }
+}

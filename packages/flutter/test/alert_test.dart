@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -101,28 +102,33 @@ void main() {
   testWidgets('each status has an icon of its own, and a plain notice none', (
     tester,
   ) async {
-    Future<IconData?> iconOf(RefractionAlertVariant variant) async {
+    Future<RefractionIconShape?> iconOf(RefractionAlertVariant variant) async {
       await tester.pumpWidget(
         buildApp(RefractionAlert(title: 'Title', variant: variant)),
       );
-      final icon = find.byType(Icon);
-      return icon.evaluate().isEmpty ? null : tester.widget<Icon>(icon).icon;
+      final icon = find.byType(RefractionIcon);
+      return icon.evaluate().isEmpty
+          ? null
+          : tester.widget<RefractionIcon>(icon).shape;
     }
 
     expect(await iconOf(RefractionAlertVariant.standard), isNull);
     expect(
       await iconOf(RefractionAlertVariant.destructive),
-      Icons.cancel_outlined,
+      RefractionIcons.errorCircle,
     );
     expect(
       await iconOf(RefractionAlertVariant.warning),
-      Icons.warning_amber_rounded,
+      RefractionIcons.warningTriangle,
     );
     expect(
       await iconOf(RefractionAlertVariant.success),
-      Icons.check_circle_outline,
+      RefractionIcons.successCircle,
     );
-    expect(await iconOf(RefractionAlertVariant.info), Icons.info_outline);
+    expect(
+      await iconOf(RefractionAlertVariant.info),
+      RefractionIcons.infoCircle,
+    );
   });
 
   testWidgets('its action goes below the text where both do not fit', (
@@ -153,7 +159,7 @@ void main() {
     );
     expect(
       DefaultTextStyle.of(tester.element(find.text('With a link'))).style.color,
-      RefractionThemeData.light().colors.foreground.withValues(alpha: 0.8),
+      RefractionThemeData.light().colors.foreground,
     );
     expect(
       () => RefractionAlert(title: '', description: '', child: Text('')),
@@ -291,4 +297,61 @@ void main() {
       ],
     ),
   );
+
+  group('as the web draws it', () {
+    Widget host(Widget child, {TextDirection direction = TextDirection.ltr}) =>
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light(),
+            child: Directionality(
+              textDirection: direction,
+              child: Scaffold(body: child),
+            ),
+          ),
+        );
+
+    testWidgets('can be a description alone', (tester) async {
+      await tester.pumpWidget(
+        host(const RefractionAlert(description: 'Saved just now')),
+      );
+      expect(find.text('Saved just now'), findsOneWidget);
+    });
+
+    testWidgets('takes the level of its title', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        host(const RefractionAlert(title: 'Offline', headingLevel: 2)),
+      );
+      expect(
+        tester.getSemantics(find.text('Offline')).headingLevel,
+        kIsWeb ? 2 : 0,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('destructive is tinted with the shade that can be read', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          const RefractionAlert(
+            variant: RefractionAlertVariant.destructive,
+            title: 'Gone',
+          ),
+        ),
+      );
+      final box = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(RefractionAlert),
+          matching: find.byType(Container),
+        ),
+      );
+      expect(
+        (box.decoration! as BoxDecoration).color,
+        RefractionThemeData.light().colors.destructiveText.withValues(
+          alpha: 0.08,
+        ),
+      );
+    });
+  });
 }

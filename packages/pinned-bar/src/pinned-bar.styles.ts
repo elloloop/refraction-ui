@@ -97,7 +97,7 @@ export const pinnedBarContentVariants = cva({
  * enough width to say who and what.
  */
 export const pinnedBarSnippetVariants = cva({
-  base: 'flex min-h-[var(--rfr-pinned-bar-height,2.75rem)] min-w-[min(8rem,100%)] flex-1 flex-col items-start justify-center rounded-[var(--rfr-pinned-bar-radius,calc(var(--radius)_-_2px))] px-2 text-left',
+  base: 'flex min-h-[var(--rfr-pinned-bar-height,2.75rem)] min-w-[min(8rem,100%)] flex-1 flex-col items-start justify-center rounded-[var(--rfr-pinned-bar-radius,calc(var(--radius)_-_2px))] px-2 text-start',
   variants: {
     interactive: {
       true: [

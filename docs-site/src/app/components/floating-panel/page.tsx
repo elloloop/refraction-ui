@@ -95,7 +95,7 @@ const floatingPanelProps = [
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes, e.g. a width such as `w-72`.',
+    description: 'Additional CSS classes, e.g. a width other than the usual `w-72`.',
   },
 ]
 

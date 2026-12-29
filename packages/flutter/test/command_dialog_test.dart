@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsInputType, SemanticsRole;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -145,6 +147,20 @@ void main() {
     tester.getSemantics(result(label)),
     isSemantics(isSelected: true, isButton: true),
   );
+
+  testWidgets('a screen reader hears a dialog with its name', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    await tester.pumpAndSettle();
+    final title = const RefractionCommandDialogMessages().title;
+    expect(
+      find.semantics.byPredicate(
+        (node) => node.role == SemanticsRole.dialog && node.label == title,
+      ),
+      findsOne,
+    );
+    handle.dispose();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('Ctrl+K opens and closes it; Escape gives the focus back', (
     tester,
@@ -552,7 +568,7 @@ void main() {
           ],
         ),
       );
-      return tester.getSize(find.byType(ListView)).height;
+      return tester.getSize(find.byType(SingleChildScrollView)).height;
     }
 
     // Half of a window of 600.
@@ -627,7 +643,10 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(find.text('Searching…'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    // The ring stands still for a person who asked for less motion.
+    final ring = find.byType(CircularProgressIndicator);
+    expect(tester.widget<CircularProgressIndicator>(ring).value, 0.75);
+    expect(tester.hasRunningAnimations, isFalse);
     tester.testTextInput.enterText('al');
     await tester.pump();
     waiting['al']!.complete(_find('al'));
@@ -693,7 +712,7 @@ void main() {
     await tester.pump();
     await key(tester, LogicalKeyboardKey.keyK, LogicalKeyboardKey.controlLeft);
     expect(tester.takeException(), isNull);
-    expect(result('Item 199'), findsNothing);
+    expect(result('Item 199').hitTestable(), findsNothing);
     await key(tester, LogicalKeyboardKey.arrowUp);
     expectActive(tester, 'Item 199');
     for (var i = 0; i < 12; i++) {
@@ -810,5 +829,269 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(chosen, ['ada']);
+  });
+
+  testWidgets('a row is 32 with one line, picture or not', (tester) async {
+    await open(
+      tester,
+      screen(
+        onSearch: (_) => const [
+          RefractionCommandDialogGroup(
+            heading: 'People',
+            items: [
+              RefractionCommandDialogItem(
+                id: 'a',
+                label: 'With picture',
+                icon: Icon(Icons.person),
+              ),
+              _alan,
+              RefractionCommandDialogItem(
+                id: 'b',
+                label: 'Two lines',
+                description: 'Second',
+              ),
+            ],
+          ),
+          RefractionCommandDialogGroup(heading: 'Pages', items: [_notes]),
+        ],
+      ),
+    );
+    Rect row(String label) => tester.getRect(
+      find.ancestor(of: result(label), matching: find.byType(GestureDetector)),
+    );
+    expect(row('With picture').height, 32);
+    expect(row('Alan Turing').height, 32);
+    expect(tester.getSize(result('Second')).height, 16);
+    // The two lines and the 4 above and below them.
+    expect(
+      row('Two lines').height,
+      tester.getSize(result('Two lines')).height + 16 + 8,
+    );
+    // The room of both groups around the next heading.
+    expect(
+      tester.getRect(find.text('Pages')).top - row('Two lines').bottom,
+      8 + 6,
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('a long label and heading go on in more lines', (tester) async {
+    const long =
+        'A label that goes on much further than one line of this palette can '
+        'hold, and then further still, to the end';
+    await open(
+      tester,
+      screen(
+        onSearch: (_) => const [
+          RefractionCommandDialogGroup(
+            heading: 'The heading: $long',
+            items: [
+              RefractionCommandDialogItem(
+                id: 'a',
+                label: long,
+                description: long,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    expect(tester.getSize(result(long).first).height, greaterThan(20));
+    expect(tester.getSize(result(long).last).height, lessThanOrEqualTo(16));
+    expect(
+      tester.getSize(find.text('The heading: $long')).height,
+      greaterThan(16),
+    );
+  });
+
+  testWidgets('the roles: a search field, lists of options, radio chips', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    SemanticsNode named(String label) =>
+        tester.getSemantics(find.bySemanticsLabel(label));
+    expect(
+      tester.getSemantics(find.byType(TextField)),
+      isSemantics(isTextField: true, inputType: SemanticsInputType.search),
+    );
+    expect(named('Command suggestions').role, SemanticsRole.list);
+    expect(named('People').role, SemanticsRole.list);
+    expect(named('Filter results').role, SemanticsRole.radioGroup);
+    expect(
+      tester.getSemantics(result('Grace Hopper')),
+      isSemantics(isEnabled: false, hasEnabledState: true),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('while it searches, the first stays marked and can be tapped', (
+    tester,
+  ) async {
+    final next = Completer<List<RefractionCommandDialogGroup>>();
+    await open(
+      tester,
+      screen(onSearch: (query) => query.isEmpty ? _find(query) : next.future),
+    );
+    await tester.enterText(find.byType(TextField), 'ada');
+    await tester.pump();
+    expectActive(tester, 'Ada Lovelace');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expectActive(tester, 'Alan Turing');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(chosen, isEmpty);
+    await tester.tap(result('Alan Turing'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(chosen, ['alan']);
+    next.complete(const []);
+  });
+
+  testWidgets('show() under it remembers, and closes on the key', (
+    tester,
+  ) async {
+    late BuildContext inside;
+    await tester.pumpWidget(
+      app(
+        RefractionCommandDialog(
+          onSearch: _find,
+          onSelected: (item) => chosen.add(item.id),
+          onRecentItemsChanged: (items) => recent = items,
+          platform: RefractionKeyPlatform.other,
+          filters: const [
+            RefractionCommandDialogFilter(id: 'people', label: 'People only'),
+          ],
+          child: Builder(
+            builder: (context) {
+              inside = context;
+              return const Focus(autofocus: true, child: Text('canvas'));
+            },
+          ),
+        ),
+      ),
+    );
+    Future<void> show() async {
+      unawaited(
+        RefractionCommandDialog.show(
+          inside,
+          onSearch: _find,
+          onSelected: (item) => chosen.add(item.id),
+          filters: const [
+            RefractionCommandDialogFilter(id: 'people', label: 'People only'),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await show();
+    await tester.tap(result('Alan Turing'));
+    await tester.pumpAndSettle();
+    expect(recent.map((item) => item.id), ['alan']);
+    await show();
+    expect(find.text('Recent'), findsOneWidget);
+    await tester.tap(find.text('People only'));
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.keyK, LogicalKeyboardKey.controlLeft);
+    expect(find.byType(Dialog), findsNothing);
+    // What one opening chose, the key finds too.
+    await key(tester, LogicalKeyboardKey.keyK, LogicalKeyboardKey.controlLeft);
+    expect(find.text('Recent'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('People only')),
+      isSemantics(isChecked: true),
+    );
+  });
+
+  testWidgets('the app may hold whether it is open, and the chip', (
+    tester,
+  ) async {
+    final asked = <bool>[];
+    final filters = <String>[];
+    Widget held({required bool open, required String filter}) => app(
+      RefractionCommandDialog(
+        open: open,
+        onOpenChanged: asked.add,
+        activeFilter: filter,
+        onActiveFilterChanged: filters.add,
+        onSearch: _find,
+        onSelected: (item) => chosen.add(item.id),
+        platform: RefractionKeyPlatform.other,
+        filters: const [
+          RefractionCommandDialogFilter(id: 'people', label: 'People only'),
+          RefractionCommandDialogFilter(id: 'pages', label: 'Pages only'),
+        ],
+        child: const Focus(autofocus: true, child: Text('canvas')),
+      ),
+    );
+    await tester.pumpWidget(held(open: false, filter: 'pages'));
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.keyK, LogicalKeyboardKey.controlLeft);
+    expect(asked, [true]);
+    expect(find.byType(Dialog), findsNothing);
+
+    await tester.pumpWidget(held(open: true, filter: 'pages'));
+    await tester.pumpAndSettle();
+    expect(result('Ada Lovelace'), findsNothing);
+    await tester.tap(find.text('People only'));
+    await tester.pumpAndSettle();
+    expect(filters, ['people']);
+    expect(result('Ada Lovelace'), findsNothing);
+    await tester.pumpWidget(held(open: true, filter: 'people'));
+    await tester.pumpAndSettle();
+    expect(result('Ada Lovelace'), findsOneWidget);
+
+    await key(tester, LogicalKeyboardKey.escape);
+    await key(tester, LogicalKeyboardKey.keyK, LogicalKeyboardKey.controlLeft);
+    await tester.tap(result('Ada Lovelace'));
+    await tester.pumpAndSettle();
+    expect(chosen, ['ada']);
+    expect(asked, [true, false, false, false]);
+    expect(find.byType(Dialog), findsOneWidget);
+    await tester.pumpWidget(held(open: false, filter: 'people'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('with open, the app hears when something else closed it', (
+    tester,
+  ) async {
+    final asked = <bool>[];
+    await tester.pumpWidget(
+      app(
+        RefractionCommandDialog(
+          open: true,
+          onOpenChanged: asked.add,
+          onSearch: _find,
+          onSelected: (item) {},
+          child: const Text('canvas'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .popUntil((route) => route.isFirst);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(asked, [false]);
+  });
+
+  testWidgets('it says when its key opens it and when it closes', (
+    tester,
+  ) async {
+    final asked = <bool>[];
+    await open(
+      tester,
+      RefractionCommandDialog(
+        onOpenChanged: asked.add,
+        onSearch: _find,
+        onSelected: (item) {},
+        platform: RefractionKeyPlatform.other,
+        child: const Focus(autofocus: true, child: Text('canvas')),
+      ),
+    );
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(asked, [true, false]);
   });
 }

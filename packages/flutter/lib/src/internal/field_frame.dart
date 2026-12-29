@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../components/field.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'field_group.dart';
+import 'focus_ring.dart';
 import 'theme_measures.dart';
 
 /// The shadow under a field that is typed into: a soft one, and none while its
@@ -85,6 +87,14 @@ class FieldFrame extends StatefulWidget {
 
 class _FieldFrameState extends State<FieldFrame> {
   bool _hovered = false;
+
+  /// Whether the pointer is on a [BesideFieldText].
+  bool _beside = false;
+
+  void _setBeside(bool beside) {
+    if (mounted) setState(() => _beside = beside);
+  }
+
   FieldGroupScope? _scope;
 
   FieldGroup? get _group => _scope?.group;
@@ -127,11 +137,14 @@ class _FieldFrameState extends State<FieldFrame> {
     final radius = grouped
         ? BorderRadius.zero
         : widget.borderRadius ?? BorderRadius.circular(data.radiusSm);
+    final hovered =
+        (_hovered && !_beside) ||
+        RefractionFieldControl.labelHoveredOf(context);
     // Without a color it still takes its room, so the text does not move.
     final outline = grouped
         ? const Color(0x00000000)
         : widget.stateColor ??
-              (_hovered && enabled && !widget.readOnly
+              (hovered && enabled && !widget.readOnly
                   ? widget.hoverBorderColor ??
                         widget.borderColor ??
                         colors.foreground.withValues(alpha: 0.25)
@@ -177,23 +190,41 @@ class _FieldFrameState extends State<FieldFrame> {
               ),
               // Always there, if only empty: a decoration that comes and goes
               // builds the text field anew, which then loses the keyboard.
-              foregroundDecoration: BoxDecoration(
-                borderRadius: radius,
-                border: widget.focused && enabled && !grouped
-                    ? Border.all(
-                        color:
-                            widget.stateColor ??
-                            widget.focusRingColor ??
-                            colors.ring,
-                        width: data.focusRingWidth,
-                      )
-                    : null,
-              ),
+              foregroundDecoration:
+                  focusRing(
+                    shown: widget.focused && enabled && !grouped,
+                    color:
+                        widget.stateColor ??
+                        widget.focusRingColor ??
+                        colors.ring,
+                    width: data.focusRingWidth,
+                    borderRadius: radius,
+                    gap: fieldRingGap,
+                  ) ??
+                  BoxDecoration(borderRadius: radius),
               child: widget.child,
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A button or the like inside a [FieldFrame]: the pointer on it is not on the
+/// field, whose outline stays as it is.
+class BesideFieldText extends StatelessWidget {
+  final Widget child;
+
+  const BesideFieldText({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final frame = context.findAncestorStateOfType<_FieldFrameState>();
+    return MouseRegion(
+      onEnter: (_) => frame?._setBeside(true),
+      onExit: (_) => frame?._setBeside(false),
+      child: child,
     );
   }
 }

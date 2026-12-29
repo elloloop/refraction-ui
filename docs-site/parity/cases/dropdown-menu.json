@@ -1,0 +1,45 @@
+{
+  "actions": {
+    "hover": [["hover", "button", "Actions"]],
+    "focus": [["key", "Tab"]],
+    "open": [["click", "button", "Actions"]],
+    "item-hover": [["click", "button", "Actions"], ["hover", "text", "Email"]],
+    "delete-hover": [["click", "button", "Actions"], ["hover", "text", "Delete"]],
+    "open-by-key": [["key", "Tab"], ["key", "Enter"]],
+    "arrows": [["key", "Tab"], ["key", "Enter"], ["key", "ArrowDown"], ["key", "ArrowDown"]],
+    "up-wraps": [["key", "Tab"], ["key", "Enter"], ["key", "ArrowUp"]],
+    "end": [["key", "Tab"], ["key", "Enter"], ["key", "End"]],
+    "typeahead": [["key", "Tab"], ["key", "Enter"], ["type", "r"]],
+    "click-then-arrow": [["click", "button", "Actions"], ["key", "ArrowDown"]],
+    "arrow-on-trigger": [["key", "Tab"], ["key", "ArrowDown"]],
+    "escape": [["key", "Tab"], ["key", "Enter"], ["key", "Escape"]],
+    "tab-closes": [["key", "Tab"], ["key", "Enter"], ["key", "Tab"]],
+    "chosen": [["click", "button", "Actions"], ["click", "text", "Rename"]],
+    "closed-by-trigger": [["click", "button", "Actions"], ["click", "button", "Actions"]]
+  },
+  "plain": {
+    "open": [["click", "button", "Move"]]
+  },
+  "choices": {
+    "open": [["click", "button", "View"]],
+    "checked": [["click", "button", "View"], ["click", "text", "Comments"]],
+    "reopened": [["click", "button", "View"], ["click", "text", "Comments"], ["click", "button", "View"]],
+    "submenu-hover": [["click", "button", "View"], ["hover", "text", "Export"], ["wait", 500]],
+    "submenu-by-key": [["key", "Tab"], ["key", "Enter"], ["key", "End"], ["key", "ArrowUp"], ["key", "ArrowRight"]],
+    "submenu-closed": [["key", "Tab"], ["key", "Enter"], ["key", "End"], ["key", "ArrowUp"], ["key", "ArrowRight"], ["key", "ArrowLeft"]]
+  },
+  "aligns": {
+    "centre": [["click", "button", "Centre"]],
+    "end": [["click", "button", "End"]]
+  },
+  "bottom": {
+    "open": [["click", "button", "Actions"]]
+  },
+  "disabled": {
+    "pressed": [["click", "button", "Actions"]]
+  },
+  "rtl": {
+    "open": [["click", "button", "View"]],
+    "submenu": [["click", "button", "View"], ["hover", "text", "Export"], ["wait", 500]]
+  }
+}

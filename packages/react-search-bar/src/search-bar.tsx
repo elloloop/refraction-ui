@@ -112,7 +112,7 @@ export interface SearchBarProps extends Omit<React.InputHTMLAttributes<HTMLInput
 }
 
 export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(
-  function SearchBar({ size, value: controlledValue, defaultValue = '', onValueChange, onSearch, debounceMs = 300, loading = false, loadingLabel = 'Loading', clearLabel = 'Clear search', recentSearches = [], recentLabel = 'Recent searches', placeholder, className, children, onKeyDown, onFocus, onBlur, onClick, ...inputProps }, ref) {
+  function SearchBar({ size, value: controlledValue, defaultValue = '', onValueChange, onSearch, debounceMs = 300, loading = false, loadingLabel = 'Loading', clearLabel = 'Clear search', recentSearches = [], recentLabel = 'Recent searches', placeholder = 'Search...', className, children, onKeyDown, onFocus, onBlur, onClick, ...inputProps }, ref) {
   const [internalValue, setInternalValue] = React.useState(controlledValue ?? defaultValue)
   const isControlled = controlledValue !== undefined
   const currentValue = isControlled ? controlledValue : internalValue

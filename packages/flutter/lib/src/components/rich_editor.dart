@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../internal/code_text.dart';
 import '../internal/editor_parts.dart';
 import '../internal/field_frame.dart';
 import '../internal/field_text.dart';
@@ -11,8 +12,11 @@ import '../internal/markdown_marks.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'button.dart';
 import 'keycap.dart';
+import '../internal/line_icons.dart';
+import 'input.dart';
 
 /// The look of a [RefractionRichEditor]. What a field leaves out comes from the
 /// theme's tokens.
@@ -32,6 +36,10 @@ class RefractionRichEditorStyle
 
   /// The placeholder.
   final Color? placeholderColor;
+
+  /// The fill of code in the text. Defaults to a faint share of the theme's
+  /// foreground.
+  final Color? codeBackground;
 
   /// The outline.
   final Color? borderColor;
@@ -100,6 +108,7 @@ class RefractionRichEditorStyle
     this.readOnlyBackground,
     this.foreground,
     this.placeholderColor,
+    this.codeBackground,
     this.borderColor,
     this.hoverBorderColor,
     this.borderWidth,
@@ -129,6 +138,7 @@ class RefractionRichEditorStyle
       readOnlyBackground: readOnlyBackground ?? other.readOnlyBackground,
       foreground: foreground ?? other.foreground,
       placeholderColor: placeholderColor ?? other.placeholderColor,
+      codeBackground: codeBackground ?? other.codeBackground,
       borderColor: borderColor ?? other.borderColor,
       hoverBorderColor:
           hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
@@ -217,7 +227,7 @@ class RefractionRichEditor extends StatefulWidget {
     this.showToolbar = true,
     this.showCount = false,
     this.minLines,
-    this.maxLines = 10,
+    this.maxLines,
     this.semanticLabel = 'Rich text',
     this.style,
   }) : assert(
@@ -231,21 +241,32 @@ class RefractionRichEditor extends StatefulWidget {
 
 class _RefractionRichEditorState extends State<RefractionRichEditor> {
   /// The groups of the toolbar that format: an icon, its name and its mark.
-  static const List<List<(IconData, String, MarkdownMark)>> _formats = [
+  static const List<List<(RefractionIconShape, String, MarkdownMark)>>
+  _formats = [
     [
-      (Icons.format_bold, 'Bold', MarkdownMark.bold),
-      (Icons.format_italic, 'Italic', MarkdownMark.italic),
-      (Icons.strikethrough_s, 'Strikethrough', MarkdownMark.strikethrough),
-      (Icons.code, 'Code', MarkdownMark.code),
-      (Icons.link, 'Link', MarkdownMark.link),
+      (RefractionIcons.bold, 'Bold', MarkdownMark.bold),
+      (RefractionIcons.italic, 'Italic', MarkdownMark.italic),
+      (
+        RefractionIcons.strikethrough,
+        'Strikethrough',
+        MarkdownMark.strikethrough,
+      ),
+      (RefractionIcons.code, 'Code', MarkdownMark.code),
+      (RefractionIcons.link, 'Link', MarkdownMark.link),
     ],
     [
-      (Icons.title, 'Heading', MarkdownMark.heading),
-      (Icons.format_quote, 'Quote', MarkdownMark.quote),
-      (Icons.format_list_bulleted, 'Bullet List', MarkdownMark.bulletList),
-      (Icons.format_list_numbered, 'Numbered List', MarkdownMark.numberedList),
+      (RefractionIcons.heading, 'Heading', MarkdownMark.heading),
+      (RefractionIcons.blockquote, 'Quote', MarkdownMark.quote),
+      (RefractionIcons.bulletList, 'Bullet List', MarkdownMark.bulletList),
+      (RefractionIcons.orderedList, 'Numbered List', MarkdownMark.numberedList),
     ],
   ];
+
+  /// The keys that the tooltips name, as the web writes them on every system.
+  static const Map<MarkdownMark, String> _keys = {
+    MarkdownMark.bold: 'Ctrl+B',
+    MarkdownMark.italic: 'Ctrl+I',
+  };
 
   static const double _height = 128;
 
@@ -253,10 +274,22 @@ class _RefractionRichEditorState extends State<RefractionRichEditor> {
   final _history = UndoHistoryController();
   bool _focused = false;
 
+  /// No format is on before the text has had the focus.
+  bool _visited = false;
+
+  /// The address of a link while it is typed.
+  final _address = TextEditingController();
+  final _addressFocus = FocusNode();
+  TextSelection? _linking;
+  bool _refused = false;
+
   /// The editor's own controller, while it is given none.
   TextEditingController? _own;
 
   TextEditingController get _controller => widget.controller ?? _own!;
+
+  /// What the field shows: the same value, drawn with its formats.
+  final _shown = _FormattedController();
 
   @override
   void initState() {
@@ -272,11 +305,20 @@ class _RefractionRichEditorState extends State<RefractionRichEditor> {
       );
     }
     _focusNode.addListener(_handleFocus);
+    _shown.value = _controller.value;
+    _shown.addListener(_fromShown);
+    _controller.addListener(_toShown);
   }
+
+  // A value that is the same tells nobody, so the two do not go round.
+  void _fromShown() => _controller.value = _shown.value;
+
+  void _toShown() => _shown.value = _controller.value;
 
   @override
   void didUpdateWidget(RefractionRichEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
+    (oldWidget.controller ?? _own)?.removeListener(_toShown);
     if (widget.controller == null) {
       // The text stays when its controller is taken away.
       _own ??= TextEditingController.fromValue(oldWidget.controller!.value);
@@ -284,31 +326,175 @@ class _RefractionRichEditorState extends State<RefractionRichEditor> {
       _own?.dispose();
       _own = null;
     }
+    _controller.addListener(_toShown);
+    _toShown();
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_toShown);
+    _shown.dispose();
     _own?.dispose();
     _focusNode.dispose();
     _history.dispose();
+    _address.dispose();
+    _addressFocus.dispose();
     super.dispose();
   }
 
-  void _handleFocus() => setState(() => _focused = _focusNode.hasFocus);
+  void _handleFocus() => setState(() {
+    _focused = _focusNode.hasFocus;
+    if (_focused) _visited = true;
+  });
 
   /// Gives the text [mark], or takes it away.
   void _toggle(MarkdownMark mark) {
     final value = toggleMarkdownMark(_controller.value, mark);
     _focusNode.requestFocus();
+    _set(value);
+  }
+
+  void _set(TextEditingValue value) {
     final most = widget.maxLength;
+    final length = markdownPlainText(value.text).length;
     if (most != null &&
-        value.text.characters.length > most &&
-        value.text.length > _controller.text.length) {
+        length > most &&
+        length > markdownPlainText(_controller.text).length) {
       return;
     }
     _controller.value = value;
     widget.onChanged?.call(value.text);
   }
+
+  static final _links = RegExp(r'\[([^\]\n]*)\]\(([^)\n]*)\)');
+
+  /// The link the caret or all that is selected lies in.
+  RegExpMatch? _linkAt(TextSelection selection) => _links
+      .allMatches(_controller.text)
+      .where((it) => it.start <= selection.start && selection.end <= it.end)
+      .firstOrNull;
+
+  /// Opens the row for the address, or closes it.
+  void _link() {
+    if (_linking != null) return _closeLink();
+    final text = _controller.text;
+    final selection = _controller.selection.isValid
+        ? _controller.selection
+        : TextSelection.collapsed(offset: text.length);
+    _address.text = _linkAt(selection)?.group(2) ?? '';
+    setState(() {
+      _linking = selection;
+      _refused = false;
+    });
+    // The field is there from the next frame on.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _addressFocus.requestFocus();
+    });
+  }
+
+  void _closeLink() {
+    setState(() => _linking = null);
+    _focusNode.requestFocus();
+  }
+
+  /// What was typed as an address, or null for one that would run a script or
+  /// open a file.
+  static String? _addressOf(String typed) {
+    final address = typed.trim();
+    final kept = RegExp(
+      r'^(https?://|mailto:|tel:|[/#?.])',
+      caseSensitive: false,
+    );
+    if (address.isEmpty || kept.hasMatch(address)) return address;
+    // `example.com:8080` is a host with its port, and no scheme.
+    if (RegExp(
+      r'^[a-z][a-z\d+.-]*:(?!\d)',
+      caseSensitive: false,
+    ).hasMatch(address)) {
+      return null;
+    }
+    return RegExp(r'^[^\s/@]+@[^\s/@]+$').hasMatch(address)
+        ? 'mailto:$address'
+        : 'https://$address';
+  }
+
+  void _applyLink() {
+    final address = _addressOf(_address.text);
+    if (address == null) return setState(() => _refused = true);
+    _writeLink(address);
+  }
+
+  /// Links what was selected to [address]; an empty one takes the link away.
+  void _writeLink(String address) {
+    final selection = _linking!;
+    final text = _controller.text;
+    final old = _linkAt(selection);
+    final (from, to) = old == null
+        ? (selection.start, selection.end)
+        : (old.start, old.end);
+    var words = old?.group(1) ?? text.substring(from, to);
+    if (words.isEmpty) words = address;
+    final written = address.isEmpty ? words : '[$words]($address)';
+    _closeLink();
+    if (old == null && address.isEmpty) return;
+    _set(
+      TextEditingValue(
+        text: text.replaceRange(from, to, written),
+        selection: TextSelection.collapsed(offset: from + written.length),
+      ),
+    );
+  }
+
+  Widget _linkRow(RefractionThemeData data) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.enter): _applyLink,
+      const SingleActivator(LogicalKeyboardKey.escape): _closeLink,
+    },
+    child: Padding(
+      padding: EdgeInsets.all(data.spacingSm),
+      child: Wrap(
+        spacing: data.spacingSm,
+        runSpacing: data.spacingSm,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          SizedBox(
+            width: 240,
+            child: Semantics(
+              label: 'Link address',
+              child: RefractionInput(
+                controller: _address,
+                focusNode: _addressFocus,
+                size: RefractionInputSize.sm,
+                placeholder: 'https://',
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                validationState: _refused
+                    ? RefractionInputValidationState.invalid
+                    : null,
+                onChanged: (_) {
+                  if (_refused) setState(() => _refused = false);
+                },
+                onSubmitted: (_) => _applyLink(),
+              ),
+            ),
+          ),
+          RefractionButton(
+            variant: RefractionButtonVariant.secondary,
+            size: RefractionButtonSize.sm,
+            onPressed: _applyLink,
+            child: const Text('Apply'),
+          ),
+          if (_linkAt(_linking!) != null)
+            RefractionButton(
+              variant: RefractionButtonVariant.ghost,
+              size: RefractionButtonSize.sm,
+              onPressed: () => _writeLink(''),
+              child: const Text('Remove'),
+            ),
+        ],
+      ),
+    ),
+  );
 
   void _travel(VoidCallback inHistory) {
     _focusNode.requestFocus();
@@ -332,6 +518,7 @@ class _RefractionRichEditorState extends State<RefractionRichEditor> {
           .merge(style?.textStyle),
     ).copyWith(color: style?.foreground ?? colors.foreground);
     final readOnly = widget.readOnly;
+    _shown.look(data, style?.codeBackground);
 
     return FieldFrame(
       focused: _focused,
@@ -353,6 +540,10 @@ class _RefractionRichEditorState extends State<RefractionRichEditor> {
         children: [
           if (widget.showToolbar && !readOnly) ...[
             _toolbar(context, style, radius, width, divider),
+            Container(height: width, color: divider),
+          ],
+          if (_linking != null && !readOnly) ...[
+            _linkRow(data),
             Container(height: width, color: divider),
           ],
           ConstrainedBox(
@@ -404,32 +595,63 @@ class _RefractionRichEditorState extends State<RefractionRichEditor> {
         },
       },
       child: EditorTextTheme(
-        child: Semantics(
-          label: widget.semanticLabel,
+        child: ValueListenableBuilder(
+          valueListenable: _controller,
+          // The words of the empty text are a hint, not part of its name.
+          builder: (context, value, field) => Semantics(
+            label: widget.semanticLabel,
+            hint: value.text.isEmpty ? widget.placeholder : null,
+            child: field,
+          ),
           child: TextField(
-            controller: _controller,
+            onTap: () {
+              if (_linking != null) setState(() => _linking = null);
+            },
+            controller: _shown,
             focusNode: _focusNode,
             undoController: _history,
             onChanged: widget.onChanged,
             readOnly: widget.readOnly,
             inputFormatters: [
+              TextInputFormatter.withFunction(continueMarkdownLines),
               if (widget.maxLength case final most?)
-                LengthLimitingTextInputFormatter(most),
+                TextInputFormatter.withFunction(
+                  (old, value) => _limit(old, value, most),
+                ),
             ],
             minLines: widget.minLines ?? 1,
             maxLines: widget.maxLines,
             style: style,
             cursorColor: colors.primary,
-            decoration: InputDecoration.collapsed(
-              hintText: widget.placeholder,
-              hintStyle: style.copyWith(
-                color: placeholderColor ?? colors.placeholder,
-              ),
-            ).copyWith(isDense: true),
+            decoration:
+                fieldPlaceholder(
+                  widget.placeholder,
+                  style.copyWith(color: placeholderColor ?? colors.placeholder),
+                  maxLines: null,
+                ).copyWith(
+                  hintStyle: style.copyWith(
+                    color: placeholderColor ?? colors.placeholder,
+                  ),
+                ),
           ),
         ),
       ),
     );
+  }
+
+  static TextEditingValue _limit(
+    TextEditingValue old,
+    TextEditingValue value,
+    int most,
+  ) {
+    final length = markdownPlainText(value.text).length;
+    if (length <= most || length <= markdownPlainText(old.text).length) {
+      return value;
+    }
+    // Plain words are cut where they reach the limit, others are not taken.
+    return length == value.text.length
+        ? LengthLimitingTextInputFormatter(most).formatEditUpdate(old, value)
+        : old;
   }
 
   Widget _toolbar(
@@ -485,7 +707,9 @@ class _RefractionRichEditorState extends State<RefractionRichEditor> {
         child: ValueListenableBuilder(
           valueListenable: _controller,
           builder: (context, value, _) {
-            final marks = markdownMarksAt(value);
+            final marks = _visited
+                ? markdownMarksAt(value)
+                : const <MarkdownMark>{};
             return Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: data.spacingXs / 2,
@@ -496,23 +720,28 @@ class _RefractionRichEditorState extends State<RefractionRichEditor> {
                     EditorToolButton(
                       icon: icon,
                       label: label,
+                      keys: _keys[mark],
                       small: true,
                       toggled: marks.contains(mark),
                       style: marks.contains(mark) ? active : rest,
-                      onPressed: () => _toggle(mark),
+                      onPressed: mark == MarkdownMark.link
+                          ? _link
+                          : () => _toggle(mark),
                     ),
                   line,
                 ],
                 EditorToolButton(
-                  icon: Icons.undo,
+                  icon: RefractionIcons.undo,
                   label: 'Undo',
+                  keys: 'Ctrl+Z',
                   small: true,
                   style: rest,
                   onPressed: () => _travel(_history.undo),
                 ),
                 EditorToolButton(
-                  icon: Icons.redo,
+                  icon: RefractionIcons.redo,
                   label: 'Redo',
+                  keys: 'Ctrl+Y',
                   small: true,
                   style: rest,
                   onPressed: () => _travel(_history.redo),
@@ -532,16 +761,155 @@ class _RefractionRichEditorState extends State<RefractionRichEditor> {
     return ValueListenableBuilder(
       valueListenable: _controller,
       builder: (context, value, _) {
-        final words = RegExp(r'\S+').allMatches(value.text).length;
+        final plain = markdownPlainText(value.text);
+        final words = RegExp(r'\S+').allMatches(plain).length;
         return Wrap(
           alignment: WrapAlignment.end,
           spacing: 12,
           children: [
-            Text(counted(value.text.characters.length, 'char'), style: style),
+            Text(counted(plain.length, 'char'), style: style),
             Text(counted(words, 'word'), style: style),
           ],
         );
       },
     );
+  }
+}
+
+/// Draws the Markdown of its text as the formats it stands for. The signs keep
+/// their places in the value and take no room, so that the caret and what is
+/// selected count the same as in the text.
+class _FormattedController extends TextEditingController {
+  late RefractionThemeData _data;
+
+  Color? _codeBackground;
+
+  void look(RefractionThemeData data, Color? codeBackground) {
+    _data = data;
+    _codeBackground = codeBackground;
+  }
+
+  static const _unseen = TextStyle(
+    fontSize: 0.01,
+    letterSpacing: 0,
+    color: Color(0x00000000),
+  );
+
+  static final _lineStart = RegExp(r'^( *)(#{1,6} |> ?|[-*+] )?');
+  static final _inline = RegExp(
+    r'\*\*(.+?)\*\*|~~(.+?)~~|`([^`\n]+)`|\[([^\]\n]*)\]\([^)\n]*\)|'
+    r'(?<!\w)_([^_\n]+)_(?!\w)',
+  );
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    final base = style ?? const TextStyle();
+    final spans = <InlineSpan>[];
+    var fenced = false;
+    for (final (index, line) in text.split('\n').indexed) {
+      if (index > 0) spans.add(const TextSpan(text: '\n'));
+      if (line.trimLeft().startsWith('```')) {
+        fenced = !fenced;
+        spans.add(TextSpan(text: line, style: _unseen));
+        continue;
+      }
+      if (fenced) {
+        spans.add(TextSpan(text: line, style: _code(base)));
+        continue;
+      }
+      final start = _lineStart.firstMatch(line)!;
+      final sign = start.group(2) ?? '';
+      var look = const TextStyle();
+      if (sign.startsWith('#')) {
+        final level = sign.length - 1;
+        look = TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize:
+              (base.fontSize ?? 14) *
+              (level == 1
+                  ? 1.5
+                  : level == 2
+                  ? 1.25
+                  : 1.125),
+        );
+      } else if (sign.startsWith('>')) {
+        look = TextStyle(color: _data.colors.mutedForeground);
+      }
+      spans.add(TextSpan(text: start.group(1)));
+      if (sign.startsWith('#') || sign.startsWith('>')) {
+        spans.add(TextSpan(text: sign, style: _unseen));
+      } else if (sign.isNotEmpty) {
+        spans.add(
+          TextSpan(
+            text: '\u2022 ',
+            style: TextStyle(color: _data.colors.mutedForeground),
+          ),
+        );
+      }
+      spans.add(
+        TextSpan(
+          style: look,
+          children: _words(line.substring(start.end), base.merge(look)),
+        ),
+      );
+    }
+    return TextSpan(style: style, children: spans);
+  }
+
+  TextStyle _code(TextStyle base) => codeText(_data, base).copyWith(
+    fontSize: (base.fontSize ?? 14) * 0.875,
+    backgroundColor:
+        _codeBackground ?? _data.colors.foreground.withValues(alpha: 0.07),
+  );
+
+  List<InlineSpan> _words(String line, TextStyle base) {
+    final spans = <InlineSpan>[];
+    var from = 0;
+    for (final match in _inline.allMatches(line)) {
+      spans.add(TextSpan(text: line.substring(from, match.start)));
+      final (group, open, look) = switch (match) {
+        _ when match[1] != null => (
+          match[1]!,
+          2,
+          const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        _ when match[2] != null => (
+          match[2]!,
+          2,
+          const TextStyle(decoration: TextDecoration.lineThrough),
+        ),
+        _ when match[3] != null => (match[3]!, 1, _code(base)),
+        _ when match[4] != null => (
+          match[4]!,
+          1,
+          TextStyle(
+            color: _data.colors.primaryText,
+            decoration: TextDecoration.underline,
+          ),
+        ),
+        _ => (match[5]!, 1, const TextStyle(fontStyle: FontStyle.italic)),
+      };
+      final end = match.start + open + group.length;
+      spans.add(
+        TextSpan(
+          text: line.substring(match.start, match.start + open),
+          style: _unseen,
+        ),
+      );
+      spans.add(
+        // Signs in code are part of it.
+        match[3] != null
+            ? TextSpan(text: group, style: look)
+            : TextSpan(style: look, children: _words(group, base.merge(look))),
+      );
+      spans.add(TextSpan(text: line.substring(end, match.end), style: _unseen));
+      from = match.end;
+    }
+    spans.add(TextSpan(text: line.substring(from)));
+    return spans;
   }
 }

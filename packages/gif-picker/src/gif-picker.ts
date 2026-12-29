@@ -31,6 +31,10 @@ export const GIF_PICKER_SKELETON_ROWS = 2
 /** Media query adapters use to swap animated GIFs for their still frame. */
 export const GIF_PICKER_REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
+/** The line icon of a picture that could not be loaded, in a 24 by 24 box. */
+export const GIF_PICKER_BROKEN_ICON_PATH =
+  'M21 13.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5l4-4 5 5 3-3 2 1.5 4-1.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4'
+
 /** A single GIF as supplied by the caller's provider. */
 export interface GifPickerItem {
   /** Stable provider id; used as the React key and to de-duplicate pages. */
@@ -334,8 +338,14 @@ export function getGifAspectRatio(item: Pick<GifPickerItem, 'width' | 'height'>)
   return `${width} / ${height}`
 }
 
-/** How many rows of the grid are as high as a column is wide: what a GIF's height is rounded to. */
-const ROWS_PER_COLUMN_WIDTH = 40
+/**
+ * How many rows of the grid are as high as a column is wide: what a GIF's
+ * height is rounded to. Fine enough that a row is about a pixel.
+ */
+const ROWS_PER_COLUMN_WIDTH = 120
+
+/** The rows of the room below a GIF: about the room between two. */
+const ROWS_FOR_GAP = 4
 
 /**
  * Inline styles of the results grid: `columns` of equal width, and rows so fine
@@ -344,7 +354,8 @@ const ROWS_PER_COLUMN_WIDTH = 40
 export function getGifGridStyle(columns: number): Record<'gridTemplateColumns' | 'gridAutoRows', string> {
   return {
     gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-    gridAutoRows: `minmax(calc(100cqw / ${columns * ROWS_PER_COLUMN_WIDTH}), auto)`,
+    // A column's width: without the padding of the grid and the room between two.
+    gridAutoRows: `minmax(calc((100cqw - 0.25rem - ${columns - 1} * var(--rfr-gif-picker-item-gap, 0.25rem)) / ${columns * ROWS_PER_COLUMN_WIDTH}), auto)`,
   }
 }
 
@@ -359,8 +370,7 @@ export function getGifCellStyle(
   columns: number,
 ): Record<'gridColumn' | 'gridRow', string> {
   const ratio = getGifAspectRatio(item) === FALLBACK_ASPECT_RATIO ? 1 : item.width / item.height
-  // One more for the room below it.
-  const rows = Math.ceil(ROWS_PER_COLUMN_WIDTH / ratio) + 1
+  const rows = Math.round(ROWS_PER_COLUMN_WIDTH / ratio) + ROWS_FOR_GAP
   return { gridColumn: String((index % columns) + 1), gridRow: `span ${rows}` }
 }
 

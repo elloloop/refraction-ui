@@ -1,0 +1,13 @@
+{
+  "replies": {
+    "hover": [["hover", "text", "5 replies"]],
+    "focus": [["key", "Tab"]],
+    "pressed": [["down", "text", "5 replies"]]
+  },
+  "many": {},
+  "plain": { "hover": [["hover", "text", "1 reply"]] },
+  "long": {},
+  "disabled": { "hover": [["hover", "text", "5 replies"]] },
+  "size": {},
+  "rtl": { "focus": [["key", "Tab"]] }
+}

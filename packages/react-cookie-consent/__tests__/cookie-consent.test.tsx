@@ -43,6 +43,11 @@ describe('CookieConsent (React)', () => {
     expect(html).toContain('Accept all')
   })
 
+  it('names the banner with a heading, which a screen reader can jump to', () => {
+    const html = renderToString(React.createElement(Harness, null))
+    expect(html).toMatch(/<h2[^>]*>We use cookies<\/h2>/)
+  })
+
   it('anchors to the bottom by default', () => {
     const html = renderToString(React.createElement(Harness, null))
     expect(html).toContain('bottom-0')

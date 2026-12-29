@@ -79,7 +79,7 @@ interface FileItemProps {
 
 function FileItem({ file, labels, onRetry, onRemove }: FileItemProps) {
   const uploading = file.status === 'uploading'
-  const reason = file.error || (file.status === 'error' && labels.failed)
+  const reason = file.status === 'error' && (file.error || labels.failed)
   const row = React.useRef<HTMLLIElement>(null)
   return (
     <li ref={row} tabIndex={-1} className={fileUploadFileItemStyles} data-status={file.status}>

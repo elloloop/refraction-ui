@@ -5,5 +5,6 @@ export {
   editorStatusBarVariants,
   statusBarGroupClass,
   statusBarGroupEndClass,
+  statusBarGroupStartClass,
   statusBarSegmentVariants,
 } from '@refraction-ui/editor-status-bar'

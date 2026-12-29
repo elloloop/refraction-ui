@@ -50,7 +50,14 @@ export const gifPickerVariants = cva({
 export const gifPickerSearchRowClass = 'relative'
 
 /** Extra classes layered on the shared input styles for the search box. */
-export const gifPickerSearchClass = '[&::-webkit-search-cancel-button]:cursor-pointer'
+export const gifPickerSearchClass = '[&::-webkit-search-cancel-button]:hidden'
+
+/** Added to the field while it has a clear button, which the text stops short of. */
+export const gifPickerSearchClearRoomClass = 'pe-10'
+
+/** The button that empties the search field: a 24px area around a 16px cross. */
+export const gifPickerSearchClearClass =
+  'absolute end-2 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-[color:var(--rfr-input-icon-fg,hsl(var(--muted-foreground)))] transition-colors motion-reduce:transition-none hover:text-[color:var(--rfr-menu-fg,hsl(var(--popover-foreground)))] focus-visible:[outline:2px_solid_var(--rfr-menu-ring,hsl(var(--ring)))] [&_svg]:size-4'
 
 /** Tab list stretched across the panel. */
 export const gifPickerTabListClass = 'flex w-full'
@@ -85,6 +92,10 @@ export const gifPickerItemClass = [
 
 /** The image fills its aspect-ratio cell. */
 export const gifPickerImageClass = 'block h-full w-full object-cover'
+
+/** Stands in the cell of a picture that could not be loaded. */
+export const gifPickerBrokenClass =
+  'flex h-full w-full items-center justify-center text-[color:var(--rfr-menu-label-fg,hsl(var(--muted-foreground)))] [&_svg]:size-5'
 
 /** Per-item status pill, e.g. "In review" — text, never colour alone. */
 export const gifPickerBadgeClass =

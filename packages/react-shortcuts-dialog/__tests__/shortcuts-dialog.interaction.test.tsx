@@ -280,3 +280,30 @@ describe('registered shortcuts', () => {
     expect(document.body.textContent).toContain('Command + S')
   })
 })
+
+describe('beside other dialogs, and the search', () => {
+  it('stays shut while another modal dialog is open', async () => {
+    await render(<ShortcutsDialog registry={new ShortcutRegistry()} />)
+    const other = document.createElement('div')
+    other.setAttribute('aria-modal', 'true')
+    document.body.appendChild(other)
+    await press(document.body, { key: '?', shiftKey: true })
+    expect(dialog()).toBeNull()
+    other.remove()
+    await press(document.body, { key: '?', shiftKey: true })
+    expect(dialog()).not.toBeNull()
+  })
+
+  it('has its own button to empty the search', async () => {
+    await render(<ShortcutsDialog defaultOpen registry={new ShortcutRegistry()} />)
+    const clear = () => document.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')
+    expect(clear()).toBeNull()
+    await type(search(), 'zzz')
+    expect(rowDescriptions()).toEqual([])
+    await act(async () => clear()!.click())
+    expect(search().value).toBe('')
+    expect(rowDescriptions()).not.toEqual([])
+    expect(document.activeElement).toBe(search())
+    expect(clear()).toBeNull()
+  })
+})

@@ -1,0 +1,24 @@
+{
+  "basic": {
+    "hover": [["hover", "radio", "Amber"]],
+    "hover-chosen": [["hover", "radio", "Teal"]],
+    "down": [["down", "radio", "Amber"]],
+    "clicked": [["click", "radio", "Rose"]],
+    "focus": [["key", "Tab"]],
+    "arrow": [["key", "Tab"], ["key", "ArrowRight"]],
+    "wrap": [["key", "Tab"], ["key", "ArrowLeft"]],
+    "end": [["key", "Tab"], ["key", "End"]]
+  },
+  "edges": {
+    "focus": [["key", "Tab"]]
+  },
+  "unknown": {},
+  "disabled": {
+    "hover": [["hover", "radio", "Amber"]]
+  },
+  "many": {},
+  "field": {},
+  "rtl": {
+    "arrow": [["key", "Tab"], ["key", "ArrowLeft"]]
+  }
+}

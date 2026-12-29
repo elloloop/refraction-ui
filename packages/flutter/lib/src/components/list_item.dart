@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/choice_area.dart';
+import '../internal/link_address.dart';
 import '../internal/press_look.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_component_style.dart';
@@ -263,7 +264,8 @@ class _RefractionListItemGroupState extends State<RefractionListItemGroup> {
             .dy;
     return [
       for (final row in _rows)
-        if (row.widget.onTap != null) row,
+        // Every choice is one, whether or not a press on it does anything.
+        if (_isChoice || row.widget.onTap != null) row,
     ]..sort((a, b) => top(a).compareTo(top(b)));
   }
 
@@ -412,7 +414,7 @@ class RefractionListItemAction extends StatelessWidget {
   /// The icon. An [Icon] takes its size and colour from the button.
   final Widget icon;
 
-  /// The button's name: what a screen reader says, and the tooltip.
+  /// The button's name, which a screen reader says.
   final String label;
 
   /// What a press does. Without it the button is disabled.
@@ -439,22 +441,79 @@ class RefractionListItemAction extends StatelessWidget {
         .dependOnInheritedWidgetOfExactType<_ActionStyle>()
         ?.style;
     final own = style?.merge(row) ?? row;
+    final radius = BorderRadius.circular(theme.radiusSm);
+    final ring = own?.button?.focusRingColor ?? colors.ring;
     final tokens = RefractionIconButtonStyle(
       button: RefractionButtonStyle(
         foreground: colors.mutedForeground,
         hoverForeground: colors.foreground,
         hoverBackground: colors.foreground.withValues(alpha: 0.08),
+        borderRadius: radius,
       ),
       dimension: theme.controlHeightLg,
       iconSize: 20,
     );
-    return RefractionIconButton(
-      icon: icon,
-      label: label,
-      onPressed: onPressed,
-      style: own?.merge(tokens) ?? tokens,
+    final look = own?.merge(tokens) ?? tokens;
+    return _InsideRing(
+      color: ring,
+      width: theme.focusRingWidth,
+      borderRadius: look.button?.borderRadius ?? radius,
+      child: RefractionIconButton(
+        icon: icon,
+        label: label,
+        onPressed: onPressed,
+        showTooltip: false,
+        // The ring of the button stands outside it, over the next row.
+        style: const RefractionIconButtonStyle(
+          button: RefractionButtonStyle(focusRingColor: Colors.transparent),
+        ).merge(look),
+      ),
     );
   }
+}
+
+/// Draws the ring of the keyboard's focus just inside what holds it.
+class _InsideRing extends StatefulWidget {
+  final Color color;
+  final double width;
+  final BorderRadius borderRadius;
+  final Widget child;
+
+  const _InsideRing({
+    required this.color,
+    required this.width,
+    required this.borderRadius,
+    required this.child,
+  });
+
+  @override
+  State<_InsideRing> createState() => _InsideRingState();
+}
+
+class _InsideRingState extends State<_InsideRing> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onFocusChange: (focused) => setState(() => _focused = focused),
+    child: DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: widget.borderRadius,
+        border:
+            _focused &&
+                widget.width > 0 &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional
+            ? Border.all(color: widget.color, width: widget.width)
+            : null,
+      ),
+      child: widget.child,
+    ),
+  );
 }
 
 /// A row that can be opened or chosen: a [title] with a [meta] at its end, a
@@ -505,11 +564,19 @@ class RefractionListItem extends StatefulWidget {
   /// Sets the row apart, for one that has not been read.
   final bool emphasized;
 
-  /// What a press does. Without it the row is only text.
+  /// What a press does. Without it, and without an [href], the row is only
+  /// text, unless it is a choice.
   final VoidCallback? onTap;
 
+  /// The place the row leads to. In a web page the row is then a link: the
+  /// browser shows the address and opens it in a new tab like any link.
+  /// [onTap] still runs, and is all a press does elsewhere. Not in a
+  /// [RefractionListKind.choice] group.
+  final String? href;
+
   /// Whether [onTap] opens another place: a screen reader then says "link",
-  /// not "button". Not in a [RefractionListKind.choice] group.
+  /// not "button". A row with an [href] is one without this. Not in a
+  /// [RefractionListKind.choice] group.
   final bool isLink;
 
   /// Replaces what a screen reader says for the row, other than its [action].
@@ -533,6 +600,7 @@ class RefractionListItem extends StatefulWidget {
     this.selected = false,
     this.emphasized = false,
     this.onTap,
+    this.href,
     this.isLink = false,
     this.semanticLabel,
     this.density = RefractionListItemDensity.comfortable,
@@ -541,6 +609,17 @@ class RefractionListItem extends StatefulWidget {
 
   @override
   State<RefractionListItem> createState() => _RefractionListItemState();
+}
+
+final _letter = RegExp(r'\p{L}', unicode: true);
+final _rightToLeft = RegExp(r'[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]');
+
+/// The way [text] reads, which is that of its first letter; null when it has
+/// none.
+TextDirection? _directionOf(String text) {
+  final letter = _letter.stringMatch(text);
+  if (letter == null) return null;
+  return _rightToLeft.hasMatch(letter) ? TextDirection.rtl : TextDirection.ltr;
 }
 
 class _RefractionListItemState extends State<RefractionListItem> {
@@ -576,7 +655,8 @@ class _RefractionListItemState extends State<RefractionListItem> {
   @override
   void didUpdateWidget(RefractionListItem oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if ((widget.onTap == null) != (oldWidget.onTap == null)) {
+    if ((widget.onTap == null && widget.href == null) !=
+        (oldWidget.onTap == null && oldWidget.href == null)) {
       _group?._scheduleTabStop();
     }
   }
@@ -605,17 +685,41 @@ class _RefractionListItemState extends State<RefractionListItem> {
     final quiet = emphasized ? strong : soft;
     const figures = [FontFeature.tabularFigures()];
 
-    Widget line(Widget child, TextStyle style) => DefaultTextStyle(
-      style: style,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      child: child,
-    );
+    final rightToLeft = Directionality.of(context) == TextDirection.rtl;
+    Widget line(Widget child, TextStyle style) {
+      // Words read the way their first letter does, so that what is cut off is
+      // their end. A line that fits stands on the side the row starts from; one
+      // that is cut starts where its own words start, as in a web page.
+      final direction = child is Text && child.data != null
+          ? _directionOf(child.data!)
+          : null;
+      final text = DefaultTextStyle(
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: direction != null
+            ? TextAlign.start
+            : rightToLeft
+            ? TextAlign.right
+            : TextAlign.left,
+        child: child,
+      );
+      if (direction == null) return text;
+      return Align(
+        alignment: rightToLeft ? Alignment.centerRight : Alignment.centerLeft,
+        heightFactor: 1,
+        child: Directionality(textDirection: direction, child: text),
+      );
+    }
 
     return Semantics(
       label: widget.semanticLabel,
-      selected: _isTicked ? null : selected,
-      checked: _isTicked ? selected : null,
+      selected: _group?._isChoice ?? false ? null : selected,
+      // One of a choice is said as a radio button is, or as a box to tick.
+      checked: _group?._isChoice ?? false ? selected : null,
+      inMutuallyExclusiveGroup: (_group?._isChoice ?? false) && !_isTicked
+          ? true
+          : null,
       excludeSemantics: widget.semanticLabel != null,
       child: Container(
         constraints: BoxConstraints(
@@ -648,7 +752,11 @@ class _RefractionListItemState extends State<RefractionListItem> {
         child: Row(
           spacing: style?.gap ?? theme.spacingMd,
           children: [
-            ?widget.leading,
+            if (widget.leading case final leading?)
+              IconTheme.merge(
+                data: IconThemeData(color: strong),
+                child: leading,
+              ),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -664,6 +772,7 @@ class _RefractionListItemState extends State<RefractionListItem> {
                           widget.title,
                           type.body
                               .copyWith(
+                                height: type.label.height,
                                 color: strong,
                                 fontWeight: emphasized
                                     ? FontWeight.w700
@@ -702,7 +811,7 @@ class _RefractionListItemState extends State<RefractionListItem> {
                     line(
                       widget.subtitle!,
                       type.body
-                          .copyWith(color: quiet)
+                          .copyWith(height: type.label.height, color: quiet)
                           .merge(style?.subtitleTextStyle)
                           .merge(
                             selected ? style?.selectedSubtitleTextStyle : null,
@@ -732,7 +841,7 @@ class _RefractionListItemState extends State<RefractionListItem> {
 
   /// The part of the row that takes the press.
   Widget _control(
-    VoidCallback onTap,
+    VoidCallback? onTap,
     Widget Function(BuildContext context, bool hovered, bool focused) builder,
   ) => _isTicked
       ? MergeSemantics(
@@ -747,7 +856,8 @@ class _RefractionListItemState extends State<RefractionListItem> {
         )
       : Pressable(
           focusNode: _focusNode,
-          link: widget.isLink,
+          link: widget.isLink || widget.href != null,
+          linkUrl: linkAddress(widget.href),
           onPressed: onTap,
           builder: builder,
         );
@@ -756,7 +866,7 @@ class _RefractionListItemState extends State<RefractionListItem> {
   Widget build(BuildContext context) {
     assert(
       !(_group?._isChoice ?? false) ||
-          (widget.action == null && !widget.isLink),
+          (widget.action == null && !widget.isLink && widget.href == null),
       'a row of a choice group is one choice, so it cannot hold an action and '
       'cannot be a link',
     );
@@ -768,7 +878,9 @@ class _RefractionListItemState extends State<RefractionListItem> {
       context,
       widget.style?.of(density).merge(group) ?? group,
     )?.of(density);
-    final onTap = widget.onTap;
+    // A choice can be reached and pressed even where nothing comes of it.
+    final onTap = widget.onTap ?? ((_group?._isChoice ?? false) ? () {} : null);
+    final pressable = onTap != null || widget.href != null;
     final hoverBackground =
         style?.hoverBackground ?? style?.background ?? colors.muted;
     final barWidth = style?.barWidth ?? theme.spacingXs;
@@ -784,10 +896,10 @@ class _RefractionListItemState extends State<RefractionListItem> {
           decoration: BoxDecoration(
             color: widget.selected
                 ? style?.selectedBackground ?? colors.accent
-                : onTap != null && _pressed
+                : pressable && _pressed
                 ? style?.pressedBackground ??
                       PressLook.fill(hoverBackground, colors.foreground)
-                : onTap != null && _hovered
+                : pressable && _hovered
                 ? hoverBackground
                 : style?.background,
             borderRadius: _borderRadius(theme, style),
@@ -797,7 +909,7 @@ class _RefractionListItemState extends State<RefractionListItem> {
               Row(
                 children: [
                   Expanded(
-                    child: onTap == null
+                    child: !pressable
                         ? MergeSemantics(
                             child: _content(theme, style, focused: false),
                           )

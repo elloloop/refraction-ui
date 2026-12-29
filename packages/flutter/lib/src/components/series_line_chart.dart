@@ -230,6 +230,9 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
     ..addListener(_onFocusChange);
   int? _active;
 
+  /// Whether a press gave the focus: no ring shows then.
+  bool _pressed = false;
+
   /// The room above the plot and on its right, for half a point or number.
   static const double _edge = 14;
 
@@ -237,11 +240,28 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
   /// another start at one line.
   static const double _leastGutter = 40;
 
+  /// The room beside a text along an axis.
+  static const double _textGap = 12;
+
   int get _count => widget.labels.length;
+
+  /// A screen reader reads all of it at once, so it has an end.
+  static const int _mostRead = 50;
+
+  /// About how wide [text] is along an axis, the same wherever the chart is
+  /// drawn, so that its plot starts at the same place.
+  static double _estimate(String text) => text.runes.fold(
+    0,
+    // From the first of the scripts whose characters are square.
+    (sum, rune) => sum + (rune > 0x2e7f ? 12 : 7),
+  );
 
   void _onFocusChange() {
     setState(() {
-      if (!_focusNode.hasFocus) _active = null;
+      if (!_focusNode.hasFocus) {
+        _active = null;
+        _pressed = false;
+      }
     });
   }
 
@@ -290,16 +310,14 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
     final tickLabels = [
       for (final tick in scale.ticks) values.isEmpty ? '' : _tick(tick),
     ];
+    double widthOf(String text) => look.axis.scaler.scale(_estimate(text));
     final widestTick = tickLabels.fold(
       0.0,
-      (width, label) => math.max(width, look.axis.measure(label).width),
+      (width, label) => math.max(width, widthOf(label)),
     );
     final lineHeight = look.axis.measure('0').height;
     final plot = Rect.fromLTRB(
-      math.min(
-        math.max(_leastGutter, widestTick + look.labelGap),
-        size.width / 2,
-      ),
+      math.min(math.max(_leastGutter, widestTick + _textGap), size.width / 2),
       math.max(_edge, lineHeight / 2),
       size.width - _edge,
       math.max(_edge, size.height - lineHeight - look.labelGap),
@@ -312,7 +330,7 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
         for (final (i, label) in widget.labels.indexed)
           labelSpan(
             _Geometry.along(plot, i, _count),
-            look.axis.measure(label).width,
+            widthOf(label),
             size.width,
           ),
       ],
@@ -351,96 +369,107 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
       onTapOutside: (_) => _show(null),
       child: Focus(
         focusNode: _focusNode,
-        onKeyEvent: (_, event) =>
-            onChartKey(event, count: _count, active: _active, show: _show),
+        onKeyEvent: (_, event) {
+          if (_pressed) setState(() => _pressed = false);
+          return onChartKey(event, count: _count, active: _active, show: _show);
+        },
         includeSemantics: false,
-        child: Semantics(
-          container: true,
-          explicitChildNodes: true,
-          focusable: true,
-          focused: _focusNode.hasFocus,
-          label: widget.semanticLabel,
-          child: MouseRegion(
-            onHover: (event) => _show(geometry.indexAt(event.localPosition.dx)),
-            onExit: (_) => _show(null),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              onTapDown: (details) {
-                _focusNode.requestFocus();
-                _show(geometry.indexAt(details.localPosition.dx));
-              },
-              onHorizontalDragUpdate: (details) =>
-                  _show(geometry.indexAt(details.localPosition.dx)),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _SeriesPainter(
-                        geometry: geometry,
-                        series: widget.series,
-                        labels: widget.labels,
-                        active: active,
-                        area: widget.area ?? widget.series.length == 1,
-                        look: look,
-                        textDirection: Directionality.of(context),
-                      ),
-                    ),
-                  ),
-                  for (var i = 0; i < _count; i++)
-                    Positioned.fromRect(
-                      rect: geometry.column(i),
-                      child: Semantics(container: true, label: _column(i)),
-                    ),
-                  // Outside, or it would run over the text along the axes.
-                  if (focusRing(
-                        // Not after a touch.
-                        shown:
-                            _focusNode.hasFocus &&
-                            FocusManager.instance.highlightMode ==
-                                FocusHighlightMode.traditional,
-                        color: look.focusRing,
-                        width: look.focusRingWidth,
-                        borderRadius: look.focusRingRadius,
-                      )
-                      case final ring?)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(decoration: ring),
-                      ),
-                    ),
-                  if (active != null)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: CustomSingleChildLayout(
-                          delegate: ChartTooltipPlace(
-                            (_) => (
-                              x: geometry.x(active),
-                              y: null,
-                              gap: look.tooltipGap,
-                            ),
-                          ),
-                          child: ChartTooltip(
-                            look: look.tooltip,
-                            semanticLabel: _column(active),
-                            label: widget.labels[active],
-                            rows: [
-                              for (final (i, series) in widget.series.indexed)
-                                (
-                                  color: look.series[i],
-                                  name: series.name,
-                                  value: _value(series, active),
-                                ),
-                            ],
-                            lines: true,
+        // The tooltip is beside the image, not in it: an image that holds
+        // anything is read by its name twice on the web.
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Semantics(
+              container: true,
+              image: true,
+              focusable: true,
+              focused: _focusNode.hasFocus,
+              label: widget.semanticLabel,
+              value: [
+                for (var i = 0; i < math.min(_count, _mostRead); i++)
+                  _column(i),
+                if (_count > _mostRead) '…',
+              ].join('; '),
+              child: MouseRegion(
+                onHover: (event) =>
+                    _show(geometry.indexAt(event.localPosition.dx)),
+                onExit: (_) => _show(null),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTapDown: (details) {
+                    if (!_focusNode.hasFocus) setState(() => _pressed = true);
+                    _focusNode.requestFocus();
+                    _show(geometry.indexAt(details.localPosition.dx));
+                  },
+                  onHorizontalDragUpdate: (details) =>
+                      _show(geometry.indexAt(details.localPosition.dx)),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _SeriesPainter(
+                            geometry: geometry,
+                            series: widget.series,
+                            labels: widget.labels,
+                            active: active,
+                            area: widget.area ?? widget.series.length == 1,
+                            look: look,
                           ),
                         ),
                       ),
-                    ),
-                ],
+                      // Outside, or it would run over the text along the axes.
+                      if (focusRing(
+                            // Only for focus that came from the keyboard.
+                            shown:
+                                _focusNode.hasFocus &&
+                                !_pressed &&
+                                FocusManager.instance.highlightMode ==
+                                    FocusHighlightMode.traditional,
+                            color: look.focusRing,
+                            width: look.focusRingWidth,
+                            borderRadius: look.focusRingRadius,
+                          )
+                          case final ring?)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(decoration: ring),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
+            if (active != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomSingleChildLayout(
+                    delegate: ChartTooltipPlace(
+                      (_) => (
+                        x: geometry.x(active),
+                        y: null,
+                        gap: look.tooltipGap,
+                      ),
+                    ),
+                    child: ChartTooltip(
+                      look: look.tooltip,
+                      semanticLabel: _column(active),
+                      label: widget.labels[active],
+                      rows: [
+                        for (final (i, series) in widget.series.indexed)
+                          (
+                            color: look.series[i],
+                            name: series.name,
+                            value: _value(series, active),
+                          ),
+                      ],
+                      lines: true,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -541,8 +570,10 @@ class _Look {
       pointBorder: style?.pointBorderColor ?? colors.card,
       pointBorderWidth: style?.pointBorderWidth ?? chartPointBorderWidth,
       axis: ChartAxisText(
+        // In the family of the text around the chart, as a page's chart is.
         DefaultTextStyle.of(context).style
             .merge(muted.copyWith(fontFeatures: chartFigures))
+            .copyWith(fontFamily: DefaultTextStyle.of(context).style.fontFamily)
             .merge(style?.axisStyle),
         MediaQuery.textScalerOf(context),
       ),
@@ -600,16 +631,6 @@ class _Geometry {
   double y(double value) =>
       plot.bottom - (value - scale.min) / (scale.max - scale.min) * plot.height;
 
-  double get _columnWidth => count > 1 ? plot.width / (count - 1) : plot.width;
-
-  /// The part of the plot nearest to the category.
-  Rect column(int index) => Rect.fromLTRB(
-    math.max(plot.left, x(index) - _columnWidth / 2),
-    plot.top,
-    math.min(plot.right, x(index) + _columnWidth / 2),
-    plot.bottom,
-  );
-
   int? indexAt(double dx) {
     if (count == 0) return null;
     var nearest = 0;
@@ -621,13 +642,15 @@ class _Geometry {
 }
 
 class _SeriesPainter extends CustomPainter {
+  /// A browser sets the names this far above the lower edge.
+  static const double _labelLift = 2;
+
   final _Geometry geometry;
   final List<RefractionLineSeries> series;
   final List<String> labels;
   final int? active;
   final bool area;
   final _Look look;
-  final TextDirection textDirection;
 
   const _SeriesPainter({
     required this.geometry,
@@ -636,7 +659,6 @@ class _SeriesPainter extends CustomPainter {
     required this.active,
     required this.area,
     required this.look,
-    required this.textDirection,
   });
 
   void _across(Canvas canvas, double y, Color color) => paintChartRule(
@@ -684,8 +706,14 @@ class _SeriesPainter extends CustomPainter {
         canvas,
         labels[i],
         (text) =>
-            Offset(geometry.labelSpans[i].start, size.height - text.height),
-        direction: textDirection,
+            // Where the estimate is off, the text stays in the middle of
+            // its room, or inside the chart at its ends.
+            Offset(
+              ((geometry.labelSpans[i].start + geometry.labelSpans[i].end) / 2 -
+                      text.width / 2)
+                  .clamp(0.0, math.max(0.0, size.width - text.width)),
+              size.height - text.height - _labelLift,
+            ),
       );
     }
 

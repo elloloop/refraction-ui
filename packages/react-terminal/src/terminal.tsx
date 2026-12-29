@@ -34,6 +34,28 @@ export interface TerminalProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /**
+ * Whether the element has something to scroll to. Only then is it a tab stop.
+ * Before it is measured, as on a server, it counts as one.
+ */
+function useScrolls(ref: React.RefObject<HTMLElement | null>): boolean {
+  const [scrolls, setScrolls] = React.useState(true)
+  React.useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const read = () =>
+      setScrolls(element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight)
+    read()
+    // A font that arrives late makes lines longer without resizing the element.
+    document.fonts?.ready.then(read)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(read)
+    observer.observe(element)
+    return () => observer.disconnect()
+  })
+  return scrolls
+}
+
+/**
  * Terminal — a read-only output console panel.
  *
  * Renders a monospaced scroll region (`role="log"`, `aria-live="polite"`) with
@@ -45,7 +67,8 @@ export interface TerminalProps extends React.HTMLAttributes<HTMLDivElement> {
  * - `success` — in the colour of success
  *
  * This is a presentational component — it has no internal state and takes no
- * typing; the keyboard only scrolls it. Pass new lines from the parent to stream output.
+ * typing; the keyboard only scrolls it,
+ * and it is a tab stop only while there is something to scroll. Pass new lines from the parent to stream output.
  */
 export const Terminal = React.forwardRef<HTMLDivElement, TerminalProps>(
   function Terminal(
@@ -60,11 +83,14 @@ export const Terminal = React.forwardRef<HTMLDivElement, TerminalProps>(
     ref,
   ) {
     const api = createTerminal({ label: ariaLabel })
+    const own = React.useRef<HTMLDivElement>(null)
+    React.useImperativeHandle(ref, () => own.current as HTMLDivElement, [])
+    const scrolls = useScrolls(own)
 
     return (
       <div
-        ref={ref}
-        tabIndex={0}
+        ref={own}
+        tabIndex={scrolls ? 0 : undefined}
         className={cn(terminalVariants({ maxHeight }), className)}
         {...api.ariaProps}
         {...api.dataAttributes}

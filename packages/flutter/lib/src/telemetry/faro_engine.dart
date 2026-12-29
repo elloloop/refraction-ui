@@ -1,13 +1,6 @@
-/// Faro-backed engine — a 1:1 port of `@refraction-ui/logger`
-/// `faro-engine.ts`.
-///
-/// The vendor (Faro) is an **internal abstraction behind [TelemetrySink]** —
-/// no vendor type appears in this module's public surface. The real
-/// Faro-Flutter / OTel-Dart binding is a Wave 1 concern: when no override
-/// [FaroEngineOptions.transport] is supplied this factory resolves to `null`
-/// (peer absent), so the caller falls back to console — identical to the web
-/// semantics where the optional peer may be missing. The on-wire envelope
-/// (`{ kind, record }` pushed to a transport) is identical to web (OTLP).
+/// A sink over a Faro-shaped transport the app supplies: no vendor type appears
+/// in this module's surface. Sending to an `endpoint` does not need it; the
+/// collector sink does that.
 library;
 
 import 'types.dart';
@@ -37,8 +30,7 @@ class FaroEngineOptions {
   /// endpoint, never refraction-ui's.
   final String endpoint;
 
-  /// Test/override transport. When provided, the Faro vendor is NOT loaded
-  /// and records are forwarded straight to [FaroTransport.push].
+  /// Records are forwarded to [FaroTransport.push].
   final FaroTransport? transport;
 }
 
@@ -76,23 +68,10 @@ class _FaroSink implements TelemetrySink {
   }
 }
 
-/// Construct the Faro engine. Returns `null` when no vendor binding is
-/// available and no override [FaroEngineOptions.transport] was supplied —
-/// callers treat `null` as "fall back to console". The real Faro-Flutter /
-/// OTel-Dart binding lands in Wave 1 behind this same surface.
+/// The sink over [FaroEngineOptions.transport], or null without one.
 Future<TelemetrySink?> createFaroSink(FaroEngineOptions opts) async {
-  final transport = opts.transport ?? await _loadFaroTransport(opts);
-  if (transport == null) return null;
-  return _FaroSink(transport);
-}
-
-/// Adapt the (Wave 1) Faro vendor to [FaroTransport]. Returns `null` while
-/// no vendor binding is wired (Wave 0) — exactly mirroring the web behavior
-/// where the optional peer is absent.
-Future<FaroTransport?> _loadFaroTransport(FaroEngineOptions opts) async {
-  // Wave 0: no vendor binding. Wave 1 plugs Faro-Flutter / OTel-Dart in here
-  // without any change to this engine's public surface or the OTLP envelope.
-  return null;
+  final transport = opts.transport;
+  return transport == null ? null : _FaroSink(transport);
 }
 
 /// Faro context attributes are flat string maps; coerce ours to match.

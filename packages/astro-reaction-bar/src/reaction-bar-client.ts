@@ -8,7 +8,7 @@
  * - `rfr-reaction-add` — `{ trigger }`, the add button, to anchor a picker.
  */
 
-import { getReactorsTooltipAlign } from '@refraction-ui/reaction-bar'
+import { getReactorsTooltipOffset } from '@refraction-ui/reaction-bar'
 
 export interface ReactionToggleDetail {
   emoji: string
@@ -74,13 +74,14 @@ function initChip(bar: HTMLElement, chip: HTMLElement): void {
   const show = () => {
     hideOpenTooltips(bar)
     tooltip.hidden = false
-    // Line it up with whichever pill edge keeps it on screen.
-    tooltip.dataset.align = getReactorsTooltipAlign({
+    // Over the middle of the pill, and on screen.
+    const offset = getReactorsTooltipOffset({
       anchor: chip.getBoundingClientRect(),
       tooltipWidth: tooltip.getBoundingClientRect().width,
       viewportWidth: chip.ownerDocument.documentElement.clientWidth,
-      direction: getComputedStyle(chip).direction === 'rtl' ? 'rtl' : 'ltr',
     })
+    tooltip.style.left = `${offset}px`
+    tooltip.style.right = 'auto'
   }
   const hide = () => {
     tooltip.hidden = true

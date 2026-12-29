@@ -12,6 +12,8 @@ import { NAV_ITEM_TOOLTIP_GAP_PX } from '@refraction-ui/nav-item'
 
 /** The shared Tooltip's default open delay. */
 const TOOLTIP_DELAY_MS = 300
+/** How long it stays for a pointer on its way from the item to it. */
+const TOOLTIP_CROSSING_MS = 100
 
 let container: HTMLDivElement
 let root: Root
@@ -22,7 +24,16 @@ beforeEach(() => {
   root = createRoot(container)
 })
 
+/** jsdom cannot tell the keyboard's focus, which alone shows a tooltip, from that of a press. */
+const matches = Element.prototype.matches
+beforeEach(() => {
+  Element.prototype.matches = function (selector: string) {
+    return selector === ':focus-visible' ? this === document.activeElement : matches.call(this, selector)
+  }
+})
+
 afterEach(() => {
+  Element.prototype.matches = matches
   act(() => {
     root.unmount()
   })
@@ -102,7 +113,7 @@ describe('NavItem (interaction, jsdom)', () => {
   })
 
   describe('collapsed tooltip', () => {
-    it('shows the label beside the item on focus, after the delay', () => {
+    it('shows the label beside the item as soon as it has the keyboard focus', () => {
       vi.useFakeTimers()
       render(<NavItem label="Chats" collapsed icon={<svg />} />)
       const el = item()
@@ -110,11 +121,8 @@ describe('NavItem (interaction, jsdom)', () => {
       trigger.getBoundingClientRect = () =>
         ({ top: 100, left: 0, width: 44, height: 44, right: 44, bottom: 144 }) as DOMRect
 
+      // The keyboard asks for it: there is nothing to wait for.
       act(() => el.focus())
-      expect(tooltip()).toBeNull()
-      act(() => {
-        vi.advanceTimersByTime(TOOLTIP_DELAY_MS)
-      })
       const tip = tooltip()
       expect(tip?.textContent).toBe('Chats')
       // Vertically centred on the item, the default gap to its right.
@@ -166,6 +174,9 @@ describe('NavItem (interaction, jsdom)', () => {
       expect(tooltip()?.textContent).toBe('Chats')
       act(() => {
         trigger.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
+      })
+      act(() => {
+        vi.advanceTimersByTime(TOOLTIP_CROSSING_MS)
       })
       expect(tooltip()).toBeNull()
     })

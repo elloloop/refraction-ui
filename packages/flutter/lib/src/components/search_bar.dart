@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsInputType;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,8 @@ import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'dropdown_menu.dart';
 import 'input.dart';
+import 'search_bar/search_spinner.dart';
+import '../internal/line_icons.dart';
 
 /// The look of a [RefractionSearchBar]. What it leaves out comes from the
 /// theme's [RefractionInputStyle], and then from its tokens.
@@ -348,12 +351,16 @@ class RefractionSearchResultItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final active =
-        context.dependOnInheritedWidgetOfExactType<_ListRow>()?.active ?? false;
+    final row = context.dependOnInheritedWidgetOfExactType<_ListRow>();
+    // The one the arrow keys are on, and the one under the pointer. Only the
+    // first is picked by Enter.
+    final active = row?.active ?? false;
+    final hovered = row?.hovered ?? false;
     return MergeSemantics(
       child: Semantics(
         button: true,
         enabled: onPressed != null,
+        selected: active,
         label: semanticLabel,
         // The focus stays in the text, so nothing else says it.
         liveRegion: active && (_said == null || needsLiveRegion(context)),
@@ -367,7 +374,7 @@ class RefractionSearchResultItem extends StatelessWidget {
             child: ExcludeSemantics(
               excluding: semanticLabel != null,
               child: MenuRow(
-                active: active,
+                active: active || hovered,
                 disabled: onPressed == null,
                 icon: icon,
                 child: child,
@@ -392,12 +399,18 @@ class _ListScope extends InheritedWidget {
 
 /// Tells one row whether it is the one that Enter picks.
 class _ListRow extends InheritedWidget {
-  const _ListRow({required this.active, required super.child});
+  const _ListRow({
+    required this.active,
+    required this.hovered,
+    required super.child,
+  });
 
   final bool active;
+  final bool hovered;
 
   @override
-  bool updateShouldNotify(_ListRow oldWidget) => active != oldWidget.active;
+  bool updateShouldNotify(_ListRow oldWidget) =>
+      active != oldWidget.active || hovered != oldWidget.hovered;
 }
 
 /// The lists that open below the bar.
@@ -421,6 +434,7 @@ class _RefractionSearchBarState extends State<RefractionSearchBar>
   /// The list in the panel. It follows [_wanted] after the build.
   _BarList? _shown;
   int _active = -1;
+  int _hovered = -1;
 
   @override
   FocusNode? givenFocusNode(RefractionSearchBar widget) => widget.focusNode;
@@ -457,7 +471,7 @@ class _RefractionSearchBarState extends State<RefractionSearchBar>
     _BarList.recent => [
       for (final text in widget.recentSearches)
         RefractionSearchResultItem(
-          icon: const Icon(Icons.history),
+          icon: const RefractionIcon(RefractionIcons.recent),
           onPressed: () => _searchAgain(text),
           child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
@@ -537,6 +551,7 @@ class _RefractionSearchBarState extends State<RefractionSearchBar>
     if (!mounted || _wanted == _shown) return;
     setState(() {
       _active = -1;
+      _hovered = -1;
       _shown = _wanted;
       _shown == null ? _panel.hide() : _panel.show();
     });
@@ -608,10 +623,15 @@ class _RefractionSearchBarState extends State<RefractionSearchBar>
       final active = index == _active;
       return MouseRegion(
         key: _rows[index],
-        // Not when it enters: a list that scrolls by the keys passes under a
-        // pointer that lies still.
-        onHover: active ? null : (_) => setState(() => _active = index),
-        child: _ListRow(active: active, child: child),
+        onEnter: (_) => setState(() => _hovered = index),
+        onExit: (_) {
+          if (_hovered == index) setState(() => _hovered = -1);
+        },
+        child: _ListRow(
+          active: active,
+          hovered: index == _hovered,
+          child: child,
+        ),
       );
     }
 
@@ -630,10 +650,9 @@ class _RefractionSearchBarState extends State<RefractionSearchBar>
     final styles = [
       widget.barStyle?.of(size)._field,
       widget.style?.of(size),
-      RefractionTheme.of(context).data
-          .componentStyle<RefractionSearchBarStyle>()
-          ?.of(size)
-          ._field,
+      RefractionTheme.of(
+        context,
+      ).data.componentStyle<RefractionSearchBarStyle>()?.of(size)._field,
     ].nonNulls;
     if (styles.isEmpty) return null;
     // As a correction for the one size it is, which nothing else corrects.
@@ -693,21 +712,19 @@ class _RefractionSearchBarState extends State<RefractionSearchBar>
   Widget? _suffix(BuildContext context, RefractionInputStyle? style) {
     final data = RefractionTheme.of(context).data;
     if (_searching) {
-      return SizedBox.square(
-        dimension: _spinnerSize,
-        child: CircularProgressIndicator(
-          strokeWidth: data.focusRingWidth,
-          color: style?.iconColor ?? data.colors.mutedForeground,
-          semanticsLabel: widget.loadingLabel,
-        ),
+      return SearchSpinner(
+        color: style?.iconColor ?? data.colors.mutedForeground,
+        label: widget.loadingLabel,
       );
     }
     if (controller.text.isEmpty || _fixed) return null;
     final size = widget.size;
     return FieldAction(
-      icon: Icons.close,
+      icon: RefractionIcons.close,
       label: widget.clearLabel,
       onPressed: _clear,
+      // Part of the bar, whose outline answers the pointer on it too.
+      besideText: false,
       hoverColor:
           widget.barStyle?.of(size).hoverIconColor ??
           data
@@ -740,26 +757,34 @@ class _RefractionSearchBarState extends State<RefractionSearchBar>
           controller: _panel,
           maxHeight: _maxListHeight,
           panelBuilder: _buildList,
-          child: RefractionInput(
-            controller: controller,
-            focusNode: focusNode,
-            placeholder: widget.placeholder,
-            size: widget.size,
-            disabled: widget.disabled,
-            readOnly: widget.readOnly,
-            onChanged: _onChanged,
-            textInputAction: widget.onSearch == null
-                ? null
-                : TextInputAction.search,
-            onSubmitted: (_) => _searchNow(),
-            style: own,
-            prefix: const Icon(Icons.search),
-            suffix: _suffix(context, style),
+          child: Semantics(
+            inputType: SemanticsInputType.search,
+            // Its name, also once it holds text: empty, the placeholder says
+            // it as the hint of the field.
+            label: controller.text.isEmpty ? null : widget.placeholder,
+            // A field with a list says whether the list is open.
+            expanded: widget.results != null || widget.recentSearches.isNotEmpty
+                ? _shown != null
+                : null,
+            child: RefractionInput(
+              controller: controller,
+              focusNode: focusNode,
+              placeholder: widget.placeholder,
+              size: widget.size,
+              disabled: widget.disabled,
+              readOnly: widget.readOnly,
+              onChanged: _onChanged,
+              textInputAction: widget.onSearch == null
+                  ? null
+                  : TextInputAction.search,
+              onSubmitted: (_) => _searchNow(),
+              style: own,
+              prefix: const RefractionIcon(RefractionIcons.search),
+              suffix: _suffix(context, style),
+            ),
           ),
         ),
       ),
     );
   }
 }
-
-const double _spinnerSize = 16;

@@ -129,6 +129,9 @@ export const comboboxItemVariants = cva({
   },
 })
 
+/** The words of a row: one line, ending in "…" where the window has no room. */
+export const comboboxItemTextClass = 'min-w-0 flex-1 truncate'
+
 /** The check at the end of the chosen row. */
 export const comboboxCheckClass =
   menuCheckClass

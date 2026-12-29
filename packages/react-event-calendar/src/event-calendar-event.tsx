@@ -80,6 +80,12 @@ export function EventCalendarEventButton({
     </>
   )
 
+  // A narrow block has no room for the arrows: the words come first.
+  const markRoom =
+    continuesBefore && continuesAfter
+      ? '[@container_(max-width:4.49rem)]:hidden'
+      : '[@container_(max-width:2.24rem)]:hidden'
+
   return (
     <button
       ref={register}
@@ -101,7 +107,11 @@ export function EventCalendarEventButton({
       onClick={(press) => wiring.onSelect(event, press.currentTarget)}
       onKeyDown={(keyEvent) => wiring.onKeyDown(keyEvent, focusKey, date)}
     >
-      {continuesBefore && <span aria-hidden="true">{'‹'}</span>}
+      {continuesBefore && (
+        <span aria-hidden="true" className={markRoom}>
+          {'‹'}
+        </span>
+      )}
       {lead && layout !== 'timed' && <span className={eventCalendarEventLeadClass}>{lead}</span>}
       {layout !== 'timed' ? (
         words
@@ -114,7 +124,7 @@ export function EventCalendarEventButton({
         <span className={eventCalendarEventBodyClass}>{words}</span>
       )}
       {continuesAfter && (
-        <span aria-hidden="true" className="ms-auto">
+        <span aria-hidden="true" className={cn('ms-auto', markRoom)}>
           {'›'}
         </span>
       )}

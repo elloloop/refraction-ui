@@ -63,17 +63,16 @@ void main() {
     testWidgets('moves on, and starts over without a jump', (tester) async {
       await tester.pumpWidget(buildTestApp(strip));
       await tester.pump(const Duration(seconds: 1));
-      expect(position(tester).pixels, moreOrLessEquals(30, epsilon: 1));
-
       final group =
           (position(tester).maxScrollExtent +
               position(tester).viewportDimension) /
           2;
       expect(group, greaterThanOrEqualTo(800));
+      expect(position(tester).pixels, moreOrLessEquals(group / 30, epsilon: 1));
       final before = tester.getTopLeft(find.text('BRAND_A').first).dx;
       // One whole round later everything is where it was.
-      await tester.pump(Duration(microseconds: (group / 30 * 1e6).round()));
-      expect(position(tester).pixels, moreOrLessEquals(30, epsilon: 1));
+      await tester.pump(const Duration(seconds: 30));
+      expect(position(tester).pixels, moreOrLessEquals(group / 30, epsilon: 1));
       await tester.pump();
       expect(
         tester.getTopLeft(find.text('BRAND_A').first).dx,
@@ -314,4 +313,47 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('a round takes 30 seconds, however long the strip', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionMarqueeStrip(items: ['Acme', 'Globex'], scroll: true),
+      ),
+    );
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).last)
+        .position;
+    final group = (position.maxScrollExtent + position.viewportDimension) / 2;
+    await tester.pump(const Duration(milliseconds: 1));
+    final start = position.pixels;
+    await tester.pump(const Duration(seconds: 3));
+    expect(position.pixels - start, moreOrLessEquals(group / 10, epsilon: 1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a still strip is read as written, also right to left', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const Directionality(
+          textDirection: TextDirection.rtl,
+          child: RefractionMarqueeStrip(items: ['Acme', 'Globex']),
+        ),
+      ),
+    );
+    final places = tester
+        .widgetList<Semantics>(
+          find.descendant(
+            of: find.byType(RefractionMarqueeStrip),
+            matching: find.byType(Semantics),
+          ),
+        )
+        .map((part) => part.properties.sortKey)
+        .whereType<OrdinalSortKey>()
+        .map((key) => key.order);
+    expect(places, [1, 2]);
+  });
 }

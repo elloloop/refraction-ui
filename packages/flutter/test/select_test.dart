@@ -28,6 +28,34 @@ void main() {
   ];
 
   group('RefractionSelect', () {
+    testWidgets('typing goes to the row that starts so, cut to one line', (
+      tester,
+    ) async {
+      String? chosen;
+      await tester.pumpWidget(
+        buildApp(
+          RefractionSelect<String>(
+            items: cityItems,
+            onChanged: (value) => chosen = value,
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyT, character: 't');
+      await tester.pumpAndSettle();
+      final row = tester.widget<RichText>(
+        find.descendant(
+          of: find.text('Tokyo'),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(row.maxLines, 1);
+      expect(row.overflow, TextOverflow.ellipsis);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(chosen, 'tk');
+    });
+
     testWidgets('shows the placeholder when no value is selected', (
       WidgetTester tester,
     ) async {
@@ -351,7 +379,7 @@ void main() {
       expect(
         tester.getSemantics(find.text('Three')),
         isSemantics(
-          label: 'Three',
+          value: 'Three',
           isButton: true,
           hasEnabledState: true,
           isEnabled: true,
@@ -571,6 +599,47 @@ void main() {
       expect(chosen, ['four']);
     });
 
+    testWidgets('given no value and no initial one, it keeps the choice', (
+      tester,
+    ) async {
+      for (final onChanged in [chosen.add, null]) {
+        await tester.pumpWidget(
+          themed(
+            RefractionSelect<String>(
+              key: UniqueKey(),
+              items: numbered,
+              placeholder: 'Choose a number',
+              onChanged: onChanged,
+            ),
+            width: 240,
+          ),
+        );
+        await tester.tap(find.text('Choose a number'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Three'));
+        await tester.pumpAndSettle();
+        expect(find.text('Three'), findsOneWidget);
+        expect(find.text('Choose a number'), findsNothing);
+      }
+    });
+
+    testWidgets('a value that is taken away leaves nothing chosen', (
+      tester,
+    ) async {
+      Widget select(String? value) => themed(
+        RefractionSelect<String>(
+          items: numbered,
+          value: value,
+          placeholder: 'Choose a number',
+          onChanged: chosen.add,
+        ),
+        width: 240,
+      );
+      await tester.pumpWidget(select('three'));
+      await tester.pumpWidget(select(null));
+      expect(find.text('Choose a number'), findsOneWidget);
+    });
+
     testWidgets('without a placeholder it asks to select an option', (
       tester,
     ) async {
@@ -596,14 +665,24 @@ void main() {
       await tester.pumpWidget(themed(named, width: 240));
       expect(
         tester.getSemantics(find.text('Three')),
-        isSemantics(label: 'Number\nThree', isButton: true, isEnabled: true),
+        isSemantics(
+          label: 'Number',
+          value: 'Three',
+          isButton: true,
+          isEnabled: true,
+        ),
       );
       await tester.pumpWidget(
         themed(RefractionField(label: 'Count', child: named), width: 240),
       );
       expect(
         tester.getSemantics(find.text('Three')),
-        isSemantics(label: 'Count\nThree', isButton: true, isEnabled: true),
+        isSemantics(
+          label: 'Count',
+          value: 'Three',
+          isButton: true,
+          isEnabled: true,
+        ),
       );
       handle.dispose();
     });

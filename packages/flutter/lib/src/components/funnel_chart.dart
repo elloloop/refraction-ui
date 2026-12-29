@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -281,6 +283,7 @@ class RefractionFunnelChart extends StatelessWidget {
 class _Look {
   final Decoration background;
   final Decoration outline;
+  final double outlineWidth;
   final Decoration bar;
 
   /// The least width of a number, so that the names stand in one line.
@@ -301,6 +304,7 @@ class _Look {
   const _Look({
     required this.background,
     required this.outline,
+    required this.outlineWidth,
     required this.bar,
     required this.numberWidth,
     required this.padding,
@@ -368,6 +372,7 @@ class _Look {
               )
             : null,
       ),
+      outlineWidth: border,
       numberWidth: numberWidth,
       padding: inside,
       gap: gap,
@@ -446,7 +451,12 @@ class _Bar extends StatelessWidget {
     foregroundDecoration: look.outline,
     child: Stack(
       children: [
+        // Inside the outline, as in a browser.
         Positioned.fill(
+          left: look.outlineWidth,
+          top: look.outlineWidth,
+          right: look.outlineWidth,
+          bottom: look.outlineWidth,
           child: ExcludeSemantics(
             child: FractionallySizedBox(
               alignment: AlignmentDirectional.centerStart,
@@ -474,42 +484,40 @@ class _Bar extends StatelessWidget {
               ),
               Expanded(
                 // The figures end at the edge, whatever room they need.
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  spacing: look.gap,
-                  children: [
-                    Flexible(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: _lineGap,
-                        children: [
-                          Text(step.label, style: look.label),
-                          if (step.description case final description?)
-                            Text(description, style: look.note),
-                        ],
+                child: LayoutBuilder(
+                  builder: (context, room) => Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    spacing: look.gap,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: _lineGap,
+                          children: [
+                            Text(step.label, style: look.label),
+                            if (step.description case final description?
+                                when description.isNotEmpty)
+                              Text(description, style: look.note),
+                          ],
+                        ),
                       ),
-                    ),
-                    Flexible(
-                      flex: 2,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        spacing: _lineGap,
-                        children: [
-                          Text(
-                            value,
-                            textAlign: TextAlign.end,
-                            style: look.value,
-                          ),
-                          Text(
-                            share,
-                            textAlign: TextAlign.end,
-                            style: look.share,
-                          ),
-                        ],
+                      // As wide as they are, on one line each, and cut off
+                      // where even the whole step is too narrow.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: math.max(0, room.maxWidth - look.gap),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          spacing: _lineGap,
+                          children: [
+                            Text(value, softWrap: false, style: look.value),
+                            Text(share, softWrap: false, style: look.share),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

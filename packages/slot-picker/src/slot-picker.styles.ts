@@ -111,12 +111,13 @@ export const slotPickerGridClass =
   'grid gap-[var(--rfr-slot-picker-item-gap,0.5rem)] grid-cols-[repeat(auto-fill,minmax(min(var(--rfr-slot-picker-slot-width,5.5rem),100%),1fr))]'
 
 /**
- * Individual time-slot button. Under a finger it is 44px high.
+ * Individual time-slot button. Under a finger it is at least 44px high. A long
+ * label wraps, and the grid makes its row as high.
  *
  * `selected` → primary; `disabled` → dimmed regardless of selection.
  */
 export const slotPickerSlotVariants = cva({
-  base: `${item} h-[var(--rfr-slot-picker-slot-height,var(--input-height,2.5rem))] [@media(pointer:coarse)]:h-[max(2.75rem,var(--rfr-slot-picker-slot-height,var(--input-height,2.5rem)))] whitespace-nowrap rounded-[var(--rfr-slot-picker-slot-radius,var(--button-radius,calc(var(--radius)-2px)))] px-[var(--rfr-slot-picker-slot-padding-x,0.5rem)] text-[length:var(--rfr-slot-picker-slot-font-size,var(--font-size-sm,0.875rem))] [font-weight:var(--rfr-slot-picker-slot-font-weight,500)] tabular-nums`,
+  base: `${item} min-h-[var(--rfr-slot-picker-slot-height,var(--input-height,2.5rem))] [@media(pointer:coarse)]:min-h-[max(2.75rem,var(--rfr-slot-picker-slot-height,var(--input-height,2.5rem)))] py-1 text-center rounded-[var(--rfr-slot-picker-slot-radius,var(--button-radius,calc(var(--radius)-2px)))] px-[var(--rfr-slot-picker-slot-padding-x,0.5rem)] text-[length:var(--rfr-slot-picker-slot-font-size,var(--font-size-sm,0.875rem))] [font-weight:var(--rfr-slot-picker-slot-font-weight,500)] tabular-nums`,
   variants: {
     selected: {
       true: itemSelected.true,

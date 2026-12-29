@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import '../components/popover.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'anchored_panel.dart';
 import 'focus_ring.dart';
 import 'menu_look.dart';
 import 'theme_measures.dart';
 
 /// The floating surface of a picker: that of a popover, which fades in and
-/// grows by a hair from the picker it belongs to.
+/// grows from the edge it has toward the picker it belongs to.
 ///
 /// A popover style in the theme shapes it as well.
 class PickerSurface extends StatelessWidget {
@@ -91,34 +92,43 @@ class _FloatingSurface extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    duration: motionOf(context),
-    curve: RefractionTheme.of(context).data.motionCurve,
-    tween: Tween(begin: 0, end: 1),
-    builder: (context, shown, child) => Opacity(
-      opacity: shown.clamp(0, 1),
-      child: Transform.scale(
-        scale: 0.97 + 0.03 * shown,
-        alignment: Alignment.topCenter,
-        child: child,
-      ),
-    ),
-    child: DecoratedBox(
-      decoration: BoxDecoration(borderRadius: borderRadius, boxShadow: shadow),
-      child: Material(
-        color: background,
-        surfaceTintColor: Colors.transparent,
-        // A theme without shadows of its own still lifts it.
-        elevation: shadow == null ? 4 : 0,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: borderRadius,
-          side: borderWidth == 0
-              ? BorderSide.none
-              : BorderSide(color: borderColor, width: borderWidth),
+  Widget build(BuildContext context) {
+    final side = PanelSide.maybeOf(context);
+    return TweenAnimationBuilder<double>(
+      duration: motionOf(context),
+      curve: Curves.easeOut,
+      tween: Tween(begin: 0, end: 1),
+      // The side is known from the second frame on; the first is not seen.
+      builder: (context, shown, child) => Opacity(
+        opacity: shown,
+        child: Transform.scale(
+          scale: 0.95 + 0.05 * shown,
+          alignment: side?.below ?? true
+              ? Alignment.topCenter
+              : Alignment.bottomCenter,
+          child: child,
         ),
-        child: child,
       ),
+      child: _box(),
+    );
+  }
+
+  Widget _box() => DecoratedBox(
+    decoration: BoxDecoration(borderRadius: borderRadius, boxShadow: shadow),
+    child: Material(
+      color: background,
+      surfaceTintColor: Colors.transparent,
+      // A theme without shadows of its own still lifts it.
+      elevation: shadow == null ? 4 : 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: borderRadius,
+        side: borderWidth == 0
+            ? BorderSide.none
+            : BorderSide(color: borderColor, width: borderWidth),
+      ),
+      // The outline takes room of its own, so what is inside is not under it.
+      child: Padding(padding: EdgeInsets.all(borderWidth), child: child),
     ),
   );
 }

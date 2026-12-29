@@ -66,20 +66,20 @@ const EYE_PATH = 'M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'
 const EYE_OFF_PATH = 'M9.88 9.88a3 3 0 1 0 4.24 4.24'
 
 describe('PasswordInput (React) interaction - reveal toggle', () => {
-  it('starts masked as type password with an unpressed Show toggle', () => {
+  it('starts masked as type password with a Show toggle', () => {
     render(<PasswordInput />)
     expect(input().type).toBe('password')
     expect(toggle().getAttribute('aria-label')).toBe('Show password')
-    expect(toggle().getAttribute('aria-pressed')).toBe('false')
+    expect(toggle().hasAttribute('aria-pressed')).toBe(false)
     expect(container.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
   })
 
-  it('click reveals the password and flips label, pressed state and icon', () => {
+  it('click reveals the password and flips label and icon', () => {
     render(<PasswordInput />)
     click(toggle())
     expect(input().type).toBe('text')
     expect(toggle().getAttribute('aria-label')).toBe('Hide password')
-    expect(toggle().getAttribute('aria-pressed')).toBe('true')
+    expect(toggle().hasAttribute('aria-pressed')).toBe(false)
     expect(container.innerHTML).toContain(EYE_OFF_PATH)
     expect(container.innerHTML).not.toContain(EYE_PATH)
   })
@@ -90,7 +90,7 @@ describe('PasswordInput (React) interaction - reveal toggle', () => {
     click(toggle())
     expect(input().type).toBe('password')
     expect(toggle().getAttribute('aria-label')).toBe('Show password')
-    expect(toggle().getAttribute('aria-pressed')).toBe('false')
+    expect(toggle().hasAttribute('aria-pressed')).toBe(false)
     expect(container.innerHTML).toContain(EYE_PATH)
   })
 
@@ -202,5 +202,16 @@ describe('PasswordInput (React) interaction - disabled and refs', () => {
       ref.current!.focus()
     })
     expect(document.activeElement).toBe(input())
+  })
+})
+
+describe('PasswordInput, the focus', () => {
+  it('stays in the field when the eye is pressed with a mouse', () => {
+    act(() => root.render(<PasswordInput />))
+    const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    act(() => {
+      toggle().dispatchEvent(event)
+    })
+    expect(event.defaultPrevented).toBe(true)
   })
 })

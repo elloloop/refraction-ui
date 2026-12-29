@@ -6,15 +6,22 @@ import 'package:flutter/widgets.dart';
 /// A row of segments, each as wide as its content, with [spacing] between two.
 ///
 /// In a wider place they share the room that is left, so that no part of their
-/// track stays empty. A narrower one has to scroll.
+/// track stays empty: each as much of it, or with [equal] so that all are as
+/// wide, where their content lets them. A narrower one has to scroll.
 class SegmentRow extends MultiChildRenderObjectWidget {
   final double spacing;
+  final bool equal;
 
-  const SegmentRow({super.key, this.spacing = 0, required super.children});
+  const SegmentRow({
+    super.key,
+    this.spacing = 0,
+    this.equal = false,
+    required super.children,
+  });
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderSegmentRow(Directionality.of(context), spacing);
+      _RenderSegmentRow(Directionality.of(context), spacing, equal);
 
   @override
   void updateRenderObject(
@@ -23,7 +30,8 @@ class SegmentRow extends MultiChildRenderObjectWidget {
   ) {
     (renderObject as _RenderSegmentRow)
       ..textDirection = Directionality.of(context)
-      ..spacing = spacing;
+      ..spacing = spacing
+      ..equal = equal;
   }
 }
 
@@ -33,7 +41,7 @@ class _RenderSegmentRow extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _SegmentParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _SegmentParentData> {
-  _RenderSegmentRow(this._textDirection, this._spacing);
+  _RenderSegmentRow(this._textDirection, this._spacing, this._equal);
 
   TextDirection _textDirection;
 
@@ -51,6 +59,14 @@ class _RenderSegmentRow extends RenderBox
     markNeedsLayout();
   }
 
+  bool _equal;
+
+  set equal(bool value) {
+    if (value == _equal) return;
+    _equal = value;
+    markNeedsLayout();
+  }
+
   /// What lies between the segments, together.
   double get _spaces => _spacing * math.max(0, childCount - 1);
 
@@ -65,12 +81,26 @@ class _RenderSegmentRow extends RenderBox
   List<double> _widths(double min) {
     final widths = [
       for (final child in getChildrenAsList())
-        // Whole pixels, so that the edges of the segments stay sharp.
-        child.getMaxIntrinsicWidth(double.infinity).ceilToDouble(),
+        // Not rounded to whole pixels, as a browser lays text out.
+        child.getMaxIntrinsicWidth(double.infinity),
     ];
     if (widths.isEmpty) return widths;
     final left = min - _spaces - widths.reduce((a, b) => a + b);
-    final share = math.max(0, left) / widths.length;
+    if (left <= 0) return widths;
+    if (_equal) {
+      // One whose content is wider than its part keeps that width, and the
+      // others share what is left.
+      final widest = [...widths]..sort((a, b) => b.compareTo(a));
+      var room = min - _spaces;
+      var part = room / widths.length;
+      for (final (i, width) in widest.indexed) {
+        if (width <= part) break;
+        room -= width;
+        part = room / (widths.length - i - 1);
+      }
+      return [for (final width in widths) math.max(width, part)];
+    }
+    final share = left / widths.length;
     return [for (final width in widths) width + share];
   }
 

@@ -112,3 +112,9 @@ describe('look', () => {
     expect(audioRoomVariants()).toContain('var(--audio-room-columns,4)')
   })
 })
+
+describe('the initials in an orb', () => {
+  it('grow with the orb', () => {
+    expect(audioRoomTokens.tokens['orb-font-size']?.fallback).toBe('calc(var(--rfr-audio-room-orb-size,5rem)*0.3)')
+  })
+})

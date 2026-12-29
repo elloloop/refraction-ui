@@ -1,8 +1,8 @@
 /// Storage adapters.
 ///
 /// Order of preference for the default: platform persistent storage
-/// (browser localStorage on Flutter web; an app-support file on
-/// Android/iOS/desktop) → in-memory. The package is platform-agnostic;
+/// (browser localStorage, else a cookie, on Flutter web; a file in the app's
+/// data folder on Android/iOS/desktop) → in-memory. The package is platform-agnostic;
 /// consumers can inject any [AnalyticsStorage] via config. The platform
 /// difference is resolved by a conditional import and is invisible to the
 /// consumer — uniform across every Flutter target.
@@ -10,10 +10,10 @@ library;
 
 import 'types.dart';
 // Default platform storage is selected at compile time. dart:io on
-// Android/iOS/desktop, dart:html on Flutter web, memory otherwise.
+// Android/iOS/desktop, the browser's on Flutter web, memory otherwise.
 import 'storage_stub.dart'
     if (dart.library.io) 'storage_io.dart'
-    if (dart.library.html) 'storage_html.dart'
+    if (dart.library.js_interop) 'storage_web.dart'
     as platform;
 
 /// Volatile per-process store (no-persistence fallback).

@@ -220,23 +220,21 @@ class RefractionPaneHeader extends StatelessWidget {
         children: [
           ?leading,
           Expanded(
-            child: MergeSemantics(
-              child: Semantics(
-                header: true,
-                headingLevel: headingLevel,
-                child: onTitlePressed == null
-                    ? Padding(
-                        // Text needs more room to the edge than a control,
-                        // which has its own around its icon.
-                        padding: EdgeInsetsDirectional.only(
-                          start: leading == null ? padding : 0,
-                          end: actions.isEmpty ? padding : 0,
-                        ),
-                        child: _buildTitle(context, style),
-                      )
-                    : _buildTitleButton(context, style, padding),
-              ),
-            ),
+            child: onTitlePressed == null
+                ? Padding(
+                    // Text needs more room to the edge than a control, which
+                    // has its own around its icon.
+                    padding: EdgeInsetsDirectional.only(
+                      start: leading == null ? padding : 0,
+                      end: actions.isEmpty ? padding : 0,
+                    ),
+                    child: _buildTitle(context, style, heading: true),
+                  )
+                // The heading holds the button, which stays a button.
+                : _heading(
+                    explicitChildNodes: true,
+                    child: _buildTitleButton(context, style, padding),
+                  ),
           ),
           if (actions.isNotEmpty)
             Row(
@@ -248,6 +246,15 @@ class RefractionPaneHeader extends StatelessWidget {
       ),
     );
   }
+
+  Widget _heading({required Widget child, bool explicitChildNodes = false}) =>
+      Semantics(
+        container: true,
+        explicitChildNodes: explicitChildNodes,
+        header: true,
+        headingLevel: headingLevel,
+        child: child,
+      );
 
   Widget _buildTitleButton(
     BuildContext context,
@@ -295,7 +302,12 @@ class RefractionPaneHeader extends StatelessWidget {
     );
   }
 
-  Widget _buildTitle(BuildContext context, RefractionPaneHeaderStyle? style) {
+  /// Avatar, title and subtitle. As a [heading] only the title is one.
+  Widget _buildTitle(
+    BuildContext context,
+    RefractionPaneHeaderStyle? style, {
+    bool heading = false,
+  }) {
     final theme = context.refractionTheme;
     final type = theme.resolvedTypography;
     final foreground = style?.foreground ?? theme.colors.foreground;
@@ -308,25 +320,42 @@ class RefractionPaneHeader extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _line(
-                title,
-                type.body
-                    .copyWith(
-                      color: foreground,
-                      fontWeight: type.title.fontWeight,
-                      height: 20 / 14,
-                    )
-                    .merge(style?.titleStyle),
-              ),
-              if (subtitle != null)
+              if (heading)
+                _heading(
+                  child: _line(
+                    title,
+                    type.body
+                        .copyWith(
+                          color: foreground,
+                          fontWeight: type.title.fontWeight,
+                          height: 20 / 14,
+                        )
+                        .merge(style?.titleStyle),
+                  ),
+                )
+              else
                 _line(
-                  subtitle!,
-                  type.caption
+                  title,
+                  type.body
                       .copyWith(
-                        color: theme.colors.mutedForeground,
-                        height: 16 / 12,
+                        color: foreground,
+                        fontWeight: type.title.fontWeight,
+                        height: 20 / 14,
                       )
-                      .merge(style?.subtitleStyle),
+                      .merge(style?.titleStyle),
+                ),
+              if (subtitle != null)
+                Semantics(
+                  container: heading,
+                  child: _line(
+                    subtitle!,
+                    type.caption
+                        .copyWith(
+                          color: theme.colors.mutedForeground,
+                          height: 16 / 12,
+                        )
+                        .merge(style?.subtitleStyle),
+                  ),
                 ),
             ],
           ),

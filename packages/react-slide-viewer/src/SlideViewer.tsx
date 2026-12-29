@@ -43,6 +43,9 @@ function takesArrowKeys(target: EventTarget | null): boolean {
   )
 }
 
+/** How far a finger has to move across a slide to turn the page, in px. */
+const SWIPE_DISTANCE = 50
+
 /**
  * SlideViewer component — slide-based content viewer with navigation,
  * progress bar, type badges, and bookmark support.
@@ -108,6 +111,32 @@ export const SlideViewer = React.forwardRef<HTMLDivElement, SlideViewerProps>(
       const handler = api.keyboardHandlers[key as keyof typeof api.keyboardHandlers]
       if (!handler) return
       handler(event as unknown as KeyboardEvent)
+      rerender()
+    }
+
+    // A deck that is told to start elsewhere goes there.
+    const startRef = React.useRef(initialSlide)
+    React.useEffect(() => {
+      if (startRef.current === initialSlide) return
+      startRef.current = initialSlide
+      deckRef.current?.api.goTo(initialSlide ?? 0)
+      rerender()
+    }, [initialSlide])
+
+    // A finger that moves across the slide turns the page, in the reading direction.
+    const swipe = React.useRef<{ x: number; y: number } | null>(null)
+    function handlePointerDown(event: React.PointerEvent) {
+      swipe.current = event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : null
+    }
+    function handlePointerUp(event: React.PointerEvent) {
+      const from = swipe.current
+      swipe.current = null
+      if (!from) return
+      const across = event.clientX - from.x
+      if (Math.abs(across) < SWIPE_DISTANCE || Math.abs(across) <= Math.abs(event.clientY - from.y)) return
+      const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+      if (across < 0 === rtl) api.prev()
+      else if (!isLast) api.next()
       rerender()
     }
 
@@ -179,7 +208,14 @@ export const SlideViewer = React.forwardRef<HTMLDivElement, SlideViewerProps>(
           </button>
         </div>
 
-        <div ref={contentRef} className={slideViewerContentClass} {...api.getSlideAriaProps()}>
+        <div
+          ref={contentRef}
+          className={slideViewerContentClass}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={() => (swipe.current = null)}
+          {...api.getSlideAriaProps()}
+        >
           {!currentSlide ? (
             <p className={slideViewerEmptyClass}>No slides</p>
           ) : renderSlide ? (

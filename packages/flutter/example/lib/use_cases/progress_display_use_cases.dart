@@ -6,7 +6,7 @@ import 'package:refraction_ui/refraction_ui.dart';
 Widget linearDefault(BuildContext context) {
   return const SizedBox(
     width: 300,
-    child: RefractionProgressDisplay(value: 0.6, label: 'Uploading...'),
+    child: RefractionProgressDisplay(value: 60, label: 'Uploading...'),
   );
 }
 
@@ -14,14 +14,14 @@ Widget linearDefault(BuildContext context) {
 Widget linearNoLabel(BuildContext context) {
   return const SizedBox(
     width: 300,
-    child: RefractionProgressDisplay(value: 0.8),
+    child: RefractionProgressDisplay(value: 80),
   );
 }
 
 @widgetbook.UseCase(name: 'Circular', type: RefractionProgressDisplay)
 Widget circular(BuildContext context) {
   return const RefractionProgressDisplay(
-    value: 0.45,
+    value: 45,
     type: ProgressDisplayType.circular,
     label: 'Processing',
   );
@@ -33,7 +33,7 @@ Widget circular(BuildContext context) {
 )
 Widget circularNoLabel(BuildContext context) {
   return const RefractionProgressDisplay(
-    value: 0.75,
+    value: 75,
     type: ProgressDisplayType.circular,
   );
 }
@@ -43,7 +43,7 @@ Widget customColor(BuildContext context) {
   return const SizedBox(
     width: 300,
     child: RefractionProgressDisplay(
-      value: 1.0,
+      value: 100,
       label: 'Completed',
       color: Colors.green,
     ),
@@ -167,7 +167,7 @@ Widget progressBranded(BuildContext context) {
           ),
         ),
         RefractionProgressDisplay(
-          value: 0.6,
+          value: 60,
           semanticLabel: 'Course',
           style: RefractionProgressDisplayStyle(
             color: colors.foreground,

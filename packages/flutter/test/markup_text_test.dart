@@ -64,7 +64,10 @@ void main() {
     final plain = await fill();
     // The widget counts for one letter.
     expect((plain.start, plain.end), (7, 10));
-    expect(plain.padding, const EdgeInsets.all(14 * 0.125));
+    expect(
+      plain.padding,
+      const EdgeInsets.symmetric(horizontal: 14 * 0.375, vertical: 14 * 0.125),
+    );
     expect(plain.borderRadius, BorderRadius.circular(14 * 0.375));
     expect(
       find.byType(RefractionMarkupText),
@@ -82,6 +85,28 @@ void main() {
     expect(own.color, red);
     expect(own.borderRadius, BorderRadius.zero);
     expect(own.padding, const EdgeInsets.only(left: 3));
+  });
+
+  testWidgets('code takes its room beside it, and the words stay the same', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionMarkupText('a `c` b', style: TextStyle(fontSize: 16)),
+      ),
+    );
+    final spaces = <double?>[];
+    line(tester).text.visitChildren((span) {
+      if (span is TextSpan && span.text == ' ') {
+        spaces.add(span.style?.letterSpacing);
+      }
+      return true;
+    });
+    final around = DefaultTextStyle.of(
+      tester.element(find.byType(RefractionMarkupText)),
+    ).style.letterSpacing;
+    expect(spaces, List.filled(2, (around ?? 0) + 14 * 0.375));
+    expect(line(tester).text.toPlainText(), 'a c b');
   });
 
   testWidgets('reports a token without a widget and draws nothing for it', (
@@ -370,5 +395,41 @@ void main() {
     );
     expect(old.focusRingColor, red);
     expect(old.focusRingWidth, 3);
+  });
+
+  group('as the React one', () {
+    testWidgets('markup runs spaces and new lines together', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RefractionTheme(
+              data: RefractionThemeData.light(),
+              child: const RefractionMarkupText('Two\n   loaves'),
+            ),
+          ),
+        ),
+      );
+      expect(line(tester).text.toPlainText(), 'Two loaves');
+    });
+
+    testWidgets('a link with no callback opens in the browser', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RefractionTheme(
+              data: RefractionThemeData.light(),
+              child: const RefractionMarkupText('[Docs](https://example.com)'),
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.ancestor(
+          of: find.byType(RichText),
+          matching: find.byType(SelectionArea),
+        ),
+        findsWidgets,
+      );
+    });
   });
 }

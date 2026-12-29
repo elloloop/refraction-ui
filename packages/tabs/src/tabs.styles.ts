@@ -25,13 +25,26 @@ export const tabsTokens: TokenContract = {
     'trigger-border-active': { variable: '--rfr-tabs-trigger-border-active', fallback: 'hsl(var(--border))', description: 'Outline of the chosen tab' },
     'trigger-border-width': { variable: '--rfr-tabs-trigger-border-width', fallback: 'var(--border-width,1px)', description: 'Outline width of a tab' },
     'trigger-shadow-active': { variable: '--rfr-tabs-trigger-shadow-active', fallback: 'var(--shadow-sm)', description: 'Shadow of the chosen tab' },
-    'content-gap': { variable: '--rfr-tabs-content-gap', fallback: '0px', description: 'Room between the tabs and the panel. A margin class on the panel goes before it' },
+    'content-gap': { variable: '--rfr-tabs-content-gap', fallback: '1rem', description: 'Room between the tabs and the panel. A margin class on the panel goes before it' },
     'content-radius': { variable: '--rfr-tabs-content-radius', fallback: 'calc(var(--radius)-2px)', description: 'Corners of the focus ring round the panel' },
     ring: { variable: '--rfr-tabs-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring' },
     duration: { variable: '--rfr-tabs-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time a change of colour takes' },
     'disabled-opacity': { variable: '--rfr-tabs-disabled-opacity', fallback: 'var(--disabled-opacity,0.5)', description: 'Opacity of a disabled tab' },
   },
 }
+
+/** The tabs with their panel. A vertical list stands beside the panel. */
+export const tabsVariants = cva({
+  variants: {
+    orientation: {
+      horizontal: '',
+      vertical: 'flex items-start',
+    },
+  },
+  defaultVariants: {
+    orientation: 'horizontal',
+  },
+})
 
 /**
  * The track that holds the tabs (`role="tablist"`). Where they do not fit it
@@ -67,5 +80,5 @@ export const tabsTriggerVariants = cva({
  * Its gap has no weight of its own, so that any margin class wins over it.
  */
 export const tabsContentVariants = cva({
-  base: '[:where([data-orientation=horizontal]>&)]:mt-[var(--rfr-tabs-content-gap,0px)] [:where([data-orientation=vertical]>&)]:ms-[var(--rfr-tabs-content-gap,0px)] rounded-[var(--rfr-tabs-content-radius,calc(var(--radius)-2px))] focus-visible:[outline:2px_solid_var(--rfr-tabs-ring,hsl(var(--ring)))] focus-visible:[outline-offset:4px]',
+  base: '[:where([data-orientation=horizontal]>&)]:mt-[var(--rfr-tabs-content-gap,1rem)] [:where([data-orientation=vertical]>&)]:ms-[var(--rfr-tabs-content-gap,1rem)] [:where([data-orientation=vertical]>&)]:min-w-0 [:where([data-orientation=vertical]>&)]:flex-1 rounded-[var(--rfr-tabs-content-radius,calc(var(--radius)-2px))] focus-visible:[outline:2px_solid_var(--rfr-tabs-ring,hsl(var(--ring)))] focus-visible:[outline-offset:4px]',
 })

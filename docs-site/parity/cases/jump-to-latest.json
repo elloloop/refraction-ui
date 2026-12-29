@@ -1,0 +1,16 @@
+{
+  "states": {
+    "hover": [["hover", "button", "Jump to latest"]],
+    "focus": [["key", "Tab"]],
+    "down": [["down", "button", "Jump to latest"]],
+    "jumped": [["click", "button", "Jump to latest"], ["wait", 1200]]
+  },
+  "arrivals": {
+    "one": [["click", "button", "Receive one"], ["wait", 1500]],
+    "three": [["click", "button", "Receive three"], ["wait", 1500]],
+    "back-up": [["wheel", 0, -400], ["wait", 600]]
+  },
+  "labels": { "focus": [["key", "Tab"]] },
+  "at-end": {},
+  "rtl": { "focus": [["key", "Tab"]] }
+}

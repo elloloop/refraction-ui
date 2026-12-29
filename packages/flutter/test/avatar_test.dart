@@ -48,6 +48,15 @@ void main() {
     },
   );
 
+  Color fill(WidgetTester tester) => tester
+      .widget<ColoredBox>(
+        find.descendant(
+          of: find.byType(RefractionAvatar),
+          matching: find.byType(ColoredBox),
+        ),
+      )
+      .color;
+
   BoxDecoration box(WidgetTester tester) =>
       tester
               .widget<Container>(
@@ -338,7 +347,7 @@ void main() {
     await tester.pumpWidget(
       themed(const RefractionAvatar(fallbackText: 'JD'), theme: theme),
     );
-    expect(box(tester).color, brand);
+    expect(fill(tester), brand);
     expect(box(tester).borderRadius, BorderRadius.zero);
     expect(tester.getSize(find.byType(RefractionAvatar)), const Size(50, 50));
 
@@ -353,7 +362,7 @@ void main() {
         theme: theme,
       ),
     );
-    expect(box(tester).color, own);
+    expect(fill(tester), own);
     expect(box(tester).borderRadius, BorderRadius.circular(7));
     expect(tester.getSize(find.byType(RefractionAvatar)), const Size(60, 60));
   });
@@ -368,5 +377,25 @@ void main() {
     );
     expect(old.presenceBorderColor, color);
     expect(old.presenceBorderWidth, 3);
+  });
+
+  testWidgets('a photo lies on the page, not on the fill of the initials', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(const RefractionAvatar(fallbackText: 'JD')),
+    );
+    final frame = tester.widget<Container>(
+      find.descendant(
+        of: find.byType(RefractionAvatar),
+        matching: find.byType(Container),
+      ),
+    );
+    expect((frame.decoration! as BoxDecoration).color, isNull);
+    // The fill goes with the initials.
+    expect(
+      find.ancestor(of: find.text('JD'), matching: find.byType(ColoredBox)),
+      findsWidgets,
+    );
   });
 }

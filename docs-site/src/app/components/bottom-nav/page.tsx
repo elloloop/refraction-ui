@@ -14,15 +14,20 @@ const bottomNavProps = [
   {
     name: 'currentPath',
     type: 'string',
-    default: "'/'",
-    description: 'The path of the page. Its tab is current, and stays so on the pages below it: `/search` is current on `/search/recent`.',
+    description: 'The path of the page. Its tab is current, and stays so on the pages below it: `/search` is current on `/search/recent`. Without it no tab is current.',
   },
   {
     name: 'position',
     type: "'fixed' | 'static'",
     default: "'fixed'",
     description:
-      'Fixed to the end of the screen, or in its place on the page, for a layout that gives the bar a row of its own. In the phone bar of an `AppShell` the shell places it.',
+      'Fixed to the end of the screen in windows narrower than 768 pixels, or in its place on the page in every window, for a layout that gives the bar a row of its own. In the phone bar of an `AppShell` the shell places it.',
+  },
+  {
+    name: 'isHeader',
+    type: 'boolean',
+    default: 'false',
+    description: 'Whether the bar is a header: fixed to the start of the screen, with its line below.',
   },
   {
     name: 'showLabels',

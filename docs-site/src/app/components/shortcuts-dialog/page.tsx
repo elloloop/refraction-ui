@@ -192,7 +192,8 @@ export default function ShortcutsDialogPage() {
           </li>
           <li>
             <code className={code}>?</code> and ⌘/ (Ctrl+/) are ignored while typing in an input,
-            textarea, select or contenteditable, so they never steal characters.
+            textarea, select or contenteditable, so they never steal characters, and while another
+            modal dialog is open.
           </li>
           <li>
             Each group is a <code className={code}>section</code> labelled by its heading. A row&apos;s
@@ -201,6 +202,7 @@ export default function ShortcutsDialogPage() {
           </li>
           <li>
             The number of matching shortcuts is announced in a polite live region as you search.
+            A button at the end of the search field empties it.
           </li>
           <li>
             The icon-only close button has an accessible name and a 44&nbsp;px hit area; every

@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest'
+// @vitest-environment jsdom
+import { describe, it, expect, vi } from 'vitest'
 import * as React from 'react'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { BrandNetworkCell } from '../src/brand-network-cell.js'
 
@@ -102,5 +105,22 @@ describe('BrandNetworkCell (SSR)', () => {
 
   it('names the group after the domain', () => {
     expect(render({ domain: 'example.com' })).toContain('aria-label="example.com"')
+  })
+})
+
+describe('BrandNetworkCell glyph', () => {
+  it('is drawn smaller when it is wider than its box', async () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(64)
+    const room = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(32)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => root.render(<BrandNetworkCell glyph="ENGINE" domain="a.example" body="b" />))
+    expect(container.querySelector<HTMLElement>('[aria-hidden="true"] span')?.style.transform).toBe('scale(0.5)')
+    await act(async () => root.unmount())
+    container.remove()
+    width.mockRestore()
+    room.mockRestore()
   })
 })

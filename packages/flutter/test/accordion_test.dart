@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -366,7 +367,11 @@ void main() {
           ),
         ),
       );
-      final chevron = tester.widget<Icon>(find.byType(Icon).first);
+      // The chevron takes a moment to change its colour.
+      await tester.pumpAndSettle();
+      final chevron = tester.widget<RefractionIcon>(
+        find.byType(RefractionIcon).first,
+      );
       return (chevron.color, chevron.size);
     }
 
@@ -385,6 +390,46 @@ void main() {
       ),
       (const Color(0xFF445566), 24.0),
     );
+  });
+
+  testWidgets('open content is a region named by its question', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(const RefractionAccordion(children: two)),
+    );
+    final title = find.text((two.first.title as Text).data!);
+    expect(tester.getSemantics(title).getSemanticsData().controlsNodes, isNull);
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    final id = tester
+        .getSemantics(title)
+        .getSemanticsData()
+        .controlsNodes!
+        .single;
+    expect(
+      tester.getSemantics(find.bySemanticsIdentifier(id)),
+      isSemantics(label: (two.first.title as Text).data),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsIdentifier(id)).role,
+      SemanticsRole.region,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('two items of one name do not crash, and names keep state', (
+    tester,
+  ) async {
+    const same = RefractionAccordionItem(
+      value: 'a',
+      title: Text('Same'),
+      content: Text('Body'),
+    );
+    await tester.pumpWidget(
+      buildTestApp(const RefractionAccordion(children: [same, same])),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Same'), findsNWidgets(2));
   });
 
   expectReadableInEveryTheme(

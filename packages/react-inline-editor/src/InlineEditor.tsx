@@ -133,7 +133,7 @@ export const InlineEditor = React.forwardRef<HTMLDivElement, InlineEditorProps>(
               className={toolbarButtonClass}
               onClick={() => insert(action.syntax)}
               aria-label={action.label}
-              title={action.label.charAt(0).toUpperCase() + action.label.slice(1)}
+              title={action.label}
               data-action={action.name}
             >
               <svg className={toolbarIconClass} viewBox="0 0 24 24" aria-hidden="true">

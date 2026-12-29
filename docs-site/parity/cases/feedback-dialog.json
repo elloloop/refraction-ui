@@ -1,0 +1,337 @@
+{
+  "default": {
+    "open": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ]
+    ],
+    "open-tab": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ],
+      [
+        "key",
+        "Tab"
+      ]
+    ],
+    "filled": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ],
+      [
+        "click",
+        "textbox",
+        "Feedback comment"
+      ],
+      [
+        "type",
+        "The export button is hard to find."
+      ]
+    ],
+    "sent": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ],
+      [
+        "click",
+        "textbox",
+        "Feedback comment"
+      ],
+      [
+        "type",
+        "The export button is hard to find."
+      ],
+      [
+        "click",
+        "button",
+        "Submit"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "sent-closed": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ],
+      [
+        "click",
+        "textbox",
+        "Feedback comment"
+      ],
+      [
+        "type",
+        "The export button is hard to find."
+      ],
+      [
+        "click",
+        "button",
+        "Submit"
+      ],
+      [
+        "wait",
+        400
+      ],
+      [
+        "click",
+        "button",
+        "Close"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "closed-by-escape": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ],
+      [
+        "click",
+        "textbox",
+        "Feedback comment"
+      ],
+      [
+        "type",
+        "The export button is hard to find."
+      ],
+      [
+        "key",
+        "Escape"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "reopened": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ],
+      [
+        "click",
+        "textbox",
+        "Feedback comment"
+      ],
+      [
+        "type",
+        "The export button is hard to find."
+      ],
+      [
+        "key",
+        "Escape"
+      ],
+      [
+        "wait",
+        400
+      ],
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ]
+    ],
+    "cancel-hover": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ],
+      [
+        "hover",
+        "button",
+        "Cancel"
+      ]
+    ]
+  },
+  "described": {
+    "open": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ]
+    ]
+  },
+  "video": {
+    "open": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ]
+    ]
+  },
+  "failing": {
+    "failed": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ],
+      [
+        "click",
+        "textbox",
+        "Feedback comment"
+      ],
+      [
+        "type",
+        "The export button is hard to find."
+      ],
+      [
+        "click",
+        "button",
+        "Submit"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ]
+  },
+  "sending": {
+    "sending": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ],
+      [
+        "click",
+        "textbox",
+        "Feedback comment"
+      ],
+      [
+        "type",
+        "The export button is hard to find."
+      ],
+      [
+        "click",
+        "button",
+        "Submit"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ],
+    "sending-cancelled": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ],
+      [
+        "click",
+        "textbox",
+        "Feedback comment"
+      ],
+      [
+        "type",
+        "The export button is hard to find."
+      ],
+      [
+        "click",
+        "button",
+        "Submit"
+      ],
+      [
+        "wait",
+        200
+      ],
+      [
+        "click",
+        "button",
+        "Cancel"
+      ],
+      [
+        "wait",
+        400
+      ]
+    ]
+  },
+  "rtl": {
+    "open": [
+      [
+        "click",
+        "button",
+        "Give feedback"
+      ],
+      [
+        "wait",
+        300
+      ]
+    ]
+  }
+}

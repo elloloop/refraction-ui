@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../internal/focus_ring.dart';
 import '../internal/heading_button.dart';
@@ -6,6 +7,7 @@ import '../internal/pressable.dart';
 import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../internal/line_icons.dart';
 
 /// The look of a [RefractionAccordion], down to the pixel. What a field leaves
 /// out comes from the theme's tokens.
@@ -232,6 +234,8 @@ class _RefractionAccordionState extends State<RefractionAccordion> {
   Widget build(BuildContext context) {
     final style = RefractionComponentStyle.resolve(context, widget.style);
     final open = _open;
+    // How often a name has come, so that two items of one name stay two.
+    final seen = <String, int>{};
     return Column(
       mainAxisSize: MainAxisSize.min,
       spacing: style?.gap ?? 0,
@@ -240,6 +244,10 @@ class _RefractionAccordionState extends State<RefractionAccordion> {
         final name = _nameOf(index, item);
 
         return _AccordionItemView(
+          key: ValueKey((
+            name,
+            seen.update(name, (n) => n + 1, ifAbsent: () => 0),
+          )),
           item: item,
           isOpen: open.contains(name),
           onToggle: () => _toggle(name),
@@ -281,7 +289,7 @@ class RefractionAccordionItem {
   });
 }
 
-class _AccordionItemView extends StatelessWidget {
+class _AccordionItemView extends StatefulWidget {
   final RefractionAccordionItem item;
   final bool isOpen;
   final VoidCallback onToggle;
@@ -290,6 +298,7 @@ class _AccordionItemView extends StatelessWidget {
   final RefractionAccordionStyle? style;
 
   const _AccordionItemView({
+    super.key,
     required this.item,
     required this.isOpen,
     required this.onToggle,
@@ -299,7 +308,29 @@ class _AccordionItemView extends StatelessWidget {
   });
 
   @override
+  State<_AccordionItemView> createState() => _AccordionItemViewState();
+}
+
+class _AccordionItemViewState extends State<_AccordionItemView> {
+  /// Names the content to a screen reader, for the title that opens it.
+  late final String _contentId =
+      'refraction-accordion-${identityHashCode(this)}';
+
+  /// The words of the title, where it is a text, to name its content by.
+  static String? _words(Widget title) =>
+      title is Text ? title.data ?? title.textSpan?.toPlainText() : null;
+
+  @override
   Widget build(BuildContext context) {
+    final _AccordionItemView(
+      :item,
+      :isOpen,
+      :onToggle,
+      :isLast,
+      :headingLevel,
+      :style,
+    ) = widget;
+    final words = _words(item.title);
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final type = theme.resolvedTypography;
@@ -332,14 +363,19 @@ class _AccordionItemView extends StatelessWidget {
               onPressed: item.enabled ? onToggle : null,
               builder: (context, hovered, focused) => Semantics(
                 expanded: isOpen,
+                controlsNodes: isOpen ? {_contentId} : null,
                 child: Opacity(
                   opacity: item.enabled
                       ? 1
                       : style?.disabledOpacity ?? theme.disabledOpacity,
-                  child: Container(
+                  child: AnimatedContainer(
+                    duration: duration,
+                    curve: theme.motionCurve,
                     padding: titlePadding,
                     decoration: BoxDecoration(
-                      color: hovered ? style?.hoverBackground : null,
+                      color: hovered
+                          ? style?.hoverBackground
+                          : style?.hoverBackground?.withValues(alpha: 0),
                       borderRadius: titleRadius,
                     ),
                     foregroundDecoration: focusRing(
@@ -367,12 +403,21 @@ class _AccordionItemView extends StatelessWidget {
                           turns: isOpen ? 0.5 : 0,
                           duration: duration,
                           curve: theme.motionCurve,
-                          child: Icon(
-                            Icons.keyboard_arrow_down,
-                            color: hovered
-                                ? style?.hoverChevronColor ?? colors.foreground
-                                : style?.chevronColor ?? colors.mutedForeground,
-                            size: style?.chevronSize ?? 16,
+                          child: TweenAnimationBuilder<Color?>(
+                            tween: ColorTween(
+                              end: hovered
+                                  ? style?.hoverChevronColor ??
+                                        colors.foreground
+                                  : style?.chevronColor ??
+                                        colors.mutedForeground,
+                            ),
+                            duration: duration,
+                            curve: theme.motionCurve,
+                            builder: (context, color, _) => RefractionIcon(
+                              RefractionIcons.chevronDown,
+                              color: color,
+                              size: style?.chevronSize ?? 16,
+                            ),
                           ),
                         ),
                       ],
@@ -384,17 +429,25 @@ class _AccordionItemView extends StatelessWidget {
           ),
           AnimatedCrossFade(
             firstChild: const SizedBox(width: double.infinity, height: 0),
-            secondChild: Padding(
-              padding: EdgeInsets.only(
-                left: titlePadding.left,
-                right: titlePadding.right,
-                bottom: style?.contentPadding ?? theme.spacingLg,
-              ),
-              child: DefaultTextStyle.merge(
-                style: type.body
-                    .copyWith(color: colors.mutedForeground)
-                    .merge(style?.contentTextStyle),
-                child: item.content,
+            secondChild: Semantics(
+              identifier: _contentId,
+              container: true,
+              explicitChildNodes: true,
+              // A region that its question names, which only words can do.
+              role: isOpen && words != null ? SemanticsRole.region : null,
+              label: isOpen ? words : null,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: titlePadding.left,
+                  right: titlePadding.right,
+                  bottom: style?.contentPadding ?? theme.spacingLg,
+                ),
+                child: DefaultTextStyle.merge(
+                  style: type.body
+                      .copyWith(color: colors.mutedForeground)
+                      .merge(style?.contentTextStyle),
+                  child: item.content,
+                ),
               ),
             ),
             crossFadeState: isOpen

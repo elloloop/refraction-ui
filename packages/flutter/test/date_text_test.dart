@@ -168,6 +168,9 @@ void main() {
       'Thursday, December 24, 2026',
       'dec. 24th',
       '２０２６-１２-２４',
+      // Of full width throughout, with the space of that width.
+      '１２／２４／２０２６',
+      'Ｄｅｃ\u3000２４',
       ' 12/24/2026 ',
     ]) {
       test('"$typed" is 24 December 2026', () {
@@ -290,5 +293,30 @@ void main() {
       withMinutes(DateTime(2026, 6, 18, 15, 20, 30), 570),
       DateTime(2026, 6, 18, 9, 30),
     );
+  });
+
+  test("writes a date given in UTC on the reader's clock", () {
+    final sent = DateTime.utc(2026, 3, 4, 23, 45);
+    final local = sent.toLocal();
+    final text = DateText(words: _english, use24Hour: true, showTime: true);
+    expect(text.write(sent), text.write(local));
+    expect(text.writeTime(sent), text.writeTime(local));
+    expect(text.writeDay(sent), text.writeDay(local));
+    expect(text.withTypedTime(sent, 'x'), text.withTypedTime(local, 'x'));
+    expect(text.isWhole(text.write(local), sent), isTrue);
+    expect(
+      text.parse(text.writeDay(local), today: local, value: sent),
+      text.parse(text.writeDay(local), today: local, value: local),
+    );
+    DateTime? given;
+    DateText(
+      words: _english,
+      use24Hour: true,
+      formatDate: (date) {
+        given = date;
+        return '';
+      },
+    ).write(sent);
+    expect(given!.isUtc, isFalse);
   });
 }

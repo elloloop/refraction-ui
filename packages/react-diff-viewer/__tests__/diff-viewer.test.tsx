@@ -32,7 +32,8 @@ describe('DiffViewer (React)', () => {
   it('exposes view mode, theme, and file count as data attributes', () => {
     const html = renderViewer()
     expect(html).toContain('data-view-mode="side-by-side"')
-    expect(html).toContain('data-theme="light"')
+    // The page's palette: the attribute would reset a dark page's colours.
+    expect(html).not.toContain('data-theme=')
     expect(html).toContain('data-file-count="3"')
   })
 

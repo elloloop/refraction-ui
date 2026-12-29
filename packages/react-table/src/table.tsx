@@ -4,6 +4,7 @@ import {
   tableContainerClass,
   tableRootVariants,
   tableCaptionClass,
+  tableCaptionTextClass,
   tableRowVariants,
   tableHeadVariants,
   tableCellVariants,
@@ -138,7 +139,11 @@ export const TableCell = React.forwardRef<HTMLTableCellElement, TableCellProps>(
 })
 
 export const TableCaption = React.forwardRef<HTMLTableCaptionElement, React.HTMLAttributes<HTMLTableCaptionElement>>(
-  function TableCaption({ className, ...props }, ref) {
-    return <caption ref={ref} className={cn(tableCaptionClass, className)} data-slot="table-caption" {...props} />
+  function TableCaption({ className, children, ...props }, ref) {
+    return (
+      <caption ref={ref} className={cn(tableCaptionClass, className)} data-slot="table-caption" {...props}>
+        <span className={tableCaptionTextClass}>{children}</span>
+      </caption>
+    )
   },
 )

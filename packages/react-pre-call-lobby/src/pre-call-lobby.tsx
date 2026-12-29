@@ -81,18 +81,20 @@ function DevicePicker({
   onDeviceChange?: PreCallLobbyProps['onDeviceChange']
 }) {
   if (devices.length === 0) return null
+  const known = devices.some((d) => d.id === selected)
   return (
     <label className={preCallDeviceRowClass}>
       <span className={preCallDeviceLabelClass}>{label}</span>
       <span className={preCallDeviceFieldClass}>
         <select
           className={preCallDeviceSelectClass}
-          value={selected}
+          // An id that is not in the list shows the prompt, not the first device.
+          value={selected === undefined || known ? selected : ''}
           defaultValue={selected === undefined ? '' : undefined}
           onChange={(e) => onDeviceChange?.(kind, e.target.value)}
           data-testid={`${kind}-select`}
         >
-          {selected === undefined && (
+          {!known && (
             <option value="" disabled hidden>
               {getDevicePrompt(kind)}
             </option>

@@ -198,9 +198,9 @@ class RefractionKeycapStyle
     RefractionKeycapStyle? own,
     RefractionKeycapSize size,
   ) {
-    final themed = RefractionTheme.of(context).data
-        .componentStyle<RefractionKeycapStyle>()
-        ?.of(size);
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionKeycapStyle>()?.of(size);
     return own?.of(size).merge(themed) ?? themed;
   }
 }
@@ -338,6 +338,12 @@ class RefractionKeycap extends StatelessWidget {
 
   static const Duration _pressTime = Duration(milliseconds: 100);
 
+  /// How far the two lines of the ring around a highlighted key reach, and how
+  /// strong the wider one is.
+  static const double _ringLine = 1;
+  static const double _ringGlow = 4;
+  static const double _ringGlowAlpha = 0.2;
+
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
@@ -376,25 +382,36 @@ class RefractionKeycap extends StatelessWidget {
             .merge(style?.textStyle)
             .copyWith(color: color);
 
-    final key = AnimatedContainer(
-      duration: motionOf(context, style?.duration ?? _pressTime),
+    final duration = motionOf(context, style?.duration ?? _pressTime);
+    final radius =
+        style?.borderRadius ??
+        // A round theme would make so small a key a pill.
+        BorderRadius.circular(math.min(data.radiusMd, 6));
+    final ring =
+        style?.highlightedRing ??
+        [
+          BoxShadow(
+            color: colors.primary.withValues(alpha: _ringGlowAlpha),
+            spreadRadius: _ringGlow,
+          ),
+          BoxShadow(color: colors.primary, spreadRadius: _ringLine),
+        ];
+
+    final face = AnimatedContainer(
+      duration: duration,
       constraints: BoxConstraints(
         minHeight: height,
         minWidth: minWidth ?? height,
       ),
       padding:
           style?.padding ?? EdgeInsets.symmetric(horizontal: size._padding),
-      transform: Matrix4.translationValues(0, pressed ? 1 : 0, 0),
       decoration: BoxDecoration(
         color: raised
             ? style?.highlightedBackground ?? colors.accent
             : pressed
             ? style?.pressedBackground ?? colors.muted
             : style?.background ?? colors.card,
-        borderRadius:
-            style?.borderRadius ??
-            // A round theme would make so small a key a pill.
-            BorderRadius.circular(math.min(data.radiusMd, 6)),
+        borderRadius: radius,
         // The thick lower edge is the front of the key; pressing hides it.
         border: Border(
           top: line,
@@ -404,16 +421,7 @@ class RefractionKeycap extends StatelessWidget {
               ? line
               : line.copyWith(width: style?.lipWidth ?? width + 1),
         ),
-        boxShadow: highlighted
-            ? style?.highlightedRing ??
-                  [
-                    BoxShadow(color: colors.primary, spreadRadius: 1),
-                    BoxShadow(
-                      color: colors.primary.withValues(alpha: 0.2),
-                      spreadRadius: 4,
-                    ),
-                  ]
-            : pressed
+        boxShadow: highlighted || pressed
             ? const []
             : style?.shadow ?? data.elevationSm,
       ),
@@ -429,10 +437,68 @@ class RefractionKeycap extends StatelessWidget {
         ),
       ),
     );
+    // The key and its ring go down together.
+    final key = TweenAnimationBuilder<double>(
+      tween: Tween(end: pressed ? 1 : 0),
+      duration: duration,
+      builder: (context, down, child) =>
+          Transform.translate(offset: Offset(0, down), child: child),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: highlighted ? 1 : 0),
+        duration: duration,
+        builder: (context, shown, child) => CustomPaint(
+          painter: shown == 0
+              ? null
+              : _RingPainter(
+                  ring: ring,
+                  radius: radius.resolve(Directionality.of(context)),
+                  shown: shown,
+                ),
+          child: child,
+        ),
+        child: face,
+      ),
+    );
     return semanticLabel == null
         ? key
         : Semantics(label: semanticLabel, excludeSemantics: true, child: key);
   }
+}
+
+/// The ring of a highlighted key. Its corners grow with how far it reaches, so
+/// that it runs round the key's own at an even distance, which a [BoxShadow] in
+/// a box decoration does not do.
+class _RingPainter extends CustomPainter {
+  final List<BoxShadow> ring;
+  final BorderRadius radius;
+
+  /// From 0, on the edge of the key and clear, to 1.
+  final double shown;
+
+  const _RingPainter({
+    required this.ring,
+    required this.radius,
+    required this.shown,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final key = radius.toRRect(Offset.zero & size);
+    for (final layer in ring) {
+      final paint = layer.toPaint()
+        ..color = layer.color.withValues(alpha: layer.color.a * shown);
+      canvas.drawDRRect(
+        key.shift(layer.offset).inflate(layer.spreadRadius * shown),
+        // Only what reaches beyond the key is seen.
+        key,
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.shown != shown || old.radius != radius || !listEquals(old.ring, ring);
 }
 
 /// Hands the look of a key to the legend on it.

@@ -123,6 +123,8 @@ const DEFAULT_TICK_COUNT = 4
 const DEFAULT_HEADROOM = 1.08
 /** The room beside a label along an axis. */
 const LABEL_GAP = 12
+/** The height of a line of text along an axis. */
+const AXIS_LINE_HEIGHT = 16
 /** Number of `--chart-N` tokens the theme defines. */
 const CHART_TOKEN_COUNT = 5
 
@@ -255,7 +257,11 @@ export function computeLineChart(options: LineChartOptions): LineChartGeometry {
   const x = (index: number) => padding.left + (n > 1 ? (index / (n - 1)) * plotW : plotW / 2)
   const y = (value: number) => plotTop + ((max - value) / (max - min)) * plotH
 
-  const ticks: LineChartTick[] = tickValues.map((value, i) => ({ value, y: y(value), label: tickLabels[i] }))
+  // In a plot too low for all the numbers, every n-th of them and zero.
+  const every = Math.max(1, Math.ceil((AXIS_LINE_HEIGHT * (tickValues.length - 1)) / Math.max(1, plotH)))
+  const ticks: LineChartTick[] = tickValues
+    .map((value, i) => ({ value, y: y(value), label: tickLabels[i] }))
+    .filter(({ value }, i) => i % every === 0 || value === 0)
 
   const placed = labels.map((label, index): LineChartXLabel => {
     const half = axisTextWidth(label) / 2
@@ -348,8 +354,7 @@ export function describeLineChart(
 ): string {
   const texts = labels.slice(0, MOST_DESCRIBED).map((label, i) => {
     const values = series.map((s) => {
-      const value = lineChartValueText(s, i, formatValue, noValueLabel)
-      return series.length > 1 ? `${s.name} ${value}` : value
+      return `${s.name} ${lineChartValueText(s, i, formatValue, noValueLabel)}`
     })
     return `${label}: ${values.join(', ')}`
   })

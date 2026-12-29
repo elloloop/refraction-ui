@@ -14,7 +14,7 @@ const statGridProps = [
     name: 'columns',
     type: "1 | 2 | 3 | 4 | 'auto'",
     description:
-      'The most columns there are; a narrow screen has fewer. `auto` makes as many as fit, each at least 12rem wide (`--rfr-stat-grid-item-width`). Without it, one or two stats get a column each and more share three.',
+      'The most columns there are; a narrow grid has fewer, so that each stays at least 12rem wide (`--rfr-stat-grid-item-width`). `auto` makes as many as fit. Without it, one or two stats get a column each and more share three.',
   },
   {
     name: 'variant',

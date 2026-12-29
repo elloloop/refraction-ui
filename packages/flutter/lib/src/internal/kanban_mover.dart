@@ -8,12 +8,15 @@ import 'package:flutter/services.dart';
 import '../components/button.dart';
 import '../components/dropdown_menu.dart';
 import '../components/icon_button.dart';
+import '../components/placement.dart';
 import '../theme/refraction_theme.dart';
 import 'announce.dart';
 import 'kanban_moves.dart';
+import 'menu_align.dart';
 import 'menu_host.dart';
 import 'menu_look.dart';
 import 'said_region.dart';
+import 'line_icons.dart';
 
 /// How far a press goes before it is a drag. Flutter's one pixel for a mouse
 /// would take the click from a hand that is not still.
@@ -31,8 +34,6 @@ const _lineOffset = 4.0;
 
 /// The room a finger needs for the button that moves a card.
 const _buttonRoom = 44.0;
-
-const _menuWidth = 220.0;
 
 /// What a [KanbanMover] says and what it is drawn with.
 class KanbanMoverLook {
@@ -94,6 +95,10 @@ class KanbanMover extends StatefulWidget {
   /// The name of a card.
   final String Function(String cardId) nameOf;
 
+  /// Whether the names do not tell the cards apart, so that the button on each
+  /// also says what its card shows.
+  final bool describesCards;
+
   /// Draws a card once more, to go with the pointer.
   final Widget Function(String cardId) cardBuilder;
 
@@ -109,6 +114,7 @@ class KanbanMover extends StatefulWidget {
     required this.rules,
     required this.onMove,
     required this.nameOf,
+    this.describesCards = false,
     required this.cardBuilder,
     required this.look,
     required this.scroll,
@@ -383,8 +389,9 @@ class _KanbanMoverState extends State<KanbanMover>
   bool _scrollBy(ScrollController controller, Offset at, double frames) {
     if (!controller.hasClients) return false;
     final position = controller.position;
-    final seen = _rectOf(position.context.storageContext)
-        ?.intersect(Offset.zero & MediaQuery.sizeOf(context));
+    final seen = _rectOf(
+      position.context.storageContext,
+    )?.intersect(Offset.zero & MediaQuery.sizeOf(context));
     if (seen == null) return false;
     final by = position.axis == Axis.vertical
         ? kanbanEdgeScroll(at.dy, seen.top, seen.bottom)
@@ -683,6 +690,9 @@ class _KanbanMoverCardState extends State<KanbanMoverCard>
   /// Around the button. It takes the focus only while the menu is open.
   final _anchor = FocusNode(canRequestFocus: false, skipTraversal: true);
   late final _menu = MenuHost(anchorFocus: _anchor);
+  final _words = GlobalKey();
+  String? _description;
+  final _menuAlign = MenuAlign();
 
   late _KanbanMoverState _mover;
   late String columnId;
@@ -759,17 +769,14 @@ class _KanbanMoverCardState extends State<KanbanMoverCard>
 
   // ---------------------------------------------------------------- Menu
 
-  /// From the keyboard the first row takes the focus.
+  /// The first row takes the focus.
   void _toggleMenu() {
     if (_menu.controller.isOpen) {
       _menu.controller.close();
       return;
     }
-    final byKeyboard =
-        _anchor.hasFocus &&
-        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     _anchor.canRequestFocus = true;
-    _menu.open(focusFirst: byKeyboard);
+    _menu.open(focusFirst: true);
   }
 
   void _onMenuClose() {
@@ -811,9 +818,33 @@ class _KanbanMoverCardState extends State<KanbanMoverCard>
     ];
   }
 
+  /// Reads what the card shows, once it is built.
+  void _describe() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final words = <String>[];
+      void read(Element element) {
+        if (element.widget case final RichText text) {
+          final plain = text.text.toPlainText(includePlaceholders: false);
+          if (plain.trim().isNotEmpty) words.add(plain.trim());
+        }
+        element.visitChildren(read);
+      }
+
+      _words.currentContext?.visitChildElements(read);
+      final description = words.isEmpty ? null : words.join(' ');
+      if (description != _description) {
+        setState(() => _description = description);
+      }
+    });
+  }
+
   Widget _button(_MoverScope scope) {
     final theme = context.refractionTheme;
     final menu = MenuLook.of(context);
+    final direction = Directionality.of(context);
+    // The button one sees is in the middle of its room for a finger.
+    final inset = (_buttonRoom - RefractionIconButtonSize.xs.dimension) / 2;
     return RawGestureDetector(
       excludeFromSemantics: true,
       gestures: {
@@ -825,14 +856,14 @@ class _KanbanMoverCardState extends State<KanbanMoverCard>
       },
       child: MenuAnchor(
         controller: _menu.controller,
-        style: menu
-            .menuStyle(_menuWidth)
-            .copyWith(
-              alignment: AlignmentDirectional.bottomEnd,
-              maximumSize: const WidgetStatePropertyAll(
-                Size(_menuWidth, double.infinity),
-              ),
-            ),
+        // As wide as its rows, and no narrower than other menus.
+        style: menu.menuStyle(
+          menu.width,
+          alignment: _menuAlign.alignment(
+            RefractionPlacementAlign.end,
+            direction,
+          ),
+        ),
         // The surface draws its own shadow, outside of its box.
         clipBehavior: Clip.none,
         childFocusNode: _anchor,
@@ -840,13 +871,19 @@ class _KanbanMoverCardState extends State<KanbanMoverCard>
         crossAxisUnconstrained: false,
         // As far from the button one sees as every menu is from its trigger.
         alignmentOffset: Offset(
-          -_menuWidth,
-          theme.spacingXs -
-              (_buttonRoom - RefractionIconButtonSize.xs.dimension) / 2,
+          direction == TextDirection.rtl ? inset : -inset,
+          theme.spacingXs - inset,
         ),
         onOpen: () => setState(() {}),
         onClose: _onMenuClose,
-        menuChildren: _menu.rows(context, _choices(scope)),
+        menuChildren: [
+          _menuAlign.probe,
+          ..._menu.rows(
+            context,
+            _choices(scope),
+            label: scope.look.move(_mover.widget.nameOf(widget.id)),
+          ),
+        ],
         child: Focus(
           focusNode: _anchor,
           includeSemantics: false,
@@ -854,6 +891,7 @@ class _KanbanMoverCardState extends State<KanbanMoverCard>
           child: MergeSemantics(
             child: Semantics(
               expanded: _menu.controller.isOpen,
+              hint: _mover.widget.describesCards ? _description : null,
               child: _MoveButton(
                 name: _mover.widget.nameOf(widget.id),
                 look: scope.look,
@@ -887,6 +925,7 @@ class _KanbanMoverCardState extends State<KanbanMoverCard>
     final dragged = scope.dragged == widget.id;
     // A drag that has begun can end, whatever the rules say by then.
     final movable = dragged || scope.rules.isMovable(widget.id);
+    if (movable && _mover.widget.describesCards) _describe();
     return Focus(
       focusNode: _focus,
       includeSemantics: false,
@@ -924,7 +963,7 @@ class _KanbanMoverCardState extends State<KanbanMoverCard>
             opacity: dragged ? scope.look.draggedOpacity : 1,
             child: _CardSlot(
               button: movable ? _button(scope) : null,
-              child: widget.child,
+              child: KeyedSubtree(key: _words, child: widget.child),
             ),
           ),
         ),
@@ -988,8 +1027,10 @@ class _MoveButton extends StatelessWidget {
       ),
     );
     return RefractionIconButton(
-      icon: const Icon(Icons.drag_indicator),
+      icon: const RefractionIcon(RefractionIcons.cardGrip, size: 14),
       label: look.move(name),
+      // Its menu says what it does, and a bubble would cover the next column.
+      showTooltip: false,
       size: RefractionIconButtonSize.xs,
       minTapTarget: _buttonRoom,
       onPressed: onPressed,

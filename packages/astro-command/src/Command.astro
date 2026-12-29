@@ -66,6 +66,15 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '')
         }
       }
 
+      /** A row's `data-value`, else its words without the keys it shows. */
+      function valueOf(item: HTMLElement): string {
+        const own = item.getAttribute('data-value')
+        if (own) return own
+        const words = item.cloneNode(true) as HTMLElement
+        words.querySelectorAll('[data-rfr-command-shortcut]').forEach((keys) => keys.remove())
+        return (words.textContent ?? '').trim()
+      }
+
       function filterItems() {
         const query = (input?.value || '').toLowerCase()
         const allItems = getAllItems()
@@ -75,7 +84,7 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '')
         const groupsWithVisible = new Set<HTMLElement>()
 
         allItems.forEach((item) => {
-          const value = (item.getAttribute('data-value') || item.textContent || '').toLowerCase()
+          const value = valueOf(item).toLowerCase()
           const matches = !query || value.includes(query)
           item.hidden = !matches
           if (matches) {
@@ -177,7 +186,7 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '')
           }
           root.dispatchEvent(
             new CustomEvent('rfr-command-select', {
-              detail: { value: item.getAttribute('data-value') || item.textContent?.trim() },
+              detail: { value: valueOf(item) },
               bubbles: true,
             })
           )

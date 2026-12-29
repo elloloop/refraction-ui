@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -230,4 +231,47 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('The bar is a status that says every segment in reading order', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: const Scaffold(
+            body: Directionality(
+              textDirection: TextDirection.rtl,
+              child: SizedBox(
+                width: 120,
+                child: RefractionEditorStatusBar(
+                  line: 17,
+                  col: 4,
+                  encoding: 'UTF-8',
+                  status: 'Saved',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final bar = find.bySemanticsLabel('Ln 17, Col 4, UTF-8, Saved');
+    expect(bar, findsOneWidget);
+    expect(tester.getSemantics(bar).role, SemanticsRole.status);
+    handle.dispose();
+  });
+
+  testWidgets('Its words are no part of a selection', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const SelectionArea(child: RefractionEditorStatusBar(language: 'Dart')),
+      ),
+    );
+    expect(
+      SelectionContainer.maybeOf(tester.element(find.text('Dart'))),
+      isNull,
+    );
+  });
 }

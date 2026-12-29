@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -7,6 +9,7 @@ import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'button.dart';
+import '../internal/line_icons.dart';
 
 /// The look of a [RefractionPagination]. What a field leaves out comes from the
 /// theme's button style and its tokens.
@@ -92,21 +95,29 @@ class RefractionPagination extends StatefulWidget {
   /// Whether to render the previous and next buttons.
   final bool showControls;
 
-  /// Custom icon for the previous button. Defaults to `Icons.chevron_left`.
+  /// Custom icon for the previous button. Defaults to
+  /// [RefractionIcons.chevronLeft], which points the other way in a
+  /// right-to-left page.
   final Widget? previousIcon;
 
-  /// Custom icon for the next button. Defaults to `Icons.chevron_right`.
+  /// Custom icon for the next button. Defaults to
+  /// [RefractionIcons.chevronRight], which points the other way in a
+  /// right-to-left page.
   final Widget? nextIcon;
 
-  /// The text of the previous button, which also names it. `null` leaves the
-  /// arrow alone, named "Previous page".
-  final String? previousLabel;
+  final String? _previousLabel;
+  final String? _nextLabel;
 
-  /// The text of the next button, which also names it. `null` leaves the arrow
-  /// alone, named "Next page".
-  final String? nextLabel;
+  /// The text of the previous button, which also names it. Left out it reads
+  /// "Previous" and is named "Previous page"; `null` leaves the arrow alone.
+  String? get previousLabel =>
+      identical(_previousLabel, _unset) ? 'Previous' : _previousLabel;
 
-  /// Custom widget for the ellipsis. Defaults to `Icons.more_horiz`.
+  /// The text of the next button, which also names it. Left out it reads
+  /// "Next" and is named "Next page"; `null` leaves the arrow alone.
+  String? get nextLabel => identical(_nextLabel, _unset) ? 'Next' : _nextLabel;
+
+  /// Custom widget for the ellipsis. Defaults to the text `…`.
   final Widget? ellipsisIcon;
 
   /// What a screen reader calls a page number. "Page 3" by default.
@@ -135,20 +146,19 @@ class RefractionPagination extends StatefulWidget {
     this.showControls = true,
     this.previousIcon,
     this.nextIcon,
-    this.previousLabel = _previous,
-    this.nextLabel = _next,
+    String? previousLabel = _unset,
+    String? nextLabel = _unset,
     this.ellipsisIcon,
     this.pageLabel,
     this.semanticLabel = 'Pagination',
     this.children,
     this.style,
   }) : page = page ?? currentPage,
-       assert(totalPages >= 0),
-       assert(siblingCount >= 0),
-       assert(boundaryCount >= 0);
+       _previousLabel = previousLabel,
+       _nextLabel = nextLabel;
 
-  static const _previous = 'Previous';
-  static const _next = 'Next';
+  /// Stands for a label that was not given, which no text of an app is.
+  static const _unset = '\u0000';
 
   /// The page it was given.
   @Deprecated('Use page')
@@ -174,8 +184,8 @@ class _RefractionPaginationState extends State<RefractionPagination> {
   /// page, so that the buttons do not move.
   List<int?> _items() {
     final total = widget.totalPages;
-    final siblings = widget.siblingCount;
-    final ends = widget.boundaryCount;
+    final siblings = math.max(0, widget.siblingCount);
+    final ends = math.max(0, widget.boundaryCount);
     List<int> range(int start, int end) => [
       for (var page = start; page <= end; page++) page,
     ];
@@ -202,7 +212,7 @@ class _RefractionPaginationState extends State<RefractionPagination> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.totalPages == 0 && widget.children == null) {
+    if (widget.totalPages <= 0 && widget.children == null) {
       return const SizedBox.shrink();
     }
 
@@ -260,27 +270,38 @@ class _RefractionPaginationState extends State<RefractionPagination> {
     );
     final page = _page;
     VoidCallback? to(int target) => widget.enabled ? () => _goTo(target) : null;
+    final items = _items();
+    final firstGap = items.indexOf(null);
 
     return [
       if (widget.showControls)
         _PaginationButton(
-          icon: widget.previousIcon ?? const Icon(Icons.chevron_left),
+          key: const ValueKey('previous'),
+          icon:
+              widget.previousIcon ??
+              const RefractionIcon(
+                RefractionIcons.chevronLeft,
+                mirrorsInRtl: true,
+              ),
           label: widget.previousLabel,
           semanticLabel: 'Previous page',
-          named: widget.previousLabel != RefractionPagination._previous,
+          named: !identical(widget._previousLabel, RefractionPagination._unset),
           isNext: false,
           style: button,
           onPressed: page > 1 ? to(page - 1) : null,
         ),
-      for (final item in _items())
+      for (final (index, item) in items.indexed)
         if (item == null)
           _PaginationEllipsis(
+            // The dots before the current page, or those after it.
+            key: ValueKey(index == firstGap ? 'gap' : 'second gap'),
             icon: widget.ellipsisIcon,
             color: style?.ellipsisColor ?? colors.mutedForeground,
             size: number.height!,
           )
         else
           _PaginationPage(
+            key: ValueKey(item),
             page: item,
             label: widget.pageLabel?.call(item) ?? 'Page $item',
             isActive: item == page,
@@ -289,10 +310,16 @@ class _RefractionPaginationState extends State<RefractionPagination> {
           ),
       if (widget.showControls)
         _PaginationButton(
-          icon: widget.nextIcon ?? const Icon(Icons.chevron_right),
+          key: const ValueKey('next'),
+          icon:
+              widget.nextIcon ??
+              const RefractionIcon(
+                RefractionIcons.chevronRight,
+                mirrorsInRtl: true,
+              ),
           label: widget.nextLabel,
           semanticLabel: 'Next page',
-          named: widget.nextLabel != RefractionPagination._next,
+          named: !identical(widget._nextLabel, RefractionPagination._unset),
           isNext: true,
           style: button,
           onPressed: page < widget.totalPages ? to(page + 1) : null,
@@ -314,6 +341,7 @@ class _PaginationButton extends StatelessWidget {
   final bool isNext;
 
   const _PaginationButton({
+    super.key,
     required this.icon,
     required this.label,
     required this.semanticLabel,
@@ -329,7 +357,7 @@ class _PaginationButton extends StatelessWidget {
     final label = this.label;
     if (label == null || label.isEmpty) {
       return RefractionButton(
-        variant: RefractionButtonVariant.ghost,
+        variant: RefractionButtonVariant.outline,
         size: RefractionButtonSize.icon,
         style: style,
         semanticLabel: semanticLabel,
@@ -344,7 +372,7 @@ class _PaginationButton extends StatelessWidget {
       end: isNext ? theme.spacingSm : theme.spacingMd,
     );
     return RefractionButton(
-      variant: RefractionButtonVariant.ghost,
+      variant: RefractionButtonVariant.outline,
       style: style.merge(RefractionButtonStyle(padding: padding)),
       semanticLabel: named ? null : semanticLabel,
       onPressed: onPressed,
@@ -372,6 +400,7 @@ class _PaginationPage extends StatelessWidget {
   final VoidCallback? onPressed;
 
   const _PaginationPage({
+    super.key,
     required this.page,
     required this.label,
     required this.isActive,
@@ -387,18 +416,20 @@ class _PaginationPage extends StatelessWidget {
         // Square, and wider for a number with many digits.
         child: ConstrainedBox(
           constraints: BoxConstraints(minWidth: style.height!),
-          child: RefractionButton(
-            variant: isActive
-                ? RefractionButtonVariant.outline
-                : RefractionButtonVariant.ghost,
-            style: style,
-            semanticLabel: label,
-            onPressed: onPressed,
-            child: ExcludeSemantics(
-              child: Text(
-                '$page',
-                style: const TextStyle(
-                  fontFeatures: [FontFeature.tabularFigures()],
+          // The current page leads nowhere: no hand and no press over it.
+          child: IgnorePointer(
+            ignoring: isActive && onPressed != null,
+            child: RefractionButton(
+              variant: RefractionButtonVariant.outline,
+              style: style,
+              semanticLabel: label,
+              onPressed: onPressed,
+              child: ExcludeSemantics(
+                child: Text(
+                  '$page',
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),
@@ -415,6 +446,7 @@ class _PaginationEllipsis extends StatelessWidget {
   final double size;
 
   const _PaginationEllipsis({
+    super.key,
     this.icon,
     required this.color,
     required this.size,
@@ -429,8 +461,10 @@ class _PaginationEllipsis extends StatelessWidget {
         child: IconTheme.merge(
           data: IconThemeData(size: 16, color: color),
           child: DefaultTextStyle.merge(
-            style: TextStyle(color: color),
-            child: icon ?? const Icon(Icons.more_horiz),
+            style: context.refractionTheme.resolvedTypography.body.copyWith(
+              color: color,
+            ),
+            child: icon ?? const Text('\u2026'),
           ),
         ),
       ),

@@ -106,6 +106,17 @@ describe('ShortcutRegistry unregister', () => {
     expect(registry.getSnapshot()).toEqual([])
   })
 
+  it('lists the older of two for the same keys, which is the one that acts', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const registry = new ShortcutRegistry()
+    const older = () => {}
+    registry.register(['Meta', 'k'], older, { description: 'Search' })
+    registry.register(['Meta', 'k'], () => {}, { description: 'Link' })
+    expect(registry.getSnapshot().map((entry) => entry.description)).toEqual(['Search'])
+    registry.unregister(['Meta', 'k'], older)
+    expect(registry.getSnapshot().map((entry) => entry.description)).toEqual(['Link'])
+  })
+
   it('still warns when the same keys are registered twice', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const registry = new ShortcutRegistry()

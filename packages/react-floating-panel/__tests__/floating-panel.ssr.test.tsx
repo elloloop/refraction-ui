@@ -101,7 +101,8 @@ describe('FloatingPanel (SSR)', () => {
       </FloatingPanel>,
     )
     expect(out).toContain('Ada · 04:12')
-    expect(out).toMatch(/<span role="status" aria-live="polite" class="sr-only"><\/span>/)
+    expect(out).not.toContain('role="status"')
+    expect(out).toMatch(/<span aria-live="polite" aria-atomic="true" data-floating-panel-announcer="" class="sr-only"><\/span>/)
   })
 
   it('uses custom labels', () => {

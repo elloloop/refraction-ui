@@ -384,3 +384,24 @@ describe('SegmentedControl (React) interaction - disabled items and no selection
     expect(checkedValue()).toBe('week')
   })
 })
+
+describe('SegmentedControl (React) interaction - tabs', () => {
+  const Views = () => (
+    <SegmentedControl tabs defaultValue="day">
+      <SegmentedControlItem value="day">day</SegmentedControlItem>
+      <SegmentedControlItem value="week">week</SegmentedControlItem>
+    </SegmentedControl>
+  )
+
+  it('is a tab list of tabs, and the arrow keys select as before', () => {
+    render(<Views />)
+    expect(container.querySelector('[role="tablist"]')).not.toBeNull()
+    const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false'])
+    expect(tabs.some((tab) => tab.hasAttribute('aria-checked'))).toBe(false)
+    tabs[0].focus()
+    keyDown(tabs[0], 'ArrowRight')
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'true'])
+    expect(document.activeElement).toBe(tabs[1])
+  })
+})

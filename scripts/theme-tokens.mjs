@@ -147,13 +147,20 @@ export const listText = (list) =>
     .replace(/\[\n[^[\]{}]*\]/g, (numbers) => numbers.replace(/\n\s*/g, ' ').replace('[ ', '[').replace(' ]', ']'))
     .replace(/\{\n\s*"(?:x|dot)"[^{}]*\}/g, (entry) => entry.replace(/\n\s*/g, ' '))}\n`
 
+/**
+ * The `blurRadius` of Flutter that blurs as much as the blur of a `box-shadow`.
+ * CSS blurs with a sigma of half its length, Flutter with one of
+ * `blurRadius / √3 + 0.5`.
+ */
+export const flutterBlur = (css) => round(Math.max(0, css / 2 - 0.5) * Math.sqrt(3))
+
 /** What Flutter derives when nothing is said, which is left out of the file. */
 const PILL = 9999
 
 function dartShadow(shadow) {
   if (shadow.length === 0) return 'const []'
   const one = ({ x, y, blur, spread, color }) =>
-    `BoxShadow(color: Color.fromRGBO(${color.join(', ')}), offset: Offset(${x}, ${y}), blurRadius: ${blur}${spread ? `, spreadRadius: ${spread}` : ''})`
+    `BoxShadow(color: Color.fromRGBO(${color.join(', ')}), offset: Offset(${x}, ${y}), blurRadius: ${flutterBlur(blur)}${spread ? `, spreadRadius: ${spread}` : ''})`
   return `const [\n${shadow.map((layer) => `    ${one(layer)},\n`).join('')}  ]`
 }
 

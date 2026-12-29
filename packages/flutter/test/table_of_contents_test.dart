@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -58,9 +59,13 @@ void main() {
           ),
         );
 
+        // The nearest one around the words is the step in.
         final paddingFinder = find
-            .byType(Padding)
-            .last; // The padding inside _TocItemWidget
+            .ancestor(
+              of: find.text('Test Level $level'),
+              matching: find.byType(Padding),
+            )
+            .first;
         final paddingWidget = tester.widget<Padding>(paddingFinder);
         final insets = paddingWidget.padding as EdgeInsets;
 
@@ -223,7 +228,9 @@ void main() {
               expect(textFinder, findsOneWidget);
 
               // Padding check
-              final paddingFinder = find.byType(Padding).last;
+              final paddingFinder = find
+                  .ancestor(of: textFinder, matching: find.byType(Padding))
+                  .first;
               final insets =
                   tester.widget<Padding>(paddingFinder).padding as EdgeInsets;
               if (level == 3) {
@@ -393,11 +400,16 @@ void main() {
       styled(const RefractionTableOfContents(items: entries)),
     );
     final table = tester.getRect(find.byType(RefractionTableOfContents));
-    // The longest one.
+    // The longest one, after the line of 1.
     final text = tester.getRect(find.text('Further reading'));
-    expect(text.left - table.left, 12 + 32);
-    expect(table.right - text.right, 4);
-    expect(table.bottom - text.bottom, 4);
+    expect(text.left - table.left, 1 + 12 + 32);
+    // The rows go across all the room there is.
+    expect(
+      table.width,
+      tester.view.physicalSize.width / tester.view.devicePixelRatio,
+    );
+    // The line of 19.25 that the web has, not the 19 of the paragraph.
+    expect(table.bottom - text.top, closeTo(19.25 + 4, 0.01));
     expect(styleOf(tester, 'Introduction').height, 1.375);
   });
 
@@ -436,11 +448,11 @@ void main() {
     );
     expect(
       tester
-          .widget<AnimatedContainer>(
+          .widget<AnimatedDefaultTextStyle>(
             find
                 .ancestor(
                   of: find.text('Introduction'),
-                  matching: find.byType(AnimatedContainer),
+                  matching: find.byType(AnimatedDefaultTextStyle),
                 )
                 .first,
           )
@@ -477,5 +489,166 @@ void main() {
     final first = tester.getTopRight(find.text('Introduction')).dx;
     expect(first - tester.getTopRight(find.text('Reference')).dx, 16);
     expect(first - tester.getTopRight(find.text('Further reading')).dx, 32);
+  });
+
+  testWidgets('the entries are a list of links to their sections', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      styled(
+        RefractionTableOfContents(items: entries, onActiveIdChange: (_) {}),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Reference')).getSemanticsData().linkUrl,
+      Uri.parse('#api'),
+    );
+    final roles = <SemanticsRole>[];
+    void read(SemanticsNode node) {
+      roles.add(node.role);
+      node.visitChildren((child) {
+        read(child);
+        return true;
+      });
+    }
+
+    read(
+      tester
+          .binding
+          .renderViews
+          .first
+          .owner!
+          .semanticsOwner!
+          .rootSemanticsNode!,
+    );
+    expect(roles.where((role) => role == SemanticsRole.list), hasLength(1));
+    expect(
+      roles.where((role) => role == SemanticsRole.listItem),
+      hasLength(entries.length),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('focus alone does not darken an entry', (tester) async {
+    await tester.pumpWidget(
+      styled(
+        RefractionTableOfContents(items: entries, onActiveIdChange: (_) {}),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(
+      styleOf(tester, 'Introduction').color,
+      RefractionColors.minimalLight.mutedForeground,
+    );
+  });
+
+  testWidgets('where the width has no end it is as wide as its longest entry, '
+      'and one id twice does no harm', (tester) async {
+    await tester.pumpWidget(
+      styled(
+        const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RefractionTableOfContents(
+              items: [
+                RefractionTocItem(id: 'a', text: 'One'),
+                RefractionTocItem(id: 'a', text: 'Two'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(RefractionTableOfContents)).width,
+      lessThan(200),
+    );
+  });
+
+  testWidgets('a row is as wide as the list', (tester) async {
+    await tester.pumpWidget(
+      styled(
+        RefractionTableOfContents(items: entries, onActiveIdChange: (_) {}),
+      ),
+    );
+    final table = tester.getRect(find.byType(RefractionTableOfContents));
+    final row = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('Reference'),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect(row.width, table.width - 1);
+  });
+
+  testWidgets('with the keys of the headings it follows the scroll, and a '
+      'press scrolls there', (tester) async {
+    final keys = [GlobalKey(), GlobalKey(), GlobalKey()];
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    final read = <String>[];
+    await tester.pumpWidget(
+      styled(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 200,
+              child: RefractionTableOfContents(
+                onActiveIdChange: read.add,
+                items: [
+                  RefractionTocItem(id: 'a', text: 'First', heading: keys[0]),
+                  RefractionTocItem(id: 'b', text: 'Second', heading: keys[1]),
+                  RefractionTocItem(id: 'c', text: 'Third', heading: keys[2]),
+                ],
+              ),
+            ),
+            SizedBox(
+              width: 300,
+              height: 400,
+              child: SingleChildScrollView(
+                controller: scroll,
+                child: Column(
+                  children: [
+                    for (final key in keys)
+                      SizedBox(
+                        height: 500,
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          child: SizedBox(key: key, width: 100, height: 20),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(read, ['a']);
+    expect(styleOf(tester, 'First').fontWeight, FontWeight.w500);
+
+    // A fifth down the box of 400 is the line.
+    scroll.jumpTo(430);
+    await tester.pumpAndSettle();
+    expect(read, ['a', 'b']);
+    expect(styleOf(tester, 'Second').fontWeight, FontWeight.w500);
+
+    await tester.tap(find.text('Third'));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 1000);
+    expect(read.last, 'c');
+
+    // Above the first heading again it is still the first.
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(read.last, 'a');
   });
 }

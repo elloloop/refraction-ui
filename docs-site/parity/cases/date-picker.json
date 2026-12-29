@@ -1,0 +1,34 @@
+{
+  "states": {
+    "hover": [["hover", "combobox", "Due date"]],
+    "focus": [["key", "Tab"]]
+  },
+  "single": {
+    "hover-button": [["hover", "button", "Choose date"]],
+    "open": [["click", "combobox", "Due date"]],
+    "open-day-hover": [["click", "button", "Choose date"], ["hover", "text", "24"]],
+    "open-keys": [["key", "Tab"], ["key", "ArrowDown"], ["key", "ArrowRight"]],
+    "next-month": [["click", "combobox", "Due date"], ["click", "button", "Next month"]],
+    "chosen": [["click", "combobox", "Due date"], ["click", "text", "24"]],
+    "escaped": [["click", "combobox", "Due date"], ["key", "Escape"]]
+  },
+  "shortcuts": {
+    "open": [["click", "combobox", "Due date"]],
+    "preset-hover": [["click", "combobox", "Due date"], ["hover", "button", "Tomorrow"]],
+    "preset-chosen": [["click", "combobox", "Due date"], ["click", "button", "Tomorrow"]]
+  },
+  "time": {
+    "open": [["click", "combobox", "Starts"]],
+    "time-focus": [["click", "combobox", "Starts"], ["click", "text", "9:30 AM"]],
+    "time-step": [["click", "combobox", "Starts"], ["click", "text", "9:30 AM"], ["key", "ArrowUp"]]
+  },
+  "typed": {
+    "typing": [["click", "combobox", "Due date"], ["type", "12/24/2026"]],
+    "refused": [["click", "combobox", "Due date"], ["type", "someday"], ["key", "Enter"]],
+    "outside": [["click", "combobox", "Due date"], ["type", "1/2/2026"], ["key", "Enter"]]
+  },
+  "long": {},
+  "rtl": {
+    "open": [["click", "combobox", "Due date"]]
+  }
+}

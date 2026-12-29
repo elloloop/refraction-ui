@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../components/field.dart';
 import '../theme/refraction_theme.dart';
@@ -7,6 +8,7 @@ import 'field_frame.dart';
 import 'field_status.dart';
 import 'field_text.dart';
 import 'field_text_state.dart';
+import 'theme_measures.dart';
 
 /// Writes [text] with the cursor behind it. The same text keeps its cursor.
 void setFieldText(TextEditingController field, String text) {
@@ -139,6 +141,7 @@ mixin PickerFieldState<
         _asked = (value: next);
       });
       tellValue(next);
+      _keepCursor();
       // One that the app did not take is gone again.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _asked == null) return;
@@ -147,6 +150,18 @@ mixin PickerFieldState<
       });
     }
     revert();
+  }
+
+  /// Leaves the cursor at the end when the focus comes back from the panel,
+  /// as a page does, where Flutter would select all of the text.
+  void _keepCursor() {
+    if (focusNode.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !focusNode.hasFocus) return;
+      controller.selection = TextSelection.collapsed(
+        offset: controller.text.length,
+      );
+    });
   }
 
   void close() {
@@ -238,6 +253,9 @@ class PickerField extends StatelessWidget {
   final bool enabled;
   final bool readOnly;
 
+  /// Whether the field takes the focus when it first shows. Its panel stays shut.
+  final bool autofocus;
+
   /// Whether the frame shows that it is in use while its text has no focus.
   final bool active;
   final bool invalid;
@@ -271,6 +289,7 @@ class PickerField extends StatelessWidget {
     required this.onPressOutside,
     required this.enabled,
     required this.readOnly,
+    this.autofocus = false,
     this.active = false,
     required this.invalid,
     this.keyboardType = TextInputType.text,
@@ -332,6 +351,12 @@ class PickerField extends StatelessWidget {
     );
   }
 
+  /// As a browser does: the field takes the focus and is pressed.
+  void _pressedByLabel() {
+    focusNode.requestFocus();
+    onTap();
+  }
+
   Widget _frame(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final colors = data.colors;
@@ -355,11 +380,15 @@ class PickerField extends StatelessWidget {
       borderWidth: look.borderWidth,
       borderRadius: look.borderRadius,
       minHeight: look.height ?? data.controlHeightMd,
+      // The button at the end is as far from the outer edge as on the web,
+      // where it is placed over the outline.
       padding:
           look.padding ??
-          EdgeInsets.symmetric(
-            horizontal: data.spacingMd,
-            vertical: data.spacingXs,
+          EdgeInsetsDirectional.fromSTEB(
+            data.spacingMd,
+            data.spacingXs,
+            data.spacingMd - (look.borderWidth ?? data.lineWidth),
+            data.spacingXs,
           ),
       shadow: look.shadow ?? fieldShadow(data, readOnly: readOnly),
       child: Row(
@@ -370,39 +399,48 @@ class PickerField extends StatelessWidget {
               child: RefractionFieldControl(
                 label: label,
                 invalid: invalid,
-                child: Semantics(
-                  expanded: panel.isShowing,
-                  child: TextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    enabled: enabled,
-                    readOnly: readOnly,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    keyboardType: keyboardType,
-                    style: text,
-                    cursorColor: colors.primary,
-                    decoration: InputDecoration.collapsed(
-                      hintText: placeholder,
-                      hintMaxLines: 1,
-                      hintStyle: text.copyWith(
-                        color: readOnly
-                            ? look.readOnlyPlaceholderColor ??
-                                  look.placeholderColor ??
-                                  colors.mutedForeground
-                            : look.placeholderColor ?? colors.placeholder,
+                child: Actions(
+                  // A press on the label of a field around this one.
+                  actions: {
+                    if (enabled) ActivateIntent: _LabelPress(_pressedByLabel),
+                  },
+                  child: Semantics(
+                    expanded: panel.isShowing,
+                    // Not part of the name, as on a page.
+                    hint: controller.text.isEmpty ? placeholder : null,
+                    child: TextField(
+                      controller: controller,
+                      focusNode: focusNode,
+                      enabled: enabled,
+                      readOnly: readOnly,
+                      autofocus: autofocus,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      keyboardType: keyboardType,
+                      style: text,
+                      cursorColor: colors.primary,
+                      decoration: fieldPlaceholder(
+                        placeholder,
+                        text.copyWith(
+                          color: readOnly
+                              ? look.readOnlyPlaceholderColor ??
+                                    look.placeholderColor ??
+                                    colors.mutedForeground
+                              : look.placeholderColor ?? colors.placeholder,
+                        ),
                       ),
-                      // Or it says it is 48 high to who asks before the layout.
-                    ).copyWith(isDense: true),
-                    onTap: onTap,
-                    onChanged: onChanged,
-                    // A keyboard on screen has no Enter key to read.
-                    onEditingComplete: onSubmit,
+                      onTap: onTap,
+                      onChanged: onChanged,
+                      // A keyboard on screen has no Enter key to read.
+                      onEditingComplete: onSubmit,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
+          // A button there takes itself off the field; a mere sign is a part of
+          // it, as on a page.
           trailing,
         ],
       ),
@@ -428,4 +466,19 @@ class FieldTextSelection extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// The press of a field by its label. Enter and Space send the same intent, and
+/// in a field they are not a press: it is left alone while a key is down.
+class _LabelPress extends Action<ActivateIntent> {
+  _LabelPress(this.onPress);
+
+  final VoidCallback onPress;
+
+  @override
+  bool isEnabled(ActivateIntent intent) =>
+      HardwareKeyboard.instance.logicalKeysPressed.isEmpty;
+
+  @override
+  void invoke(ActivateIntent intent) => onPress();
 }

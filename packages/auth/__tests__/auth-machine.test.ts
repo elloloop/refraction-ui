@@ -188,3 +188,21 @@ describe('createAuth', () => {
     auth.destroy()
   })
 })
+
+describe('createAuth after destroy', () => {
+  it('listens to the adapter again for a new subscriber', () => {
+    let listening = 0
+    const auth = createAuth({
+      onAuthStateChange: (callback: (user: null) => void) => {
+        listening++
+        callback(null)
+        return () => listening--
+      },
+    } as never)
+    auth.destroy()
+    expect(listening).toBe(0)
+    auth.subscribe(() => {})
+    expect(listening).toBe(1)
+    auth.destroy()
+  })
+})

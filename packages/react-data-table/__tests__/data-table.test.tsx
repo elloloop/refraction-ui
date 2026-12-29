@@ -261,3 +261,10 @@ describe('DataTable while rows load (SSR)', () => {
     expect(render({ data, loading: false })).toBe(render({ data }))
   })
 })
+
+describe('DataTable filter fields', () => {
+  it('asks for no width of its own, so what a column holds sizes it', () => {
+    const html = renderToString(React.createElement(DataTable, { columns, data }))
+    expect(html).toMatch(/<input type="text" size="1"/)
+  })
+})

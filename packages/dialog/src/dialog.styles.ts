@@ -47,7 +47,7 @@ export const dialogFooterStyles =
   'flex flex-col-reverse gap-[var(--rfr-dialog-footer-gap,0.5rem)] sm:flex-row sm:flex-wrap sm:justify-end'
 
 export const dialogTitleStyles =
-  'text-[length:var(--rfr-dialog-title-font-size,var(--font-size-lg,1.125rem))] [font-weight:var(--rfr-dialog-title-font-weight,600)] leading-tight tracking-tight text-balance break-words text-[color:var(--rfr-dialog-title-fg,inherit)]'
+  'text-[length:var(--rfr-dialog-title-font-size,var(--font-size-lg,1.125rem))] [font-weight:var(--rfr-dialog-title-font-weight,600)] leading-tight tracking-tight break-words text-[color:var(--rfr-dialog-title-fg,inherit)]'
 
 export const dialogDescriptionStyles =
-  'text-[length:var(--rfr-dialog-description-font-size,var(--font-size-sm,0.875rem))] leading-normal text-pretty break-words text-[color:var(--rfr-dialog-description-fg,hsl(var(--muted-foreground)))]'
+  'text-[length:var(--rfr-dialog-description-font-size,var(--font-size-sm,0.875rem))] leading-normal break-words text-[color:var(--rfr-dialog-description-fg,hsl(var(--muted-foreground)))]'

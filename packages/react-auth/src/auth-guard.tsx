@@ -6,7 +6,11 @@ export interface AuthGuardProps {
   children: React.ReactNode
   /** Custom loading UI */
   fallback?: React.ReactNode
-  /** URL to redirect to when unauthenticated (if using a router) */
+  /**
+   * Where the browser goes when nobody is signed in; it takes the place of this
+   * page in the history. An app with a router of its own leaves it out and
+   * navigates from `fallback`.
+   */
   redirectTo?: string
   /** Roles required (if any) */
   roles?: string[]
@@ -22,10 +26,18 @@ export interface AuthGuardProps {
 export function AuthGuard({
   children,
   fallback,
+  redirectTo,
   roles,
   unauthorized,
 }: AuthGuardProps) {
   const { isLoading, isAuthenticated, user } = useAuth()
+
+  React.useEffect(() => {
+    if (isLoading || isAuthenticated || !redirectTo) return
+    // The page it points to may be guarded too: loading itself again would never end.
+    if (new URL(redirectTo, window.location.href).href === window.location.href) return
+    window.location.replace(redirectTo)
+  }, [isLoading, isAuthenticated, redirectTo])
 
   if (isLoading) {
     return React.createElement(React.Fragment, null, fallback ?? null)

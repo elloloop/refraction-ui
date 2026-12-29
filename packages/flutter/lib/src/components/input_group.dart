@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../internal/button_look.dart';
@@ -10,6 +11,7 @@ import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 import 'button.dart';
+import 'input.dart' show RefractionInputStyle;
 
 /// How a [RefractionInputGroup] lays out its parts.
 enum RefractionInputGroupOrientation {
@@ -239,8 +241,13 @@ class _RefractionInputGroupState extends State<RefractionInputGroup> {
   final FieldGroup _fields = FieldGroup();
   bool _hovered = false;
 
+  /// The button that has the keyboard, whose ring the frame draws.
+  final ValueNotifier<_Ringed?> _ringed = ValueNotifier(null);
+  final GlobalKey _frame = GlobalKey();
+
   @override
   void dispose() {
+    _ringed.dispose();
     _fields.dispose();
     super.dispose();
   }
@@ -257,12 +264,13 @@ class _RefractionInputGroupState extends State<RefractionInputGroup> {
     );
     final horizontal =
         widget.orientation == RefractionInputGroupOrientation.horizontal;
-    final parts = _parts(style, line: line, horizontal: horizontal);
+    final parts = _parts(data, style, line: line, horizontal: horizontal);
 
     final group = MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: CustomPaint(
+        key: _frame,
         painter: _FillPainter(
           fields: _fields,
           fill: BoxDecoration(
@@ -295,6 +303,8 @@ class _RefractionInputGroupState extends State<RefractionInputGroup> {
           validColor: style?.validColor,
           invalidColor: style?.invalidColor,
           radius: radius,
+          ringed: _ringed,
+          frame: _frame,
         ),
         child: ClipRRect(
           borderRadius: radius,
@@ -326,6 +336,7 @@ class _RefractionInputGroupState extends State<RefractionInputGroup> {
   /// The parts, each with the line before it. The line lies over the part, so a
   /// group is as high as the input in it.
   List<Widget> _parts(
+    RefractionThemeData data,
     RefractionInputGroupStyle? style, {
     required BorderSide line,
     required bool horizontal,
@@ -345,22 +356,41 @@ class _RefractionInputGroupState extends State<RefractionInputGroup> {
               before == _Part.block ||
               (kind == _Part.field && before == _Part.field));
       Widget child = children[i];
+      if (kind == _Part.field) child = _Unframed(child: child);
       if (lined) {
-        child = DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            border: horizontal
-                ? BorderDirectional(start: line)
-                : Border(top: line),
-          ),
-          child: child,
-        );
+        // The line before a disabled button is as faint as the button.
+        final side = switch (children[i]) {
+          RefractionInputGroupButton(onPressed: null, style: final own) =>
+            line.copyWith(
+              color: line.color.withValues(
+                alpha:
+                    line.color.a *
+                    (own?.disabledOpacity ??
+                        style?.disabledOpacity ??
+                        data.disabledOpacity),
+              ),
+            ),
+          _ => line,
+        };
+        // Between two parts side by side a line takes room of its own. One
+        // above a part is counted within its height.
+        child = horizontal
+            ? Container(
+                decoration: BoxDecoration(
+                  border: BorderDirectional(start: side),
+                ),
+                child: child,
+              )
+            : DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(border: Border(top: side)),
+                child: child,
+              );
       }
       if (children[i] case RefractionButton(:final size)) {
         child = _SquareButton(
           // One with an icon only is as wide as it is high.
-          asHighAsField:
-              horizontal && hasField && !size.isSquare,
+          asHighAsField: horizontal && hasField && !size.isSquare,
           child: child,
         );
       }
@@ -371,6 +401,8 @@ class _RefractionInputGroupState extends State<RefractionInputGroup> {
         joinedEnd: horizontal && after == _Part.text,
         child: _InputGroupScope(
           style: style,
+          ringed: _ringed,
+          lineBefore: lined && horizontal ? line.width : 0,
           joinedStart: horizontal && before != null,
           joinedEnd: horizontal && after != null,
           asHighAsField: horizontal && hasField,
@@ -430,6 +462,10 @@ class _FramePainter extends CustomPainter {
   final Color? validColor;
   final Color? invalidColor;
   final BorderRadius radius;
+  final ValueListenable<_Ringed?> ringed;
+
+  /// What this paints on, to say where a ringed button lies.
+  final GlobalKey frame;
 
   _FramePainter({
     required this.fields,
@@ -439,19 +475,79 @@ class _FramePainter extends CustomPainter {
     required this.validColor,
     required this.invalidColor,
     required this.radius,
-  }) : super(repaint: fields);
+    required this.ringed,
+    required this.frame,
+  }) : super(repaint: Listenable.merge([fields, ringed]));
+
+  /// A ring lies half over the edge of [box] and half outside of it, as that
+  /// of a text field does.
+  void _paintRing(
+    Canvas canvas,
+    BorderSide side,
+    Rect box,
+    BorderRadius corners,
+  ) {
+    final out = side.width + fieldRingGap;
+    Radius wider(Radius radius) =>
+        radius == Radius.zero ? radius : radius + Radius.circular(out);
+    Border.fromBorderSide(side).paint(
+      canvas,
+      box.inflate(out),
+      borderRadius: BorderRadius.only(
+        topLeft: wider(corners.topLeft),
+        topRight: wider(corners.topRight),
+        bottomLeft: wider(corners.bottomLeft),
+        bottomRight: wider(corners.bottomRight),
+      ),
+    );
+  }
+
+  /// The ring around one button, with the corners of the group where it lies
+  /// in one.
+  void _paintButtonRing(Canvas canvas, Size size, _Ringed button) {
+    final group = frame.currentContext?.findRenderObject();
+    if (!button.context.mounted || group is! RenderBox) return;
+    final own = button.context.findRenderObject()! as RenderBox;
+    var box = own.localToGlobal(Offset.zero, ancestor: group) & own.size;
+    final rtl = button.direction == TextDirection.rtl;
+    box = Rect.fromLTRB(
+      box.left - (rtl ? 0 : button.lineBefore),
+      box.top,
+      box.right + (rtl ? button.lineBefore : 0),
+      box.bottom,
+    );
+    // Within half a pixel of an edge of the group it is at that edge.
+    final left = box.left < 0.5;
+    final top = box.top < 0.5;
+    final right = box.right > size.width - 0.5;
+    final bottom = box.bottom > size.height - 0.5;
+    _paintRing(
+      canvas,
+      ring.copyWith(color: button.color),
+      box,
+      BorderRadius.only(
+        topLeft: left && top ? radius.topLeft : Radius.zero,
+        topRight: right && top ? radius.topRight : Radius.zero,
+        bottomLeft: left && bottom ? radius.bottomLeft : Radius.zero,
+        bottomRight: right && bottom ? radius.bottomRight : Radius.zero,
+      ),
+    );
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final state = fields.stateColor == null
         ? null
         : (fields.valid ? validColor : invalidColor) ?? fields.stateColor;
-    for (final side in [
-      fields.readOnly ? outline : hoverOutline,
-      if (fields.focused) ring,
-    ]) {
-      Border.fromBorderSide(side.copyWith(color: state))
-          .paint(canvas, Offset.zero & size, borderRadius: radius);
+    final whole = Offset.zero & size;
+    Border.fromBorderSide(
+      (fields.readOnly ? outline : hoverOutline).copyWith(color: state),
+    ).paint(canvas, whole, borderRadius: radius);
+    if (fields.focused) {
+      _paintRing(canvas, ring.copyWith(color: state), whole, radius);
+    }
+    if (ringed.value case final button?) {
+      _paintButtonRing(canvas, size, button);
     }
   }
 
@@ -466,8 +562,17 @@ class _FramePainter extends CustomPainter {
       ring != old.ring ||
       validColor != old.validColor ||
       invalidColor != old.invalidColor ||
-      radius != old.radius;
+      radius != old.radius ||
+      ringed != old.ringed;
 }
+
+/// A button to ring: where it is, the line it has before it, and the color.
+typedef _Ringed = ({
+  BuildContext context,
+  double lineBefore,
+  TextDirection direction,
+  Color color,
+});
 
 /// The corners of a button in a group are the group's, and in a row its height
 /// is the input's.
@@ -495,6 +600,30 @@ class _SquareButton extends StatelessWidget {
   }
 }
 
+/// An input in a group has no outline of its own, nor room for one, so that
+/// its text starts where the group's padding says.
+class _Unframed extends StatelessWidget {
+  final Widget child;
+
+  const _Unframed({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    return RefractionTheme(
+      data: data.copyWith(
+        componentStyles: [
+          ...data.componentStyles,
+          const RefractionInputStyle(
+            borderWidth: 0,
+          ).merge(data.componentStyle<RefractionInputStyle>()),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
 /// What a part has from its group.
 class _InputGroupScope extends InheritedWidget {
   final RefractionInputGroupStyle? style;
@@ -506,11 +635,19 @@ class _InputGroupScope extends InheritedWidget {
   /// Whether a field in the row says how high the part is.
   final bool asHighAsField;
 
+  /// Where a button says that it is to be ringed.
+  final ValueNotifier<_Ringed?> ringed;
+
+  /// The width of the line before the part, which its own box does not hold.
+  final double lineBefore;
+
   const _InputGroupScope({
     required this.style,
     required this.joinedStart,
     required this.joinedEnd,
     required this.asHighAsField,
+    required this.ringed,
+    required this.lineBefore,
     required super.child,
   });
 
@@ -522,7 +659,9 @@ class _InputGroupScope extends InheritedWidget {
       style != old.style ||
       joinedStart != old.joinedStart ||
       joinedEnd != old.joinedEnd ||
-      asHighAsField != old.asHighAsField;
+      asHighAsField != old.asHighAsField ||
+      ringed != old.ringed ||
+      lineBefore != old.lineBefore;
 }
 
 /// The content of an addon, of words or of a button: centered, in one text
@@ -697,10 +836,27 @@ class RefractionInputGroupButton extends StatelessWidget {
     final data = RefractionTheme.of(context).data;
     final colors = data.colors;
     final style = _styleOf(context, this.style);
+    final group = _InputGroupScope.maybeOf(context);
+    final direction = Directionality.of(context);
+    final ringColor = style?.focusRingColor ?? colors.ring;
 
     return Pressable(
       onPressed: onPressed,
       builder: (context, hovered, focused) {
+        // The group cuts its parts to its corners, so it draws the ring, which
+        // lies partly outside of them.
+        if (group != null) {
+          if (focused) {
+            group.ringed.value = (
+              context: context,
+              lineBefore: group.lineBefore,
+              direction: direction,
+              color: ringColor,
+            );
+          } else if (group.ringed.value?.context == context) {
+            group.ringed.value = null;
+          }
+        }
         final foreground = hovered
             ? style?.buttonHoverForeground ??
                   style?.buttonForeground ??
@@ -732,14 +888,13 @@ class RefractionInputGroupButton extends StatelessWidget {
                       style?.buttonBackground ??
                       colors.accent
                 : style?.buttonBackground ?? colors.accent.withValues(alpha: 0),
-            foregroundDecoration: focused
-                ? BoxDecoration(
-                    border: Border.all(
-                      color: style?.focusRingColor ?? colors.ring,
-                      width: data.focusRingWidth,
-                    ),
-                  )
-                : null,
+            foregroundDecoration: focusRing(
+              shown: focused && group == null,
+              color: ringColor,
+              width: data.focusRingWidth,
+              borderRadius: BorderRadius.zero,
+              gap: fieldRingGap,
+            ),
             child: content,
           ),
         );

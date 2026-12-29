@@ -115,8 +115,9 @@ export default function KeyboardShortcutPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <p className="text-sm text-muted-foreground">
           <code className={code}>ShortcutListener</code> draws nothing and listens on the whole page. Press S, U or E to
-          act on this message. A letter on its own is left alone while someone types in a field, and so is a key that a
-          menu or a dialog has already acted on.
+          act on this message. A letter, an arrow or Enter on its own is left alone while someone types in a field, and so
+          is a key that a menu or a dialog has already acted on. While a modal dialog is open, only what came with it
+          or after it listens. Of two listeners for the same keys the older one acts.
         </p>
         <KeyboardShortcutExamples section="listening" />
         <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />

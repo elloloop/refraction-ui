@@ -67,6 +67,23 @@ String formatTime(
   return '$hour:$rest ${hours < 12 ? am : pm}';
 }
 
+/// The time of day of [time] on the reader's clock, written as [formatTime]
+/// writes it. A time given in UTC is turned into the reader's own.
+String formatTimeOf(
+  DateTime time, {
+  required bool use24Hour,
+  String am = 'AM',
+  String pm = 'PM',
+}) {
+  final local = time.toLocal();
+  return formatTime(
+    local.hour * 60 + local.minute,
+    use24Hour: use24Hour,
+    am: am,
+    pm: pm,
+  );
+}
+
 /// `45 min`, `1 h`, `1 h 30 min`.
 String formatDuration(Duration duration) {
   final hours = duration.inHours;

@@ -80,3 +80,14 @@ export const Basic = { render: () => <PaymentExamples section="basic" /> }
 export const WithOrder = { render: () => <PaymentExamples section="order" /> }
 export const Declined = { render: () => <PaymentExamples section="declined" /> }
 export const Disabled = { render: () => <PaymentExamples section="disabled" /> }
+
+/** The button while it pays: a spinner in the place of its words. */
+export const Paying = {
+  render: () => (
+    <div className="max-w-sm">
+      <PaymentButton type="button" loading>
+        Pay $49.00
+      </PaymentButton>
+    </div>
+  ),
+}

@@ -46,7 +46,7 @@ export interface SortableListProps<T>
     item: T,
     meta: { index: number; dragHandleProps: DragHandleProps },
   ) => React.ReactNode
-  /** Called when the user reorders an item. Receives the new items array. */
+  /** Called when a row has its new place: once a drag ends, or at each key. Receives the new items array. */
   onReorder?: (items: T[]) => void
   /** Disables all drag and keyboard reordering. */
   disabled?: boolean
@@ -103,11 +103,12 @@ function SortableListInner<T>(
 
   const { ariaProps, dataAttributes } = createSortableList()
 
+  // While a row is dragged the list shows the order it would leave behind.
+  const shown =
+    draggingIndex === null ? items : reorder(items, dragStartRef.current, draggingIndex)
+
   const move = (from: number, to: number) => {
-    const next = reorder(latest.current.items, from, to)
-    // The finger may be further on before the list is drawn again.
-    latest.current.items = next
-    latest.current.onReorder?.(next)
+    latest.current.onReorder?.(reorder(latest.current.items, from, to))
   }
 
   const sayPlace = (index: number) => {
@@ -121,14 +122,15 @@ function SortableListInner<T>(
     if (from === null || from === to) return
     dragFromRef.current = to
     setDraggingIndex(to)
-    move(from, to)
   }
 
   const endDrag = () => {
     const at = dragFromRef.current
     dragFromRef.current = null
     setDraggingIndex(null)
-    if (at !== null && at !== dragStartRef.current) sayPlace(at)
+    if (at === null || at === dragStartRef.current) return
+    move(dragStartRef.current, at)
+    sayPlace(at)
   }
 
   const handlePointerDown = (index: number) => (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -197,7 +199,7 @@ function SortableListInner<T>(
       data-disabled={disabled ? 'true' : undefined}
       {...props}
     >
-      {items.map((item, index) => {
+      {shown.map((item, index) => {
         const key = getKey(item, index)
         const isDragging = draggingIndex === index
         const gripId = `${listId}-grip-${index}`

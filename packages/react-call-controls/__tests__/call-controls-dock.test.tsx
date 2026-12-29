@@ -103,7 +103,9 @@ describe('CallControls dock mode (SSR)', () => {
     const doc = dom(render(full))
     const chat = doc.querySelector('[role="toolbar"] > [role="group"] [data-control="chat"]') as HTMLElement
     expect(chat.getAttribute('aria-label')).toBe('Chat (3)')
-    expect(chat.getAttribute('title')).toBe('Chat (3)')
+    // The tooltip is drawn from this; a `title` would add the browser's own.
+    expect(chat.getAttribute('data-tooltip')).toBe('Chat (3)')
+    expect(chat.getAttribute('title')).toBeNull()
     const badge = chat.querySelector('[data-call-controls-badge]') as HTMLElement
     expect(badge.textContent).toBe('3')
     expect(badge.getAttribute('aria-hidden')).toBe('true')

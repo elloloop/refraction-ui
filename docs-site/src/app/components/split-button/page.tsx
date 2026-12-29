@@ -20,7 +20,7 @@ const rootProps = [
     type: "'xs' | 'sm' | 'default' | 'lg' | 'icon' | 'icon-sm' | 'icon-xs'",
     default: "'default'",
     description:
-      "Button's sizes, applied to both parts. The caret is a square as tall as the action.",
+      "Button's sizes, applied to both parts. The caret is as tall as the action: a square, unless its words wrap.",
   },
   {
     name: 'disabled',
@@ -220,8 +220,9 @@ export default function SplitButtonPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes</h2>
         <p className="text-sm text-muted-foreground">
-          <code className={code}>size</code> takes Button&apos;s sizes. The caret is always a
-          square as tall as the action.
+          <code className={code}>size</code> takes Button&apos;s sizes. The caret is as tall as
+          the action and as wide as the size&apos;s height: a square, unless the action&apos;s
+          words need more than one line.
         </p>
         <SplitButtonExamples section="sizes" />
       </section>

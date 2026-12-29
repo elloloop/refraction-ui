@@ -3,6 +3,7 @@ import {
   createBrandNetworkCell,
   brandNetworkCellVariants,
   brandNetworkCellGlyphClass,
+  brandNetworkCellGlyphTextClass,
   brandNetworkCellDomainRowClass,
   brandNetworkCellDomainClass,
   brandNetworkCellCurrentBadgeClass,
@@ -33,6 +34,30 @@ export interface BrandNetworkCellProps
   current?: boolean
 }
 
+/** Draws a glyph that is wider than the room in its box smaller, so that all of it shows. */
+function useFittedGlyph(glyph: string) {
+  const ref = React.useRef<HTMLSpanElement>(null)
+  React.useEffect(() => {
+    let gone = false
+    const fit = () => {
+      const text = ref.current
+      const box = text?.parentElement
+      if (gone || !text || !box) return
+      const { paddingLeft, paddingRight } = getComputedStyle(box)
+      const room = box.clientWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0)
+      const width = text.offsetWidth
+      text.style.transform = room > 0 && width > room ? `scale(${room / width})` : ''
+    }
+    fit()
+    // A web font that arrives later is of another width.
+    void document.fonts?.ready.then(fit)
+    return () => {
+      gone = true
+    }
+  }, [glyph])
+  return ref
+}
+
 /**
  * BrandNetworkCell — a card for surfacing related products in a brand network.
  *
@@ -61,6 +86,7 @@ export const BrandNetworkCell = React.forwardRef<
     ref,
   ) {
     const api = createBrandNetworkCell({ current })
+    const glyphText = useFittedGlyph(glyph)
 
     return (
       <div
@@ -81,7 +107,9 @@ export const BrandNetworkCell = React.forwardRef<
           data-brand-colour={glyphBg != null || glyphColor != null ? '' : undefined}
           aria-hidden="true"
         >
-          {glyph}
+          <span ref={glyphText} className={brandNetworkCellGlyphTextClass}>
+            {glyph}
+          </span>
         </div>
 
         {/* Domain row */}

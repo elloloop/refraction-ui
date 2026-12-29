@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
+
+import 'line_icon_find.dart';
 
 final survey = QuestionFlowDefinition.fromJson({
   'version': 1,
@@ -64,7 +67,103 @@ Future<void> press(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+QuestionFlowDefinition _pickOne({bool other = false}) => one({
+  'id': 'role',
+  'type': 'single-choice',
+  'title': 'Your role?',
+  'allowOther': other,
+  'options': [
+    {'value': 'dev', 'label': 'Developer'},
+    {'value': 'design', 'label': 'Designer'},
+  ],
+});
+
+void webLikeTests() {
+  testWidgets('the choices are one group of radios, named by the question', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(RefractionQuestionFlow(definition: _pickOne())),
+    );
+    expect(find.byType(RefractionRadio<String>), findsNWidgets(2));
+    expect(
+      tester
+          .widget<RefractionRadioSet>(find.byType(RefractionRadioSet))
+          .semanticLabel,
+      'Your role?',
+    );
+  });
+
+  testWidgets('the letter after the last option picks Other', (tester) async {
+    await tester.pumpWidget(
+      themed(RefractionQuestionFlow(definition: _pickOne(other: true))),
+    );
+    // The group names its Tab stop after the first frame.
+    await tester.pump();
+    // Into the choices; the flow hears a letter only with the focus in it.
+    await key(tester, LogicalKeyboardKey.tab);
+    await key(tester, LogicalKeyboardKey.keyC, character: 'c');
+    expect(find.byType(EditableText), findsOneWidget);
+  });
+
+  testWidgets('the title is a heading, and a mistake is an alert', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: one({
+            'id': 'name',
+            'type': 'short-text',
+            'title': 'Your name?',
+            'required': true,
+          }),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.textContaining('Your name?').first),
+      isSemantics(isHeader: true),
+    );
+    await tester.tap(find.byType(EditableText));
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(
+      tester.getSemantics(find.text('Answer this question to continue.')).role,
+      SemanticsRole.alert,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('a picked file that is not accepted is refused', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionQuestionFlow(
+          definition: one({
+            'id': 'cv',
+            'type': 'file',
+            'title': 'Your CV?',
+            'accept': '.pdf',
+          }),
+          pickFiles: (_) async => [
+            QuestionFlowPickedFile(
+              name: 'photo.png',
+              size: 3,
+              type: 'image/png',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.tap(find.byType(RefractionFileUpload));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('photo.png:'), findsOneWidget);
+  });
+}
+
 void main() {
+  webLikeTests();
   styleTests();
   fullScreenTests();
   testWidgets('is answered from start to end with the keyboard', (
@@ -310,8 +409,8 @@ void main() {
         .style!
         .fontSize!;
     final large = size('Your role');
-    expect(find.byIcon(Icons.check), findsNothing);
-    final rows = find.byType(RefractionRadio<bool>);
+    expect(findLineIcon(RefractionIcons.checkBold), findsNothing);
+    final rows = find.byType(RefractionRadio<String>);
     final first = tester.getRect(find.text('Developer'));
     final second = tester.getRect(find.text('Designer'));
     expect(second.center.dy - first.center.dy, greaterThanOrEqualTo(52));
@@ -320,7 +419,9 @@ void main() {
     await tester.tapAt(Offset(first.left + 400, first.center.dy));
     await tester.pumpAndSettle();
     expect(
-      tester.widget<Icon>(find.byIcon(Icons.check)).color,
+      tester
+          .widget<RefractionIcon>(findLineIcon(RefractionIcons.checkBold))
+          .color,
       const Color(0xFF008000),
     );
 
@@ -349,7 +450,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byIcon(Icons.check), findsNothing);
+    expect(findLineIcon(RefractionIcons.checkBold), findsNothing);
     final flow = tester.getRect(
       find
           .descendant(
@@ -677,7 +778,7 @@ void fullScreenTests() {
     await tester.enterText(find.byType(EditableText), 'Sam');
     await key(tester, LogicalKeyboardKey.enter);
     expect(find.textContaining('Your role, Sam?'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(findLineIcon(RefractionIcons.close));
     expect(closed, 1);
     expect(find.bySemanticsLabel('Close'), findsOneWidget);
   });

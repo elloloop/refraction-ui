@@ -1,6 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lottie/lottie.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 void main() {
@@ -51,6 +52,33 @@ void main() {
     });
   });
 
+  group('the same emoji as the web picker', () {
+    test('every emoji of the web dataset, in its order', () {
+      final source = File(
+        '../emoji-picker/src/emoji-dataset.generated.ts',
+      ).readAsStringSync();
+      final web = [
+        for (final match in RegExp(
+          r'^  \["([^"]+)",',
+          multiLine: true,
+        ).allMatches(source))
+          match.group(1)!,
+      ];
+      expect(EmojiData.all.map((e) => e.emoji), web);
+    });
+
+    test('search ranks and stops as the web search does', () {
+      // An exact shortcode, then an alias that names the same emoji.
+      expect(EmojiData.search('fire').first.emoji, '🔥');
+      expect(EmojiData.search('a').length, 50);
+      expect(EmojiData.search('a', limit: 3).length, 3);
+      expect(EmojiData.search('salute').first.emoji, '🫡');
+      // An alias, where the emoji's own words also match.
+      expect(EmojiData.search('joy').first.emoji, '😂');
+      expect(EmojiData.search('zzzz'), isEmpty);
+    });
+  });
+
   group('twemoji seam', () {
     test('codepoint slug matches twemoji naming rules', () {
       expect(twemojiCodepoint('😀'), '1f600');
@@ -62,15 +90,22 @@ void main() {
     });
 
     test('bundled Twemoji covers virtually the whole dataset', () {
-      final covered = EmojiData.getAllEmojis().where(hasTwemoji).length;
-      final total = EmojiData.getAllEmojis().length;
-      expect(covered / total, greaterThan(0.99));
+      // Only the emoji of Unicode 15.1 and 16.0 have no bundled picture yet;
+      // the platform draws those.
+      final without = EmojiData.getAllEmojis().where((e) => !hasTwemoji(e));
+      expect(without.length, lessThanOrEqualTo(37), reason: '$without');
     });
 
-    test('starter sticker pack is non-empty and includes an animated one', () {
+    test('the starter stickers are those of the web picker', () {
+      final source = File('../emoji-picker/src/stickers.ts').readAsStringSync();
+      final pack = source.substring(source.indexOf('stickers: ['));
+      List<String> values(String field) => [
+        for (final match in RegExp("$field: '([^']+)'").allMatches(pack))
+          match.group(1)!,
+      ];
       final stickers = refractionStarterStickers();
-      expect(stickers.length, greaterThanOrEqualTo(8));
-      expect(stickers.any((s) => s.id == 'sticker_pulse'), isTrue);
+      expect(stickers.map((s) => s.id), values('id'));
+      expect(stickers.map((s) => s.label), values('label'));
       for (final s in stickers) {
         expect(s.builder, isNotNull);
       }
@@ -85,22 +120,27 @@ void main() {
     testWidgets('the sticker that moves holds still with less motion', (
       tester,
     ) async {
-      late BuildContext context;
       for (final still in [false, true]) {
         await tester.pumpWidget(
-          MediaQuery(
-            data: MediaQueryData(disableAnimations: still),
-            child: Builder(
-              builder: (inside) {
-                context = inside;
-                return const SizedBox();
-              },
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: MediaQueryData(disableAnimations: still),
+              child: Builder(
+                key: ValueKey(still),
+                builder: (context) =>
+                    refractionStarterStickers().first.builder!(context, 48),
+              ),
             ),
           ),
         );
-        final pulse = refractionStarterStickers().last.builder!(context, 48);
-        expect((pulse as LottieBuilder).animate, !still);
+        await tester.pump(const Duration(milliseconds: 500));
+        final scale = tester.widget<ScaleTransition>(
+          find.byType(ScaleTransition),
+        );
+        expect(scale.scale.value, still ? 1 : closeTo(1.08, 0.001));
       }
+      await tester.pumpWidget(const SizedBox());
     });
   });
 

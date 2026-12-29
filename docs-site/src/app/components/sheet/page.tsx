@@ -89,6 +89,7 @@ const usageCode = `import {
   SheetHeader,
   SheetTitle,
   SheetDescription,
+  SheetBody,
   SheetFooter,
   SheetClose,
   Button,
@@ -109,7 +110,7 @@ export function EditTeam() {
           <SheetTitle>Edit team</SheetTitle>
           <SheetDescription>Everyone at Northwind can see this.</SheetDescription>
         </SheetHeader>
-        <div className="flex flex-col gap-4">
+        <SheetBody className="flex flex-col gap-4">
           <label className={field}>
             Name
             <Input defaultValue="Harbour office" />
@@ -118,7 +119,7 @@ export function EditTeam() {
             Email
             <Input type="email" defaultValue="harbour@example.com" />
           </label>
-        </div>
+        </SheetBody>
         <SheetFooter>
           <SheetClose className={buttonVariants({ variant: 'outline' })}>Cancel</SheetClose>
           <SheetClose className={buttonVariants()}>Save changes</SheetClose>
@@ -136,6 +137,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetDescription,
+  SheetBody,
   SheetFooter,
   SheetClose,
   Button,
@@ -155,6 +157,7 @@ const field = 'flex flex-col gap-1.5 text-sm font-medium'
       <SheetTitle>Edit team</SheetTitle>
       <SheetDescription>Everyone at Northwind can see this.</SheetDescription>
     </SheetHeader>
+    <SheetBody>
     <form id="team" class="flex flex-col gap-4">
       <label class={field}>
         Name
@@ -165,6 +168,7 @@ const field = 'flex flex-col gap-1.5 text-sm font-medium'
         <Input name="email" type="email" value="harbour@example.com" />
       </label>
     </form>
+    </SheetBody>
     <SheetFooter>
       <SheetClose class={buttonVariants({ variant: 'outline' })}>Cancel</SheetClose>
       <Button type="submit" form="team">Save changes</Button>
@@ -218,6 +222,15 @@ export default function SheetPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">A long sheet</h2>
+        <p className="text-sm text-muted-foreground">
+          Put what is between the header and the footer in a{' '}
+          <code className="text-xs bg-muted px-1 rounded">SheetBody</code>. Where there is more of it than room, it
+          scrolls, and the title and the buttons stay in view.
+        </p>
       </section>
 
       <div className="h-px bg-border" />

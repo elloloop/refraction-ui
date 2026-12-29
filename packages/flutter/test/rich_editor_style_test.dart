@@ -4,6 +4,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 Widget _app(Widget child, {RefractionThemeData? theme, double width = 600}) =>
     MaterialApp(
       home: RefractionTheme(
@@ -31,6 +33,29 @@ BoxDecoration _look(WidgetTester tester) =>
 TextField _field(WidgetTester tester) => tester.widget(find.byType(TextField));
 
 void main() {
+  testWidgets('a style sets the fill of code', (tester) async {
+    const fill = Color(0xFF112233);
+    await tester.pumpWidget(
+      _app(
+        const RefractionRichEditor(
+          initialValue: 'a `b` c',
+          style: RefractionRichEditorStyle(codeBackground: fill),
+        ),
+      ),
+    );
+    final field = _field(tester);
+    final span = field.controller!.buildTextSpan(
+      context: tester.element(find.byType(TextField)),
+      withComposing: false,
+    );
+    final fills = <Color?>[];
+    span.visitChildren((child) {
+      fills.add(child.style?.backgroundColor);
+      return true;
+    });
+    expect(fills, contains(fill));
+  });
+
   expectReadableInEveryTheme(
     'rich editor',
     () => Column(
@@ -100,7 +125,7 @@ void main() {
       ),
     );
     expect(_field(tester).style!.color, pink);
-    final icon = tester.element(find.byIcon(Icons.format_bold));
+    final icon = tester.element(findLineIcon(RefractionIcons.bold));
     expect(IconTheme.of(icon).color, pink);
   });
 
@@ -114,7 +139,7 @@ void main() {
     expect(button.size, const Size.square(32));
     expect(button.topLeft - frame.topLeft, const Offset(5, 5));
     expect(
-      IconTheme.of(tester.element(find.byIcon(Icons.format_bold))).color,
+      IconTheme.of(tester.element(findLineIcon(RefractionIcons.bold))).color,
       theme.colors.mutedForeground,
     );
 
@@ -150,20 +175,29 @@ void main() {
         ),
       ),
     );
+    // No format is on before the text has had the focus.
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
     final list = tester.widget<RefractionButton>(
-      find.widgetWithIcon(RefractionButton, Icons.format_list_bulleted),
+      find.ancestor(
+        of: findLineIcon(RefractionIcons.bulletList),
+        matching: find.byType(RefractionButton),
+      ),
     );
     expect(list.style!.foreground, green);
     expect(list.style!.background, mint);
     expect(list.style!.hoverBackground, mint);
     expect(list.style!.borderRadius, BorderRadius.zero);
     final bold = tester.widget<RefractionButton>(
-      find.widgetWithIcon(RefractionButton, Icons.format_bold),
+      find.ancestor(
+        of: findLineIcon(RefractionIcons.bold),
+        matching: find.byType(RefractionButton),
+      ),
     );
     expect(bold.style!.background, isNull);
-    expect(tester.widget<Text>(find.text('6 chars')).style!.color, green);
+    expect(tester.widget<Text>(find.text('4 chars')).style!.color, green);
     expect(
-      tester.getRect(find.text('6 chars')).top -
+      tester.getRect(find.text('4 chars')).top -
           tester.getRect(find.byType(RefractionRichEditor)).top,
       1 + 40 + 1 + 200 + 1 + 6,
     );
@@ -224,7 +258,7 @@ void main() {
       null,
     );
 
-    await tester.tap(find.byTooltip('Bold'));
+    await tester.tap(find.byTooltip('Bold (Ctrl+B)'));
     await tester.pumpAndSettle();
     expect(_field(tester).focusNode!.hasFocus, isTrue);
     expect(
@@ -289,7 +323,11 @@ void main() {
     expect(find.bySemanticsLabel('Numbered List'), findsOneWidget);
     expect(
       tester.getSemantics(find.byType(TextField)),
-      isSemantics(label: 'Rich text\nStart typing...', isTextField: true),
+      isSemantics(
+        label: 'Rich text',
+        hint: 'Start typing...',
+        isTextField: true,
+      ),
     );
 
     await tester.pumpWidget(
@@ -297,7 +335,11 @@ void main() {
     );
     expect(
       tester.getSemantics(find.byType(TextField)),
-      isSemantics(label: 'Description\nStart typing...', isTextField: true),
+      isSemantics(
+        label: 'Description',
+        hint: 'Start typing...',
+        isTextField: true,
+      ),
     );
     handle.dispose();
   });

@@ -510,4 +510,54 @@ void main() {
       ),
     ),
   );
+
+  testWidgets('text that the app sets is not typing', (tester) async {
+    final text = TextEditingController();
+    addTearDown(text.dispose);
+    final typed = <String>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionCommandInput(
+          controller: text,
+          triggers: const [CommandTrigger(char: '@')],
+          onChanged: typed.add,
+          popoverBuilder: (context, trigger, search, close) =>
+              const Text('popover'),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    text.value = const TextEditingValue(
+      text: '@ada',
+      selection: TextSelection.collapsed(offset: 4),
+    );
+    await tester.pump();
+    expect(typed, isEmpty);
+    expect(find.text('popover'), findsNothing);
+    await tester.enterText(find.byType(TextField), '@al');
+    await tester.pump();
+    expect(typed, ['@al']);
+    expect(find.text('popover'), findsOneWidget);
+    text.clear();
+    await tester.pump();
+    expect(typed, ['@al']);
+    expect(find.text('popover'), findsNothing);
+  });
+
+  testWidgets('lines are 20 high, and the field has the name given to it', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(const RefractionCommandInput(semanticLabel: 'Reply')),
+    );
+    final one = tester.getSize(find.byType(RefractionTextarea)).height;
+    await tester.enterText(find.byType(TextField), 'a\nb\nc');
+    await tester.pump();
+    expect(one, 40);
+    expect(tester.getSize(find.byType(RefractionTextarea)).height, 80);
+    expect(find.bySemanticsLabel(RegExp('Reply')), findsOneWidget);
+    semantics.dispose();
+  });
 }

@@ -36,7 +36,7 @@ describe('passwordToggleVariants', () => {
   it('positions the toggle absolutely at the trailing edge', () => {
     const classes = passwordToggleVariants()
     expect(classes).toContain('absolute')
-    expect(classes).toContain('right-[calc(var(--rfr-input-padding-x,0.75rem)-0.375rem)]')
+    expect(classes).toContain('end-[calc(var(--rfr-input-padding-x,0.75rem)+var(--rfr-input-border-width,max(1px,var(--border-width,1px)))-0.375rem)]')
   })
 
   it('is dimmed with a disabled input, and does not answer the pointer', () => {

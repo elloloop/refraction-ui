@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -18,7 +20,9 @@ import 'command.dart';
 import 'dropdown_menu.dart';
 import 'field.dart';
 import 'input.dart';
+import 'placement.dart';
 import 'popover.dart';
+import '../internal/line_icons.dart';
 
 /// An item in a [RefractionCombobox].
 class RefractionComboboxItem<T> {
@@ -204,8 +208,8 @@ class RefractionComboboxStyle
 /// With [RefractionCombobox.field] it is one field to type in, without a search
 /// box in the list.
 ///
-/// With an [initialValue] in place of [value] it keeps the choice itself, and
-/// [onChanged] only tells you of it. A [RefractionPopoverController] opens and
+/// While no [value] is given it keeps the choice itself, starting with
+/// [initialValue], and [onChanged] only tells you of it. A [RefractionPopoverController] opens and
 /// closes the list from code.
 ///
 /// See also:
@@ -216,7 +220,8 @@ class RefractionCombobox<T> extends StatefulWidget {
   /// The options available to select.
   final List<RefractionComboboxItem<T>> items;
 
-  /// The currently selected value, or `null`.
+  /// The chosen value. While it is null the combobox keeps the choice itself;
+  /// going from a value back to null takes the choice away.
   final T? value;
 
   /// The value chosen at first, for a combobox that keeps the choice itself. Not
@@ -271,6 +276,12 @@ class RefractionCombobox<T> extends StatefulWidget {
   /// The look of this one combobox, before the theme's own combobox style.
   final RefractionComboboxStyle? style;
 
+  /// Which edges of the list and the field line up.
+  final RefractionPlacementAlign align;
+
+  /// Between the field and the list. The theme's smallest spacing when null.
+  final double? sideOffset;
+
   final bool _typesInField;
 
   /// Creates a [RefractionCombobox]: a button that opens a list with a search
@@ -294,6 +305,8 @@ class RefractionCombobox<T> extends StatefulWidget {
     this.controller,
     this.size = RefractionComboboxSize.defaultSize,
     this.style,
+    this.align = RefractionPlacementAlign.start,
+    this.sideOffset,
   }) : _typesInField = false,
        assert(
          value == null || initialValue == null,
@@ -324,6 +337,8 @@ class RefractionCombobox<T> extends StatefulWidget {
     this.controller,
     this.size = RefractionComboboxSize.defaultSize,
     this.style,
+    this.align = RefractionPlacementAlign.start,
+    this.sideOffset,
   }) : _typesInField = true,
        searchPlaceholder = placeholder,
        assert(
@@ -368,8 +383,7 @@ class _RefractionComboboxState<T> extends State<RefractionCombobox<T>> {
       widget.controller ?? _ownController;
 
   late T? _own = widget.initialValue;
-  bool get _keepsChoice => widget.initialValue != null;
-  T? get _value => _keepsChoice ? _own : widget.value;
+  T? get _value => widget.value ?? _own;
 
   /// The row that Enter chooses.
   int _active = -1;
@@ -424,6 +438,8 @@ class _RefractionComboboxState<T> extends State<RefractionCombobox<T>> {
       // A panel cannot come or go in the middle of a build.
       WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
     }
+    // A value that is taken away takes the choice with it.
+    if (oldWidget.value != null && widget.value == null) _own = null;
     if (widget.disabled) _controller.close();
     if (widget._typesInField &&
         !_panel.isShowing &&
@@ -525,7 +541,7 @@ class _RefractionComboboxState<T> extends State<RefractionCombobox<T>> {
       return;
     }
     final value = matches[index].value;
-    if (_keepsChoice) _own = value;
+    _own = value;
     _close(byKey: byKey);
     widget.onChanged?.call(value);
   }
@@ -619,47 +635,42 @@ class _RefractionComboboxState<T> extends State<RefractionCombobox<T>> {
     _rowExtent = choiceRowExtent(context);
     _room = look.padding;
     return PickerListSurface(
-      child: Padding(
-        // So that the line under the search box ends at the edge.
-        padding: EdgeInsets.all(look.borderWidth),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!widget._typesInField)
-              PaletteField(
-                controller: _text,
-                focusNode: _search,
-                placeholder: widget.searchPlaceholder,
-                hasIcon: false,
-                style: RefractionCommandStyle(
-                  fieldHeight: look.touch
-                      ? look.theme.controlHeightLg
-                      : look.theme.controlHeightMd,
-                  placeholderColor: style?.placeholderColor,
-                ),
-                onChanged: _onTyped,
-                onEditingComplete: _onAction,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!widget._typesInField)
+            PaletteField(
+              controller: _text,
+              focusNode: _search,
+              placeholder: widget.searchPlaceholder,
+              hasIcon: false,
+              style: RefractionCommandStyle(
+                fieldHeight: look.touch
+                    ? look.theme.controlHeightLg
+                    : look.theme.controlHeightMd,
+                placeholderColor: style?.placeholderColor,
               ),
-            if (matches.isEmpty)
-              MenuEmpty(widget.emptyText, color: style?.emptyColor)
-            else
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: _maxListHeight),
-                  child: ListView.builder(
-                    controller: _scroll,
-                    shrinkWrap: true,
-                    padding: _room,
-                    itemExtent: _rowExtent,
-                    itemCount: matches.length,
-                    itemBuilder: (context, index) =>
-                        _row(matches[index], index),
-                  ),
+              onChanged: _onTyped,
+              onEditingComplete: _onAction,
+            ),
+          if (matches.isEmpty)
+            MenuEmpty(widget.emptyText, color: style?.emptyColor)
+          else
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: _maxListHeight),
+                child: ListView.builder(
+                  controller: _scroll,
+                  shrinkWrap: true,
+                  padding: _room,
+                  itemExtent: _rowExtent,
+                  itemCount: matches.length,
+                  itemBuilder: (context, index) => _row(matches[index], index),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -708,6 +719,7 @@ class _RefractionComboboxState<T> extends State<RefractionCombobox<T>> {
       invalid: widget.invalid,
       invalidColor: style?.invalidColor,
       ringed: _keyed,
+      semanticValue: chosen?.label ?? widget.placeholder,
       height: _inputSize.heightIn(data),
       textStyle: _inputSize.textIn(data),
       child: Text(chosen?.label ?? widget.placeholder),
@@ -718,8 +730,9 @@ class _RefractionComboboxState<T> extends State<RefractionCombobox<T>> {
   Widget _typed(RefractionComboboxStyle? style) {
     final data = context.refractionTheme;
     final colors = data.colors;
-    final text = fieldText(_inputSize.textIn(data).merge(style?.textStyle))
-        .copyWith(color: style?.foreground ?? colors.foreground);
+    final text = fieldText(
+      _inputSize.textIn(data).merge(style?.textStyle),
+    ).copyWith(color: style?.foreground ?? colors.foreground);
     return ListenableBuilder(
       listenable: _field,
       builder: (context, child) => FieldFrame(
@@ -777,8 +790,8 @@ class _RefractionComboboxState<T> extends State<RefractionCombobox<T>> {
               ),
             ),
           ),
-          Icon(
-            Icons.keyboard_arrow_down,
+          RefractionIcon(
+            RefractionIcons.chevronDown,
             size: 16,
             color: style?.iconColor ?? colors.mutedForeground,
           ),
@@ -806,22 +819,40 @@ class _RefractionComboboxState<T> extends State<RefractionCombobox<T>> {
         child: TapRegion(
           groupId: this,
           onTapOutside: (_) => _close(),
-          child: AnchoredPanel(
-            controller: _panel,
-            maxHeight: _maxPanelHeight,
-            minWidth: _minPanelWidth,
-            panelBuilder: (_) => TextFieldTapRegion(
-              child: TapRegion(
-                groupId: this,
-                child: MenuStyleScope(
-                  style: style?.menu,
-                  child: Builder(
-                    builder: (context) => _buildPanel(context, style),
+          child: MenuStyleScope(
+            style: style?.menu,
+            child: Builder(
+              builder: (context) => ChoiceListAnchor(
+                controller: _panel,
+                maxHeight: _maxPanelHeight,
+                // As wide as the longest label asks for, so that none is cut
+                // where the window has the room.
+                minWidth: _panel.isShowing
+                    ? math.max(
+                        _minPanelWidth,
+                        choiceListWidth(context, [
+                          for (final item in _matches)
+                            (
+                              label: item.label,
+                              leading: item.leading != null,
+                              chosen: item.value == _value,
+                            ),
+                        ]),
+                      )
+                    : _minPanelWidth,
+                align: widget.align,
+                gap: widget.sideOffset ?? context.refractionTheme.spacingXs,
+                listBuilder: (_) => TextFieldTapRegion(
+                  child: TapRegion(
+                    groupId: this,
+                    child: Builder(
+                      builder: (context) => _buildPanel(context, style),
+                    ),
                   ),
                 ),
+                child: widget._typesInField ? _typed(style) : _trigger(style),
               ),
             ),
-            child: widget._typesInField ? _typed(style) : _trigger(style),
           ),
         ),
       ),

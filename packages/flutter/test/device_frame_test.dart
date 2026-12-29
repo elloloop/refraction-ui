@@ -915,4 +915,62 @@ void main() {
       ],
     ),
   );
+
+  group('as a browser draws it', () {
+    Widget host(Widget child) => MaterialApp(
+      home: RefractionTheme(
+        data: RefractionThemeData.light(),
+        child: Scaffold(body: child),
+      ),
+    );
+
+    testWidgets('stays as large as a real one where there is less room', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          const Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 300, child: RefractionDeviceFrame()),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester
+            .getSize(
+              find
+                  .descendant(
+                    of: find.byType(RefractionDeviceFrame),
+                    matching: find.byType(Container),
+                  )
+                  .first,
+            )
+            .width,
+        375,
+      );
+    });
+
+    testWidgets('a scaled body is drawn on whole device pixels', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        host(
+          const Center(
+            child: RefractionDeviceFrame(
+              style: RefractionDeviceFrameStyle(scale: 0.4),
+              child: SizedBox.expand(key: Key('screen')),
+            ),
+          ),
+        ),
+      );
+      // 6 at 0.4 is 2.4, which two pixels to the point make 2.
+      expect(
+        tester.getRect(find.byKey(const Key('screen'))).width,
+        moreOrLessEquals(150 - 2 * 2, epsilon: 0.01),
+      );
+    });
+  });
 }

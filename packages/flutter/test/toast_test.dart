@@ -9,6 +9,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'shown_once.dart';
 import 'theme_sweep.dart';
 
+import 'line_icon_find.dart';
+
 void main() {
   Future<BuildContext> page(
     WidgetTester tester, {
@@ -50,6 +52,46 @@ void main() {
 
   BoxDecoration boxOf(WidgetTester tester, String title) =>
       tester.widget<Container>(toast(title)).decoration! as BoxDecoration;
+
+  testWidgets('Tab comes to it, and dismissing it gives the focus back', (
+    tester,
+  ) async {
+    final context = await page(tester);
+    final before = FocusManager.instance.primaryFocus;
+    RefractionToast.show(context: context, title: 'Saved');
+    await tester.pumpAndSettle();
+    bool onCross() => Focus.of(tester.element(find.text('\u00d7'))).hasFocus;
+    for (var i = 0; i < 5 && !onCross(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(onCross(), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsNothing);
+    expect(FocusManager.instance.primaryFocus, before);
+  });
+
+  testWidgets('its lines are 20 high, its action has no fill of its own', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final context = await page(tester);
+    RefractionToast.show(
+      context: context,
+      title: 'Saved',
+      actionLabel: 'View',
+      onAction: () {},
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.text('Saved')).height, 20);
+    final action = tester.widget<RefractionButton>(
+      find.widgetWithText(RefractionButton, 'View'),
+    );
+    expect(action.style!.background!.a, 0);
+    expect(find.bySemanticsLabel('Notifications'), findsOneWidget);
+    handle.dispose();
+  });
 
   testWidgets('shows its words at the bottom end corner, then goes away', (
     tester,
@@ -193,17 +235,17 @@ void main() {
       (
         RefractionToastVariant.success,
         colors.successText,
-        Icons.check_circle_outline,
+        RefractionIcons.successCircle,
       ),
       (
         RefractionToastVariant.warning,
         colors.warningText,
-        Icons.warning_amber_rounded,
+        RefractionIcons.warningTriangle,
       ),
       (
         RefractionToastVariant.error,
         colors.destructiveText,
-        Icons.cancel_outlined,
+        RefractionIcons.errorCircle,
       ),
     ]) {
       final title = variant.name;
@@ -213,14 +255,12 @@ void main() {
       expect(boxOf(tester, title).color?.a, 1);
       final mark = find.descendant(
         of: toast(title),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Icon && widget.icon != Icons.close,
-        ),
+        matching: find.byWidgetPredicate((widget) => widget is RefractionIcon),
       );
       if (icon == null) {
         expect(mark, findsNothing);
       } else {
-        expect(tester.widget<Icon>(mark).icon, icon);
+        expect(tester.widget<RefractionIcon>(mark).shape, icon);
         expect(IconTheme.of(tester.element(mark)).color, color);
       }
     }
@@ -307,7 +347,7 @@ void main() {
     );
     Finder cross(String title) => find.descendant(
       of: toast(title),
-      matching: find.widgetWithIcon(RefractionButton, Icons.close),
+      matching: find.widgetWithText(RefractionButton, '\u00d7'),
     );
     show('First');
     show('Second');
@@ -331,7 +371,7 @@ void main() {
     expect(find.text('First'), findsNothing);
     expect(find.text('Second'), findsOneWidget);
 
-    Focus.of(tester.element(find.byIcon(Icons.close))).requestFocus();
+    Focus.of(tester.element(find.text('\u00d7'))).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
@@ -384,8 +424,8 @@ void main() {
     expect(message.color, colors.popoverForeground);
     expect(message.fontWeight, isNot(FontWeight.w600));
     expect(find.byIcon(Icons.send), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle_outline), findsNothing);
-    expect(find.byIcon(Icons.cancel_outlined), findsNothing);
+    expect(findLineIcon(RefractionIcons.successCircle), findsNothing);
+    expect(findLineIcon(RefractionIcons.errorCircle), findsNothing);
   });
 
   testWidgets('an error interrupts a screen reader, a success does not', (
@@ -437,9 +477,9 @@ void main() {
       matching: find.byType(FadeTransition),
     );
     expect(tester.widget<FadeTransition>(fade.first).opacity.value, 1);
-    final cross = IconTheme.of(tester.element(find.byIcon(Icons.close)));
-    expect(cross.color, ink);
-    expect(cross.size, 12);
+    final sign = find.text('\u00d7');
+    expect(DefaultTextStyle.of(tester.element(sign)).style.color, ink);
+    expect(tester.widget<Text>(sign).style!.fontSize, 12);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
   });
@@ -482,9 +522,9 @@ void main() {
     for (final (title, color) in [('Themed', themed), ('Own', own)]) {
       expect(boxOf(tester, title).color, color);
       expect(
-        DefaultTextStyle.of(tester.element(find.text('Retry $title')))
-            .style
-            .color,
+        DefaultTextStyle.of(
+          tester.element(find.text('Retry $title')),
+        ).style.color,
         color,
       );
     }

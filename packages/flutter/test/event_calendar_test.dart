@@ -1,6 +1,9 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -84,6 +87,11 @@ class _GermanDelegate extends LocalizationsDelegate<MaterialLocalizations> {
   @override
   bool shouldReload(_GermanDelegate old) => false;
 }
+
+/// The button of the header that goes on or back, by its name.
+Finder navButton(String name) => find.byWidgetPredicate(
+  (widget) => widget is RefractionIconButton && widget.label == name,
+);
 
 void main() {
   group('dates', () {
@@ -479,7 +487,11 @@ void main() {
         tester.widget<Text>(find.text('Oct 11 – 17, 2026')).style!.color,
         red,
       );
-      expect(tester.widget<Text>(find.text('16')).style!.color, red);
+      // A day that is not today stays muted, as in a web page.
+      expect(
+        tester.widget<Text>(find.text('16')).style!.color,
+        RefractionThemeData.minimalLight().colors.mutedForeground,
+      );
       expect(tester.renderObject(dashes().first), paints..rect(color: green));
       expect(
         tester
@@ -939,7 +951,9 @@ void main() {
       final node = tester.getSemantics(
         cell('Review, 9:00 AM – 10:00 AM, Wednesday, October 14, 2026'),
       );
-      expect(node.flagsCollection.isButton, isFalse);
+      // A button that is turned off, so that it can still be reached.
+      expect(node.flagsCollection.isButton, isTrue);
+      expect(node.flagsCollection.isEnabled, Tristate.isFalse);
       await tester.tap(find.text('Review'));
       await tester.pumpAndSettle();
       expect(created, isEmpty);
@@ -953,10 +967,10 @@ void main() {
       expect(find.text('Oct 11 – 17, 2026'), findsOneWidget);
       // Today and the arrows share a line.
       expect(
-        tester.getCenter(find.byTooltip('Next week')).dy,
+        tester.getCenter(navButton('Next week')).dy,
         tester.getCenter(find.text('Today')).dy,
       );
-      await tester.tap(find.byTooltip('Next week'));
+      await tester.tap(navButton('Next week'));
       await tester.pumpAndSettle();
       expect(find.text('Oct 18 – 24, 2026'), findsOneWidget);
       expect(dates.last, DateTime(2026, 10, 21));
@@ -968,14 +982,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(views, [_day]);
       expect(find.text('Wednesday, October 14, 2026'), findsOneWidget);
-      await tester.tap(find.byTooltip('Previous day'));
+      await tester.tap(navButton('Previous day'));
       await tester.pumpAndSettle();
       expect(find.text('Tuesday, October 13, 2026'), findsOneWidget);
 
       await tester.tap(find.text('Month'));
       await tester.pumpAndSettle();
       expect(find.text('October 2026'), findsOneWidget);
-      await tester.tap(find.byTooltip('Next month'));
+      await tester.tap(navButton('Next month'));
       await tester.pumpAndSettle();
       expect(find.text('November 2026'), findsOneWidget);
     });
@@ -991,7 +1005,7 @@ void main() {
       await tester.pumpWidget(
         calendar(controlledView: _week, date: DateTime(2026, 10, 14)),
       );
-      await tester.tap(find.byTooltip('Next week'));
+      await tester.tap(navButton('Next week'));
       await tester.tap(find.text('Month'));
       await tester.pumpAndSettle();
       expect(views, [_month]);
@@ -1164,7 +1178,7 @@ void main() {
     testWidgets('keeps UTC times in UTC', (tester) async {
       await tester.pumpWidget(calendar(now: DateTime.utc(2026, 10, 14, 10)));
       await tester.tap(cell(slotName(14, '9:00 AM')));
-      expect(created.single.start, DateTime.utc(2026, 10, 14, 9));
+      expect(created.single.start, DateTime(2026, 10, 14, 9));
     });
 
     testWidgets('covers more time with a mouse drag', (tester) async {
@@ -1876,5 +1890,238 @@ void main() {
       }
     }
     expect(find.text('planning'), findsOneWidget);
+  });
+
+  Widget week(
+    List<_Event> events, {
+    RefractionEventCalendarView view = _week,
+    ValueChanged<RefractionEventCalendarEvent>? onSelectEvent,
+    ValueChanged<_Range>? onCreate,
+    DateTime? now,
+    int from = 8,
+    int to = 14,
+    int slot = 30,
+    RefractionEventCalendarOverlap overlap =
+        RefractionEventCalendarOverlap.columns,
+  }) => themed(
+    RefractionEventCalendar(
+      now: now ?? _now,
+      initialView: view,
+      dayStartHour: from,
+      dayEndHour: to,
+      slotMinutes: slot,
+      eventOverlap: overlap,
+      onSelectEvent: onSelectEvent,
+      onCreate: onCreate,
+      events: events,
+    ),
+  );
+
+  void wide(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
+  testWidgets('shows a moment given in UTC at the time where it is read', (
+    tester,
+  ) async {
+    wide(tester);
+    final semantics = tester.ensureSemantics();
+    final start = DateTime.utc(2026, 10, 14, 9);
+    await tester.pumpWidget(
+      week(
+        [_event('Review', start, DateTime.utc(2026, 10, 14, 10))],
+        now: _now.toUtc(),
+        from: 0,
+        to: 24,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final local = start.toLocal();
+    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    expect(
+      find.bySemanticsLabel(RegExp('Review.* $hour:00|$hour:00.*Review')),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('holds the hours and the step within a day', (tester) async {
+    wide(tester);
+    await tester.pumpWidget(week(const [], from: -3, to: 30, slot: 0));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(week(const [], from: 20, to: 2, slot: 90));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('no later event of a cascade covers a count of more', (
+    tester,
+  ) async {
+    wide(tester);
+    await tester.pumpWidget(
+      week(
+        [
+          _event(
+            'call',
+            DateTime(2026, 10, 14, 10),
+            DateTime(2026, 10, 14, 11),
+          ),
+          _event(
+            'busy',
+            DateTime(2026, 10, 14, 10),
+            DateTime(2026, 10, 14, 10, 45),
+          ),
+          _event(
+            'late',
+            DateTime(2026, 10, 14, 10, 30),
+            DateTime(2026, 10, 14, 12),
+          ),
+        ],
+        overlap: RefractionEventCalendarOverlap.cascade,
+        onSelectEvent: (_) {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+1 more'));
+    await tester.pumpAndSettle();
+    expect(find.text('busy'), findsOneWidget);
+    expect(find.text('+1 more'), findsNothing);
+  });
+
+  testWidgets('an event that opens nothing can still be reached and read', (
+    tester,
+  ) async {
+    wide(tester);
+    final semantics = tester.ensureSemantics();
+    final created = <_Range>[];
+    await tester.pumpWidget(
+      week([
+        _event('Review', DateTime(2026, 10, 14, 9), DateTime(2026, 10, 14, 10)),
+      ], onCreate: created.add),
+    );
+    await tester.pumpAndSettle();
+    final node = tester.getSemantics(find.text('Review'));
+    expect(node.flagsCollection.isButton, isTrue);
+    expect(node.flagsCollection.isFocused, isNot(Tristate.none));
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(created, isEmpty);
+    semantics.dispose();
+  });
+
+  testWidgets('a month is a table of rows and cells to a screen reader', (
+    tester,
+  ) async {
+    wide(tester);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(week(const [], view: _month));
+    await tester.pumpAndSettle();
+    Finder role(SemanticsRole role) => find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.role == role,
+    );
+    expect(role(SemanticsRole.table), findsOneWidget);
+    expect(role(SemanticsRole.columnHeader), findsNWidgets(7));
+    expect(role(SemanticsRole.cell), findsNWidgets(35));
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
+  testWidgets('the head of a week mutes the days that are not today', (
+    tester,
+  ) async {
+    wide(tester);
+    await tester.pumpWidget(week(const []));
+    await tester.pumpAndSettle();
+    final muted = RefractionThemeData.minimalLight().colors.mutedForeground;
+    Color? colorOf(String day) => tester
+        .widget<RichText>(
+          find.descendant(of: find.text(day), matching: find.byType(RichText)),
+        )
+        .text
+        .style
+        ?.color;
+    expect(colorOf('12'), muted);
+    expect(colorOf('14'), isNot(muted));
+  });
+
+  testWidgets('the arrows of the header have no bubble', (tester) async {
+    wide(tester);
+    await tester.pumpWidget(week(const []));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(navButton('Next week')));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.text('Next week'), findsNothing);
+  });
+
+  testWidgets('a narrow day of a month leaves out the name of the month', (
+    tester,
+  ) async {
+    for (final (width, shown, hidden) in [
+      (390.0, '1', 'Oct 1'),
+      (1000.0, 'Oct 1', '1'),
+    ]) {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(week(const [], view: _month));
+      await tester.pumpAndSettle();
+      // November starts in the last week; October first in the first.
+      expect(find.text(shown), findsWidgets);
+      expect(find.text(hidden), findsNothing);
+    }
+  });
+
+  testWidgets('its border takes room, and the title has even figures', (
+    tester,
+  ) async {
+    wide(tester);
+    await tester.pumpWidget(week(const []));
+    final panel = tester.getTopLeft(find.byType(RefractionEventCalendar));
+    final theme = RefractionThemeData.minimalLight();
+    expect(
+      tester.getTopLeft(find.byType(RefractionButton).first).dx - panel.dx,
+      theme.borderWidth + theme.spacingMd,
+    );
+    final title = tester.widget<Text>(find.text('Oct 11 – 17, 2026')).style!;
+    expect(title.letterSpacing, 0);
+    expect(title.fontFeatures, const [FontFeature.tabularFigures()]);
+  });
+
+  testWidgets('a long title wraps beside the buttons on a narrow screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(week(const []));
+    final title = tester.getRect(find.text('Oct 11 – 17, 2026'));
+    final today = tester.getRect(find.byType(RefractionButton).first);
+    final views = tester.getRect(
+      find.byType(RefractionSegmentedControl<RefractionEventCalendarView>),
+    );
+    expect(title.top, lessThan(today.bottom));
+    expect(title.left, greaterThan(today.right));
+    // The view switch goes below, at the start.
+    expect(views.top, greaterThanOrEqualTo(today.bottom));
+    expect(views.left, today.left);
+  });
+
+  testWidgets('the view switch stands at the end of a wide header', (
+    tester,
+  ) async {
+    wide(tester);
+    await tester.pumpWidget(week(const []));
+    final panel = tester.getRect(find.byType(RefractionEventCalendar));
+    final views = tester.getRect(
+      find.byType(RefractionSegmentedControl<RefractionEventCalendarView>),
+    );
+    final theme = RefractionThemeData.minimalLight();
+    expect(panel.right - views.right, theme.borderWidth + theme.spacingMd);
   });
 }

@@ -5,9 +5,10 @@ import * as React from 'react'
  * icon-library dependency. All are decorative: IconButton hides them and
  * names the control from its `label`.
  */
-function Glyph({ children }: { children: React.ReactNode }) {
+function Glyph({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <svg
+      className={className}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -29,13 +30,14 @@ export const PinGlyph = () => (
 )
 
 export const PreviousGlyph = () => (
-  <Glyph>
+  // Previous is toward the start of the line, whichever side that is.
+  <Glyph className="rtl:-scale-x-100">
     <path d="m15 18-6-6 6-6" />
   </Glyph>
 )
 
 export const NextGlyph = () => (
-  <Glyph>
+  <Glyph className="rtl:-scale-x-100">
     <path d="m9 18 6-6-6-6" />
   </Glyph>
 )

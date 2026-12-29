@@ -5,6 +5,7 @@ import {
   callControlsCapsuleVariants,
   callControlsPanelItemClass,
   callControlsTokens,
+  callControlsTooltipClass,
   callControlsVariants,
   controlTone,
   createCallControls,
@@ -76,5 +77,19 @@ describe('look', () => {
     expect(callControlsCapsuleVariants({ tone: 'destructive' })).toContain(
       'bg-[var(--rfr-call-controls-button-destructive-bg,hsl(var(--destructive)))]',
     )
+  })
+})
+
+describe('an icon of the app', () => {
+  it('takes the size of the built-in ones unless it gives its own', () => {
+    expect(callControlButtonVariants({ size: 'sm' })).toContain('[&_svg:not([width]):not([class*=size-])]:size-')
+  })
+})
+
+describe('dock tooltip', () => {
+  it('shows under a mouse and to the keyboard, not over an open panel', () => {
+    expect(callControlsTooltipClass).toContain('hover:after:visible')
+    expect(callControlsTooltipClass).toContain('focus-visible:after:visible')
+    expect(callControlsTooltipClass).toContain('aria-expanded:after:hidden')
   })
 })

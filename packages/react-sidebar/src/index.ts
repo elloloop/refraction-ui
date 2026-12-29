@@ -8,4 +8,5 @@ export {
   sidebarVariants,
   sidebarItemVariants,
   sidebarToggleVariants,
+  sidebarTooltipTriggerVariants,
 } from '@refraction-ui/sidebar'

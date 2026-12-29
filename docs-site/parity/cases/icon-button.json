@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "hover": [["hover", "button", "Publish"], ["wait", 700]],
+    "hover-outline": [["hover", "button", "Save"], ["wait", 700]],
+    "hover-ghost": [["hover", "button", "Close"], ["wait", 700]],
+    "focus": [["key", "Tab"], ["wait", 700]],
+    "pressed": [["down", "button", "Publish"], ["wait", 700]]
+  },
+  "sizes": {},
+  "toggle": {
+    "hover-on": [["hover", "button", "Bold"], ["wait", 700]],
+    "focus-on": [["key", "Tab"], ["wait", 700]]
+  },
+  "disabled": { "hover": [["hover", "button", "Publish"], ["wait", 700]] },
+  "tooltips": {
+    "hover": [["hover", "button", "Search messages"], ["wait", 700]],
+    "early": [["hover", "button", "Search messages"], ["wait", 100]],
+    "long": [["hover", "button", "Delete this conversation and everything that was attached to it"], ["wait", 700]],
+    "focus": [["key", "Tab"], ["wait", 700]],
+    "escape": [["key", "Tab"], ["wait", 700], ["key", "Escape"], ["wait", 400]],
+    "clicked": [["click", "button", "Search messages"], ["wait", 700]]
+  },
+  "top": { "hover": [["hover", "button", "Search every message"], ["wait", 700]] },
+  "rtl": {
+    "hover": [["hover", "button", "Search messages"], ["wait", 700]]
+  }
+}

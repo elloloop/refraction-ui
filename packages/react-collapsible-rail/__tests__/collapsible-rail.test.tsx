@@ -71,7 +71,8 @@ describe('CollapsibleRail (SSR)', () => {
     const expand = tag(renderToString(<RailEdgeToggle collapsed open />), 'rail-edge-toggle')
     expect(expand).toContain('type="button"')
     expect(expand).toContain('aria-label="Expand navigation"')
-    expect(expand).toContain('title="Expand navigation"')
+    // The name is shown by the library's tooltip, not by the browser's own.
+    expect(expand).not.toContain('title=')
     expect(expand).toContain('aria-expanded="false"')
     const collapse = tag(
       renderToString(

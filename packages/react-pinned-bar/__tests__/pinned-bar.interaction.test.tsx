@@ -222,3 +222,12 @@ describe('PinnedBar (interaction, jsdom)', () => {
     }
   })
 })
+
+describe('PinnedBar in right-to-left text', () => {
+  it('turns the arrows to the other side', () => {
+    render(<PinnedBar items={ITEMS} />)
+    for (const arrow of [previous(), next()]) {
+      expect(arrow.querySelector('svg')!.getAttribute('class')).toContain('rtl:-scale-x-100')
+    }
+  })
+})

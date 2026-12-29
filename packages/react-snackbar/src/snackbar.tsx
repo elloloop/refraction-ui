@@ -46,18 +46,44 @@ export const Snackbar = React.forwardRef<HTMLDivElement, SnackbarProps>(function
   close.current = onClose
   // A new message, or opening again, is a new snackbar: its time starts again.
   const timer = React.useRef<SnackbarTimer | null>(null)
+  const hovered = React.useRef(false)
+  const focused = React.useRef(false)
+  const node = React.useRef<HTMLDivElement | null>(null)
+  const setNode = React.useCallback(
+    (element: HTMLDivElement | null) => {
+      node.current = element
+      if (typeof ref === 'function') ref(element)
+      else if (ref) ref.current = element
+    },
+    [ref],
+  )
   React.useEffect(() => {
     if (!open) return undefined
     const countdown = createSnackbarTimer(duration, () => close.current('timeout'))
     timer.current = countdown
     countdown.start()
+    // A button that the new message has not takes the focus with it, unsaid.
+    if (focused.current) focused.current = !!node.current?.contains(node.current.ownerDocument.activeElement)
+    // One that a person holds already, as a new message can find it.
+    if (hovered.current || focused.current) countdown.pause()
     return () => {
       countdown.cancel()
       timer.current = null
     }
   }, [open, message, duration])
 
-  if (!open) return null
+  // Its time runs while nobody holds it, by the pointer or by the focus.
+  const hold = () => {
+    if (hovered.current || focused.current) timer.current?.pause()
+    else timer.current?.resume()
+  }
+
+  if (!open) {
+    // A bar that is gone is held by nobody.
+    hovered.current = false
+    focused.current = false
+    return null
+  }
   const target = container ?? (typeof document === 'undefined' ? null : document.body)
   if (!target) return null
 
@@ -68,24 +94,30 @@ export const Snackbar = React.forwardRef<HTMLDivElement, SnackbarProps>(function
 
   const bar = (
     <div
-      ref={ref}
+      ref={setNode}
       role="status"
       aria-live="polite"
       className={cn(snackbarVariants(), className)}
       onMouseEnter={(event) => {
-        timer.current?.pause()
+        hovered.current = true
+        hold()
         onMouseEnter?.(event)
       }}
       onMouseLeave={(event) => {
-        timer.current?.resume()
+        hovered.current = false
+        hold()
         onMouseLeave?.(event)
       }}
       onFocus={(event) => {
-        timer.current?.pause()
+        focused.current = true
+        hold()
         onFocus?.(event)
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) timer.current?.resume()
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          focused.current = false
+          hold()
+        }
         onBlur?.(event)
       }}
       onKeyDown={(event) => {
