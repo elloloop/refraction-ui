@@ -330,7 +330,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: RefractionRichEditor())),
+      buildTestableWidget(const RefractionRichEditor()),
     );
     for (final title in [
       'Bold (Ctrl+B)',
