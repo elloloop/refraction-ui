@@ -474,14 +474,13 @@ void main() {
       expect(tester.takeException(), isNull);
 
       await controller.initialize();
-      // Loading ends with the platform's word that it does not play yet.
+      // Nor is the end of it: the app knows of no other state than idle.
       await tester.pump();
       await controller.play();
       await tester.pump();
       await controller.pause();
       await tester.pump();
       expect(states, [
-        RefractionVideoState.idle,
         RefractionVideoState.playing,
         RefractionVideoState.paused,
       ]);

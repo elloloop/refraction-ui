@@ -296,13 +296,15 @@ void main() {
       themed(
         const RefractionSidebar(sections: _sections, currentPath: '/inbox'),
         theme: RefractionThemeData.minimalLight().copyWith(
-          colors: colors.copyWith(
-            sidebarBackground: page,
-            sidebarForeground: ink,
-            sidebarAccent: chosen,
-            sidebarAccentForeground: chosenInk,
-            sidebarBorder: line,
-          ) as RefractionColors,
+          colors:
+              colors.copyWith(
+                    sidebarBackground: page,
+                    sidebarForeground: ink,
+                    sidebarAccent: chosen,
+                    sidebarAccentForeground: chosenInk,
+                    sidebarBorder: line,
+                  )
+                  as RefractionColors,
         ),
       ),
     );
@@ -325,23 +327,31 @@ void main() {
     expect(text(tester, 'Inbox'), chosenInk);
   });
 
-  testWidgets('a screen reader gets a navigation with headings, lists and links '
-      'with their addresses', (tester) async {
-    final handle = tester.ensureSemantics();
-    await tester.pumpWidget(app(onNavigate: (_) {}));
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('Sidebar')).role,
-      SemanticsRole.navigation,
-    );
-    final heading = tester.getSemantics(find.text('MAIL')).getSemanticsData();
-    expect(heading.label, 'Mail');
-    expect(heading.headingLevel, 3);
-    final link = tester.getSemantics(find.text('Drafts'));
-    expect(link.getSemanticsData().linkUrl, Uri.parse('/drafts'));
-    expect(link.parent!.role, SemanticsRole.listItem);
-    expect(link.parent!.parent!.role, SemanticsRole.list);
-    handle.dispose();
-  });
+  testWidgets(
+    'a screen reader gets a navigation with headings, lists and links '
+    'with their addresses',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(app(onNavigate: (_) {}));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Sidebar')).role,
+        SemanticsRole.navigation,
+      );
+      final heading = tester.getSemantics(find.text('MAIL')).getSemanticsData();
+      expect(heading.label, 'Mail');
+      expect(heading.headingLevel, 3);
+      final link = tester.getSemantics(find.text('Drafts'));
+      expect(link.getSemanticsData().linkUrl, Uri.parse('/drafts'));
+      // The overlay of its tooltip may be a node without a role in between.
+      var item = link.parent!;
+      while (item.role == SemanticsRole.none && item.parent != null) {
+        item = item.parent!;
+      }
+      expect(item.role, SemanticsRole.listItem);
+      expect(item.parent!.role, SemanticsRole.list);
+      handle.dispose();
+    },
+  );
 
   testWidgets('two entries may lead to one address', (tester) async {
     await tester.pumpWidget(

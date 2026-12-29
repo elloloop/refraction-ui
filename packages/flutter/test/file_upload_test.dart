@@ -343,7 +343,7 @@ void main() {
         ),
       );
       return tester
-          .widgetList<Tooltip>(find.byType(Tooltip))
+          .widgetList<Tooltip>(find.bySubtype<Tooltip>())
           .map((tooltip) => tooltip.message);
     }
 

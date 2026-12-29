@@ -286,13 +286,13 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(picker(count: 3));
-    expect(find.byType(Tooltip), findsNWidgets(3));
+    expect(find.bySubtype<Tooltip>(), findsNWidgets(3));
 
     await tester.pumpWidget(picker(count: 1));
-    expect(find.byType(Tooltip), findsNWidgets(1));
+    expect(find.bySubtype<Tooltip>(), findsNWidgets(1));
 
     await tester.pumpWidget(picker(count: 3));
-    expect(find.byType(Tooltip), findsNWidgets(3));
+    expect(find.bySubtype<Tooltip>(), findsNWidgets(3));
   });
 
   expectReadableInEveryTheme(

@@ -236,19 +236,9 @@ class _TooltipHostState extends State<TooltipHost> {
     ),
   );
 
-  /// A [Tooltip] that never shows, by which a finder of tooltips goes.
   Widget _named(Widget child) {
     final text = widget.text;
-    if (text == null) return child;
-    final visible = TooltipVisibility.of(context);
-    return TooltipVisibility(
-      visible: false,
-      child: Tooltip(
-        message: text,
-        excludeFromSemantics: true,
-        child: TooltipVisibility(visible: visible, child: child),
-      ),
-    );
+    return text == null ? child : _NamedTooltip(message: text, child: child);
   }
 
   Widget _overlay(BuildContext context, OverlayChildLayoutInfo info) {
@@ -278,6 +268,21 @@ class _TooltipHostState extends State<TooltipHost> {
       ),
     );
   }
+}
+
+/// A [Tooltip] that only shows its child: a finder of tooltips goes by it. A
+/// real one would also be a part of its own for a screen reader.
+class _NamedTooltip extends Tooltip {
+  const _NamedTooltip({required super.message, required super.child})
+    : super(excludeFromSemantics: true);
+
+  @override
+  State<Tooltip> createState() => _NamedTooltipState();
+}
+
+class _NamedTooltipState extends State<Tooltip> {
+  @override
+  Widget build(BuildContext context) => widget.child!;
 }
 
 /// Where the bubble goes, by the rule of every tooltip here.

@@ -22,7 +22,7 @@ test.describe('right to left', () => {
 
   test('the left arrow raises a slider', async ({ page }) => {
     await show(page, 'slider', 'rtl');
-    const slider = page.getByRole('slider', { name: 'עוצמה' });
+    const slider = page.getByLabel('עוצמה').getByRole('slider');
     await tabTo(page, slider);
     await page.keyboard.press('ArrowLeft');
     await expect(slider).toHaveAttribute('aria-valuetext', '31');

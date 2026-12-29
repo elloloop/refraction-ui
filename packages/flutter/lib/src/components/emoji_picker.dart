@@ -347,6 +347,8 @@ class _RefractionEmojiPickerState extends State<RefractionEmojiPicker> {
             container: true,
             explicitChildNodes: true,
             role: SemanticsRole.dialog,
+            // Flutter web names a dialog only by a label that names the route.
+            namesRoute: true,
             label: 'Emoji picker',
             child: Container(
               width: widget.width ?? style?.width ?? 320,

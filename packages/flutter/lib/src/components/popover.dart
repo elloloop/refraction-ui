@@ -364,6 +364,8 @@ class _RefractionPopoverState extends State<RefractionPopover> {
       role: SemanticsRole.dialog,
       container: true,
       explicitChildNodes: true,
+      // Flutter web names a dialog only by a label that names the route.
+      namesRoute: widget.semanticLabel != null,
       label: widget.semanticLabel,
       child: Focus(
         focusNode: _content,

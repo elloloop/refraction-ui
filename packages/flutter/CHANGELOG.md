@@ -79,6 +79,7 @@ differently.
   do not hold it.
 - Buttons: holding Space presses once, and long labels wrap.
 - Links: they open with Enter only, not Space, and open on the web without a handler of yours.
+- Popover and emoji picker: a screen reader on the web hears their names.
 - Tooltips: they show on keyboard focus at once, hide on a press, and Escape also reaches what is around.
 - Menus: arrow keys wrap, and a submenu opens with a press or a key, not on focus.
 - Popovers: a press outside also reaches what is under it.
