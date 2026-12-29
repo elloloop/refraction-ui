@@ -2096,11 +2096,11 @@
   },
   {
     "component": "ai-provider",
-    "reason": "On the web it is AIProvider, in ai. It draws nothing."
+    "reason": "On the web it is AIProvider, in ai, and it draws nothing."
   },
   {
     "component": "analytics-provider",
-    "reason": "On the web it is AnalyticsProvider, in analytics. It draws nothing."
+    "reason": "On the web it is AnalyticsProvider, in analytics, and it draws nothing."
   },
   {
     "component": "auth-guard",
@@ -2108,7 +2108,7 @@
   },
   {
     "component": "auth-provider",
-    "reason": "On the web it is AuthProvider, in auth. It draws nothing."
+    "reason": "On the web it is AuthProvider, in auth, and it draws nothing."
   },
   {
     "component": "line-icons",
@@ -2116,10 +2116,10 @@
   },
   {
     "component": "telemetry-provider",
-    "reason": "On the web it is the provider in logger. It draws nothing."
+    "reason": "On the web it is the provider in logger, and it draws nothing."
   },
   {
     "component": "tts-provider",
-    "reason": "On the web it is TTSProvider, in ai. It draws nothing."
+    "reason": "On the web it is TTSProvider, in ai, and it draws nothing."
   }
 ]

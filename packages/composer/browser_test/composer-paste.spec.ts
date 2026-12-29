@@ -65,7 +65,7 @@ for (const framework of ['react', 'astro']) {
     await paste(field, '', [{ type: 'image/gif', size: 3 }])
     await paste(field, 'must not replace', [{ type: 'image/png', size: 3 }, { type: 'image/png', size: 1025 }])
     await expect(field).toHaveValue('before selected after')
-    await expect(page.locator(`#${framework}`)).toContainText('Could not paste images')
+    await expect(page.locator(`#${framework}`)).toContainText('Could not paste the clipboard. Try again or attach a file.')
     expect(JSON.parse(await page.locator('#results').innerText())[framework].images).toHaveLength(1)
     await paste(field, 'also must not replace', [{ type: 'image/png', size: 0 }])
     await expect(field).toHaveValue('before selected after')
