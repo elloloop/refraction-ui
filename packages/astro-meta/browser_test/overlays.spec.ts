@@ -435,7 +435,7 @@ drive('cookie-consent', 'keeps the choice for the next page', async ({ page, one
 
 drive('install-prompt', 'shows once the browser offers to install, and not again', async ({ page, one, two }) => {
   const offer = () => page.evaluate(() => window.dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt() {} })))
-  const banner = (copy: typeof one) => copy.getByRole('banner')
+  const banner = (copy: typeof one) => copy.getByRole('region', { name: 'Install application' })
   await offer()
   await page.clock.runFor(5000)
   await expect(banner(one)).toBeVisible()
