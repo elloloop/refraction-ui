@@ -31,6 +31,10 @@ describe('createSkipLink', () => {
     expect(result.className).toContain('focus:not-sr-only')
     expect(result.className).toContain('focus:absolute')
     expect(result.className).toContain('focus:z-50')
+    expect(result.className).toContain('focus:bg-background')
+    expect(result.className).toContain('focus:text-foreground')
+    expect(result.className).not.toContain('bg-white')
+    expect(result.className).not.toContain('text-black')
   })
 
   it('uses both custom targetId and label', () => {
