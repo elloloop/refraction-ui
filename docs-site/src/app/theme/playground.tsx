@@ -4,6 +4,8 @@ import { useState, useCallback, useEffect } from 'react'
 import { Button } from '@refraction-ui/react-button'
 import { Badge } from '@refraction-ui/react-badge'
 import { Input } from '@refraction-ui/react-input'
+import { customThemeCSS } from '@/lib/site-theme'
+import { readThemeCSS } from '@/lib/theme-css'
 
 // ---------------------------------------------------------------------------
 // Theme definitions (mirrors ThemeDefinition from @refraction-ui/tailwind-config)
@@ -307,7 +309,28 @@ export function ThemePlayground() {
         setColorVars({ ...theme.colors })
         setCurrentTheme(theme)
         setActivePreset(saved)
+        return
       }
+      const { light } = readThemeCSS(customThemeCSS())
+      if (Object.keys(light).length === 0) return
+      const { colors, fonts, radius, shadows } = refractionDefaults
+      setColorVars(Object.fromEntries(Object.entries(colors).map(([name, value]) => [name, light[name] ?? value])))
+      setCurrentTheme({
+        ...refractionDefaults,
+        fonts: {
+          sans: light['--font-sans'] ?? fonts.sans,
+          heading: light['--font-heading'] ?? fonts.heading,
+          mono: light['--font-mono'] ?? fonts.mono,
+        },
+        radius: light['--radius'] ?? radius,
+        shadows: {
+          sm: light['--shadow-sm'] ?? shadows.sm,
+          md: light['--shadow-md'] ?? shadows.md,
+          lg: light['--shadow-lg'] ?? shadows.lg,
+          xl: light['--shadow-xl'] ?? shadows.xl,
+        },
+      })
+      setActivePreset('')
     } catch {
       // ignore
     }

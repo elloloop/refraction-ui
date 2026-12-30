@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { chooseSiteTheme, siteThemes, themeSamplesCSS, useSiteTheme } from '@/lib/site-theme'
+import { CUSTOM_THEME, chooseSiteTheme, siteThemes, themeName, themeSamplesCSS, useSiteTheme } from '@/lib/site-theme'
 import { Icon } from './icons'
 
 /** Three colours of a theme, cut at the angle of the mark. */
@@ -19,6 +19,11 @@ function Swatch({ themeKey, className = '' }: { themeKey: string; className?: st
 
 export function ThemeSwitcher() {
   const active = useSiteTheme()
+  // A pasted theme is among the others while the site is drawn in it.
+  const choices = [
+    ...siteThemes.map(({ key }) => key),
+    ...(active === CUSTOM_THEME ? [CUSTOM_THEME] : []),
+  ]
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -63,7 +68,7 @@ export function ThemeSwitcher() {
         type="button"
         data-testid="theme-switcher"
         onClick={() => setOpen(!open)}
-        aria-label={`Theme: ${siteThemes.find(({ key }) => key === active)?.name}`}
+        aria-label={`Theme: ${themeName(active)}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -71,7 +76,7 @@ export function ThemeSwitcher() {
       >
         <Swatch themeKey={active} />
         <span className="hidden min-w-[4.5rem] text-left md:inline lg:max-xl:hidden">
-          {siteThemes.find(({ key }) => key === active)?.name}
+          {themeName(active)}
         </span>
         <Icon
           name="chevron"
@@ -90,7 +95,7 @@ export function ThemeSwitcher() {
           onKeyDown={onKeyDown}
           className="absolute right-0 top-full z-50 mt-2 w-56 rounded-[var(--card-radius)] border border-border bg-popover p-1.5 text-popover-foreground [box-shadow:var(--shadow-lg)]"
         >
-          {siteThemes.map(({ key, name }) => (
+          {choices.map((key) => (
             <button
               key={key}
               type="button"
@@ -104,7 +109,7 @@ export function ThemeSwitcher() {
               className="flex h-10 w-full items-center gap-3 rounded-[calc(var(--radius)-2px)] px-2 text-left text-sm transition-colors hover:bg-muted aria-selected:font-medium"
             >
               <Swatch themeKey={key} />
-              <span className="flex-1">{name}</span>
+              <span className="flex-1">{themeName(key)}</span>
               {key === active && <Icon name="check" className="text-primary-text" />}
             </button>
           ))}

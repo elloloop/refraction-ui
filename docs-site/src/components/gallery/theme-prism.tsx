@@ -6,10 +6,12 @@ import { chooseSiteTheme, siteThemes, useSiteTheme } from '@/lib/site-theme'
 /** The themes as the colours of one beam. Each facet is drawn with its theme's own colours and type. */
 export function ThemePrism() {
   const active = useSiteTheme()
+  // With a pasted theme none of these is checked, and the first one takes the focus.
+  const focusable = siteThemes.some(({ key }) => key === active) ? active : siteThemes[0].key
   const group = useRef<HTMLDivElement>(null)
 
   const onKeyDown = (event: React.KeyboardEvent) => {
-    const at = siteThemes.findIndex(({ key }) => key === active)
+    const at = siteThemes.findIndex(({ key }) => key === focusable)
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
     if (!step) return
     event.preventDefault()
@@ -36,7 +38,7 @@ export function ThemePrism() {
             type="button"
             role="radio"
             aria-checked={checked}
-            tabIndex={checked ? 0 : -1}
+            tabIndex={key === focusable ? 0 : -1}
             onClick={() => chooseSiteTheme(key)}
             data-theme-sample={key}
             className={`group/facet relative min-w-0 -skew-x-[12deg] overflow-hidden bg-primary text-primary-foreground transition-[flex-grow] duration-300 ease-out focus-visible:z-10 focus-visible:[outline:2px_solid_hsl(var(--primary-foreground))] focus-visible:[outline-offset:-5px] motion-reduce:transition-none ${

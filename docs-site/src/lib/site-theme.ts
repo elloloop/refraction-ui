@@ -1,22 +1,29 @@
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_THEME, THEMES, generateThemeCSS } from '@refraction-ui/tailwind-config'
-import { CSS_STORAGE_KEY, STORAGE_KEY, STYLE_ID } from './before-first-paint'
+import { CSS_STORAGE_KEY, CUSTOM_STORAGE_KEY, STORAGE_KEY, STYLE_ID } from './before-first-paint'
+import { readThemeCSS, writeThemeCSS } from './theme-css'
+
+/** The theme that was pasted into the config editor. */
+export const CUSTOM_THEME = 'custom'
 
 export const siteThemes = Object.entries(THEMES).map(([key, theme]) => ({ key, name: theme.displayName, theme }))
 
 const listeners = new Set<() => void>()
 let current = DEFAULT_THEME
+let custom = ''
 
 /** Stronger than the defaults in globals.css, whichever of the two loads last. */
-const cssOf = (key: string) =>
-  key === DEFAULT_THEME
-    ? ''
-    : generateThemeCSS(THEMES[key]).replace(':root {', ':root:root {').replace('.dark {', ':root.dark {')
+const cssOf = (key: string) => {
+  if (key === DEFAULT_THEME) return ''
+  if (key === CUSTOM_THEME) return writeThemeCSS(readThemeCSS(custom))
+  return generateThemeCSS(THEMES[key]).replace(':root {', ':root:root {').replace('.dark {', ':root.dark {')
+}
 
 function stored() {
   try {
     const key = localStorage.getItem(STORAGE_KEY)
-    return key && THEMES[key] ? key : DEFAULT_THEME
+    custom = localStorage.getItem(CUSTOM_STORAGE_KEY) ?? ''
+    return key && (THEMES[key] || (key === CUSTOM_THEME && custom)) ? key : DEFAULT_THEME
   } catch {
     return DEFAULT_THEME
   }
@@ -54,7 +61,24 @@ export function restoreSiteTheme({ clear = false } = {}) {
 }
 
 export function chooseSiteTheme(key: string) {
-  if (!THEMES[key]) return
+  if (THEMES[key]) choose(key)
+}
+
+/** Draws every page in a pasted theme, until another one is chosen. */
+export function chooseCustomTheme(css: string) {
+  custom = css
+  try {
+    localStorage.setItem(CUSTOM_STORAGE_KEY, css)
+  } catch {
+    // Without storage the theme lasts until the page is left.
+  }
+  choose(CUSTOM_THEME)
+}
+
+/** The pasted theme as it was written, while the site is drawn in it. */
+export const customThemeCSS = () => (stored() === CUSTOM_THEME ? custom : '')
+
+function choose(key: string) {
   try {
     localStorage.setItem(STORAGE_KEY, key)
     localStorage.setItem(CSS_STORAGE_KEY, cssOf(key))
@@ -87,6 +111,10 @@ export const useSiteTheme = () =>
     () => current,
     () => DEFAULT_THEME,
   )
+
+/** The name of a theme, as the reader sees it. */
+export const themeName = (key: string) =>
+  key === CUSTOM_THEME ? 'Your theme' : siteThemes.find((theme) => theme.key === key)?.name
 
 /** What a sample of a theme needs to look like it, light and dark. */
 const sampleColours = [
