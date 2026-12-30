@@ -43,4 +43,9 @@ describe('appShellTokens', () => {
     expect(token.description).toBeTruthy()
     expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
+
+  it('delegates drawer-shadow to --shadow-lg without a raw rgb fallback', () => {
+    expect(appShellTokens.tokens['drawer-shadow'].fallback).toBe('var(--shadow-lg)')
+    expect(classes).not.toMatch(/rgb\(/)
+  })
 })
