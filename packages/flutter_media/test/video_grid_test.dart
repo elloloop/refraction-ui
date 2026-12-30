@@ -359,12 +359,12 @@ void main() {
         ),
       ),
     );
-    expect(
+    final scrollbar = tester.widget<RawScrollbar>(
       find.ancestor(
         of: find.byType(ListView),
         matching: find.byType(RawScrollbar),
       ),
-      findsOneWidget,
     );
+    expect(scrollbar.radius, Radius.circular(scrollbar.thickness! / 2));
   });
 }

@@ -313,6 +313,7 @@ class _Filmstrip extends StatefulWidget {
 }
 
 class _FilmstripState extends State<_Filmstrip> {
+  static const double _scrollbarThickness = 4;
   final _controller = ScrollController();
 
   @override
@@ -329,8 +330,8 @@ class _FilmstripState extends State<_Filmstrip> {
       child: RawScrollbar(
         controller: _controller,
         thumbVisibility: true,
-        thickness: 4,
-        radius: const Radius.circular(2),
+        thickness: _scrollbarThickness,
+        radius: const Radius.circular(_scrollbarThickness / 2),
         thumbColor: colors.border,
         child: widget.builder(context, _controller),
       ),
