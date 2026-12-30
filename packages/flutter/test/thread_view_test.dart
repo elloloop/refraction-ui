@@ -708,4 +708,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('avatar initial font size scales with theme typography', (
+    tester,
+  ) async {
+    final base = RefractionThemeData.light();
+    final scaled = base.copyWith(
+      typography: base.typography.copyWith(textScale: 1.5),
+    );
+    await tester.pumpWidget(
+      RefractionTheme(
+        data: scaled,
+        child: MaterialApp(
+          home: Scaffold(
+            body: RefractionThreadView(
+              messages: [
+                RefractionThreadMessageData(
+                  id: '1',
+                  author: const RefractionThreadMessageAuthor(
+                    id: 'u1',
+                    name: 'Alice',
+                  ),
+                  content: 'Hi',
+                  timestamp: DateTime(2026, 1, 1, 10),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final avatar = tester.widget<RefractionAvatar>(
+      find.byType(RefractionAvatar),
+    );
+    expect(avatar.style?.textStyle?.fontSize, scaled.resolvedTypography.label.fontSize);
+  });
 }

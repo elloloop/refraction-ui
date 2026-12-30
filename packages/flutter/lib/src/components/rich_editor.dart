@@ -790,9 +790,10 @@ class _FormattedController extends TextEditingController {
   }
 
   static const _unseen = TextStyle(
+    // token-check: allow hidden syntax marker keeps near-zero width so caret offsets match the source
     fontSize: 0.01,
     letterSpacing: 0,
-    color: Color(0x00000000),
+    color: Colors.transparent,
   );
 
   static final _lineStart = RegExp(r'^( *)(#{1,6} |> ?|[-*+] )?');

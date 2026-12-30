@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -855,7 +857,7 @@ class _SlideContent extends StatelessWidget {
       style: style,
       ringColor: theme.colors.ring,
       ringWidth: theme.focusRingWidth,
-      borderRadius: BorderRadius.circular(2),
+      borderRadius: BorderRadius.circular(math.min(theme.radiusSm, 2)),
       parts: [
         for (final (text, formats, href) in block.words)
           TextPart(
