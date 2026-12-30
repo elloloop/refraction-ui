@@ -249,7 +249,7 @@ describe('Sidebar – structure and mobile behavior (React)', () => {
     )
     expect(html).toContain('<h3')
     expect(html).toContain('uppercase')
-    expect(html).toContain('tracking-[0.05em]')
+    expect(html).toContain('tracking-wider')
     expect(html).toContain('Help')
   })
 

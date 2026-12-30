@@ -35,4 +35,9 @@ describe('sidebarTokens', () => {
     expect(token.description).toBeTruthy()
     expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
+
+  it('uses the tracking-wider token on section headings instead of a raw value', () => {
+    expect(sidebarHeadingClass).toContain('tracking-wider')
+    expect(sidebarHeadingClass).not.toContain('tracking-[0.05em]')
+  })
 })
