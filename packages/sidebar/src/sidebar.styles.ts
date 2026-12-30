@@ -70,7 +70,7 @@ export const sidebarBodyClass =
 
 /** Title of a section, on the same line as the labels or icons below it. */
 export const sidebarHeadingClass =
-  'mb-1 px-[var(--rfr-sidebar-item-padding-x,0.75rem)] py-1 text-[length:var(--rfr-sidebar-heading-font-size,var(--font-size-xs,0.75rem))] leading-4 [font-weight:var(--rfr-sidebar-heading-font-weight,600)] uppercase tracking-[0.05em] text-[color:var(--rfr-sidebar-heading-fg,hsl(var(--sidebar-foreground,var(--foreground))/0.7))]'
+  'mb-1 px-[var(--rfr-sidebar-item-padding-x,0.75rem)] py-1 text-[length:var(--rfr-sidebar-heading-font-size,var(--font-size-xs,0.75rem))] leading-4 [font-weight:var(--rfr-sidebar-heading-font-weight,600)] uppercase tracking-wider text-[color:var(--rfr-sidebar-heading-fg,hsl(var(--sidebar-foreground,var(--foreground))/0.7))]'
 
 export const sidebarListClass =
   'm-0 flex list-none flex-col gap-[var(--rfr-sidebar-list-gap,0.125rem)] p-0'
