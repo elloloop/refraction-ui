@@ -246,6 +246,16 @@ describe('utilitiesPlugin', () => {
     expect(dragHandle.margin).toBe('8px auto')
   })
 
+  it('.glass uses the --backdrop-blur token with a 12px fallback', () => {
+    const utilities: Record<string, unknown> = {}
+    utilitiesPlugin({
+      addUtilities: (u) => Object.assign(utilities, u),
+    })
+    const glass = utilities['.glass'] as Record<string, string>
+    expect(glass['-webkit-backdrop-filter']).toBe('blur(var(--backdrop-blur, 12px))')
+    expect(glass['backdrop-filter']).toBe('blur(var(--backdrop-blur, 12px))')
+  })
+
   it('.momentum-scroll has webkit property', () => {
     const utilities: Record<string, unknown> = {}
     utilitiesPlugin({
