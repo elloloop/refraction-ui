@@ -57,7 +57,7 @@ class TooltipLook {
 
   /// How long a tooltip takes to appear.
   Duration get duration =>
-      _style?.duration ?? const Duration(milliseconds: 150);
+      _style?.duration ?? _theme.motionDuration;
 
   /// The gap between a tooltip and its child.
   static const double gap = 6;
