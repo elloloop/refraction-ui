@@ -1,114 +1,51 @@
 'use client'
 
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useMemo } from 'react'
+import { refractionTheme } from '@refraction-ui/tailwind-config'
 import { CodeBlock } from '@/components/code-block'
+import { readThemeCSS, type ThemeVariables } from '../../lib/theme-css'
+import { REQUIRED_COLORS, dartThemeOf, isColor, pixels } from './dart-theme'
 
-// All standard Refraction UI color tokens
-const COLOR_TOKENS = [
-  'primary', 'primary-foreground',
-  'secondary', 'secondary-foreground',
-  'destructive', 'destructive-foreground',
-  'accent', 'accent-foreground',
-  'muted', 'muted-foreground',
-  'background', 'foreground',
-  'card', 'card-foreground',
-  'popover', 'popover-foreground',
-  'border', 'input', 'ring'
-] as const
+type Mode = 'light' | 'dark'
 
-type ColorToken = typeof COLOR_TOKENS[number]
+/** The other colours follow from these until a config names them. */
+const requiredOf = (mode: Mode) =>
+  Object.fromEntries(REQUIRED_COLORS.map((token) => [`--${token}`, refractionTheme.colors[mode][`--${token}`]]))
+
+const START: ThemeVariables = {
+  light: { ...requiredOf('light'), '--radius': '6px', '--font-sans': 'Inter' },
+  dark: requiredOf('dark'),
+}
 
 export default function ThemeGeneratorPage() {
   const [cssInput, setCssInput] = useState('')
-  const [borderRadius, setBorderRadius] = useState('8.0')
-  const [fontFamily, setFontFamily] = useState('Inter')
-  
-  // Default to a basic HSL structure for all colors (using HSL since Refraction UI uses HslColor in Flutter)
-  const [colors, setColors] = useState<Record<ColorToken, string>>({
-    'primary': '250 50% 50%',
-    'primary-foreground': '0 0% 100%',
-    'secondary': '240 5% 96%',
-    'secondary-foreground': '240 4% 22%',
-    'destructive': '0 84% 50%',
-    'destructive-foreground': '0 0% 100%',
-    'muted': '240 5% 96%',
-    'muted-foreground': '240 4% 44%',
-    'accent': '250 30% 95%',
-    'accent-foreground': '250 50% 40%',
-    'background': '0 0% 99%',
-    'foreground': '240 10% 10%',
-    'card': '0 0% 99%',
-    'card-foreground': '240 10% 10%',
-    'popover': '0 0% 100%',
-    'popover-foreground': '240 10% 10%',
-    'border': '240 6% 92%',
-    'input': '240 6% 92%',
-    'ring': '250 50% 50%',
-  })
+  const [theme, setTheme] = useState(START)
+  const [mode, setMode] = useState<Mode>('light')
+  const [imported, setImported] = useState<string>()
 
-  // Parse CSS custom properties
-  const handleImportCss = useCallback(() => {
-    const rootBlockMatch = cssInput.match(/:root\s*{([^}]+)}/)
-    const cssBody = rootBlockMatch ? rootBlockMatch[1] : cssInput
-    
-    const newColors = { ...colors }
-    let newRadius = borderRadius
-    let newFontFamily = fontFamily
-
-    const regex = /--([\w-]+)\s*:\s*([^;]+)/g
-    let match
-    while ((match = regex.exec(cssBody)) !== null) {
-      const key = match[1].trim()
-      const value = match[2].trim()
-
-      if (COLOR_TOKENS.includes(key as ColorToken)) {
-        newColors[key as ColorToken] = value
-      } else if (key === 'radius') {
-        const num = parseFloat(value)
-        if (!isNaN(num)) newRadius = num.toString()
-      } else if (key === 'font-sans') {
-        const font = value.split(',')[0].replace(/['"]/g, '').trim()
-        if (font) newFontFamily = font
-      }
-    }
-    
-    setColors(newColors)
-    setBorderRadius(newRadius)
-    setFontFamily(newFontFamily)
-  }, [cssInput, colors, borderRadius, fontFamily])
-
-  const dartCode = useMemo(() => {
-    const toCamelCase = (str: string) => str.replace(/-([a-z])/g, (g) => g[1].toUpperCase())
-    
-    let colorsCode = ''
-    COLOR_TOKENS.forEach(token => {
-      const camelKey = toCamelCase(token)
-      colorsCode += `    \${camelKey}: HslColor.parse('\${colors[token]}'),\n`
-    })
-
-    return `import 'package:flutter/material.dart';
-import 'package:refraction_ui/refraction_ui.dart';
-
-final myCustomTheme = RefractionThemeData(
-  borderRadius: \${borderRadius},
-  fontFamily: '\${fontFamily}',
-  colors: RefractionColors(
-\${colorsCode.trimEnd()}
-  ),
-);`
-  }, [colors, borderRadius, fontFamily])
-
-  const handleColorChange = (token: ColorToken, val: string) => {
-    setColors(prev => ({ ...prev, [token]: val }))
+  const handleImportCss = () => {
+    const { light, dark } = readThemeCSS(cssInput)
+    const count = Object.keys(light).length + Object.keys(dark).length
+    if (count > 0) setTheme({ light: { ...START.light, ...light }, dark: { ...START.dark, ...dark } })
+    setImported(
+      count === 0
+        ? 'No custom properties found. Paste lines such as --primary: 250 50% 50%;'
+        : `${count} values read.${Object.keys(dark).length ? '' : ' There is no .dark block, so dark mode keeps the default colors.'}`,
+    )
   }
+
+  const change = (of: Mode, name: string, value: string) =>
+    setTheme((prev) => ({ ...prev, [of]: { ...prev[of], [name]: value } }))
+
+  const dartCode = useMemo(() => dartThemeOf(theme), [theme])
 
   return (
     <div className="space-y-12">
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Theme Generator</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          Create a comprehensive \`RefractionThemeData\` configuration for your Flutter app. 
-          The design tokens map 1:1 with React and Astro!
+          Turn a theme of the web into <code className="font-mono text-base">RefractionThemeData</code> for your Flutter app, in
+          light and dark. Colors, fonts, radii and sizes are taken over. Shadows keep their defaults.
         </p>
       </div>
 
@@ -116,7 +53,7 @@ final myCustomTheme = RefractionThemeData(
       <div className="p-6 rounded-xl border bg-card text-card-foreground shadow-sm space-y-4">
         <h2 className="text-xl font-semibold">1. Import Refraction CSS (Optional)</h2>
         <p className="text-sm text-muted-foreground">
-          If you used the LLM Prompt Generator from the React docs, paste the generated CSS here to instantly populate all Flutter theme variables.
+          If you used the LLM Prompt Generator, paste the CSS it gave you here, with both its blocks.
         </p>
         <textarea
           value={cssInput}
@@ -131,6 +68,7 @@ final myCustomTheme = RefractionThemeData(
         >
           Parse CSS to Dart
         </button>
+        {imported && <p role="status" className="text-sm text-muted-foreground">{imported}</p>}
       </div>
 
       <div className="grid lg:grid-cols-2 gap-8">
@@ -143,21 +81,24 @@ final myCustomTheme = RefractionThemeData(
               <h3 className="font-medium border-b pb-2">Typography & Shape</h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium mb-1 text-muted-foreground">Border Radius</label>
-                  <input 
-                    type="number" 
-                    step="0.1"
-                    value={borderRadius} 
-                    onChange={(e) => setBorderRadius(e.target.value)}
+                  <label htmlFor="radius" className="block text-xs font-medium mb-1 text-muted-foreground">Border radius (px)</label>
+                  <input
+                    id="radius"
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={pixels(theme.light['--radius']) ?? ''}
+                    onChange={(e) => change('light', '--radius', `${e.target.value}px`)}
                     className="w-full border rounded-md px-3 py-1.5 text-sm bg-background"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1 text-muted-foreground">Font Family</label>
-                  <input 
-                    type="text" 
-                    value={fontFamily} 
-                    onChange={(e) => setFontFamily(e.target.value)}
+                  <label htmlFor="font" className="block text-xs font-medium mb-1 text-muted-foreground">Font family</label>
+                  <input
+                    id="font"
+                    type="text"
+                    value={theme.light['--font-sans']}
+                    onChange={(e) => change('light', '--font-sans', e.target.value)}
                     className="w-full border rounded-md px-3 py-1.5 text-sm bg-background"
                   />
                 </div>
@@ -165,16 +106,33 @@ final myCustomTheme = RefractionThemeData(
             </div>
 
             <div className="space-y-4">
-              <h3 className="font-medium border-b pb-2">Semantic Colors (HSL Format)</h3>
+              <div className="flex items-center justify-between border-b pb-2">
+                <h3 className="font-medium">Colors in HSL</h3>
+                <div role="group" aria-label="Mode of the colors" className="flex gap-1">
+                  {(['light', 'dark'] as const).map((of) => (
+                    <button
+                      key={of}
+                      type="button"
+                      aria-pressed={mode === of}
+                      onClick={() => setMode(of)}
+                      className="rounded-md px-3 py-1 text-xs font-medium capitalize text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+                    >
+                      {of}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {COLOR_TOKENS.map(token => (
+                {REQUIRED_COLORS.map((token) => (
                   <div key={token}>
-                    <label className="block text-xs font-medium mb-1 text-muted-foreground">{token}</label>
-                    <input 
-                      type="text" 
-                      value={colors[token]} 
-                      onChange={(e) => handleColorChange(token, e.target.value)}
-                      className="w-full border rounded-md px-3 py-1.5 text-sm bg-background font-mono"
+                    <label htmlFor={token} className="block text-xs font-medium mb-1 text-muted-foreground">{token}</label>
+                    <input
+                      id={token}
+                      type="text"
+                      value={theme[mode][`--${token}`]}
+                      onChange={(e) => change(mode, `--${token}`, e.target.value)}
+                      aria-invalid={!isColor(theme[mode][`--${token}`])}
+                      className="w-full border rounded-md px-3 py-1.5 text-sm bg-background font-mono aria-invalid:border-destructive"
                       placeholder="e.g. 250 50% 50%"
                     />
                   </div>

@@ -22,7 +22,12 @@ import { useToast, Toaster } from '@refraction-ui/react-toast'
 import { DEFAULT_THEME } from '@refraction-ui/tailwind-config'
 import { CUSTOM_THEME, chooseCustomTheme, chooseSiteTheme, customThemeCSS, useSiteTheme } from '@/lib/site-theme'
 import { readThemeCSS } from '@/lib/theme-css'
-import { SIMPLE_THEME_TEMPLATE, ADVANCED_THEME_TEMPLATE } from '../complete-template'
+import {
+  ADVANCED_THEME_TEMPLATE,
+  ADVANCED_VARIABLE_COUNT,
+  SIMPLE_THEME_TEMPLATE,
+  SIMPLE_VARIABLE_COUNT,
+} from '../complete-template'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -352,7 +357,7 @@ export default function ConfigEditorPage() {
     setHasEdited(true)
   }, [placeholderCSS])
 
-  const varLabel = mode === 'simple' ? '~25 variables' : '~65 variables'
+  const varLabel = `${mode === 'simple' ? SIMPLE_VARIABLE_COUNT : ADVANCED_VARIABLE_COUNT} variables, light and dark`
 
   return (
     <div className="space-y-8">
