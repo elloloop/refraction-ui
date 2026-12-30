@@ -142,7 +142,7 @@ class _FieldFrameState extends State<FieldFrame> {
         RefractionFieldControl.labelHoveredOf(context);
     // Without a color it still takes its room, so the text does not move.
     final outline = grouped
-        ? const Color(0x00000000)
+        ? Colors.transparent
         : widget.stateColor ??
               (hovered && enabled && !widget.readOnly
                   ? widget.hoverBorderColor ??
