@@ -48,6 +48,8 @@ jobs:
         run: node --test scripts/sync-check.test.mjs
       - name: Test the comparison of React and Flutter on phones
         run: node --test scripts/parity/native.test.mjs
+      - name: Test the token check script
+        run: node --test scripts/token-check.test.mjs
       - name: Keep the React catalogue for the check against Flutter
         uses: actions/upload-artifact@v4
         with:
