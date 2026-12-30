@@ -762,4 +762,34 @@ void main() {
     );
     expect(drawn.toSet(), {'\u{1F389}'});
   });
+
+  testWidgets('Task checkbox corner radius follows theme radiusSm', (
+    tester,
+  ) async {
+    Future<double> paintedRadius(double borderRadius) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light().copyWith(
+              borderRadius: borderRadius,
+            ),
+            child: const Scaffold(
+              body: RefractionMarkdownRenderer(content: '- [x] done'),
+            ),
+          ),
+        ),
+      );
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: find.byType(RefractionMarkdownRenderer),
+          matching: find.byType(CustomPaint),
+        ),
+      );
+      return (paint.painter! as dynamic).radius as double;
+    }
+
+    expect(await paintedRadius(0), 0);
+    expect(await paintedRadius(6), 3);
+    expect(await paintedRadius(12), 3);
+  });
 }

@@ -761,6 +761,7 @@ class _Writer {
                 done: done,
                 color: markStyle.color ?? data.colors.mutedForeground,
                 tick: data.colors.background,
+                radius: math.min(data.radiusSm, 3),
               ),
             ),
           ),
@@ -1190,8 +1191,14 @@ class _TaskBox extends CustomPainter {
   final bool done;
   final Color color;
   final Color tick;
+  final double radius;
 
-  const _TaskBox({required this.done, required this.color, required this.tick});
+  const _TaskBox({
+    required this.done,
+    required this.color,
+    required this.tick,
+    required this.radius,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1199,7 +1206,7 @@ class _TaskBox extends CustomPainter {
     const line = 2.0;
     final box = RRect.fromRectAndRadius(
       Offset.zero & size,
-      const Radius.circular(3),
+      Radius.circular(radius),
     );
     if (done) canvas.drawRRect(box, Paint()..color = color);
     canvas.drawRRect(
@@ -1224,5 +1231,8 @@ class _TaskBox extends CustomPainter {
 
   @override
   bool shouldRepaint(_TaskBox old) =>
-      done != old.done || color != old.color || tick != old.tick;
+      done != old.done ||
+      color != old.color ||
+      tick != old.tick ||
+      radius != old.radius;
 }
