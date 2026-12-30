@@ -125,7 +125,7 @@ const configJSON = JSON.stringify(api.config)
             transform: closed ? 'translateX(' + (atEnd === rtl ? '-' : '') + '100%)' : '',
             // Hidden, not only moved away: nothing in a closed drawer takes the keyboard.
             visibility: closed ? 'hidden' : '',
-            boxShadow: isMobile && !closed ? 'var(--rfr-app-shell-drawer-shadow,var(--shadow-lg,0 8px 12px rgb(0 0 0/0.04),0 12px 32px rgb(0 0 0/0.02)))' : '',
+            boxShadow: isMobile && !closed ? 'var(--rfr-app-shell-drawer-shadow,var(--shadow-lg))' : '',
           })
           sidebar.style[atEnd ? 'insetInlineEnd' : 'insetInlineStart'] = isMobile ? '0' : ''
           sidebar.toggleAttribute('data-drawer', isMobile)
