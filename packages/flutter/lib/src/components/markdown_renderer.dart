@@ -761,7 +761,7 @@ class _Writer {
                 done: done,
                 color: markStyle.color ?? data.colors.mutedForeground,
                 tick: data.colors.background,
-                radius: math.min(data.radiusSm, 3),
+                radius: math.min(data.borderRadius, 3),
               ),
             ),
           ),
