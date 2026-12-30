@@ -342,4 +342,23 @@ void main() {
       expect(find.byTooltip(title), findsOneWidget, reason: title);
     }
   });
+
+  testWidgets('Hidden syntax markers remain transparent without losing offsets', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: '**bold**');
+    await tester.pumpWidget(
+      buildTestableWidget(RefractionRichEditor(controller: controller)),
+    );
+    final field = tester.widget<TextField>(find.byType(TextField));
+    final span = field.controller!.buildTextSpan(
+      context: tester.element(find.byType(TextField)),
+      withComposing: false,
+    );
+    expect(span.toPlainText(), '**bold**');
+    bool hasTransparent(InlineSpan node) =>
+        node.style?.color == Colors.transparent ||
+        node is TextSpan && (node.children?.any(hasTransparent) ?? false);
+    expect(hasTransparent(span), isTrue);
+  });
 }
