@@ -84,7 +84,7 @@ class UploadBar extends StatelessWidget {
       tween: Tween(end: share),
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : const Duration(milliseconds: 300),
+          : RefractionTheme.of(context).data.motionDuration * 2,
       curve: Curves.easeOut,
       builder: (context, drawn, _) => LinearProgressIndicator(
         value: drawn,
