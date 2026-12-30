@@ -1,5 +1,4 @@
 ---
-'@refraction-ui/react': patch
 '@refraction-ui/astro': patch
 ---
 
