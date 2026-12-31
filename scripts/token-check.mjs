@@ -16,7 +16,10 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
 const packages = path.join(root, 'packages')
-const widgets = path.join(packages, 'flutter/lib/src/components')
+const widgetDirs = [
+  path.join(packages, 'flutter/lib/src/components'),
+  path.join(packages, 'flutter_media/lib/src/components'),
+]
 
 const PALETTE = '(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)'
 const PAINT = '(?:bg|text|border(?:-[xytrbl])?|ring|ring-offset|fill|stroke|from|via|to|outline|divide|shadow|accent|caret|decoration|placeholder)'
@@ -58,7 +61,7 @@ const UNSTYLED = new Set(['slot', 'emoji-text'])
 
 function check(slug) {
   const web = [slug, `react-${slug}`, `astro-${slug}`].flatMap((name) => files(path.join(packages, name, 'src'), /\.(ts|tsx|astro|css)$/))
-  const flutter = [path.join(widgets, `${dartName(slug)}.dart`)].filter((file) => fs.existsSync(file))
+  const flutter = widgetDirs.map((dir) => path.join(dir, `${dartName(slug)}.dart`)).filter((file) => fs.existsSync(file))
   const found = [...web.flatMap((f) => scan(f, WEB)), ...flutter.flatMap((f) => scan(f, DART))]
 
   const text = web.map((f) => fs.readFileSync(f, 'utf8')).join('\n')
@@ -76,7 +79,7 @@ function check(slug) {
 
 const everything = () => {
   const web = fs.readdirSync(packages).filter((n) => fs.existsSync(path.join(packages, n, 'src'))).map((n) => n.replace(/^(react|astro)-/, ''))
-  const flutter = files(widgets, /\.dart$/).map((f) => path.basename(f, '.dart').replace(/_/g, '-'))
+  const flutter = widgetDirs.flatMap((dir) => files(dir, /\.dart$/)).map((f) => path.basename(f, '.dart').replace(/_/g, '-'))
   const skip = new Set(['tailwind-config', 'shared', 'meta', 'react', 'astro', 'flutter', 'flutter-media', 'flutter-docs-site', 'cli'])
   return [...new Set([...web, ...flutter])].filter((n) => !skip.has(n)).sort()
 }

@@ -709,4 +709,36 @@ void main() {
     expect(find.text('after', findRichText: true), findsOneWidget);
     expect(find.textContaining('hidden', findRichText: true), findsNothing);
   });
+
+  testWidgets('slide link focus radius follows theme radiusSm', (tester) async {
+    Future<BorderRadius> focusRadius(double borderRadius) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RefractionTheme(
+              data: RefractionThemeData.light().copyWith(
+                borderRadius: borderRadius,
+              ),
+              child: const RefractionSlideViewer(
+                slides: [
+                  SlideData(
+                    id: '1',
+                    type: SlideType.lesson,
+                    content: '<p>See <a href="https://example.com">docs</a></p>',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final linked = tester.widget<StatefulWidget>(
+        find.byWidgetPredicate((w) => w.runtimeType.toString() == 'LinkedText'),
+      );
+      return (linked as dynamic).borderRadius as BorderRadius;
+    }
+
+    expect(await focusRadius(0), BorderRadius.zero);
+    expect(await focusRadius(6), BorderRadius.circular(2));
+  });
 }

@@ -14,7 +14,7 @@ export const appShellTokens: TokenContract = {
     'sidebar-fg': { variable: '--rfr-app-shell-sidebar-fg', fallback: 'hsl(var(--sidebar-foreground,var(--foreground)))', description: 'Text of the sidebar' },
     'sidebar-border': { variable: '--rfr-app-shell-sidebar-border', fallback: 'hsl(var(--sidebar-border,var(--border)))', description: 'Line between sidebar and page' },
     'drawer-bg': { variable: '--rfr-app-shell-drawer-bg', fallback: 'var(--rfr-app-shell-sidebar-bg,hsl(var(--sidebar-background,var(--background))))', description: 'Fill of the sidebar while it lies over the page' },
-    'drawer-shadow': { variable: '--rfr-app-shell-drawer-shadow', fallback: 'var(--shadow-lg,0_8px_12px_rgb(0_0_0/0.04),0_12px_32px_rgb(0_0_0/0.02))', description: 'Shadow of the sidebar while it lies over the page' },
+    'drawer-shadow': { variable: '--rfr-app-shell-drawer-shadow', fallback: 'var(--shadow-lg)', description: 'Shadow of the sidebar while it lies over the page' },
     'overlay-bg': { variable: '--rfr-app-shell-overlay-bg', fallback: 'hsl(var(--overlay,var(--neutral-foreground,var(--foreground)))/var(--overlay-opacity,0.5))', description: 'Shade over the page behind the open sidebar' },
     'header-bg': { variable: '--rfr-app-shell-header-bg', fallback: 'hsl(var(--background))', description: 'Fill of the header' },
     'header-border': { variable: '--rfr-app-shell-header-border', fallback: 'hsl(var(--border))', description: 'Line below the header' },
@@ -113,7 +113,7 @@ export const appShellSidebarVariants = cva({
     },
     // A closed drawer is hidden, not only moved away: nothing in it takes the keyboard.
     open: {
-      true: 'translate-x-0 [box-shadow:var(--rfr-app-shell-drawer-shadow,var(--shadow-lg,0_8px_12px_rgb(0_0_0/0.04),0_12px_32px_rgb(0_0_0/0.02)))]',
+      true: 'translate-x-0 [box-shadow:var(--rfr-app-shell-drawer-shadow,var(--shadow-lg))]',
       false: 'invisible',
       none: '',
     },

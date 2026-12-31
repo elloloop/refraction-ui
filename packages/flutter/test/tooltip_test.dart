@@ -323,4 +323,29 @@ void main() {
       lessThanOrEqualTo(320),
     );
   });
+
+  testWidgets('follows theme motionDuration when style duration is unset', (
+    tester,
+  ) async {
+    const custom = Duration(milliseconds: 400);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light().copyWith(motionDuration: custom),
+          child: const Scaffold(
+            body: Center(
+              child: RefractionTooltip(message: Text('Tip'), child: Text('?')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await hover(tester, find.text('?'));
+    final anim = tester.widget<TweenAnimationBuilder<double>>(
+      find.byWidgetPredicate(
+        (w) => w is TweenAnimationBuilder<double> && w.duration == custom,
+      ),
+    );
+    expect(anim.duration, custom);
+  });
 }

@@ -43,8 +43,8 @@ export const utilitiesPlugin: PluginCreator = ({ addUtilities }) => {
     },
     '.glass': {
       background: 'hsl(var(--background) / 0.8)',
-      '-webkit-backdrop-filter': 'blur(12px)',
-      'backdrop-filter': 'blur(12px)',
+      '-webkit-backdrop-filter': 'blur(var(--backdrop-blur, 12px))',
+      'backdrop-filter': 'blur(var(--backdrop-blur, 12px))',
     },
     '.motion-safe': {
       '@media (prefers-reduced-motion: no-preference)': {

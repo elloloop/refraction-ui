@@ -690,4 +690,24 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets('upload bar progress animation follows theme motionDuration', (
+    tester,
+  ) async {
+    const base = Duration(milliseconds: 250);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light().copyWith(motionDuration: base),
+          child: Scaffold(body: RefractionFileUpload(files: files)),
+        ),
+      ),
+    );
+    final anim = tester.widget<TweenAnimationBuilder<double>>(
+      find.byWidgetPredicate(
+        (w) => w is TweenAnimationBuilder<double> && w.duration == base * 2,
+      ),
+    );
+    expect(anim.duration, const Duration(milliseconds: 500));
+  });
 }

@@ -660,4 +660,46 @@ void main() {
     final top = tester.getTopLeft(find.text('Bold')).dy;
     expect(tester.getTopLeft(find.text('Redo')).dy - top, 37);
   });
+
+  testWidgets('list focus ring honors theme focusRingWidth', (tester) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final customTheme = RefractionThemeData.light().copyWith(focusRingWidth: 4);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: customTheme,
+          child: Scaffold(
+            body: RefractionShortcutsDialog(
+              shortcuts: [
+                for (var i = 0; i < 40; i++)
+                  RefractionShortcutEntry(keys: ['$i'], description: 'Row $i'),
+              ],
+              child: const Focus(autofocus: true, child: Text('canvas')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await question(tester);
+    await press(tester, LogicalKeyboardKey.tab);
+    final ring = tester.widget<DecoratedBox>(
+      find.ancestor(
+        of: find.byType(ListView),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.position == DecorationPosition.foreground &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).border != null,
+        ),
+      ),
+    );
+    expect(
+      ((ring.decoration as BoxDecoration).border! as Border).top.width,
+      4,
+    );
+  });
 }

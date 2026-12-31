@@ -300,16 +300,21 @@ class _ThreadMessageNodeState extends State<_ThreadMessageNode> {
   /// The height of a line of the name and of the message.
   static const double _lineHeight = 20;
 
-  /// The initial where there is no picture, as small as the web draws it.
-  static const _initialStyle = RefractionAvatarStyle(
-    textStyle: TextStyle(fontSize: 13),
-  );
-
   /// The room that the line with the name leaves for Reply.
   static const double _replyRoom = 64;
 
   /// How far above the first line Reply stands, being the taller.
   static const double _replyRise = 2;
+
+  static RefractionAvatarStyle _mergedAvatarStyle(
+    RefractionAvatarStyle? override,
+    double? initialFontSize,
+  ) {
+    final initial = RefractionAvatarStyle(
+      textStyle: TextStyle(fontSize: initialFontSize),
+    );
+    return override?.merge(initial) ?? initial;
+  }
 
   bool _expanded = false;
   bool _hovered = false;
@@ -411,9 +416,10 @@ class _ThreadMessageNodeState extends State<_ThreadMessageNode> {
                                     .take(1)
                                     .toString(),
                                 size: avatarSize,
-                                style:
-                                    style?.avatar?.merge(_initialStyle) ??
-                                    _initialStyle,
+                                style: _mergedAvatarStyle(
+                                  style?.avatar,
+                                  type.label.fontSize,
+                                ),
                               ),
                             ),
                           ),

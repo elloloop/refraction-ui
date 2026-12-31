@@ -657,7 +657,10 @@ class _ShortcutListState extends State<_ShortcutList> {
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           border: _listRing
-              ? Border.all(color: theme.colors.ring, width: 2)
+              ? Border.all(
+                  color: theme.colors.ring,
+                  width: theme.focusRingWidth,
+                )
               : null,
         ),
         child: NotificationListener<ScrollMetricsNotification>(
