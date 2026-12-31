@@ -283,8 +283,11 @@ how many **more** there were.
 - What is counted also goes when the page is hidden or closed, and with
   `flush()`. Counts wait through a pause, and give way to new reports. One that
   is lost is counted in `diagnostics_dropped` with every copy it stood for.
-- An exception is the same by its type, value, `source` and top frame, and an
-  event by its key; neither has a limit on how many differ.
+- An exception is the same by its type, value, `source` and top frame. One type
+  from one `source` and top frame sends at most 10 different values a minute, in
+  the same way: a message with an id in it is new every time, and one page that
+  fails in a loop would otherwise send a report for each.
+- An event is the same by its key, with no limit on how many differ.
 
 ### Utilities
 
