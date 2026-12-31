@@ -235,10 +235,13 @@ describe('chart colors, where a theme is written out again', () => {
     ['.storybook/tokens.css', [light, dark]],
     ['docs-site/src/app/globals.css', [light, dark]],
     ['packages/flutter-docs-site/src/app/globals.css', [light, dark]],
-    ['docs-site/src/app/theme/complete-template.ts', [light]],
-    ['packages/flutter-docs-site/src/app/theme/complete-template.ts', [light]],
-  ])('%s has the same chart colors', (path, modes) => {
-    const css = read(path)
+    ['docs-site/src/app/theme/complete-template.ts', [light, dark]],
+    ['packages/flutter-docs-site/src/app/theme/complete-template.ts', [light, dark]],
+  ])('%s has the same chart colors', async (path, modes) => {
+    // The template of a site is made from the default theme, so it is run and not read.
+    const css = path.endsWith('.ts')
+      ? (await import(/* @vite-ignore */ join(root, path))).ADVANCED_THEME_TEMPLATE
+      : read(path)
     for (const key of CHART_KEYS) {
       const values = [...css.matchAll(new RegExp(`${key}: ([^;]+);`, 'g'))].map(([, value]) => value)
       expect(values, key).toEqual(modes.map((mode) => mode[key]))
