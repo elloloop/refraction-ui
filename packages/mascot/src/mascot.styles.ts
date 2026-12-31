@@ -48,7 +48,7 @@ export const mascotTokens: TokenContract = {
 }
 
 export const mascotVariants = cva({
-  base: 'inline-block h-auto max-w-full select-none transition-all duration-300 motion-reduce:transition-none',
+  base: 'inline-block h-auto max-w-full select-none transition-all duration-[calc(var(--transition-duration,150ms)*2)] motion-reduce:transition-none',
   variants: {
     size: {
       sm: 'w-[var(--rfr-mascot-width-sm,6rem)]',

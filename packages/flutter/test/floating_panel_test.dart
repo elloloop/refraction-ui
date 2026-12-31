@@ -513,4 +513,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(rect(tester).left, 16);
   });
+
+  testWidgets('handle hover fade honors theme motionDuration', (tester) async {
+    const custom = Duration(milliseconds: 320);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light().copyWith(motionDuration: custom),
+          child: Scaffold(body: panel(child: const Text('Body'))),
+        ),
+      ),
+    );
+    final containers = tester
+        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+        .where((c) => c.duration == custom);
+    expect(containers, isNotEmpty);
+  });
 }
