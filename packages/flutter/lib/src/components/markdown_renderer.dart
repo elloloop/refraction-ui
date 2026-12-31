@@ -102,6 +102,9 @@ class RefractionMarkdownRendererStyle
   /// Bullets and numbers of lists.
   final TextStyle? markerStyle;
 
+  /// The corners of a task checkbox.
+  final double? taskRadius;
+
   /// The first row of a table.
   final TextStyle? tableHeaderStyle;
 
@@ -147,6 +150,7 @@ class RefractionMarkdownRendererStyle
     this.quoteBorderWidth,
     this.quoteBackground,
     this.markerStyle,
+    this.taskRadius,
     this.tableHeaderStyle,
     this.lineColor,
     this.borderWidth,
@@ -185,6 +189,7 @@ class RefractionMarkdownRendererStyle
       quoteBorderWidth: quoteBorderWidth ?? other.quoteBorderWidth,
       quoteBackground: quoteBackground ?? other.quoteBackground,
       markerStyle: other.markerStyle?.merge(markerStyle) ?? markerStyle,
+      taskRadius: taskRadius ?? other.taskRadius,
       tableHeaderStyle:
           other.tableHeaderStyle?.merge(tableHeaderStyle) ?? tableHeaderStyle,
       lineColor: lineColor ?? other.lineColor,
@@ -761,7 +766,7 @@ class _Writer {
                 done: done,
                 color: markStyle.color ?? data.colors.mutedForeground,
                 tick: data.colors.background,
-                radius: math.min(data.borderRadius, 3),
+                radius: style?.taskRadius ?? math.min(data.borderRadius, 3),
               ),
             ),
           ),

@@ -792,5 +792,32 @@ void main() {
     expect(await paintedRadius(4), 3);
     expect(await paintedRadius(6), 3);
     expect(await paintedRadius(12), 3);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light().copyWith(borderRadius: 0),
+          child: const Scaffold(
+            body: RefractionMarkdownRenderer(
+              content: '- [x] done',
+              style: RefractionMarkdownRendererStyle(taskRadius: 5),
+            ),
+          ),
+        ),
+      ),
+    );
+    final customPaint = tester.widget<CustomPaint>(
+      find.descendant(
+        of: find.byType(RefractionMarkdownRenderer),
+        matching: find.byType(CustomPaint),
+      ),
+    );
+    expect((customPaint.painter! as dynamic).radius as double, 5);
+    expect(
+      const RefractionMarkdownRendererStyle()
+          .merge(const RefractionMarkdownRendererStyle(taskRadius: 5))
+          .taskRadius,
+      5,
+    );
   });
 }
