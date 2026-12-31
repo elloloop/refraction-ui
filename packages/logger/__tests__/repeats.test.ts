@@ -224,7 +224,7 @@ describe('the count of a repeated report', () => {
     expect(known(h.sent)).toBe(made)
   })
 
-  it('goes for exceptions and events too, with no limit on how many differ', async () => {
+  it('goes for exceptions and events too, with no limit on how many events differ', async () => {
     const h = setup()
     for (let i = 0; i < 3; i += 1) {
       h.t.exception(new TypeError('cannot read items'), { source: 'render' }, 'same')
@@ -359,7 +359,7 @@ describe('no count is lost to the sender’s own limits', () => {
     const h = setup()
     for (let i = 0; i < 3; i += 1) h.t.warn('first_slow')
     for (let i = 0; i < MAX_KEYS; i += 1) {
-      h.t.exception(new Error(`e${i}`))
+      h.t.event('page_changed', {}, `page-${i}`)
       if (i % MAX_BATCH === MAX_BATCH - 1) await h.pass(BATCH_DELAY_MS)
     }
     // The full table pushed it out behind a full request.
@@ -482,5 +482,53 @@ describe('no count is lost to the sender’s own limits', () => {
     await h.pass(2 * MINUTE_AND_A_TICK)
     expect(h.sent).toEqual([])
     expect(h.timers()).toBe(0)
+  })
+})
+
+describe('exceptions whose words change every time', () => {
+  type Thrown = { value: string; repeated: string | undefined }
+  const thrown = (sent: readonly Sent[]): Thrown[] =>
+    sent
+      .flatMap((entry) => entry.body.exceptions ?? [])
+      .map((item) => ({ value: item.value, repeated: item.context.repeated }))
+  /** An error of `name` thrown at `line` of one script, with `value` for its message. */
+  const failure = (value: string, name = 'TypeError', line = 12): Error => {
+    const error = new Error(value)
+    error.name = name
+    error.stack = `${name}: ${value}\n    at save (https://notes.example.test/app.js:${line}:5)`
+    return error
+  }
+
+  it('sends 10, then the last of the others as the minute ends, saying how many more there were', async () => {
+    const h = setup()
+    for (let i = 0; i < 15; i += 1) h.t.exception(failure(`no note n-${i}`), { source: 'render' })
+    await h.pass(BATCH_DELAY_MS)
+    expect(thrown(h.sent)).toHaveLength(MAX_LINES_PER_NAME)
+    await h.pass(MINUTE_AND_A_TICK)
+    expect(thrown(h.sent).slice(MAX_LINES_PER_NAME)).toEqual([{ value: 'no note n-14', repeated: '4' }])
+  })
+
+  it('cannot flood the receiver, and what is sent adds up to what happened', async () => {
+    const h = setup()
+    const made = 6_000
+    for (let i = 0; i < made; i += 1) {
+      h.t.exception(failure(`no note n-${i}`))
+      await h.pass(100)
+    }
+    await h.pass(MINUTE_AND_A_TICK)
+    const reports = thrown(h.sent)
+    expect(reports.length).toBeLessThanOrEqual(110)
+    expect(reports.reduce((sum, { repeated }) => sum + 1 + Number(repeated ?? 0), 0)).toBe(made)
+  })
+
+  it('hold back no other: another type, source or place each has 10 of its own', async () => {
+    const h = setup()
+    for (let i = 0; i < 50; i += 1) h.t.exception(failure(`no note n-${i}`), { source: 'render' })
+    h.t.exception(failure('no note n-1', 'RangeError'), { source: 'render' })
+    h.t.exception(failure('no note n-1', 'TypeError', 40), { source: 'render' })
+    h.t.exception(failure('no note n-1'), { source: 'window_error' })
+    h.t.exception('a thrown text has no place')
+    await h.pass(BATCH_DELAY_MS)
+    expect(thrown(h.sent)).toHaveLength(MAX_LINES_PER_NAME + 4)
   })
 })

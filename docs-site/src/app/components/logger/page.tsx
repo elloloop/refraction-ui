@@ -471,8 +471,9 @@ export default function LoggerPage() {
             the same means the same level, name and details.
           </li>
           <li>
-            One log name sends at most 10 different lines a minute at each level. Those past it are counted together
-            in the same way.
+            One log name sends at most 10 different lines a minute at each level, and one type of error from one
+            place in the code at most 10 with different messages, so a message with an id in it cannot flood the
+            receiver. Those past it are counted together in the same way.
           </li>
           <li>
             A page has one request on its way at a time. The next goes when the receiver has answered, at once if as

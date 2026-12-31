@@ -52,10 +52,10 @@ export const REPEAT_WINDOW_MS = 60_000
 /** How many reports' repeats are counted at once; past it the oldest's last copy goes early. */
 export const MAX_KEYS = 200
 /**
- * The most lines one group (a log's name at one level) sends within
- * REPEAT_WINDOW_MS. Lines past it are counted together, and the last of them
- * goes as soon as the group may send again, saying in `repeated` how many more
- * there were.
+ * The most different lines one group (a log's name at one level, or one type of
+ * exception from one place) sends within REPEAT_WINDOW_MS. Lines past it are
+ * counted together, and the last of them goes as soon as the group may send
+ * again, saying in `repeated` how many more there were.
  */
 export const MAX_LINES_PER_NAME = 10
 /**

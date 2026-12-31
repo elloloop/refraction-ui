@@ -101,6 +101,15 @@ function defaultScope(): CollectorScope | null {
 }
 
 /**
+ * What shares one limit on how many different exceptions go (`MAX_LINES_PER_NAME`): one type from one
+ * `source` and top frame, whatever its value says. A value that carries an id is new every time.
+ */
+function exceptionGroup({ type, context, frames }: ExceptionRecord): string {
+  const top = frames[0]
+  return ['exception', type, context.source ?? '', top?.filename ?? '', top?.lineno ?? ''].join('|')
+}
+
+/**
  * createCollectorSink — a TelemetrySink that sends records to a browser
  * receiver (a Grafana Alloy `faro.receiver`) in Faro's payload shape, with no
  * third-party code: batched, repeats counted, losses counted, a receiver that
@@ -183,6 +192,7 @@ export function createCollectorSink(options: CollectorSinkOptions): TelemetrySin
         },
         record.key,
         record.timestamp,
+        exceptionGroup(record),
       )
     },
 
