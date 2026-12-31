@@ -1,5 +1,14 @@
 # @refraction-ui/react
 
+## 0.41.1
+
+### Patch Changes
+
+- 1b3ae20: Delegate the app-shell drawer shadow directly to `--shadow-lg` without raw `rgb(...)` shadow fallbacks.
+- 1b3ae20: Scale file upload progress bar transition duration from `--transition-duration` (defaulting to `150ms * 2 = 300ms`) to match Flutter's `upload_bar` motion duration token.
+- 1b3ae20: Tokenize the markdown task checkbox corner radius with `--rfr-markdown-renderer-task-radius` falling back to `min(var(--radius),3px)`.
+- 1b3ae20: Use the `tracking-wider` (`--letter-spacing-wider`) token on sidebar section headings instead of `tracking-[0.05em]`.
+
 ## 0.41.0
 
 ### Minor Changes
