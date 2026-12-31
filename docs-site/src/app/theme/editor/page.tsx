@@ -19,7 +19,15 @@ import {
   DialogClose,
 } from '@refraction-ui/react-dialog'
 import { useToast, Toaster } from '@refraction-ui/react-toast'
-import { SIMPLE_THEME_TEMPLATE, ADVANCED_THEME_TEMPLATE } from '../complete-template'
+import { DEFAULT_THEME } from '@refraction-ui/tailwind-config'
+import { CUSTOM_THEME, chooseCustomTheme, chooseSiteTheme, customThemeCSS, useSiteTheme } from '@/lib/site-theme'
+import { readThemeCSS } from '@/lib/theme-css'
+import {
+  ADVANCED_THEME_TEMPLATE,
+  ADVANCED_VARIABLE_COUNT,
+  SIMPLE_THEME_TEMPLATE,
+  SIMPLE_VARIABLE_COUNT,
+} from '../complete-template'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -31,29 +39,9 @@ type EditorMode = 'simple' | 'advanced'
 // Parser utilities
 // ---------------------------------------------------------------------------
 
-function parseThemeCSS(css: string): Record<string, string> {
-  const vars: Record<string, string> = {}
-  const regex = /--([\w-]+)\s*:\s*([^;]+)/g
-  let match
-  while ((match = regex.exec(css)) !== null) {
-    vars[`--${match[1]}`] = match[2].trim()
-  }
-  return vars
-}
-
-function applyParsedTheme(vars: Record<string, string>) {
-  const root = document.documentElement
-  for (const [key, value] of Object.entries(vars)) {
-    root.style.setProperty(key, value)
-  }
-}
-
-function clearAppliedTheme(vars: Record<string, string>) {
-  const root = document.documentElement
-  for (const key of Object.keys(vars)) {
-    root.style.removeProperty(key)
-  }
-}
+/** How many properties a config sets, light and dark. */
+const countOf = (css: string) =>
+  Object.values(readThemeCSS(css)).reduce((count, variables) => count + Object.keys(variables).length, 0)
 
 // ---------------------------------------------------------------------------
 // Live Preview component
@@ -306,19 +294,21 @@ function ModeToggle({ mode, onChange }: { mode: EditorMode; onChange: (m: Editor
 export default function ConfigEditorPage() {
   const [mode, setMode] = useState<EditorMode>('simple')
   const [cssText, setCssText] = useState('')
-  const [appliedVars, setAppliedVars] = useState<Record<string, string>>({})
+  const [appliedCount, setAppliedCount] = useState(0)
+  const [nothingFound, setNothingFound] = useState(false)
+  const isCustom = useSiteTheme() === CUSTOM_THEME
   const [copied, setCopied] = useState(false)
   const [hasEdited, setHasEdited] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const placeholderCSS = mode === 'simple' ? SIMPLE_THEME_TEMPLATE : ADVANCED_THEME_TEMPLATE
 
-  // Clean up applied styles on unmount
+  // The config that the site is drawn in is there to be changed.
   useEffect(() => {
-    return () => {
-      clearAppliedTheme(appliedVars)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const css = customThemeCSS()
+    if (!css) return
+    setCssText(css)
+    setAppliedCount(countOf(css))
   }, [])
 
   const handleModeChange = useCallback((newMode: EditorMode) => {
@@ -340,19 +330,19 @@ export default function ConfigEditorPage() {
   }, [])
 
   const handleApply = useCallback(() => {
-    const vars = parseThemeCSS(cssText)
-    // Clear previously applied vars
-    clearAppliedTheme(appliedVars)
-    applyParsedTheme(vars)
-    setAppliedVars(vars)
-  }, [cssText, appliedVars])
+    const count = countOf(cssText)
+    setNothingFound(count === 0)
+    if (count === 0) return
+    chooseCustomTheme(cssText)
+    setAppliedCount(count)
+  }, [cssText])
 
   const handleReset = useCallback(() => {
-    clearAppliedTheme(appliedVars)
-    setAppliedVars({})
+    chooseSiteTheme(DEFAULT_THEME)
     setCssText('')
     setHasEdited(false)
-  }, [appliedVars])
+    setNothingFound(false)
+  }, [])
 
   const handleCopy = useCallback(() => {
     const text = cssText || placeholderCSS
@@ -367,8 +357,7 @@ export default function ConfigEditorPage() {
     setHasEdited(true)
   }, [placeholderCSS])
 
-  const varCount = Object.keys(appliedVars).length
-  const varLabel = mode === 'simple' ? '~25 variables' : '~65 variables'
+  const varLabel = `${mode === 'simple' ? SIMPLE_VARIABLE_COUNT : ADVANCED_VARIABLE_COUNT} variables, light and dark`
 
   return (
     <div className="space-y-8">
@@ -403,8 +392,8 @@ export default function ConfigEditorPage() {
             <h2 className="text-lg font-semibold text-foreground">
               CSS Config <span className="text-sm font-normal text-muted-foreground">({varLabel})</span>
             </h2>
-            {varCount > 0 && (
-              <Badge variant="success">{varCount} variables applied</Badge>
+            {isCustom && (
+              <Badge variant="success">{appliedCount} variables applied</Badge>
             )}
           </div>
 
@@ -432,9 +421,17 @@ export default function ConfigEditorPage() {
             </Button>
           </div>
 
+          {nothingFound && (
+            <p role="alert" className="text-sm text-destructive-text">
+              No custom properties found. Paste lines such as <code className="font-mono">--primary: 250 50% 50%;</code>
+            </p>
+          )}
+
           <p className="text-xs text-muted-foreground">
             Paste a complete <code className="font-mono text-xs bg-muted px-1 py-0.5 rounded">:root {'{ ... }'}</code> block
-            with CSS custom properties. Click &quot;Apply&quot; to see changes live in the preview panel.
+            with CSS custom properties, and a <code className="font-mono text-xs bg-muted px-1 py-0.5 rounded">.dark {'{ ... }'}</code> block
+            for dark mode if you have one. &quot;Apply&quot; draws the preview and every page of this site in your theme,
+            until you reset it or choose another.
           </p>
         </div>
 

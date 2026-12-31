@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { Button } from '@refraction-ui/react-button'
 import { Badge } from '@refraction-ui/react-badge'
@@ -19,7 +19,14 @@ import {
   DialogClose,
 } from '@refraction-ui/react-dialog'
 import { useToast, Toaster } from '@refraction-ui/react-toast'
-import { SIMPLE_THEME_TEMPLATE, ADVANCED_THEME_TEMPLATE } from '../complete-template'
+import { useTheme } from '@refraction-ui/react-theme'
+import { readThemeCSS } from '../../../lib/theme-css'
+import {
+  ADVANCED_THEME_TEMPLATE,
+  ADVANCED_VARIABLE_COUNT,
+  SIMPLE_THEME_TEMPLATE,
+  SIMPLE_VARIABLE_COUNT,
+} from '../complete-template'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -31,28 +38,14 @@ type EditorMode = 'simple' | 'advanced'
 // Parser utilities
 // ---------------------------------------------------------------------------
 
-function parseThemeCSS(css: string): Record<string, string> {
-  const vars: Record<string, string> = {}
-  const regex = /--([\w-]+)\s*:\s*([^;]+)/g
-  let match
-  while ((match = regex.exec(css)) !== null) {
-    vars[`--${match[1]}`] = match[2].trim()
-  }
-  return vars
+type Variables = Record<string, string>
+
+function applyTheme(variables: Variables) {
+  for (const [name, value] of Object.entries(variables)) document.documentElement.style.setProperty(name, value)
 }
 
-function applyParsedTheme(vars: Record<string, string>) {
-  const root = document.documentElement
-  for (const [key, value] of Object.entries(vars)) {
-    root.style.setProperty(key, value)
-  }
-}
-
-function clearAppliedTheme(vars: Record<string, string>) {
-  const root = document.documentElement
-  for (const key of Object.keys(vars)) {
-    root.style.removeProperty(key)
-  }
+function clearTheme(variables: Variables) {
+  for (const name of Object.keys(variables)) document.documentElement.style.removeProperty(name)
 }
 
 // ---------------------------------------------------------------------------
@@ -306,20 +299,23 @@ function ModeToggle({ mode, onChange }: { mode: EditorMode; onChange: (m: Editor
 export default function ConfigEditorPage() {
   const [mode, setMode] = useState<EditorMode>('simple')
   const [cssText, setCssText] = useState('')
-  const [appliedVars, setAppliedVars] = useState<Record<string, string>>({})
+  const [appliedCSS, setAppliedCSS] = useState('')
+  const { resolved } = useTheme()
+  const appliedVars = useMemo<Variables>(() => {
+    const { light, dark } = readThemeCSS(appliedCSS)
+    return resolved === 'dark' ? { ...light, ...dark } : light
+  }, [appliedCSS, resolved])
   const [copied, setCopied] = useState(false)
   const [hasEdited, setHasEdited] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const placeholderCSS = mode === 'simple' ? SIMPLE_THEME_TEMPLATE : ADVANCED_THEME_TEMPLATE
 
-  // Clean up applied styles on unmount
+  // Drawn again when light and dark are switched, and cleared when the page is left.
   useEffect(() => {
-    return () => {
-      clearAppliedTheme(appliedVars)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    applyTheme(appliedVars)
+    return () => clearTheme(appliedVars)
+  }, [appliedVars])
 
   const handleModeChange = useCallback((newMode: EditorMode) => {
     if (newMode === mode) return
@@ -339,20 +335,13 @@ export default function ConfigEditorPage() {
     setHasEdited(true)
   }, [])
 
-  const handleApply = useCallback(() => {
-    const vars = parseThemeCSS(cssText)
-    // Clear previously applied vars
-    clearAppliedTheme(appliedVars)
-    applyParsedTheme(vars)
-    setAppliedVars(vars)
-  }, [cssText, appliedVars])
+  const handleApply = useCallback(() => setAppliedCSS(cssText), [cssText])
 
   const handleReset = useCallback(() => {
-    clearAppliedTheme(appliedVars)
-    setAppliedVars({})
+    setAppliedCSS('')
     setCssText('')
     setHasEdited(false)
-  }, [appliedVars])
+  }, [])
 
   const handleCopy = useCallback(() => {
     const text = cssText || placeholderCSS
@@ -368,7 +357,7 @@ export default function ConfigEditorPage() {
   }, [placeholderCSS])
 
   const varCount = Object.keys(appliedVars).length
-  const varLabel = mode === 'simple' ? '~25 variables' : '~65 variables'
+  const varLabel = `${mode === 'simple' ? SIMPLE_VARIABLE_COUNT : ADVANCED_VARIABLE_COUNT} variables, light and dark`
 
   return (
     <div className="space-y-8">

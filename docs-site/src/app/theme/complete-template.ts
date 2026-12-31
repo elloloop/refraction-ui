@@ -1,181 +1,72 @@
 /**
- * Theme configuration templates.
+ * What the prompt generator asks for and the config editor starts from. The names and values are those
+ * of the default theme, so that a new token is asked for as soon as the library has it.
  *
- * SIMPLE_THEME_TEMPLATE (~25 variables): Colors, fonts, and radius.
- * For most developers who just want to set their brand colors and fonts.
- *
- * ADVANCED_THEME_TEMPLATE (~65 variables): Full brand control.
- * For designers and brand-conscious teams who want every visual detail.
+ * SIMPLE_THEME_TEMPLATE: the colours that a brand changes, the fonts and the base radius.
+ * ADVANCED_THEME_TEMPLATE: every value of a theme that a component reads.
  */
+import { generateThemeCSS, refractionTheme } from '@refraction-ui/tailwind-config'
+import { readThemeCSS } from '../../lib/theme-css'
 
-export const SIMPLE_THEME_TEMPLATE = `:root {
-  /* ═══════════════════════════════════════════
-     BRAND COLORS
-     ═══════════════════════════════════════════ */
-  --background: 0 0% 99%;
-  --foreground: 240 10% 10%;
-  --primary: 250 50% 50%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 240 5% 96%;
-  --secondary-foreground: 240 4% 22%;
-  --muted: 240 5% 96%;
-  --muted-foreground: 240 4% 44%;
-  --accent: 250 30% 95%;
-  --accent-foreground: 250 50% 40%;
-  --destructive: 0 84% 50%;
-  --destructive-foreground: 0 0% 100%;
-  --border: 240 6% 92%;
-  --input: 240 6% 92%;
-  --ring: 250 50% 50%;
+/** Values of a theme that no component reads yet. */
+export const UNREAD_VARIABLES = [
+  '--button-style',
+  '--container-max-width',
+  '--focus-ring-style',
+  '--glass-bg',
+  '--hover-effect',
+  '--icon-stroke-width',
+  '--icon-style',
+  '--input-style',
+  '--link-style',
+  '--scrollbar-style',
+  '--selection-background',
+  '--selection-foreground',
+  '--spacing-scale',
+  '--table-style',
+  '--tooltip-style',
+]
 
-  /* ═══════════════════════════════════════════
-     FONTS
-     ═══════════════════════════════════════════ */
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-heading: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Inter', ui-monospace, monospace;
+/** The colours of categories are the same in every theme. */
+const isAsked = (name: string) => !UNREAD_VARIABLES.includes(name) && !name.startsWith('--category-')
 
-  /* ═══════════════════════════════════════════
-     SHAPE & FEEL
-     ═══════════════════════════════════════════ */
-  --radius: 0.375rem;
-}`
+/** The first group that a name fits is its own. */
+const groups: { title: string; names: RegExp; simple?: boolean }[] = [
+  { title: 'SHADOWS & OVERLAY', names: /shadow|^--overlay-opacity$/ },
+  { title: 'SURFACES & TEXT', names: /^--(background|foreground|card|popover|muted|placeholder|surface|overlay)(-foreground|-subtle)?$/, simple: true },
+  { title: 'BRAND', names: /^--(primary|secondary|accent|tertiary)(-|$)/, simple: true },
+  { title: 'DANGER', names: /^--destructive(-|$)/, simple: true },
+  { title: 'STATUS', names: /^--(success|warning|info|pending|neutral|positive|caution|done)(-|$)/ },
+  { title: 'LINES', names: /^--(border|border-subtle|input|ring)$/, simple: true },
+  { title: 'SIDEBAR', names: /^--sidebar-/, simple: true },
+  { title: 'CHARTS', names: /^--chart-/ },
+  { title: 'FONTS', names: /^--font-(sans|heading|mono)$/, simple: true },
+  { title: 'TYPE', names: /^--(heading-|font-size-)/ },
+  { title: 'SHAPE', names: /^--radius$/, simple: true },
+  { title: 'SHAPE OF COMPONENTS', names: /-radius$/ },
+  { title: 'SIZE & DETAIL', names: /./ },
+]
 
-export const ADVANCED_THEME_TEMPLATE = `:root {
-  /* ═══════════════════════════════════════════
-     BRAND COLORS
-     ═══════════════════════════════════════════ */
-  --background: 0 0% 99%;
-  --foreground: 240 10% 10%;
-  --primary: 250 50% 50%;
-  --primary-foreground: 0 0% 100%;
-  --primary-text: 250 50% 50%;
-  --secondary: 240 5% 96%;
-  --secondary-foreground: 240 4% 22%;
-  --muted: 240 5% 96%;
-  --muted-foreground: 240 4% 44%;
-  --accent: 250 30% 95%;
-  --accent-foreground: 250 50% 40%;
-  --destructive: 0 84% 50%;
-  --destructive-foreground: 0 0% 100%;
-  --destructive-text: 0 84% 42%;
-  --border: 240 6% 92%;
-  --input: 240 6% 92%;
-  --ring: 250 50% 50%;
+const all = readThemeCSS(generateThemeCSS(refractionTheme))
 
-  /* ═══════════════════════════════════════════
-     EXTENDED COLORS
-     ═══════════════════════════════════════════ */
-  --card: 0 0% 99%;
-  --card-foreground: 240 10% 10%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 240 10% 10%;
-  --success: 142 71% 31%;
-  --success-foreground: 0 0% 100%;
-  --success-text: 142 71% 27%;
-  --warning: 38 92% 50%;
-  --warning-foreground: 240 10% 10%;
-  --warning-text: 38 92% 30%;
+function template(simple: boolean) {
+  const write = (selector: string, values: Record<string, string>) => {
+    const names = Object.keys(values).filter(isAsked)
+    const sections = groups.flatMap((group) => {
+      if (simple && !group.simple) return []
+      const own = names.filter((name) => groups.find(({ names }) => names.test(name)) === group)
+      return own.length ? [[`  /* ${group.title} */`, ...own.map((name) => `  ${name}: ${values[name]};`)].join('\n')] : []
+    })
+    return `${selector} {\n${sections.join('\n\n')}\n}`
+  }
+  // The shape is the same in the dark.
+  const { '--radius': _, ...dark } = all.dark
+  return `${write(':root', all.light)}\n\n${write('.dark', dark)}`
+}
 
-  /* ═══════════════════════════════════════════
-     SIDEBAR COLORS
-     ═══════════════════════════════════════════ */
-  --sidebar-background: 0 0% 98%;
-  --sidebar-foreground: 240 10% 10%;
-  --sidebar-primary: 250 50% 50%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 250 30% 95%;
-  --sidebar-accent-foreground: 250 50% 40%;
-  --sidebar-border: 240 6% 92%;
-  --sidebar-ring: 250 50% 50%;
+export const SIMPLE_THEME_TEMPLATE = template(true)
+export const ADVANCED_THEME_TEMPLATE = template(false)
 
-  /* ═══════════════════════════════════════════
-     CHART COLORS (colorblind-safe)
-     ═══════════════════════════════════════════ */
-  --chart-1: 250 50% 50%;
-  --chart-2: 171 88% 34%;
-  --chart-3: 33 87% 44%;
-  --chart-4: 331 65% 46%;
-  --chart-5: 202 96% 42%;
-
-  /* ═══════════════════════════════════════════
-     FONTS
-     ═══════════════════════════════════════════ */
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-heading: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Inter', ui-monospace, monospace;
-
-  /* ═══════════════════════════════════════════
-     TYPOGRAPHY DETAILS
-     ═══════════════════════════════════════════ */
-  --heading-weight: 600;
-  --heading-letter-spacing: -0.02em;
-  --heading-line-height: 1.2;
-  --font-size-base: 1rem;
-
-  /* ═══════════════════════════════════════════
-     SHAPE & FEEL
-     ═══════════════════════════════════════════ */
-  --radius: 0.375rem;
-
-  /* ═══════════════════════════════════════════
-     PER-COMPONENT RADIUS
-     ═══════════════════════════════════════════ */
-  --avatar-radius: 9999px;
-  --badge-radius: 9999px;
-  --button-radius: 0.375rem;
-  --card-radius: 0.5rem;
-
-  /* ═══════════════════════════════════════════
-     DEPTH — Shadows
-     ═══════════════════════════════════════════ */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03);
-  --shadow-md: 0 2px 4px -1px rgb(0 0 0 / 0.04), 0 1px 2px -1px rgb(0 0 0 / 0.03);
-  --shadow-lg: 0 6px 10px -2px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.03);
-  --card-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.03);
-  --button-shadow: none;
-
-  /* ═══════════════════════════════════════════
-     TRANSPARENCY & GLASS
-     ═══════════════════════════════════════════ */
-  --overlay-opacity: 0.5;
-  --backdrop-blur: 8px;
-  --glass-bg: rgba(252, 252, 253, 0.8);
-
-  /* ═══════════════════════════════════════════
-     DENSITY
-     ═══════════════════════════════════════════ */
-  --spacing-scale: 1;
-  --card-padding: 1.5rem;
-  --input-height: 2.5rem;
-  --container-max-width: 1280px;
-
-  /* ═══════════════════════════════════════════
-     BORDERS
-     ═══════════════════════════════════════════ */
-  --border-width: 1px;
-
-  /* ═══════════════════════════════════════════
-     COMPONENT STYLES
-     ═══════════════════════════════════════════ */
-  --input-style: bordered;
-  --button-style: filled;
-  --hover-effect: darken;
-  --disabled-opacity: 0.5;
-  --link-style: color-only;
-  --icon-style: outlined;
-  --icon-stroke-width: 1.5;
-  --tooltip-style: dark;
-  --table-style: clean;
-  --scrollbar-style: thin;
-  --focus-ring-style: ring;
-
-  /* ═══════════════════════════════════════════
-     SELECTION HIGHLIGHT
-     ═══════════════════════════════════════════ */
-  --selection-background: 250 50% 90%;
-  --selection-foreground: 240 10% 10%;
-}`
-
-/** @deprecated Use SIMPLE_THEME_TEMPLATE or ADVANCED_THEME_TEMPLATE instead */
-export const COMPLETE_THEME_TEMPLATE = ADVANCED_THEME_TEMPLATE
+const countOf = (css: string) => Object.keys(readThemeCSS(css).light).length
+export const SIMPLE_VARIABLE_COUNT = countOf(SIMPLE_THEME_TEMPLATE)
+export const ADVANCED_VARIABLE_COUNT = countOf(ADVANCED_THEME_TEMPLATE)

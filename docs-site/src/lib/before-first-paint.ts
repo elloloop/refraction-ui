@@ -2,6 +2,8 @@
 export const STORAGE_KEY = 'rfr-theme-preset'
 /** The theme's CSS, so that it can be used before the first paint. */
 export const CSS_STORAGE_KEY = 'rfr-theme-css'
+/** The CSS that was pasted into the config editor, as it was written. */
+export const CUSTOM_STORAGE_KEY = 'rfr-theme-custom'
 export const STYLE_ID = 'site-theme'
 
 /** Runs in the page head: the stored colours and mode are there before anything is drawn. */

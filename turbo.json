@@ -85,6 +85,10 @@
         "$TURBO_ROOT$/docs-site/src/app/globals.css",
         "$TURBO_ROOT$/packages/react-meta/src/styles.css",
         "$TURBO_ROOT$/packages/flutter-docs-site/src/app/globals.css",
+        "$TURBO_ROOT$/docs-site/src/app/theme/complete-template.ts",
+        "$TURBO_ROOT$/docs-site/src/lib/theme-css.ts",
+        "$TURBO_ROOT$/packages/flutter-docs-site/src/app/theme/complete-template.ts",
+        "$TURBO_ROOT$/packages/flutter-docs-site/src/lib/theme-css.ts",
         "$TURBO_ROOT$/packages/flutter/lib/src/theme/**"
       ],
       "outputs": ["coverage/**"]

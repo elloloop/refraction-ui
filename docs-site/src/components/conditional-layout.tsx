@@ -69,11 +69,11 @@ export function SiteFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/'
   // An example is a product of its own, with its own look and no frame around it.
   const isExample = pathname.startsWith('/examples/') && pathname !== '/examples/'
-  const setsTheme = isWithin(pathname, '/theme/')
+  const setsTheme = isWithin(pathname, '/theme/') && withSlash(pathname) !== '/theme/editor/'
   const mounted = useRef(false)
 
   useEffect(() => {
-    // The theme pages draw the page themselves while they are open.
+    // The playground draws the page itself, also while the reader is on the pages beside it.
     if (!setsTheme) restoreSiteTheme({ clear: mounted.current })
     mounted.current = true
   }, [setsTheme])

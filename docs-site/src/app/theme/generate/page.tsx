@@ -4,71 +4,8 @@ import { useState, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { Button } from '@refraction-ui/react-button'
 import { Input } from '@refraction-ui/react-input'
-import { SIMPLE_THEME_TEMPLATE, ADVANCED_THEME_TEMPLATE } from '../complete-template'
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-type PromptMode = 'simple' | 'advanced'
-
-// ---------------------------------------------------------------------------
-// Prompt templates
-// ---------------------------------------------------------------------------
-
-const PROMPT_BEFORE_BRAND = `I need a CSS theme configuration for a UI component library called Refraction UI.
-
-My brand is: `
-
-function buildPromptAfterBrand(mode: PromptMode): string {
-  if (mode === 'simple') {
-    return `
-
-Generate CSS custom properties in this EXACT format. Only the essential brand variables are needed:
-
-` + SIMPLE_THEME_TEMPLATE + `
-
-Replace every value above with values that match my brand. Here is what each variable controls:
-- COLORS: HSL values (hue saturation% lightness%) for surfaces, brand, semantic, borders
-- FONTS: Font family stacks for body text, headings, and monospace code
-- RADIUS: Base border-radius that sets the overall shape feel
-
-Requirements:
-1. All foreground/background color pairs must meet WCAG AA contrast ratio (4.5:1 minimum)
-2. Colors should be beautiful and cohesive, not random
-3. The overall feel should match my brand description
-4. Output ONLY the CSS — no explanation needed`
-  }
-
-  return `
-
-Generate CSS custom properties in this EXACT format. All ~65 variables must be included:
-
-` + ADVANCED_THEME_TEMPLATE + `
-
-Replace every value above with values that match my brand. Here is what each category controls:
-- BRAND COLORS: HSL values (hue saturation% lightness%) for surfaces, brand, semantic, borders
-- EXTENDED COLORS: Card, popover, success, warning, sidebar, and chart colors
-- FONTS: Font family stacks for body text, headings, and monospace code
-- TYPOGRAPHY DETAILS: Heading weight, letter spacing, line height, base font size
-- SHAPE: Base radius and per-component radius overrides
-- DEPTH: Shadow scale and per-component shadows
-- TRANSPARENCY: Overlay opacity, backdrop blur, glass effects
-- DENSITY: Spacing scale, card padding, input height, container width
-- BORDERS: Border width
-- COMPONENT STYLES: Input/button/link/icon/scrollbar/tooltip/table behavior keywords
-- FOCUS: Ring style
-- SELECTION: Text highlight colors
-
-Requirements:
-1. All foreground/background color pairs must meet WCAG AA contrast ratio (4.5:1 minimum)
-2. Colors should be beautiful and cohesive, not random
-3. The overall feel should match my brand description
-4. Choose typography, radius, shadows, density values that reinforce the brand personality
-5. Output ONLY the CSS — no explanation needed`
-}
-
-const DEFAULT_BRAND = '[DESCRIBE YOUR BRAND HERE - e.g., "a luxury hotel booking platform with warm, inviting aesthetics"]'
+import { ADVANCED_VARIABLE_COUNT, SIMPLE_VARIABLE_COUNT } from '../complete-template'
+import { buildThemePrompt, type PromptMode } from '../theme-prompt'
 
 // ---------------------------------------------------------------------------
 // Mode Toggle component
@@ -110,10 +47,7 @@ export default function GenerateThemePage() {
   const [brandDescription, setBrandDescription] = useState('')
   const [copied, setCopied] = useState(false)
 
-  const fullPrompt = useMemo(() => {
-    const brand = brandDescription.trim() || DEFAULT_BRAND
-    return PROMPT_BEFORE_BRAND + brand + buildPromptAfterBrand(mode)
-  }, [brandDescription, mode])
+  const fullPrompt = useMemo(() => buildThemePrompt(mode, brandDescription), [mode, brandDescription])
 
   const handleCopy = useCallback(() => {
     navigator.clipboard.writeText(fullPrompt).then(() => {
@@ -142,8 +76,8 @@ export default function GenerateThemePage() {
         <ModeToggle mode={mode} onChange={setMode} />
         <span className="text-sm text-muted-foreground">
           {mode === 'simple'
-            ? 'Ask the AI for just colors, fonts, and radius (~25 variables)'
-            : 'Ask the AI for full brand control (~65 variables)'}
+            ? `Colors, fonts and radius: ${SIMPLE_VARIABLE_COUNT} variables, with dark mode`
+            : `Everything a theme can set: ${ADVANCED_VARIABLE_COUNT} variables, with dark mode`}
         </span>
       </div>
 
