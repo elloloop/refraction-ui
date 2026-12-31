@@ -121,4 +121,10 @@ describe('startMascotBlinkInterval', () => {
     vi.unstubAllGlobals()
     vi.useRealTimers()
   })
+
+  it('scales transition duration from --transition-duration', () => {
+    const cls = mascotVariants()
+    expect(cls).toContain('duration-[calc(var(--transition-duration,150ms)*2)]')
+    expect(cls).not.toContain('duration-300')
+  })
 })

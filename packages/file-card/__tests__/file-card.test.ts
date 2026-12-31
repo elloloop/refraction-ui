@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { fileCardProgressFillVariants } from '../src/file-card.styles.js'
 import {
   createFileCard,
   resolveFileCardKind,
@@ -423,5 +424,13 @@ describe('createFileCard', () => {
   it('is deterministic', () => {
     const options = { name: 'a-long-file-name-for-testing.tar.gz', size: 999_999, status: 'uploading' as const, progress: 10 }
     expect(createFileCard(options)).toEqual(createFileCard(options))
+  })
+})
+
+describe('fileCardProgressFillVariants', () => {
+  it('scales determinate progress duration from --transition-duration', () => {
+    const cls = fileCardProgressFillVariants({ indeterminate: 'false' })
+    expect(cls).toContain('duration-[calc(var(--transition-duration,150ms)*2)]')
+    expect(cls).not.toContain('duration-300')
   })
 })

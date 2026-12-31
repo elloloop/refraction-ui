@@ -215,7 +215,7 @@ class RefractionSpeakingOrb extends StatelessWidget {
     final reach = Radius.circular(gap + ringWidth);
     final motion = motionOf(
       context,
-      look?.duration ?? const Duration(milliseconds: 300),
+      look?.duration ?? theme.motionDuration * 2,
     );
 
     Widget badge(RefractionIconShape icon, Color fill, Color ink) {

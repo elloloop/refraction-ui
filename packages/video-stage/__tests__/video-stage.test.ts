@@ -411,4 +411,10 @@ describe('styles', () => {
     expect(videoStageTileActionsClass).toContain('flex-wrap')
     expect(videoStageTileOptionsClass).toContain('flex-row-reverse')
   })
+
+  it('scales scrollbar thumb transition from --transition-duration', () => {
+    const cls = videoStageScrollThumbVariants()
+    expect(cls).toContain('duration-[calc(var(--transition-duration,150ms)/2)]')
+    expect(cls).not.toContain('duration-75')
+  })
 })

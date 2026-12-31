@@ -289,4 +289,28 @@ void main() {
     expect(tester.getSize(find.text(name)).width, lessThan(room * 0.75));
     expect(tester.getSize(find.text(name)).height, 40);
   });
+
+  testWidgets('speaking ring honors theme motionDuration', (tester) async {
+    const base = Duration(milliseconds: 250);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light().copyWith(motionDuration: base),
+          child: const Scaffold(
+            body: RefractionAudioRoom(
+              participants: [
+                RefractionAudioParticipant(
+                  id: 'a',
+                  name: 'Ada',
+                  speaking: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final anim = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
+    expect(anim.duration, base * 2);
+  });
 }

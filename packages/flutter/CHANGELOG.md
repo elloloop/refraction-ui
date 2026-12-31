@@ -1,3 +1,14 @@
+## 0.57.1
+
+- These follow the theme's `motionDuration`, with the same times as before by default: tooltips,
+  the upload bar, the ring of a speaker in `RefractionAudioRoom` and the handle of
+  `RefractionFloatingPanel`.
+- The task checkbox of `RefractionMarkdownRenderer` follows the theme's `borderRadius`, up to 3.
+  New `taskRadius` of `RefractionMarkdownRendererStyle` sets it.
+- The focus ring of the list in `RefractionShortcutsDialog` follows `focusRingWidth`.
+- The focus ring of links in `RefractionSlideViewer` follows the theme's radius, up to 2.
+- The initials in `RefractionThreadView` follow the theme's typography.
+
 ## 0.57.0
 
 Every component was compared with its web version, in light and dark, on a phone and a computer,

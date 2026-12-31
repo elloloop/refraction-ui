@@ -271,7 +271,6 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
   /// The curves of the web panel's glide and of its handle's change of colour.
   static const _glide = Cubic(0, 0, 0.2, 1);
   static const _fade = Cubic(0.4, 0, 0.2, 1);
-  static const _fadeDuration = Duration(milliseconds: 150);
 
   final _panel = GlobalKey();
   late RefractionFloatingPanelCorner _ownCorner = widget.defaultCorner;
@@ -516,7 +515,7 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
     final active = _handleHovered || _dragged != null;
     final corners =
         style?.handleBorderRadius ?? BorderRadius.circular(theme.buttonRadius);
-    final fade = motionOf(context, _fadeDuration);
+    final fade = motionOf(context);
     return Semantics(
       button: true,
       label: messages.handle,
