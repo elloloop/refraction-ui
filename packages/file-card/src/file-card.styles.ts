@@ -152,7 +152,7 @@ export const fileCardProgressFillVariants = cva({
     indeterminate: {
       true: 'w-full [background-image:linear-gradient(90deg,transparent,var(--rfr-file-card-progress-fg,hsl(var(--primary))),transparent)] animate-pulse motion-reduce:animate-none',
       false:
-        'bg-[var(--rfr-file-card-progress-fg,hsl(var(--primary)))] transition-[width] duration-[calc(var(--rfr-file-card-duration,var(--transition-duration,150ms))*2)] ease-out motion-reduce:transition-none',
+        'bg-[var(--rfr-file-card-progress-fg,hsl(var(--primary)))] transition-[width] duration-[calc(var(--transition-duration,150ms)*2)] ease-out motion-reduce:transition-none',
     },
   },
   defaultVariants: {

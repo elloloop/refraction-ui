@@ -428,9 +428,9 @@ describe('createFileCard', () => {
 })
 
 describe('fileCardProgressFillVariants', () => {
-  it('scales determinate progress duration from --rfr-file-card-duration and --transition-duration', () => {
+  it('scales determinate progress duration from --transition-duration', () => {
     const cls = fileCardProgressFillVariants({ indeterminate: 'false' })
-    expect(cls).toContain('duration-[calc(var(--rfr-file-card-duration,var(--transition-duration,150ms))*2)]')
+    expect(cls).toContain('duration-[calc(var(--transition-duration,150ms)*2)]')
     expect(cls).not.toContain('duration-300')
   })
 })

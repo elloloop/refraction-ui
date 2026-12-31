@@ -209,7 +209,7 @@ export const videoStageScrollTrackVariants = cva({
 
 /** Thumb; its offset and length along the axis are set inline from the scroll metrics. */
 export const videoStageScrollThumbVariants = cva({
-  base: 'absolute rounded-full bg-[var(--rfr-video-stage-scroll-thumb-bg,hsl(var(--muted-foreground)))] transition-[inset-inline-start,top,width,height] duration-[calc(var(--rfr-video-stage-duration,var(--transition-duration,150ms))/2)] ease-out motion-reduce:transition-none',
+  base: 'absolute rounded-full bg-[var(--rfr-video-stage-scroll-thumb-bg,hsl(var(--muted-foreground)))] transition-[inset-inline-start,top,width,height] duration-[calc(var(--transition-duration,150ms)/2)] ease-out motion-reduce:transition-none',
   variants: {
     axis: {
       horizontal: 'inset-y-0',
