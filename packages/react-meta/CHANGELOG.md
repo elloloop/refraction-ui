@@ -1,5 +1,11 @@
 # @refraction-ui/react
 
+## 0.41.2
+
+### Patch Changes
+
+- 5166ba0: Derive transition durations in `file-card`, `audio-room`, `mascot`, and `video-stage` from `--transition-duration` (keeping all default timings unchanged) so web and Flutter honor theme motion settings consistently.
+
 ## 0.41.1
 
 ### Patch Changes

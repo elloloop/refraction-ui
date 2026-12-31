@@ -1,6 +1,6 @@
 {
   "name": "@refraction-ui/react",
-  "version": "0.41.1",
+  "version": "0.41.2",
   "description": "All Refraction UI React components in one package \u2014 headless, accessible, zero-dependency",
   "type": "module",
   "main": "./dist/index.js",
