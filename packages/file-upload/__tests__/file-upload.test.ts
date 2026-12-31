@@ -497,6 +497,11 @@ describe('styles', () => {
     expect(fileUploadProgressStyles).toContain('rounded')
   })
 
+  it('scales progress bar transition duration from --transition-duration', () => {
+    expect(fileUploadProgressBarStyles).toContain('duration-[calc(var(--transition-duration,150ms)*2)]')
+    expect(fileUploadProgressBarStyles).not.toContain('duration-300')
+  })
+
   it('colours the icon of a file by its status', () => {
     expect(fileUploadFileIconVariants({ status: 'complete' })).toContain('--rfr-file-upload-success-fg')
     expect(fileUploadFileIconVariants({ status: 'error' })).toContain('--rfr-file-upload-error-fg')

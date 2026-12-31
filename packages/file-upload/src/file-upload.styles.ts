@@ -142,7 +142,7 @@ export const fileUploadProgressStyles =
   'mt-1.5 h-[var(--rfr-file-upload-progress-height,0.25rem)] w-full overflow-hidden rounded-full bg-[var(--rfr-file-upload-progress-bg,hsl(var(--muted-foreground)/0.2))]'
 
 export const fileUploadProgressBarStyles =
-  'h-full rounded-full bg-[var(--rfr-file-upload-progress-fg,hsl(var(--primary)))] transition-[width] duration-300 motion-reduce:transition-none'
+  'h-full rounded-full bg-[var(--rfr-file-upload-progress-fg,hsl(var(--primary)))] transition-[width] duration-[calc(var(--transition-duration,150ms)*2)] motion-reduce:transition-none'
 
 // Button's quiet variant with an icon alone.
 const itemButton = [
