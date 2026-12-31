@@ -118,3 +118,10 @@ describe('the initials in an orb', () => {
     expect(audioRoomTokens.tokens['orb-font-size']?.fallback).toBe('calc(var(--rfr-audio-room-orb-size,5rem)*0.3)')
   })
 })
+
+describe('speaking ring motion token', () => {
+  it('scales from --transition-duration with a 300ms default', () => {
+    expect(audioRoomTokens.tokens.duration?.fallback).toBe('calc(var(--transition-duration,150ms)*2)')
+    expect(speakingOrbVariants()).toContain('after:duration-[var(--rfr-audio-room-duration,calc(var(--transition-duration,150ms)*2))]')
+  })
+})
