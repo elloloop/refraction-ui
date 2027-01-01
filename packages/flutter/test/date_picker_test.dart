@@ -484,6 +484,8 @@ void main() {
       themed(
         RefractionDatePicker(
           initialValue: june18,
+          // The example in the refusal is the last day of this day's year.
+          today: june18,
           showTime: true,
           onInvalidChanged: reasons.add,
         ),
