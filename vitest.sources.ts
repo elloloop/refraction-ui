@@ -25,7 +25,9 @@ export default defineConfig({
       },
     },
   ],
+  // Vite 6 takes the setting for JSX from `esbuild`, and Vite 8 from `oxc`.
   esbuild: { jsx: 'automatic' },
+  ...{ oxc: { jsx: { runtime: 'automatic' } } },
   resolve: { dedupe: ['react', 'react-dom'] },
   test: {
     globals: true,
