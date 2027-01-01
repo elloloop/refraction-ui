@@ -1,3 +1,12 @@
+## Unreleased
+
+- Seven more emoji move: ✅ 👀 ➕ 💡 ❓ 🚀 ⏳. In `RefractionChatBubble` that is with
+  `emojiArtwork: true`.
+- The animated emoji are under CC BY 4.0, and not under the licences that `NOTICE` named. An app
+  that shows them has to credit them: the new `registerRefractionUiLicenses()` adds the credits for
+  them and for Twemoji to Flutter's licence page.
+- New `tool/fetch_animated_emoji.dart` fetches the animations that `tool/animated_emoji.txt` lists.
+
 ## 0.57.1
 
 - These follow the theme's `motionDuration`, with the same times as before by default: tooltips,
