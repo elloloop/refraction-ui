@@ -599,6 +599,27 @@ void main() {
       expect(field(tester).text, 'first');
     });
 
+    testWidgets('the search can be open before the composer is there', (
+      tester,
+    ) async {
+      final controller = RefractionComposerController(history: sent)
+        ..openHistorySearch();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light(),
+            child: Scaffold(body: RefractionComposer(controller: controller)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('git status'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(controller.state.value, 'second');
+    });
+
     testWidgets('another list of sent messages replaces the first', (
       tester,
     ) async {

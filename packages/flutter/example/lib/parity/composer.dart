@@ -233,7 +233,7 @@ final Map<String, WidgetBuilder> examples = {
     ),
   ),
   'agent': (context) => Padding(
-    padding: const EdgeInsets.only(top: 200),
+    padding: const EdgeInsets.only(top: 280),
     child: _column([
       _agent((controller) => controller.openHistorySearch()),
       _agent((controller) {

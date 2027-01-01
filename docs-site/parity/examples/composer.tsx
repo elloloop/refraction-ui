@@ -96,7 +96,7 @@ const examples: Examples = {
     />
   ),
   agent: () => (
-    <div style={{ paddingTop: 200 }}>
+    <div style={{ paddingTop: 280 }}>
       <Column>
         <WithApi {...agent} run={(api) => api.openHistorySearch()} />
         <WithApi {...agent} defaultValue="npm test" run={(api) => api.setPrefixMode('shell')} />

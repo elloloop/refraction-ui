@@ -1709,6 +1709,11 @@ class _RefractionComposerState extends State<RefractionComposer>
     controller.addListener(_handleControllerChanged);
     controller.core.onEvent = _handleCoreEvent;
     controller.core.onTypingActivity = _handleTypingActivity;
+    // A host can open the search before the composer is on the screen.
+    if (!controller.state.historySearch.isOpen) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && controller == _controller) _handleControllerChanged();
+    });
   }
 
   void _unwire(RefractionComposerController controller) {
@@ -3873,8 +3878,9 @@ class _ComposerChip extends StatelessWidget {
       padding: EdgeInsetsDirectional.only(
         start: data.spacingSm,
         end: onRemove == null ? data.spacingSm : _removeBleed,
-        top: _removeBleed,
-        bottom: _removeBleed,
+        // With the line, the button and its room this makes [_height].
+        top: 1,
+        bottom: 1,
       ),
       decoration: BoxDecoration(
         color: isError
