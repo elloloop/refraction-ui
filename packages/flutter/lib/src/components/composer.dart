@@ -3876,8 +3876,9 @@ class _ComposerChip extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: _height),
       padding: EdgeInsetsDirectional.only(
-        start: data.spacingSm,
-        end: onRemove == null ? data.spacingSm : _removeBleed,
+        // The line is part of the room, as on the web.
+        start: data.spacingSm - 1,
+        end: onRemove == null ? data.spacingSm - 1 : 1,
         // With the line, the button and its room this makes [_height].
         top: 1,
         bottom: 1,
@@ -3907,7 +3908,8 @@ class _ComposerChip extends StatelessWidget {
               ),
             ),
           ),
-          if (onRemove case final onRemove?)
+          if (onRemove case final onRemove?) ...[
+            const SizedBox(width: 2),
             Pressable(
               onPressed: onRemove,
               builder: (context, hovered, focused) {
@@ -3938,6 +3940,7 @@ class _ComposerChip extends StatelessWidget {
                 );
               },
             ),
+          ],
         ],
       ),
     );
