@@ -66,7 +66,7 @@ function click(el: Element) {
 // Whether a focus is drawn (`:focus-visible`), as after a key. jsdom has no
 // such rule, so the test says that it is.
 function focus(el: HTMLElement) {
-  const matches = el.matches.bind(el)
+  const matches = Element.prototype.matches.bind(el)
   vi.spyOn(el, 'matches').mockImplementation((selector: string) =>
     selector === ':focus-visible' ? true : matches(selector),
   )
