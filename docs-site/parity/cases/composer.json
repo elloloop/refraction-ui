@@ -20,6 +20,10 @@
     "none": [["click", "textbox", "Message"], ["type", "@zz"], ["wait", 500]]
   },
   "panel": {},
+  "agent": {
+    "next": [["key", "ArrowDown"], ["wait", 300]],
+    "none": [["type", "zz"], ["wait", 500]]
+  },
   "rtl": {
     "focus": [["key", "Tab"]]
   }

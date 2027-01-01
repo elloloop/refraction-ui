@@ -1,5 +1,16 @@
 ## Unreleased
 
+- `RefractionComposer` can write for a coding agent, as its web version does:
+  - `prefixModes`: a first character, such as `!`, switches the message into a mode. The composer
+    shows its name, Backspace in the empty field leaves it, and `ComposerSubmission.prefixMode`
+    says which one it was. `ComposerTrigger.prefixModes` keeps a trigger on inside a mode.
+  - `history` and `maxHistory`: ArrowUp and ArrowDown go through the messages sent before, and
+    Ctrl+R searches them.
+  - `collapsePastes`: a long paste shows as one short piece. Sending, copying and the validator
+    get all of its text.
+  - `ComposerCandidate.hint`: what may follow a command shows behind it until somebody types.
+- `RefractionComposerStrings` has words for the search and for leaving a mode.
+- The file chips of `RefractionComposer` are 28 high, as on the web, instead of 30.
 - Seven more emoji move: ✅ 👀 ➕ 💡 ❓ 🚀 ⏳. In `RefractionChatBubble` that is with
   `emojiArtwork: true`.
 - The animated emoji are under CC BY 4.0, and not under the licences that `NOTICE` named. An app

@@ -210,6 +210,9 @@ export const composerChipRemoveClass =
 export const composerTokenMarkClass =
   'box-decoration-clone rounded-[2px] bg-[var(--rfr-composer-token-bg,hsl(var(--primary)/0.16))]' // token-check: allow a mark behind words has corners of a pixel or two in every theme
 
+/** What may follow a picked command, such as `<pull request>`, until somebody types it. */
+export const composerHintClass = composerPlaceholderClass
+
 /** A committed inline token pill rendered by adapters over the flat string. */
 export const composerTokenPillClass =
   `${composerTokenMarkClass} px-0.5 text-[color:var(--rfr-composer-fg,hsl(var(--foreground)))]`
@@ -220,6 +223,10 @@ export const composerMenuClass =
 
 /** The words above the rows of the suggestion menu: the heading of a group of rows of any menu. */
 export const composerMenuLabelClass = menuLabelClass
+
+/** Searches the sent messages, above their rows. It has no ring: the caret and the highlighted row show where the keys go. */
+export const composerHistoryFieldClass =
+  `mb-[var(--rfr-menu-padding-y,0.25rem)] h-9 w-full shrink-0 rounded-none border-0 border-b-[length:var(--rfr-composer-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-composer-divider-bg,hsl(var(--border)))] bg-transparent px-[var(--rfr-menu-item-padding-x,0.5rem)] text-[length:var(--rfr-menu-item-font-size,var(--font-size-sm,0.875rem))] [--typed-text-size:var(--rfr-menu-item-font-size,var(--font-size-sm,0.875rem))] text-inherit outline-none placeholder:text-[color:var(--rfr-composer-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] [&::-webkit-search-cancel-button]:appearance-none ${touchTextClass}`
 
 /** A suggestion row; `active` follows keyboard/pointer last-input-wins, so there is no fill for the pointer alone. */
 export const composerMenuItemVariants = cva({

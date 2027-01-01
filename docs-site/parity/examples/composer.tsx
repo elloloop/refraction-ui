@@ -20,6 +20,18 @@ const triggers: ComposerTrigger[] = [
   { id: 'slash', symbol: '/', scope: 'startOfMessage', resolve: (query) => find(commands, query) },
 ]
 
+const log = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`).join('\n')
+const agent = {
+  prefixModes: [{ id: 'shell', symbol: '!', label: 'Shell command', placeholder: 'Run a command' }],
+  history: [
+    { text: 'Explain the failing test' },
+    { text: 'git status', prefixMode: 'shell' },
+    { text: 'Fix the login page' },
+  ],
+  collapsePastes: true,
+  placeholder: 'Ask for a change',
+}
+
 function Column({ children }: { children: React.ReactNode }) {
   return <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>{children}</div>
 }
@@ -82,6 +94,15 @@ const examples: Examples = {
       defaultAccessoryPanelOpen
       accessoryPanel={<div style={{ height: 80, padding: 16 }}>Emoji go here</div>}
     />
+  ),
+  agent: () => (
+    <div style={{ paddingTop: 280 }}>
+      <Column>
+        <WithApi {...agent} run={(api) => api.openHistorySearch()} />
+        <WithApi {...agent} defaultValue="npm test" run={(api) => api.setPrefixMode('shell')} />
+        <WithApi {...agent} run={(api) => api.pasteText(log)} />
+      </Column>
+    </div>
   ),
   rtl: () => (
     <div dir="rtl">

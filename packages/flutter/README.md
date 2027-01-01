@@ -440,6 +440,25 @@ More recipes — including a complete family-calendar app and a pregnancy tracke
 
 ---
 
+### A composer for a coding agent
+
+```dart
+RefractionComposer(
+  prefixModes: const [
+    ComposerPrefixMode(id: 'shell', symbol: '!', label: 'Shell command'),
+  ],
+  history: const [ComposerHistoryEntry(text: 'Explain the failing test')],
+  collapsePastes: const ComposerPasteCollapse(),
+  onSubmit: (message) => send(message.plainText, mode: message.prefixMode),
+)
+```
+
+`!` in an empty message switches the mode on, and Backspace in the empty field leaves it.
+ArrowUp and ArrowDown go through the messages sent before, and Ctrl+R searches them. A long
+paste shows as one short piece and is sent in full. A `ComposerCandidate.hint` shows behind its
+command until somebody types there. With your own `RefractionComposerController`, give these to
+the controller.
+
 ### Clipboard images in Flutter composers
 
 Set `onImagesPasted` to stage PNG/JPEG clipboard items in your application's

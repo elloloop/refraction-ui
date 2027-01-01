@@ -15,6 +15,8 @@ extension type _Window(JSObject _) implements JSObject {
   /// The listener of the composers. A hot restart keeps the page, so it is here
   /// for the next run to take off: it would paste into composers that are gone.
   external JSFunction? refractionComposerPaste;
+  external JSFunction? refractionComposerCopy;
+  external JSFunction? refractionComposerCut;
   external JSFunction? refractionComposerDragOver;
   external JSFunction? refractionComposerDragLeave;
   external JSFunction? refractionComposerDrop;
@@ -32,6 +34,7 @@ extension type _PastedData(JSObject _) implements JSObject {
   external _FileList get files;
   external JSArray<JSString> get types;
   external String getData(String format);
+  external void setData(String format, String data);
 }
 
 extension type _DragEvent(JSObject _) implements JSObject {
@@ -137,6 +140,52 @@ Future<ComposerClipboardPaste> _read(String text, List<_File> files) async {
     images: images,
     files: all,
   );
+}
+
+final _copied = <String? Function({required bool cut})>{};
+
+/// Asks [onCopy] what to put on the clipboard when a person copies or cuts,
+/// until the function it returns is called. Null leaves it to the browser; with
+/// any other answer the browser does nothing, so a cut is [onCopy]'s to do.
+void Function() listenToBrowserCopy(
+  String? Function({required bool cut}) onCopy,
+) {
+  if (_copied.isEmpty) _listenCopy(listening: true);
+  _copied.add(onCopy);
+  return () {
+    _copied.remove(onCopy);
+    if (_copied.isEmpty) _listenCopy(listening: false);
+  };
+}
+
+void _listenCopy({required bool listening}) {
+  // Those of a run before a hot restart are taken off first.
+  if (_window.refractionComposerCopy case final before?) {
+    _window.removeEventListener('copy', before);
+  }
+  if (_window.refractionComposerCut case final before?) {
+    _window.removeEventListener('cut', before);
+  }
+  final copy = listening
+      ? ((_PasteEvent event) => _handleCopy(event, cut: false)).toJS
+      : null;
+  final cut = listening
+      ? ((_PasteEvent event) => _handleCopy(event, cut: true)).toJS
+      : null;
+  if (copy != null) _window.addEventListener('copy', copy);
+  if (cut != null) _window.addEventListener('cut', cut);
+  _window.refractionComposerCopy = copy;
+  _window.refractionComposerCut = cut;
+}
+
+void _handleCopy(_PasteEvent event, {required bool cut}) {
+  for (final onCopy in [..._copied]) {
+    final text = onCopy(cut: cut);
+    if (text == null) continue;
+    event.clipboardData?.setData('text/plain', text);
+    event.preventDefault();
+    return;
+  }
 }
 
 typedef _Target = ({

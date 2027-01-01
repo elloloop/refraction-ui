@@ -692,6 +692,8 @@
       "RefractionComposerStrings.messageLabel",
       "RefractionComposerStrings.removeAttachmentLabel",
       "RefractionComposerStrings.noMatchesLabel",
+      "RefractionComposerStrings.historyNoMatchesLabel",
+      "RefractionComposerStrings.leavePrefixModeLabel",
       "RefractionComposerStrings.loadingLabel",
       "RefractionComposerStrings.counterLabel",
       "RefractionComposerStrings.resultsAnnouncement",
