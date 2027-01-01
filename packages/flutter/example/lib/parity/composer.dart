@@ -41,8 +41,41 @@ Widget _column(List<Widget> children) => Column(
   children: children,
 );
 
+final _log = [for (var i = 1; i <= 12; i++) 'line $i'].join('\n');
+
+Widget _agent(void Function(RefractionComposerController) run) =>
+    _WithController(
+      create: () => RefractionComposerController(
+        prefixModes: const [
+          ComposerPrefixMode(
+            id: 'shell',
+            symbol: '!',
+            label: 'Shell command',
+            placeholder: 'Run a command',
+          ),
+        ],
+        history: const [
+          ComposerHistoryEntry(text: 'Explain the failing test'),
+          ComposerHistoryEntry(text: 'git status', prefixMode: 'shell'),
+          ComposerHistoryEntry(text: 'Fix the login page'),
+        ],
+        collapsePastes: const ComposerPasteCollapse(),
+      ),
+      run: run,
+      builder: (controller) => RefractionComposer(
+        controller: controller,
+        placeholder: 'Ask for a change',
+      ),
+    );
+
 class _WithController extends StatefulWidget {
-  const _WithController({required this.run, required this.builder});
+  const _WithController({
+    required this.run,
+    required this.builder,
+    this.create = RefractionComposerController.new,
+  });
+
+  final RefractionComposerController Function() create;
 
   final void Function(RefractionComposerController) run;
   final Widget Function(RefractionComposerController) builder;
@@ -57,7 +90,7 @@ class _WithControllerState extends State<_WithController> {
   @override
   void initState() {
     super.initState();
-    _controller = RefractionComposerController();
+    _controller = widget.create();
     widget.run(_controller);
   }
 
@@ -198,6 +231,18 @@ final Map<String, WidgetBuilder> examples = {
         child: Text('Emoji go here'),
       ),
     ),
+  ),
+  'agent': (context) => Padding(
+    padding: const EdgeInsets.only(top: 200),
+    child: _column([
+      _agent((controller) => controller.openHistorySearch()),
+      _agent((controller) {
+        controller.core
+          ..setPrefixMode('shell')
+          ..insertTextAtCursor('npm test');
+      }),
+      _agent((controller) => controller.core.collapsePaste(_log)),
+    ]),
   ),
   'rtl': (context) => Directionality(
     textDirection: TextDirection.rtl,

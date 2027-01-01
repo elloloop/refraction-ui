@@ -83,6 +83,10 @@ class ComposerTrigger {
   /// Whether Up/Down navigation wraps around the ends of the list.
   final bool wrapNavigation;
 
+  /// The [ComposerPrefixMode.id]s in which this trigger also arms. Outside a
+  /// mode it always does; inside one only when the mode is listed here.
+  final List<String> prefixModes;
+
   /// Produces suggestion candidates for the current query.
   final ComposerSuggestionResolver resolve;
 
@@ -106,6 +110,7 @@ class ComposerTrigger {
     this.maxVisibleResults = 6,
     this.wrapNavigation = true,
     this.buildDisplay,
+    this.prefixModes = const [],
   }) : assert(symbol.isNotEmpty, 'trigger symbol must not be empty'),
        queryPattern = queryPattern ?? _defaultQueryPattern;
 
@@ -125,6 +130,10 @@ class ComposerCandidate {
   /// Optional secondary line (handle, command description, …).
   final String? subtitle;
 
+  /// What may follow it, such as `<pull request>`. It shows after the committed
+  /// token until somebody types there.
+  final String? hint;
+
   /// Host-defined extras carried through untouched.
   final Map<String, Object?>? metadata;
 
@@ -133,6 +142,7 @@ class ComposerCandidate {
     required this.id,
     required this.display,
     this.subtitle,
+    this.hint,
     this.metadata,
   });
 }
@@ -153,6 +163,10 @@ class ComposerToken {
   /// The literal text this token contributes to the plain-text value.
   final String display;
 
+  /// What the token stands for when it is sent or copied, if that is not its
+  /// [display]: the whole text of a collapsed paste.
+  final String? expandsTo;
+
   /// Inclusive UTF-16 start offset into the plain text.
   final int start;
 
@@ -165,12 +179,18 @@ class ComposerToken {
     required this.id,
     required this.display,
     required this.start,
+    this.expandsTo,
   }) : end = start + display.length;
 
   /// Returns a copy shifted by [delta] UTF-16 units (edits before the
   /// token move it without changing its identity).
-  ComposerToken shift(int delta) =>
-      ComposerToken(type: type, id: id, display: display, start: start + delta);
+  ComposerToken shift(int delta) => ComposerToken(
+    type: type,
+    id: id,
+    display: display,
+    start: start + delta,
+    expandsTo: expandsTo,
+  );
 
   /// JSON wire shape — identical to the React/Astro adapters' output.
   Map<String, Object?> toJson() => {
@@ -183,6 +203,113 @@ class ComposerToken {
 
   @override
   String toString() => 'ComposerToken($type:$id "$display" [$start,$end))';
+}
+
+/// A mode that the message enters when its [symbol] comes first in an empty
+/// field, as `!` runs a shell command for a coding agent.
+///
+/// The symbol is not kept in the text. Backspace in the empty field leaves the
+/// mode, and the submission names it.
+class ComposerPrefixMode {
+  /// Names the mode in the state, drafts, the history and the submission.
+  final String id;
+
+  /// What switches the mode on, such as `!`.
+  final String symbol;
+
+  /// What the composer shows while the mode is on.
+  final String label;
+
+  /// The hint in the empty field while the mode is on.
+  final String? placeholder;
+
+  /// Creates a prefix mode.
+  const ComposerPrefixMode({
+    required this.id,
+    required this.symbol,
+    required this.label,
+    this.placeholder,
+  });
+}
+
+/// One message that was sent before.
+class ComposerHistoryEntry {
+  /// The message as it was sent.
+  final String text;
+
+  /// The [ComposerPrefixMode.id] it was sent in, if any.
+  final String? prefixMode;
+
+  /// Creates an entry.
+  const ComposerHistoryEntry({required this.text, this.prefixMode});
+
+  @override
+  bool operator ==(Object other) =>
+      other is ComposerHistoryEntry &&
+      other.text == text &&
+      other.prefixMode == prefixMode;
+
+  @override
+  int get hashCode => Object.hash(text, prefixMode);
+}
+
+/// The search of the messages that were sent before.
+class ComposerHistorySearchState {
+  /// Whether it is open.
+  final bool isOpen;
+
+  /// What was typed into it.
+  final String query;
+
+  /// The messages that hold [query]: newest first, each once.
+  final List<ComposerHistoryEntry> matches;
+
+  /// Index of the highlighted match.
+  final int activeIndex;
+
+  /// Creates a snapshot.
+  const ComposerHistorySearchState({
+    this.isOpen = false,
+    this.query = '',
+    this.matches = const [],
+    this.activeIndex = 0,
+  });
+
+  /// The closed state.
+  static const closed = ComposerHistorySearchState();
+}
+
+/// What the words of a collapsed paste are made of.
+typedef ComposerPastedText = ({
+  /// 1 for the first collapsed paste of the message.
+  int index,
+  int lines,
+
+  /// UTF-16 length of the text.
+  int chars,
+});
+
+/// Shows a long paste as one short piece, such as `[Pasted text #1 +42 lines]`.
+/// Sending, copying and the validator get all of the text.
+class ComposerPasteCollapse {
+  /// A paste of at least this many lines is long.
+  final int minLines;
+
+  /// So is one of at least this many characters.
+  final int minChars;
+
+  /// The words of the piece.
+  final String Function(ComposerPastedText paste) label;
+
+  /// Creates the rules.
+  const ComposerPasteCollapse({
+    this.minLines = 10,
+    this.minChars = 1000,
+    this.label = _pasteLabel,
+  });
+
+  static String _pasteLabel(ComposerPastedText paste) =>
+      '[Pasted text #${paste.index} +${paste.lines} lines]';
 }
 
 /// Media category of a [ComposerAttachment].
@@ -285,6 +412,9 @@ class ComposerSubmission {
   /// Message being edited when submitted from edit mode.
   final String? editingMessageId;
 
+  /// The [ComposerPrefixMode.id] it was written in, or null.
+  final String? prefixMode;
+
   /// Creates a submission snapshot.
   const ComposerSubmission({
     required this.plainText,
@@ -292,6 +422,7 @@ class ComposerSubmission {
     this.attachments = const [],
     this.replyToMessageId,
     this.editingMessageId,
+    this.prefixMode,
   });
 }
 
@@ -482,6 +613,18 @@ class ComposerState {
   /// Counter snapshot, or null when no maxLength is configured.
   final ComposerCounter? counter;
 
+  /// The [ComposerPrefixMode.id] that is on, or null.
+  final String? prefixMode;
+
+  /// What may follow the command before the caret, or null.
+  final String? hint;
+
+  /// Whether the field shows a message that was sent before.
+  final bool browsingHistory;
+
+  /// The search of the messages that were sent before.
+  final ComposerHistorySearchState historySearch;
+
   /// Creates a state snapshot.
   const ComposerState({
     required this.value,
@@ -499,6 +642,10 @@ class ComposerState {
     required this.replyToMessageId,
     required this.canSend,
     required this.counter,
+    this.prefixMode,
+    this.hint,
+    this.browsingHistory = false,
+    this.historySearch = ComposerHistorySearchState.closed,
   });
 
   /// True when the value is empty (whitespace counts as content here;
@@ -595,12 +742,16 @@ class ComposerDraft {
   /// When the draft was written (from the core's injected `now`).
   final DateTime updatedAt;
 
+  /// The [ComposerPrefixMode.id] it was being written in, or null.
+  final String? prefixMode;
+
   /// Creates a draft snapshot.
   const ComposerDraft({
     required this.value,
     required this.tokens,
     this.attachmentIds = const [],
     required this.updatedAt,
+    this.prefixMode,
   });
 }
 

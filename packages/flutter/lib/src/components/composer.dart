@@ -715,6 +715,12 @@ class RefractionComposerStrings {
   /// with [RefractionComposer.onRetry].
   final String retryLabel;
 
+  /// Accessible name of the search of the messages sent before.
+  final String historySearchLabel;
+
+  /// The hint in the empty field of that search.
+  final String historySearchPlaceholder;
+
   /// The banner while a sent message is being edited.
   final String editingLabel;
 
@@ -740,6 +746,8 @@ class RefractionComposerStrings {
     this.composerLabel = 'Message composer',
     this.accessoryPanelLabel = 'Emoji and stickers',
     this.retryLabel = 'Retry',
+    this.historySearchLabel = 'Search sent messages',
+    this.historySearchPlaceholder = 'Search sent messages',
     this.editingLabel = 'Editing message',
     this.cancelEditLabel = 'Cancel edit',
     this.trimmedNotice = 'Pasted text was trimmed to fit the length limit',
@@ -749,6 +757,13 @@ class RefractionComposerStrings {
 
   /// Accessible label for an attachment chip's remove button.
   String removeAttachmentLabel(String name) => 'Remove attachment $name';
+
+  /// The search of the messages sent before when none of them holds [query].
+  String historyNoMatchesLabel(String query) =>
+      query.isEmpty ? 'Nothing sent yet' : 'No sent message holds "$query"';
+
+  /// Accessible name of the button that leaves a prefix mode.
+  String leavePrefixModeLabel(String mode) => 'Leave $mode';
 
   /// The words of the character counter.
   String counterSemantics(int remaining) => '$remaining characters remaining';
@@ -878,7 +893,8 @@ typedef ComposerOverlayErrorBuilder =
 /// Create one to drive the composer from outside (programmatic inserts,
 /// busy/error flags, edit-in-place), or let the widget create an internal
 /// one from its props. When you pass a controller, the widget's
-/// `maxLength`/`triggers` props are ignored — the controller's
+/// `maxLength`/`triggers`/`prefixModes`/`history`/`maxHistory`/
+/// `collapsePastes` props are ignored — the controller's
 /// configuration wins.
 class RefractionComposerController extends ChangeNotifier {
   /// The underlying pure-Dart core (advanced use; prefer the controller
@@ -897,6 +913,10 @@ class RefractionComposerController extends ChangeNotifier {
     List<ComposerToken> initialTokens = const [],
     int? maxLength,
     List<ComposerTrigger> triggers = const [],
+    List<ComposerPrefixMode> prefixModes = const [],
+    List<ComposerHistoryEntry> history = const [],
+    int maxHistory = 500,
+    ComposerPasteCollapse? collapsePastes,
     Map<String, String>? shortcodes,
     int? maxAttachments,
     int? maxAttachmentSizeBytes,
@@ -911,6 +931,10 @@ class RefractionComposerController extends ChangeNotifier {
          initialTokens: initialTokens,
          maxLength: maxLength,
          triggers: triggers,
+         prefixModes: prefixModes,
+         history: history,
+         maxHistory: maxHistory,
+         collapsePastes: collapsePastes,
          shortcodes: shortcodes ?? refractionDefaultShortcodes(),
          maxAttachments: maxAttachments,
          maxAttachmentSizeBytes: maxAttachmentSizeBytes,
@@ -924,13 +948,18 @@ class RefractionComposerController extends ChangeNotifier {
     _unsubscribe = core.subscribe(_handleCoreChanged);
   }
 
-  void _syncWidgetFlags({bool? disabled, bool? readOnly}) {
+  void _syncWidgetFlags({
+    bool? disabled,
+    bool? readOnly,
+    List<ComposerHistoryEntry>? history,
+  }) {
     // Only the mounted widget uses this seam. Standalone controller operations
     // remain synchronous and must not require a Flutter binding.
     _syncingWidgetFlags = true;
     try {
       if (disabled != null) core.setDisabled(disabled);
       if (readOnly != null) core.setReadOnly(readOnly);
+      if (history != null) core.setHistory(history);
     } finally {
       _syncingWidgetFlags = false;
     }
@@ -1024,6 +1053,25 @@ class RefractionComposerController extends ChangeNotifier {
   /// Sets the reply target carried into the next submission.
   void setReplyTo(String? messageId) => core.setReplyTo(messageId);
 
+  /// Switches a prefix mode on by its id, or the one that is on off with null.
+  void setPrefixMode(String? id) => core.setPrefixMode(id);
+
+  /// Replaces the messages that were sent before, the oldest first.
+  void setHistory(List<ComposerHistoryEntry> entries) =>
+      core.setHistory(entries);
+
+  /// Shows the message sent before this one (see [ComposerCore.historyPrevious]).
+  bool historyPrevious() => core.historyPrevious();
+
+  /// Shows the next message, and after the newest the draft.
+  bool historyNext() => core.historyNext();
+
+  /// Opens the search of the messages that were sent before.
+  bool openHistorySearch() => core.openHistorySearch();
+
+  /// Closes that search.
+  void closeHistorySearch() => core.closeHistorySearch();
+
   /// Enters edit-in-place mode.
   void beginEdit({
     required String value,
@@ -1041,9 +1089,10 @@ class RefractionComposerController extends ChangeNotifier {
     final snapshot = state;
     if (!snapshot.canSend) return null;
     if (validator != null) {
+      final document = core.serialize();
       final result = validator(
-        core.rules.payloadFor(snapshot.value),
-        snapshot.tokens,
+        core.rules.payloadFor(document.plainText),
+        document.tokens,
       );
       if (!result.isValid) {
         core.setError(result.reason ?? 'Message failed validation');
@@ -1366,6 +1415,24 @@ class RefractionComposer extends StatefulWidget {
   /// Trigger configurations (internal controller only).
   final List<ComposerTrigger> triggers;
 
+  /// Modes that a first character switches an empty message into, as `!` runs a
+  /// shell command for a coding agent (internal controller only). Backspace in
+  /// the empty field leaves the mode.
+  final List<ComposerPrefixMode> prefixModes;
+
+  /// Messages sent before, the oldest first (internal controller only).
+  /// ArrowUp on the first line and ArrowDown on the last go through them, and
+  /// Ctrl+R searches them. Another list replaces them; what is sent from here is
+  /// added by itself.
+  final List<ComposerHistoryEntry> history;
+
+  /// How many sent messages are kept (internal controller only).
+  final int maxHistory;
+
+  /// Shows a long paste as one short piece of the text and sends all of it
+  /// (internal controller only). Null leaves pastes as they are.
+  final ComposerPasteCollapse? collapsePastes;
+
   /// Whether a physical Enter submits. Null resolves the platform
   /// default via [resolveSubmitOnEnter] (true with a hardware
   /// keyboard, false on touch). A visible tappable send affordance always exists regardless.
@@ -1490,6 +1557,10 @@ class RefractionComposer extends StatefulWidget {
     this.onAttachmentAdd,
     this.takesFiles = true,
     this.triggers = const [],
+    this.prefixModes = const [],
+    this.history = const [],
+    this.maxHistory = 500,
+    this.collapsePastes,
     this.submitOnEnter,
     this.padSafeArea = true,
     this.leadingBuilder,
@@ -1533,6 +1604,9 @@ class _RefractionComposerState extends State<RefractionComposer>
   static const double _menuMaxWidth = 288;
   static const double _menuMinHeight = 96;
 
+  /// The most height of the messages that were sent before.
+  static const double _historyMaxHeight = 288;
+
   /// The room kept between the list and the edge of the screen.
   static const double _menuMargin = 16;
 
@@ -1562,10 +1636,18 @@ class _RefractionComposerState extends State<RefractionComposer>
   /// into.
   bool _snaps = false;
   final ScrollController _menuScroll = ScrollController();
+  final ScrollController _historyScroll = ScrollController();
+  final TextEditingController _historyText = TextEditingController();
+  late final FocusNode _historyFocus = FocusNode(
+    debugLabel: 'RefractionComposer history',
+    onKeyEvent: _handleHistoryKey,
+  )..addListener(_handleHistoryFocus);
+  bool _historyOpen = false;
   bool _noticeVisible = false;
   bool _pasteFailed = false;
   Timer? _noticeTimer;
   late final VoidCallback _stopBrowserPaste;
+  late final VoidCallback _stopBrowserCopy;
   bool _toldImagesNeedReader = false;
   late final VoidCallback _stopBrowserDrop;
   bool _filesHeld = false;
@@ -1593,6 +1675,7 @@ class _RefractionComposerState extends State<RefractionComposer>
     _overlayAnimation = AnimationController(vsync: this);
     _lastValue = _controller.state.value;
     _stopBrowserPaste = listenToBrowserPaste(_browserPaste);
+    _stopBrowserCopy = listenToBrowserCopy(_browserCopy);
     _stopBrowserDrop = listenToBrowserDrop(
       over: _isOver,
       onHeld: _setFilesHeld,
@@ -1615,6 +1698,10 @@ class _RefractionComposerState extends State<RefractionComposer>
     return RefractionComposerController(
       maxLength: widget.maxLength,
       triggers: widget.triggers,
+      prefixModes: widget.prefixModes,
+      history: widget.history,
+      maxHistory: widget.maxHistory,
+      collapsePastes: widget.collapsePastes,
     );
   }
 
@@ -1658,6 +1745,9 @@ class _RefractionComposerState extends State<RefractionComposer>
     if (widget.readOnly != oldWidget.readOnly) {
       _controller._syncWidgetFlags(readOnly: widget.readOnly);
     }
+    if (_ownsController && !listEquals(widget.history, oldWidget.history)) {
+      _controller._syncWidgetFlags(history: widget.history);
+    }
     if (widget.focusNode != oldWidget.focusNode) {
       // Focus-node swap: move our listener, and dispose only a node we owned.
       _focusNode.removeListener(_handleFocusChanged);
@@ -1673,6 +1763,7 @@ class _RefractionComposerState extends State<RefractionComposer>
   @override
   void dispose() {
     _stopBrowserPaste();
+    _stopBrowserCopy();
     _stopBrowserDrop();
     _removeOverlay();
     _noticeTimer?.cancel();
@@ -1683,6 +1774,9 @@ class _RefractionComposerState extends State<RefractionComposer>
     _undoController.dispose();
     _overlayAnimation.dispose();
     _menuScroll.dispose();
+    _historyScroll.dispose();
+    _historyText.dispose();
+    _historyFocus.dispose();
     if (_ownsController) _controller.dispose();
     super.dispose();
   }
@@ -1695,6 +1789,12 @@ class _RefractionComposerState extends State<RefractionComposer>
       _editable &&
       !_controller.state.isBusy &&
       (widget.onImagesPasted != null || widget.clipboardReader != null);
+
+  /// Whether a paste is read here: for images, or to show a long text as one
+  /// short piece.
+  bool get _readsPaste =>
+      _acceptsImagePaste ||
+      (_editable && _controller.core.collapsePastes != null);
 
   bool _isOver(Offset position) {
     final box = _pillKey.currentContext?.findRenderObject();
@@ -1772,14 +1872,51 @@ class _RefractionComposerState extends State<RefractionComposer>
     );
   }
 
+  /// Copies the selection when it holds a collapsed paste, which is copied as
+  /// the whole text. Null when it reads as it is, and is left to Flutter.
+  String? _takeCopy({required bool cut, required SelectionChangedCause cause}) {
+    final text = _controller.core.expandedSelection;
+    final value = _textController.value;
+    if (text != null && cut && _editable) {
+      _focusNode.context
+          ?.findAncestorStateOfType<EditableTextState>()
+          ?.userUpdateTextEditingValue(
+            value.replaced(value.selection, ''),
+            cause,
+          );
+    }
+    return text;
+  }
+
+  String? _browserCopy({required bool cut}) {
+    if (!_focusNode.hasFocus) return null;
+    _takeBrowserSelection();
+    return _takeCopy(cut: cut, cause: SelectionChangedCause.keyboard);
+  }
+
+  bool _copy({required bool cut, required SelectionChangedCause cause}) {
+    final text = _takeCopy(cut: cut, cause: cause);
+    if (text == null) return false;
+    unawaited(Clipboard.setData(ClipboardData(text: text)));
+    return true;
+  }
+
   void _browserPaste(ComposerClipboardReader read, bool hasFiles) {
     if (!_focusNode.hasFocus || !_editable) return;
     // Plain text is left to the browser unless the host takes images.
     final files = hasFiles && widget.takesFiles;
-    if (!files && !_acceptsImagePaste) return;
+    if (!files && !_readsPaste) return;
     // The DOM selection can precede Flutter's asynchronous selectionchange
     // notification (notably after framework undo/redo). Capture it at the
     // gesture before the stale-read guard starts watching for newer edits.
+    _takeBrowserSelection();
+    // _paste reads before its first await, so while the event still has its
+    // data, and that cancels the default browser paste. Text and images then
+    // share exactly one paste transaction.
+    unawaited(_paste(read, SelectionChangedCause.keyboard, files: files));
+  }
+
+  void _takeBrowserSelection() {
     final selection = composerBrowserClipboardSelection(_textController.text);
     final editor = _focusNode.context
         ?.findAncestorStateOfType<EditableTextState>();
@@ -1789,10 +1926,6 @@ class _RefractionComposerState extends State<RefractionComposer>
         SelectionChangedCause.keyboard,
       );
     }
-    // _paste reads before its first await, so while the event still has its
-    // data, and that cancels the default browser paste. Text and images then
-    // share exactly one paste transaction.
-    unawaited(_paste(read, SelectionChangedCause.keyboard, files: files));
   }
 
   Future<void> _paste(
@@ -1800,7 +1933,7 @@ class _RefractionComposerState extends State<RefractionComposer>
     SelectionChangedCause cause, {
     bool files = false,
   }) async {
-    bool accepted() => files ? _editable : _acceptsImagePaste;
+    bool accepted() => files ? _editable : _readsPaste;
     if (!accepted()) return;
     setState(() => _pasteFailed = false);
     final controller = _controller;
@@ -1809,7 +1942,9 @@ class _RefractionComposerState extends State<RefractionComposer>
         ?.findAncestorStateOfType<EditableTextState>();
     try {
       final pasted = await read();
-      if (pasted.text == null && pasted.images.isEmpty) _tellImagesNeedReader();
+      if (pasted.text == null && pasted.images.isEmpty && _acceptsImagePaste) {
+        _tellImagesNeedReader();
+      }
       // A late read must not land in a different conversation or over newer edits.
       if (!mounted ||
           controller != _controller ||
@@ -1826,13 +1961,15 @@ class _RefractionComposerState extends State<RefractionComposer>
         _stage(pasted.files);
         return;
       }
-      if (pasted.text != null && value.selection.isValid) {
+      if (pasted.text != null &&
+          value.selection.isValid &&
+          !controller.core.collapsePaste(pasted.text!)) {
         editor.userUpdateTextEditingValue(
           value.replaced(value.selection, pasted.text!),
           cause,
         );
       }
-      if (pasted.images.isNotEmpty) {
+      if (pasted.images.isNotEmpty && _acceptsImagePaste) {
         widget.onImagesPasted?.call(pasted.images);
       }
       if (cause == SelectionChangedCause.toolbar) editor.hideToolbar();
@@ -1865,6 +2002,7 @@ class _RefractionComposerState extends State<RefractionComposer>
       _lastValue = state.value;
       widget.onChanged?.call(state.value);
     }
+    _syncHistory();
     _syncOverlay();
     _syncAccessoryPanel();
     setState(() {});
@@ -1953,6 +2091,25 @@ class _RefractionComposerState extends State<RefractionComposer>
     }
     final key = event.logicalKey;
     final state = _controller.state;
+    final composing = _textController.value.composing.isValid;
+    final keyboard = HardwareKeyboard.instance;
+    final plain =
+        !composing &&
+        !keyboard.isShiftPressed &&
+        !keyboard.isAltPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isControlPressed;
+
+    // As in a shell. Cmd+R stays the browser's.
+    if (_isSearchKey(key) && _controller.openHistorySearch()) {
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.backspace &&
+        plain &&
+        _controller.core.exitPrefixMode()) {
+      return KeyEventResult.handled;
+    }
 
     if (state.suggestion.isOpen) {
       if (key == LogicalKeyboardKey.arrowDown) {
@@ -1989,7 +2146,6 @@ class _RefractionComposerState extends State<RefractionComposer>
         // Reserved no-op (issue #426 §3.3).
         return KeyEventResult.handled;
       }
-      final composing = _textController.value.composing.isValid;
       final shouldSubmit = _controller.core.rules.shouldSubmitOnEnter(
         shiftPressed: hardware.isShiftPressed,
         isComposing: composing,
@@ -2015,7 +2171,201 @@ class _RefractionComposerState extends State<RefractionComposer>
       return KeyEventResult.handled;
     }
 
+    // Only from the first line up and from the last one down, so that the keys
+    // still go from line to line.
+    if (plain &&
+        (key == LogicalKeyboardKey.arrowUp && _controller.historyPrevious() ||
+            key == LogicalKeyboardKey.arrowDown && _controller.historyNext())) {
+      return KeyEventResult.handled;
+    }
+
     return KeyEventResult.ignored;
+  }
+
+  bool _isSearchKey(LogicalKeyboardKey key) {
+    final keyboard = HardwareKeyboard.instance;
+    return key == LogicalKeyboardKey.keyR &&
+        keyboard.isControlPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isAltPressed;
+  }
+
+  // -- Messages sent before -------------------------------------------------
+
+  /// The search has the keys while it is open.
+  void _syncHistory() {
+    final open = _controller.state.historySearch.isOpen;
+    if (open == _historyOpen) return;
+    _historyOpen = open;
+    if (!open) return;
+    _historyText.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _historyOpen) _historyFocus.requestFocus();
+    });
+  }
+
+  void _handleHistoryFocus() {
+    if (!_historyFocus.hasFocus) _controller.closeHistorySearch();
+  }
+
+  void _acceptHistory() {
+    _controller.core.acceptHistorySearch();
+    _focusNode.requestFocus();
+  }
+
+  KeyEventResult _handleHistoryKey(FocusNode node, KeyEvent event) {
+    final key = event.logicalKey;
+    if (event is KeyUpEvent || _historyText.value.composing.isValid) {
+      return KeyEventResult.ignored;
+    }
+    final core = _controller.core;
+    if (key == LogicalKeyboardKey.arrowDown || _isSearchKey(key)) {
+      core.moveHistorySearchNext();
+    } else if (key == LogicalKeyboardKey.arrowUp) {
+      core.moveHistorySearchPrevious();
+    } else if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      _acceptHistory();
+      return KeyEventResult.handled;
+    } else if (key == LogicalKeyboardKey.escape) {
+      core.closeHistorySearch();
+      _focusNode.requestFocus();
+      return KeyEventResult.handled;
+    } else {
+      return KeyEventResult.ignored;
+    }
+    _reveal(_historyScroll, core.state.historySearch.activeIndex);
+    return KeyEventResult.handled;
+  }
+
+  Widget _buildHistoryPanel(BuildContext context) {
+    final look = MenuLook.of(context);
+    final strings = widget.strings;
+    final ComposerHistorySearchState(:query, :matches, :activeIndex) =
+        _controller.state.historySearch;
+    final rowExtent = _menuRowExtent = _rowExtent(context, look);
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    return Container(
+      padding: look.padding,
+      decoration: look.surface(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            constraints: const BoxConstraints(minHeight: 36),
+            margin: EdgeInsets.only(bottom: look.padding.bottom),
+            padding: EdgeInsets.symmetric(horizontal: look.itemPadding.left),
+            alignment: AlignmentDirectional.centerStart,
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: style?.dividerColor ?? look.theme.colors.border,
+                  width: look.theme.lineWidth,
+                ),
+              ),
+            ),
+            child: Semantics(
+              label: strings.historySearchLabel,
+              child: TextField(
+                controller: _historyText,
+                focusNode: _historyFocus,
+                onChanged: _controller.core.setHistorySearchQuery,
+                // What lies outside closes it by itself; the rows do not.
+                onTapOutside: (_) {},
+                onEditingComplete: _acceptHistory,
+                cursorColor: look.theme.colors.primary,
+                style: look.itemTextStyle.copyWith(color: look.foreground),
+                decoration: InputDecoration.collapsed(
+                  hintText: strings.historySearchPlaceholder,
+                  hintStyle: look.itemTextStyle.copyWith(
+                    color:
+                        style?.placeholderColor ??
+                        look.theme.colors.mutedForeground,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (matches.isEmpty)
+            MenuEmpty(strings.historyNoMatchesLabel(query))
+          else
+            Flexible(
+              child: ListView.builder(
+                controller: _historyScroll,
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                itemExtent: rowExtent,
+                itemCount: matches.length,
+                itemBuilder: (context, index) => _buildHistoryRow(
+                  context,
+                  matches[index],
+                  index,
+                  active: index == activeIndex,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistoryRow(
+    BuildContext context,
+    ComposerHistoryEntry entry,
+    int index, {
+    required bool active,
+  }) {
+    final look = MenuLook.of(context);
+    final mode = _modeOf(entry.prefixMode)?.label;
+    void take() {
+      _controller.core.setHistorySearchActiveIndex(index);
+      _acceptHistory();
+    }
+
+    return Semantics(
+      container: true,
+      button: true,
+      selected: active,
+      label: [entry.text, ?mode].join(', '),
+      excludeSemantics: true,
+      onTap: take,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: take,
+        child: MenuRow(
+          active: active,
+          child: Row(
+            spacing: look.itemGap,
+            children: [
+              Expanded(
+                child: Text(
+                  entry.text.replaceAll('\n', ' '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (mode != null)
+                Text(
+                  mode,
+                  style: active
+                      ? look.shortcutStyle.copyWith(
+                          color: look.activeForeground,
+                        )
+                      : look.shortcutStyle,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  ComposerPrefixMode? _modeOf(String? id) {
+    for (final mode in _controller.core.prefixModes) {
+      if (mode.id == id) return mode;
+    }
+    return null;
   }
 
   // -- Suggestion overlay ---------------------------------------------------
@@ -2028,13 +2378,16 @@ class _RefractionComposerState extends State<RefractionComposer>
   void _handleTapOutside(PointerDownEvent event) {
     if (widget.disabled) return;
     _focusNode.unfocus();
+    _historyFocus.unfocus();
     if (widget.showAccessoryPanel == null) {
       _controller.closeAccessoryPanel();
     }
   }
 
   void _syncOverlay() {
-    final shouldShow = _controller.state.suggestion.isOpen && !widget.disabled;
+    final shouldShow =
+        (_controller.state.suggestion.isOpen || _historyOpen) &&
+        !widget.disabled;
     if (shouldShow && _overlayEntry == null) {
       _showOverlay();
     } else if (shouldShow && _overlayEntry != null) {
@@ -2094,7 +2447,11 @@ class _RefractionComposerState extends State<RefractionComposer>
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
-                onTap: _controller.dismissSuggestion,
+                onTap: () {
+                  _controller
+                    ..dismissSuggestion()
+                    ..closeHistorySearch();
+                },
                 child: const SizedBox.expand(),
               ),
             ),
@@ -2119,8 +2476,16 @@ class _RefractionComposerState extends State<RefractionComposer>
                         child: MenuStyleScope(
                           style: style?.menu,
                           child: ConstrainedBox(
-                            constraints: BoxConstraints(maxHeight: maxHeight),
-                            child: Builder(builder: _buildSuggestionPanel),
+                            constraints: BoxConstraints(
+                              maxHeight: _historyOpen
+                                  ? math.min(maxHeight, _historyMaxHeight)
+                                  : maxHeight,
+                            ),
+                            child: Builder(
+                              builder: _historyOpen
+                                  ? _buildHistoryPanel
+                                  : _buildSuggestionPanel,
+                            ),
                           ),
                         ),
                       ),
@@ -2206,10 +2571,13 @@ class _RefractionComposerState extends State<RefractionComposer>
   double _menuRowExtent = 0;
 
   /// The arrow keys reach rows that are scrolled out of the list.
-  void _revealActiveRow() {
-    if (!_menuScroll.hasClients) return;
-    final position = _menuScroll.position;
-    final top = _controller.state.suggestion.activeIndex * _menuRowExtent;
+  void _revealActiveRow() =>
+      _reveal(_menuScroll, _controller.state.suggestion.activeIndex);
+
+  void _reveal(ScrollController list, int index) {
+    if (!list.hasClients) return;
+    final position = list.position;
+    final top = index * _menuRowExtent;
     final bottom = top + _menuRowExtent;
     if (top < position.pixels) {
       position.jumpTo(top);
@@ -2455,15 +2823,18 @@ class _RefractionComposerState extends State<RefractionComposer>
     );
 
     final textStyle = look.textStyle;
+    final mode = _modeOf(state.prefixMode);
 
     final placeholder = widget.disabled
         ? (widget.disabledPlaceholder ?? widget.placeholder)
-        : widget.placeholder;
+        : mode?.placeholder ?? widget.placeholder;
     final placeholderStyle = textStyle.copyWith(
       color: widget.readOnly && !widget.disabled
           ? style?.readOnlyPlaceholderColor ?? look.placeholder
           : look.placeholder,
     );
+    // As Flutter draws the text and a `hintText`.
+    final fieldStyle = Theme.of(context).textTheme.bodyLarge!.merge(textStyle);
     final textField = TextField(
       key: _textFieldKey,
       controller: _textController,
@@ -2482,8 +2853,24 @@ class _RefractionComposerState extends State<RefractionComposer>
       inputFormatters: widget.inputFormatters,
       contextMenuBuilder: (context, editor) {
         final items = editor.contextMenuButtonItems;
-        if (!kIsWeb && _acceptsImagePaste) {
-          if (_readsImages) {
+        for (final (index, item) in items.indexed) {
+          final cut = item.type == ContextMenuButtonType.cut;
+          if (!cut && item.type != ContextMenuButtonType.copy) continue;
+          items[index] = item.copyWith(
+            onPressed: () {
+              if (_copy(cut: cut, cause: SelectionChangedCause.toolbar)) {
+                editor.hideToolbar();
+              } else {
+                item.onPressed?.call();
+              }
+            },
+          );
+        }
+        final pastes = items.any(
+          (item) => item.type == ContextMenuButtonType.paste,
+        );
+        if (!kIsWeb && _readsPaste) {
+          if (pastes || (_acceptsImagePaste && _readsImages)) {
             items.removeWhere(
               (item) => item.type == ContextMenuButtonType.paste,
             );
@@ -2515,13 +2902,7 @@ class _RefractionComposerState extends State<RefractionComposer>
         // Flutter would add a `hintText` to the name; the field says it as
         // its description instead.
         hint: ExcludeSemantics(
-          child: Text(
-            placeholder,
-            // As Flutter draws a `hintText`.
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge!.merge(placeholderStyle),
-          ),
+          child: Text(placeholder, style: fieldStyle.merge(placeholderStyle)),
         ),
         hintStyle: placeholderStyle,
         isDense: true,
@@ -2540,28 +2921,66 @@ class _RefractionComposerState extends State<RefractionComposer>
     Widget sizedField = ConstrainedBox(
       constraints: BoxConstraints(maxHeight: growCeiling),
       child: Actions(
-        actions: !kIsWeb && _acceptsImagePaste
-            ? <Type, Action<Intent>>{
-                PasteTextIntent: CallbackAction<PasteTextIntent>(
-                  onInvoke: (intent) {
-                    unawaited(
-                      _paste(
-                        widget.clipboardReader ?? readComposerClipboard,
-                        intent.cause,
+        actions: kIsWeb
+            ? const {}
+            : <Type, Action<Intent>>{
+                CopySelectionTextIntent: _CopyAction(_copy),
+                if (_readsPaste)
+                  PasteTextIntent: CallbackAction<PasteTextIntent>(
+                    onInvoke: (intent) {
+                      unawaited(
+                        _paste(
+                          widget.clipboardReader ?? readComposerClipboard,
+                          intent.cause,
+                        ),
+                      );
+                      return null;
+                    },
+                  ),
+              },
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            EditableEmojiArtwork(
+              editor: textField,
+              renderer: widget.emojiRenderer,
+              runs:
+                  !widget.emojiArtwork ||
+                      _textController.value.composing.isValid
+                  ? const []
+                  : refractionUnicodeEmojiRuns(_textController.text),
+              size: mediaQuery.textScaler.scale(textStyle.fontSize!),
+            ),
+            if (state.hint case final hint?)
+              // Behind the same words, unseen, so that it starts where they end.
+              IgnorePointer(
+                child: ExcludeSemantics(
+                  child: ClipRect(
+                    child: Padding(
+                      // The field keeps this room for its caret.
+                      padding: const EdgeInsets.only(right: 3),
+                      child: Text.rich(
+                        TextSpan(
+                          text: state.value,
+                          style: const TextStyle(color: Colors.transparent),
+                          children: [
+                            TextSpan(
+                              text: state.value.endsWith(' ') ? hint : ' $hint',
+                              style: placeholderStyle,
+                            ),
+                          ],
+                        ),
+                        style: fieldStyle,
+                        strutStyle: StrutStyle.fromTextStyle(
+                          fieldStyle,
+                          forceStrutHeight: true,
+                        ),
                       ),
-                    );
-                    return null;
-                  },
+                    ),
+                  ),
                 ),
-              }
-            : const {},
-        child: EditableEmojiArtwork(
-          editor: textField,
-          renderer: widget.emojiRenderer,
-          runs: !widget.emojiArtwork || _textController.value.composing.isValid
-              ? const []
-              : refractionUnicodeEmojiRuns(_textController.text),
-          size: mediaQuery.textScaler.scale(textStyle.fontSize!),
+              ),
+          ],
         ),
       ),
     );
@@ -2688,11 +3107,45 @@ class _RefractionComposerState extends State<RefractionComposer>
           )
         : null;
 
+    final modeChip = mode == null
+        ? null
+        : Semantics(
+            key: const ValueKey('composer-prefix-mode'),
+            container: true,
+            explicitChildNodes: true,
+            sortKey: const OrdinalSortKey(1),
+            child: _ComposerChip(
+              sign: ExcludeSemantics(
+                child: Text(
+                  mode.symbol,
+                  style: look.caption.copyWith(color: look.chipMuted),
+                ),
+              ),
+              label: mode.label,
+              onRemove: _editable
+                  ? () {
+                      _controller.setPrefixMode(null);
+                      _focusNode.requestFocus();
+                    }
+                  : null,
+              removeLabel: strings.leavePrefixModeLabel(mode.label),
+            ),
+          );
+
     final custom = widget.layoutBuilder?.call(
       context,
       editor: textArea,
       primary: primary,
-      leading: leading,
+      leading: modeChip == null
+          ? leading
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: tokens.gutter,
+              children: [
+                Flexible(child: modeChip),
+                ?leading,
+              ],
+            ),
       trailing: trailing,
     );
     // A style's own padding takes the place of the room of the parts.
@@ -2730,16 +3183,25 @@ class _RefractionComposerState extends State<RefractionComposer>
                     spacing: tokens.gutter,
                     children: [
                       ?panelToggle,
-                      if (leading != null)
-                        if (widget.leadingBuilder == null)
-                          leading
-                        else
-                          Semantics(
-                            container: true,
-                            sortKey: const OrdinalSortKey(1),
-                            child: leading,
-                          ),
-                      const Expanded(child: SizedBox.shrink()),
+                      Expanded(
+                        child: Row(
+                          spacing: tokens.gutter,
+                          children: [
+                            if (modeChip != null) Flexible(child: modeChip),
+                            if (leading != null)
+                              KeyedSubtree(
+                                key: const ValueKey('composer-leading'),
+                                child: widget.leadingBuilder == null
+                                    ? leading
+                                    : Semantics(
+                                        container: true,
+                                        sortKey: const OrdinalSortKey(1),
+                                        child: leading,
+                                      ),
+                              ),
+                          ],
+                        ),
+                      ),
                       ?counterText,
                       if (trailing != null)
                         Semantics(
@@ -3315,12 +3777,6 @@ class _AttachmentChip extends StatefulWidget {
 
 class _AttachmentChipState extends State<_AttachmentChip>
     with SingleTickerProviderStateMixin {
-  static const double _height = 28;
-
-  /// The remove button, and the room around it that can be pressed too.
-  static const double _removeSize = 20;
-  static const double _removeBleed = 2;
-
   AnimationController? _entrance;
 
   @override
@@ -3358,11 +3814,65 @@ class _AttachmentChipState extends State<_AttachmentChip>
       ),
       _ => RefractionIcon(widget.icon!, size: 14, color: look.chipMuted),
     };
-    final chip = Container(
+    final chip = _ComposerChip(
+      sign: SizedBox(width: 14, child: Center(heightFactor: 1, child: sign)),
+      label: attachment.name,
+      isError: isError,
+      onRemove: switch (widget.onRemove) {
+        final onRemove? => () => onRemove(attachment.id),
+        null => null,
+      },
+      removeLabel: widget.strings.removeAttachmentLabel(attachment.name),
+    );
+    // What went wrong is seen on the chip under the pointer.
+    final why = isError ? attachment.errorMessage : null;
+    final told = why == null
+        ? chip
+        : RefractionTooltip(message: Text(why), child: chip);
+    if (motionOf(context) == Duration.zero) return told;
+    final entrance = _entrance!.drive(CurveTween(curve: data.motionCurve));
+    return FadeTransition(
+      opacity: entrance,
+      alwaysIncludeSemantics: true,
+      child: ScaleTransition(
+        scale: entrance.drive(Tween<double>(begin: 0.9, end: 1)),
+        child: told,
+      ),
+    );
+  }
+}
+
+/// What is added to a message: a file, or the mode it is written in.
+class _ComposerChip extends StatelessWidget {
+  final Widget sign;
+  final String label;
+  final bool isError;
+  final VoidCallback? onRemove;
+  final String removeLabel;
+
+  const _ComposerChip({
+    required this.sign,
+    required this.label,
+    required this.onRemove,
+    required this.removeLabel,
+    this.isError = false,
+  });
+
+  static const double _height = 28;
+
+  /// The remove button, and the room around it that can be pressed too.
+  static const double _removeSize = 20;
+  static const double _removeBleed = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _ComposerScope.maybeOf(context)!;
+    final data = look.theme;
+    return Container(
       constraints: const BoxConstraints(minHeight: _height),
       padding: EdgeInsetsDirectional.only(
         start: data.spacingSm,
-        end: widget.onRemove == null ? data.spacingSm : _removeBleed,
+        end: onRemove == null ? data.spacingSm : _removeBleed,
         top: _removeBleed,
         bottom: _removeBleed,
       ),
@@ -3376,13 +3886,13 @@ class _AttachmentChipState extends State<_AttachmentChip>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(width: 14, child: Center(heightFactor: 1, child: sign)),
+          sign,
           const SizedBox(width: _chipGap),
           Flexible(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 224),
               child: Text(
-                attachment.name,
+                label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: look.caption.copyWith(
@@ -3391,9 +3901,9 @@ class _AttachmentChipState extends State<_AttachmentChip>
               ),
             ),
           ),
-          if (widget.onRemove case final onRemove?)
+          if (onRemove case final onRemove?)
             Pressable(
-              onPressed: () => onRemove(attachment.id),
+              onPressed: onRemove,
               builder: (context, hovered, focused) {
                 final ink = isError ? look.error : look.chipMuted;
                 return Padding(
@@ -3416,9 +3926,7 @@ class _AttachmentChipState extends State<_AttachmentChip>
                       RefractionIcons.close,
                       size: 14,
                       color: ink,
-                      semanticLabel: widget.strings.removeAttachmentLabel(
-                        attachment.name,
-                      ),
+                      semanticLabel: removeLabel,
                     ),
                   ),
                 );
@@ -3427,21 +3935,26 @@ class _AttachmentChipState extends State<_AttachmentChip>
         ],
       ),
     );
-    // What went wrong is seen on the chip under the pointer.
-    final why = isError ? attachment.errorMessage : null;
-    final told = why == null
-        ? chip
-        : RefractionTooltip(message: Text(why), child: chip);
-    if (motionOf(context) == Duration.zero) return told;
-    final entrance = _entrance!.drive(CurveTween(curve: data.motionCurve));
-    return FadeTransition(
-      opacity: entrance,
-      alwaysIncludeSemantics: true,
-      child: ScaleTransition(
-        scale: entrance.drive(Tween<double>(begin: 0.9, end: 1)),
-        child: told,
-      ),
-    );
+  }
+}
+
+/// Copies a selection that stands for other text, and leaves the rest to
+/// Flutter.
+class _CopyAction extends Action<CopySelectionTextIntent> {
+  _CopyAction(this.copy);
+
+  final bool Function({required bool cut, required SelectionChangedCause cause})
+  copy;
+
+  @override
+  bool isEnabled(CopySelectionTextIntent intent) =>
+      callingAction?.isEnabled(intent) ?? true;
+
+  @override
+  void invoke(CopySelectionTextIntent intent) {
+    if (!copy(cut: intent.collapseSelection, cause: intent.cause)) {
+      callingAction?.invoke(intent);
+    }
   }
 }
 

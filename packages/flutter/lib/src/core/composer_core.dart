@@ -10,11 +10,20 @@ library;
 
 import 'dart:async';
 
+import 'composer_history.dart';
+import 'composer_paste_collapse.dart';
 import 'composer_trigger_engine.dart';
 import 'composer_types.dart';
 
 /// Signature of a state listener registered via [ComposerCore.subscribe].
 typedef ComposerStateListener = void Function(ComposerState state);
+
+typedef _Draft = ({
+  String value,
+  List<ComposerToken> tokens,
+  ComposerSelection selection,
+  String? prefixMode,
+});
 
 /// Headless composer core: one flat string value + selection pair,
 /// committed atomic tokens, trigger/suggestion machinery, attachments,
@@ -28,6 +37,15 @@ class ComposerCore {
 
   /// Configured triggers (symbol-agnostic engine).
   final List<ComposerTrigger> triggers;
+
+  /// The modes that a first character switches on.
+  final List<ComposerPrefixMode> prefixModes;
+
+  /// How many sent messages are kept.
+  final int maxHistory;
+
+  /// Shows long pastes as one short piece; null leaves them as they are.
+  final ComposerPasteCollapse? collapsePastes;
 
   /// Shortcode table for direct-typed `:name:` commits (name → unicode).
   final Map<String, String> shortcodes;
@@ -98,6 +116,19 @@ class ComposerCore {
   /// cut+paste within this instance restores the live tokens (E12).
   ({String text, List<ComposerToken> tokens})? _clipShadow;
 
+  String? _prefixMode;
+  late List<ComposerHistoryEntry> _history;
+
+  /// The entry that the field shows, and the draft it put aside.
+  ({int index, _Draft draft})? _historyWalk;
+  ComposerHistorySearchState _historySearch = ComposerHistorySearchState.closed;
+
+  /// What may follow the committed command, and where it shows.
+  ({String text, int at})? _hint;
+
+  /// The collapsed pastes of this message so far, which their words count.
+  int _pasteCount = 0;
+
   final List<ComposerStateListener> _listeners = [];
 
   Timer? _resolveDebounce;
@@ -119,6 +150,10 @@ class ComposerCore {
     List<ComposerToken> initialTokens = const [],
     int? maxLength,
     this.triggers = const [],
+    this.prefixModes = const [],
+    List<ComposerHistoryEntry> history = const [],
+    this.maxHistory = 500,
+    this.collapsePastes,
     this.shortcodes = const {},
     this.maxAttachments,
     this.maxAttachmentSizeBytes,
@@ -151,6 +186,8 @@ class ComposerCore {
     // Default id generator is a deterministic per-instance counter —
     // injected here at the construction boundary only.
     _generateId = generateId ?? () => 'composer-${++_idCounter}';
+    _history = capHistory(history, maxHistory);
+    _countPastes();
     _restoreDraft();
   }
 
@@ -194,7 +231,24 @@ class ComposerCore {
         !_isBusy &&
         rules.canSend(_value, hasAttachments: _attachments.isNotEmpty),
     counter: rules.counterFor(_value),
+    prefixMode: _prefixMode,
+    hint: _visibleHint,
+    browsingHistory: _historyWalk != null,
+    historySearch: _historySearch,
   );
+
+  /// The hint while the caret rests behind its command and nothing follows.
+  String? get _visibleHint {
+    final hint = _hint;
+    if (hint == null ||
+        !_selection.isCollapsed ||
+        _selection.end < hint.at ||
+        !_tokens.any((t) => t.end == hint.at) ||
+        _value.substring(hint.at).trim().isNotEmpty) {
+      return null;
+    }
+    return hint.text;
+  }
 
   /// Subscribes [listener] to every state transition. Returns a callback
   /// that unsubscribes.
@@ -355,6 +409,20 @@ class ComposerCore {
     var endOld = editEndOld;
     var ins = inserted;
     var canonicalized = false;
+
+    if (userGenerated) {
+      // What a person types over an old message is the draft now.
+      _historyWalk = null;
+      if (_prefixMode == null && old.isEmpty) {
+        for (final mode in prefixModes) {
+          if (mode.symbol.isEmpty || !ins.startsWith(mode.symbol)) continue;
+          _prefixMode = mode.id;
+          ins = ins.substring(mode.symbol.length);
+          canonicalized = true;
+          break;
+        }
+      }
+    }
 
     if (endOld == start && ins.isNotEmpty) {
       // Pure insertion: typing strictly inside a committed token is
@@ -533,6 +601,16 @@ class ComposerCore {
   // Triggers & suggestions
   // ---------------------------------------------------------------------
 
+  /// All of them outside a mode, and inside one those that list it.
+  List<ComposerTrigger> get _armedTriggers {
+    final mode = _prefixMode;
+    if (mode == null) return triggers;
+    return [
+      for (final trigger in triggers)
+        if (trigger.prefixModes.contains(mode)) trigger,
+    ];
+  }
+
   void _runDetection() {
     if (!_selection.isCollapsed || _isReadOnly || _isDisabled) {
       _updateActiveTrigger(null);
@@ -541,7 +619,7 @@ class ComposerCore {
     var match = detectActiveTrigger(
       text: _value,
       caret: _selection.end,
-      triggers: triggers,
+      triggers: _armedTriggers,
       tokens: _tokens,
       isComposing: _isComposing,
     );
@@ -784,6 +862,7 @@ class ComposerCore {
       type: active.trigger.id,
       id: candidate.id,
       display: display,
+      hint: candidate.hint,
     );
   }
 
@@ -793,6 +872,8 @@ class ComposerCore {
     required String type,
     required String id,
     required String display,
+    String? hint,
+    String? expandsTo,
   }) {
     // A token commit that would exceed the limit is rejected as a unit —
     // a truncated token would desync display and range.
@@ -824,11 +905,22 @@ class ComposerCore {
       // Tokens overlapping the replaced range cannot exist (detection
       // never arms inside a token) — dropped defensively if they do.
     }
-    next.add(ComposerToken(type: type, id: id, display: display, start: start));
+    next.add(
+      ComposerToken(
+        type: type,
+        id: id,
+        display: display,
+        start: start,
+        expandsTo: expandsTo,
+      ),
+    );
     next.sort((a, b) => a.start.compareTo(b.start));
     _tokens = next;
     _shiftDismissed(start, endOld, delta);
     _selection = ComposerSelection.collapsed(start + display.length);
+    _hint = hint == null || hint.trim().isEmpty
+        ? null
+        : (text: hint, at: _selection.end);
     _cancelResolve();
     _activeTrigger = null;
     _suggestion = ComposerSuggestionState(
@@ -986,13 +1078,7 @@ class ComposerCore {
     _notify();
   }
 
-  ({
-    String value,
-    List<ComposerToken> tokens,
-    List<ComposerAttachment> attachments,
-    ComposerSelection selection,
-  })?
-  _preEditStash;
+  ({_Draft draft, List<ComposerAttachment> attachments})? _preEditStash;
 
   /// Message id currently being edited, or null in compose mode.
   String? get editingMessageId => _editingMessageId;
@@ -1005,12 +1091,11 @@ class ComposerCore {
     required String messageId,
   }) {
     if (_destroyed || _isDisabled) return;
-    _preEditStash = (
-      value: _value,
-      tokens: _tokens,
-      attachments: List.of(_attachments),
-      selection: _selection,
-    );
+    // Going from one sent message to another keeps the draft of the first.
+    _leaveHistory();
+    _preEditStash ??= (draft: _draft, attachments: List.of(_attachments));
+    _prefixMode = null;
+    _hint = null;
     _editingMessageId = messageId;
     _value = value;
     _tokens = _validTokensFor(value, tokens);
@@ -1031,16 +1116,21 @@ class ComposerCore {
     _editingMessageId = null;
     _preEditStash = null;
     if (stash != null) {
-      _value = stash.value;
-      _tokens = stash.tokens;
-      _attachments
-        ..clear()
-        ..addAll(stash.attachments);
-      _selection = stash.selection;
+      _restoreStash(stash);
     } else {
       _clearContent();
     }
     _notify();
+  }
+
+  void _restoreStash(
+    ({_Draft draft, List<ComposerAttachment> attachments}) stash,
+  ) {
+    _leaveHistory();
+    _putDraft(stash.draft);
+    _attachments
+      ..clear()
+      ..addAll(stash.attachments);
   }
 
   /// Optimistic submit: validates via `canSend`, snapshots the
@@ -1049,14 +1139,23 @@ class ComposerCore {
   /// and failure/restore are the host's responsibility.
   ComposerSubmission? submit() {
     if (_destroyed || !state.canSend) return null;
-    final raw = _value;
+    final document = serialize();
+    final raw = document.plainText;
     final leading = raw.length - raw.trimLeft().length;
     final submission = ComposerSubmission(
       plainText: rules.payloadFor(raw),
-      tokens: List.unmodifiable([for (final t in _tokens) t.shift(-leading)]),
+      tokens: List.unmodifiable([
+        for (final t in document.tokens) t.shift(-leading),
+      ]),
       attachments: List.unmodifiable(_attachments),
       replyToMessageId: _replyToMessageId,
       editingMessageId: _editingMessageId,
+      prefixMode: _prefixMode,
+    );
+    _history = appendHistory(
+      _history,
+      ComposerHistoryEntry(text: submission.plainText, prefixMode: _prefixMode),
+      maxHistory,
     );
     final wasEditing = _editingMessageId != null;
     _editingMessageId = null;
@@ -1064,12 +1163,7 @@ class ComposerCore {
       // Editing done: hand the user back the message they were composing.
       final stash = _preEditStash!;
       _preEditStash = null;
-      _value = stash.value;
-      _tokens = stash.tokens;
-      _attachments
-        ..clear()
-        ..addAll(stash.attachments);
-      _selection = stash.selection;
+      _restoreStash(stash);
     } else {
       _clearContent();
     }
@@ -1084,6 +1178,10 @@ class ComposerCore {
     _attachments.clear();
     _selection = const ComposerSelection.collapsed(0);
     _error = null;
+    _prefixMode = null;
+    _hint = null;
+    _pasteCount = 0;
+    _leaveHistory();
     _cancelResolve();
     _activeTrigger = null;
     _dismissed.clear();
@@ -1108,6 +1206,7 @@ class ComposerCore {
     _clearContent();
     _value = _initialValue;
     _tokens = _validTokensFor(_initialValue, _initialTokens);
+    _countPastes();
     _selection = ComposerSelection.collapsed(_initialValue.length);
     _editingMessageId = null;
     _preEditStash = null;
@@ -1116,9 +1215,249 @@ class ComposerCore {
     _notify();
   }
 
-  /// The always-in-sync structured projection of the current value.
-  ComposerDocument serialize() =>
-      ComposerDocument(plainText: _value, tokens: List.unmodifiable(_tokens));
+  /// The always-in-sync structured projection of the current value, with
+  /// collapsed pastes written out.
+  ComposerDocument serialize() => expandComposerTokens(_value, _tokens);
+
+  // ---------------------------------------------------------------------
+  // Prefix modes, sent messages and collapsed pastes
+  // ---------------------------------------------------------------------
+
+  _Draft get _draft => (
+    value: _value,
+    tokens: _tokens,
+    selection: _selection,
+    prefixMode: _prefixMode,
+  );
+
+  void _putDraft(_Draft draft) {
+    _value = draft.value;
+    _tokens = draft.tokens;
+    _selection = draft.selection;
+    _prefixMode = draft.prefixMode;
+    _hint = null;
+    _countPastes();
+    _closeSuggestions();
+  }
+
+  void _closeSuggestions() {
+    _cancelResolve();
+    _activeTrigger = null;
+    _suggestion = ComposerSuggestionState(
+      requestToken: _suggestion.requestToken,
+    );
+  }
+
+  void _countPastes() {
+    _pasteCount = _tokens.where((t) => t.type == composerPasteTokenType).length;
+  }
+
+  String? _knownMode(String? id) =>
+      prefixModes.any((mode) => mode.id == id && mode.symbol.isNotEmpty)
+      ? id
+      : null;
+
+  bool get _takesInput => !_destroyed && !_isDisabled && !_isReadOnly;
+
+  /// Switches the mode with [id] on, or the one that is on off with null. An
+  /// unknown id does nothing.
+  void setPrefixMode(String? id) {
+    if (!_takesInput || id == _prefixMode) return;
+    if (id != null && _knownMode(id) == null) return;
+    _prefixMode = id;
+    _runDetection();
+    _scheduleDraftWrite();
+    _notify();
+  }
+
+  /// Backspace in the empty field: leaves the mode. False when none is on, or
+  /// when there is something to delete.
+  bool exitPrefixMode() {
+    if (!_takesInput || _prefixMode == null || _value.isNotEmpty) return false;
+    setPrefixMode(null);
+    return true;
+  }
+
+  void _leaveHistory() {
+    _historyWalk = null;
+    _historySearch = ComposerHistorySearchState.closed;
+  }
+
+  /// Replaces the messages that were sent before, the oldest first.
+  void setHistory(List<ComposerHistoryEntry> entries) {
+    if (_destroyed) return;
+    _history = capHistory(entries, maxHistory);
+    _historyWalk = null;
+    if (_historySearch.isOpen) _search(_historySearch.query);
+    _notify();
+  }
+
+  void _showEntry(ComposerHistoryEntry entry) {
+    _dismissed.clear();
+    _clipShadow = null;
+    _putDraft((
+      value: entry.text,
+      tokens: const [],
+      selection: ComposerSelection.collapsed(entry.text.length),
+      prefixMode: _knownMode(entry.prefixMode),
+    ));
+    _scheduleDraftWrite();
+  }
+
+  bool get _canWalkHistory =>
+      _takesInput &&
+      !_isComposing &&
+      !_suggestion.isOpen &&
+      !_historySearch.isOpen &&
+      _selection.isCollapsed;
+
+  /// ArrowUp on the first line: shows the message sent before this one, and
+  /// keeps the draft. False when it did nothing.
+  bool historyPrevious() {
+    if (!_canWalkHistory || !caretOnFirstLine(_value, _selection.end)) {
+      return false;
+    }
+    final walk = _historyWalk;
+    final index = (walk?.index ?? _history.length) - 1;
+    if (index < 0) return false;
+    _historyWalk = (index: index, draft: walk?.draft ?? _draft);
+    _showEntry(_history[index]);
+    _notify();
+    return true;
+  }
+
+  /// ArrowDown on the last line, after [historyPrevious]: the next message, and
+  /// after the newest the draft. False when it did nothing.
+  bool historyNext() {
+    final walk = _historyWalk;
+    if (walk == null ||
+        !_canWalkHistory ||
+        !caretOnLastLine(_value, _selection.end)) {
+      return false;
+    }
+    final index = walk.index + 1;
+    if (index < _history.length) {
+      _historyWalk = (index: index, draft: walk.draft);
+      _showEntry(_history[index]);
+    } else {
+      _historyWalk = null;
+      _putDraft((
+        value: walk.draft.value,
+        tokens: walk.draft.tokens,
+        selection: ComposerSelection.collapsed(walk.draft.value.length),
+        prefixMode: walk.draft.prefixMode,
+      ));
+      _scheduleDraftWrite();
+    }
+    _notify();
+    return true;
+  }
+
+  void _search(String query) {
+    _historySearch = ComposerHistorySearchState(
+      isOpen: true,
+      query: query,
+      matches: searchHistory(_history, query),
+    );
+  }
+
+  /// Opens the search of the messages that were sent before. False when the
+  /// field takes no input.
+  bool openHistorySearch() {
+    if (!_takesInput || _isComposing) return false;
+    _closeSuggestions();
+    _historyWalk = null;
+    _search('');
+    _notify();
+    return true;
+  }
+
+  /// Filters the open search.
+  void setHistorySearchQuery(String query) {
+    if (_destroyed || !_historySearch.isOpen) return;
+    _search(query);
+    _notify();
+  }
+
+  /// Highlights the next match; after the last comes the first.
+  void moveHistorySearchNext() =>
+      setHistorySearchActiveIndex(_historySearch.activeIndex + 1);
+
+  /// Highlights the match before; before the first comes the last.
+  void moveHistorySearchPrevious() =>
+      setHistorySearchActiveIndex(_historySearch.activeIndex - 1);
+
+  /// Highlights a match. An [index] past either end comes round.
+  void setHistorySearchActiveIndex(int index) {
+    final matches = _historySearch.matches;
+    if (_destroyed || matches.isEmpty) return;
+    _historySearch = ComposerHistorySearchState(
+      isOpen: true,
+      query: _historySearch.query,
+      matches: matches,
+      activeIndex: index % matches.length,
+    );
+    _notify();
+  }
+
+  /// Takes the highlighted match into the field and closes the search. False
+  /// without a match, and then the field stays as it was.
+  bool acceptHistorySearch() {
+    if (_destroyed || !_historySearch.isOpen) return false;
+    final ComposerHistorySearchState(:matches, :activeIndex) = _historySearch;
+    _historySearch = ComposerHistorySearchState.closed;
+    if (matches.isNotEmpty) _showEntry(matches[activeIndex]);
+    _notify();
+    return matches.isNotEmpty;
+  }
+
+  /// Closes the search; the field stays as it was.
+  void closeHistorySearch() {
+    if (_destroyed || !_historySearch.isOpen) return;
+    _historySearch = ComposerHistorySearchState.closed;
+    _notify();
+  }
+
+  /// Puts a long paste in as one token that stands for [text], in place of the
+  /// selection. False when [text] is not long, and is to be put in as it is.
+  bool collapsePaste(String text) {
+    final rules = collapsePastes;
+    if (!_takesInput || _isComposing || !shouldCollapsePaste(text, rules)) {
+      return false;
+    }
+    final display = rules!.label((
+      index: _pasteCount + 1,
+      lines: countPastedLines(text),
+      chars: text.length,
+    ));
+    final before = _value;
+    _historyWalk = null;
+    _replaceRangeWithToken(
+      _selection.start,
+      _selection.end,
+      type: composerPasteTokenType,
+      id: _generateId(),
+      display: display,
+      expandsTo: text,
+    );
+    if (_value != before) {
+      _pasteCount++;
+      _maybeFireTyping();
+    }
+    return true;
+  }
+
+  /// What a copy of the selection is when it holds a collapsed paste: all of
+  /// the text. Null when the selection reads as it is.
+  String? get expandedSelection {
+    final ComposerSelection(:start, :end) = _selection;
+    final inside = [
+      for (final t in _tokens)
+        if (t.start >= start && t.end <= end) t.shift(-start),
+    ];
+    if (inside.every((t) => t.expandsTo == null)) return null;
+    return expandComposerTokens(_value.substring(start, end), inside).plainText;
+  }
 
   // ---------------------------------------------------------------------
   // Drafts & typing signal
@@ -1132,6 +1471,8 @@ class ComposerCore {
       if (_destroyed || draft == null || _value.isNotEmpty) return;
       _value = rules.clamp(draft.value);
       _tokens = _validTokensFor(_value, draft.tokens);
+      _prefixMode = _knownMode(draft.prefixMode);
+      _countPastes();
       _selection = ComposerSelection.collapsed(_value.length);
       _notify();
     }
@@ -1170,6 +1511,7 @@ class ComposerCore {
           tokens: List.unmodifiable(_tokens),
           attachmentIds: [for (final a in _attachments) a.id],
           updatedAt: _now(),
+          prefixMode: _prefixMode,
         ),
       );
       if (result is Future<void>) {

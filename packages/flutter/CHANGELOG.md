@@ -1,3 +1,16 @@
+## Unreleased
+
+- `RefractionComposer` can write for a coding agent, as its web version does:
+  - `prefixModes`: a first character, such as `!`, switches the message into a mode. The composer
+    shows its name, Backspace in the empty field leaves it, and `ComposerSubmission.prefixMode`
+    says which one it was. `ComposerTrigger.prefixModes` keeps a trigger on inside a mode.
+  - `history` and `maxHistory`: ArrowUp and ArrowDown go through the messages sent before, and
+    Ctrl+R searches them.
+  - `collapsePastes`: a long paste shows as one short piece. Sending, copying and the validator
+    get all of its text.
+  - `ComposerCandidate.hint`: what may follow a command shows behind it until somebody types.
+- `RefractionComposerStrings` has words for the search and for leaving a mode.
+
 ## 0.57.1
 
 - These follow the theme's `motionDuration`, with the same times as before by default: tooltips,
