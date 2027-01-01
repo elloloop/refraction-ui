@@ -1,4 +1,4 @@
-## Unreleased
+## 0.57.2
 
 - `RefractionComposer` can write for a coding agent, as its web version does:
   - `prefixModes`: a first character, such as `!`, switches the message into a mode. The composer

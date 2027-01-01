@@ -14,7 +14,7 @@ import { EMOJI_GLYPH_ANIMATED_KEYS } from './emoji-glyph-manifest.js'
  * `packages/flutter/assets/emoji_animated/*.json` and passing its URL.
  */
 export const EMOJI_GLYPH_ANIMATED_BASE_URL =
-  'https://cdn.jsdelivr.net/gh/elloloop/refraction-ui@refraction_ui-v0.51.0/packages/flutter/assets/emoji_animated/'
+  'https://cdn.jsdelivr.net/gh/elloloop/refraction-ui@refraction_ui-v0.57.2/packages/flutter/assets/emoji_animated/'
 
 /** File extension of one animated emoji (Lottie JSON). */
 export const EMOJI_GLYPH_ANIMATED_EXTENSION = '.json'
