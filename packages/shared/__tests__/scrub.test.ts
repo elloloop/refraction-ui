@@ -243,6 +243,28 @@ describe('scrubPath: a page’s path as a report carries it', () => {
   })
 })
 
+/** The processor time scrubbing `text` takes, in microseconds: time spent waiting does not count. */
+function workOf(text: string): number {
+  const before = process.cpuUsage()
+  scrubText(text)
+  const { user, system } = process.cpuUsage(before)
+  return user + system
+}
+
+/**
+ * How many times the work of `short` the work of `long` is. The two are measured in turns, so both
+ * meet the code as warm as the other does, and the least of each counts, so a pause in one does not.
+ */
+function timesTheWork(long: string, short: string): number {
+  let longWork = Infinity
+  let shortWork = Infinity
+  for (let run = 0; run < 10; run += 1) {
+    shortWork = Math.min(shortWork, workOf(short))
+    longWork = Math.min(longWork, workOf(long))
+  }
+  return longWork / shortWork
+}
+
 describe('the risk review: what the second pass still missed', () => {
   it('redacts encoded phone numbers and twice-encoded addresses wherever they are written', () => {
     expect(scrubText('GET /api/lookup?phone=%2B447700900123 failed')).toBe('GET /api/lookup?phone=redacted failed')
@@ -276,12 +298,14 @@ describe('the risk review: what the second pass still missed', () => {
     expect(scrubText('alice%40work@example.com')).toBe('redacted')
   })
 
-  it('stays linear on the inputs that made it slow', () => {
-    for (const hostile of ['eyJ-'.repeat(50_000), 'Authorization: redacted '.repeat(8_000), '%40'.repeat(60_000)]) {
-      const started = performance.now()
-      scrubText(hostile)
-      expect(performance.now() - started).toBeLessThan(500)
-    }
+  it.each([
+    ['a run of JWT openings', 'eyJ-', 50_000],
+    ['a run of redacted headers', 'Authorization: redacted ', 8_000],
+    ['a run of encoded at signs', '%40', 60_000],
+  ])('stays linear on the inputs that made it slow: %s', { timeout: 60_000 }, (_, piece, count) => {
+    // Sixteen times the text is about 16 times the work when it is linear, and 256 times when it is
+    // quadratic. A ratio, and not a limit in milliseconds, so a slow or busy machine cannot fail it.
+    expect(timesTheWork(piece.repeat(count), piece.repeat(count / 16))).toBeLessThan(64)
   })
 })
 
