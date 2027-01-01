@@ -39,7 +39,7 @@
     "@types/react": "19.0.0",
     "@types/react-dom": "19.0.0",
     "@vitejs/plugin-react": "4.7.0",
-    "@vitest/coverage-v8": "3.2.4",
+    "@vitest/coverage-v8": "4.1.11",
     "astro": "7.4.7",
     "autoprefixer": "10.4.0",
     "esbuild": "0.28.1",
@@ -59,7 +59,7 @@
     "typescript": "5.8.3",
     "typescript-eslint": "8.71.2",
     "vite": "6.4.6",
-    "vitest": "3.2.6"
+    "vitest": "4.1.11"
   },
   "packageManager": "pnpm@10.13.1",
   "engines": {
@@ -95,7 +95,7 @@
       "minimatch": "9.0.7",
       "devalue": "5.9.3",
       "@nevware21/ts-utils": "0.14.0",
-      "vitest": "3.2.6",
+      "vitest": "4.1.11",
       "undici": "7.30.5",
       "ws": "8.23.4",
       "js-yaml@3": "3.15.2",
