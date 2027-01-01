@@ -10,6 +10,8 @@ import {
   type ComposerAPI,
   type ComposerAttachmentDraft,
   type ComposerCandidate,
+  type ComposerHistoryEntry,
+  type ComposerPrefixMode,
   type ComposerSubmission,
   type ComposerTrigger,
 } from '@refraction-ui/react-composer'
@@ -36,6 +38,7 @@ interface ComposerExamplesProps {
     | 'busyStop'
     | 'editMode'
     | 'states'
+    | 'agent'
 }
 
 const FRAME = 'rounded-xl border border-border bg-card p-4 sm:p-8'
@@ -55,6 +58,7 @@ export function ComposerExamples({ section }: ComposerExamplesProps) {
   if (section === 'busyStop') return <BusyStopExample />
   if (section === 'editMode') return <EditModeExample />
   if (section === 'states') return <StatesExample />
+  if (section === 'agent') return <AgentExample />
   return null
 }
 
@@ -166,6 +170,54 @@ function SlashAndEmojiExample() {
           Your turn: start with <code className={code}>/</code>, or type <code className={code}>:fi</code> anywhere.
         </p>
         <RefractionComposer placeholder="Send a message…" triggers={[slashTrigger, emojiTrigger]} />
+      </div>
+    </div>
+  )
+}
+
+/* ── For a coding agent ────────────────────────────────────────── */
+
+const agentCommands: ComposerCandidate[] = [
+  { id: 'review', display: 'review', subtitle: 'Look at a pull request', hint: '<pull request>' },
+  { id: 'compact', display: 'compact', subtitle: 'Shorten the conversation', hint: '[instructions]' },
+]
+
+const agentTrigger: ComposerTrigger = {
+  id: 'command',
+  symbol: '/',
+  scope: 'startOfMessage',
+  resolve: (query) => agentCommands.filter(({ display }) => display.startsWith(query.toLowerCase())),
+}
+
+const agentModes: ComposerPrefixMode[] = [
+  { id: 'shell', symbol: '!', label: 'Shell command', placeholder: 'Run a command…' },
+]
+
+const agentHistory: ComposerHistoryEntry[] = [
+  { text: 'Run the tests and fix what fails' },
+  { text: 'git status', prefixMode: 'shell' },
+]
+
+function AgentExample() {
+  const shell = React.useRef<ComposerAPI>(null)
+  React.useEffect(() => shell.current?.setPrefixMode('shell'), [])
+  return (
+    <div className={`${FRAME} ${BESIDE}`}>
+      <div inert className="self-end">
+        <RefractionComposer apiRef={shell} defaultValue="git status" prefixModes={agentModes} />
+      </div>
+      <div className="space-y-2 self-end">
+        <p className="text-xs text-muted-foreground">
+          Your turn: start with <code className={code}>!</code> or <code className={code}>/</code>, press the up arrow
+          or Ctrl and R, or paste ten lines.
+        </p>
+        <RefractionComposer
+          placeholder="Ask for a change…"
+          triggers={[agentTrigger]}
+          prefixModes={agentModes}
+          history={agentHistory}
+          collapsePastes
+        />
       </div>
     </div>
   )

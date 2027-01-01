@@ -17,6 +17,8 @@ const textProps = [
   { name: 'maxLines', type: 'number', default: '6', description: 'How many lines it grows to. After that the text scrolls.' },
   { name: 'maxLength', type: 'number', description: 'How many characters fit, an emoji counting as one. What is left shows once a fifth remains.' },
   { name: 'triggers', type: 'ComposerTrigger[]', description: 'The characters that open a list, such as `@`. Read once, when the composer first appears.' },
+  { name: 'prefixModes', type: 'ComposerPrefixMode[]', description: 'Characters that switch an empty message into a mode, each `{ id, symbol, label, placeholder? }`. Read once, when the composer first appears.' },
+  { name: 'collapsePastes', type: 'boolean | { minLines?, minChars?, label? }', default: 'false', description: 'Shows a long paste as one short piece of the text and sends all of it. Long is 10 lines or 1000 characters unless you say otherwise.' },
   { name: 'suggestionsHeading', type: '(trigger: ComposerTrigger) => string | null | undefined', description: 'Words above the rows of the list a trigger opened, read as the name of the group of rows. Nothing for none.' },
   { name: 'renderSuggestion', type: '(candidate, { active, index }) => ReactNode', description: 'What a row of the list shows, in place of `display` and `subtitle`.' },
   { name: 'emojiArtwork', type: 'boolean', default: 'false', description: 'Draws emoji as pictures that look the same on every system.' },
@@ -29,13 +31,15 @@ const sendingProps = [
   {
     name: 'onSubmit',
     type: '(submission: ComposerSubmission) => void',
-    description: 'Called with what to send: `plainText`, `tokens`, `attachments`, and `editingMessageId` or `replyToMessageId` when there is one. The text is already cleared.',
+    description: 'Called with what to send: `plainText`, `tokens`, `attachments`, and `editingMessageId`, `replyToMessageId` or `prefixMode` when there is one. The text is already cleared.',
   },
   { name: 'submitOnEnter', type: 'boolean', description: 'Whether Enter sends. Left out, it does, except on a touch screen, where it starts a new line.' },
   { name: 'validator', type: '(text, tokens) => { isValid, reason? }', description: 'Looks at a message before it is sent. A refused one stays, with the `reason` above it.' },
   { name: 'busy', type: 'boolean', default: 'false', description: 'Makes the send button a stop button. Nothing can be sent meanwhile.' },
   { name: 'onStop', type: '() => void', description: 'Called when the stop button is pressed.' },
   { name: 'onRetry', type: '() => void', description: 'Called when the Retry button of the error banner is pressed. Without it the banner has no button.' },
+  { name: 'history', type: 'ComposerHistoryEntry[]', description: 'Messages sent before, the oldest first, each `{ text, prefixMode? }`. What is sent from here is added by itself.' },
+  { name: 'maxHistory', type: 'number', default: '500', description: 'How many of them are kept.' },
   { name: 'onEditLastRequested', type: '() => void', description: 'Called on the up arrow in an empty composer. Start an edit of the last message here.' },
   { name: 'onEditCancel', type: '() => void', description: 'Called when an edit is cancelled.' },
   { name: 'replyToMessageId', type: 'string', description: 'The message this one answers. It is handed back to `onSubmit`.' },
@@ -77,7 +81,7 @@ const lookProps = [
 const triggerProps = [
   { name: 'id', type: 'string', description: 'Required. The `type` of what is picked, in the `tokens` of a message.' },
   { name: 'symbol', type: 'string', description: 'Required. What opens the list: `@`, `/`, `#` or more than one character.' },
-  { name: 'resolve', type: '(query) => ComposerCandidate[] | Promise<…>', description: 'Required. The rows for what was typed after the symbol, each `{ id, display, subtitle?, metadata? }`.' },
+  { name: 'resolve', type: '(query) => ComposerCandidate[] | Promise<…>', description: 'Required. The rows for what was typed after the symbol, each `{ id, display, subtitle?, hint?, metadata? }`.' },
   { name: 'scope', type: "'anywhere' | 'startOfLine' | 'startOfMessage'", default: "'anywhere'", description: 'Where the symbol counts.' },
   { name: 'closeOnSpace', type: 'boolean', default: 'true', description: 'Whether a space ends the search.' },
   { name: 'debounceMs', type: 'number', default: '0', description: 'How long to wait after a key before `resolve` is called.' },
@@ -320,6 +324,20 @@ export default function ComposerPage() {
           written meanwhile, but not sent.
         </p>
         <ComposerExamples section="busyStop" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">For a coding agent</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code className={code}>prefixModes</code> a first character switches the message into a mode, as{' '}
+          <code className={code}>!</code> does for a shell command; Backspace in the empty field leaves it. With{' '}
+          <code className={code}>history</code> the up arrow brings back what was sent, and Ctrl and R search it.
+        </p>
+        <ComposerExamples section="agent" />
+        <p className="text-sm text-muted-foreground">
+          <code className={code}>collapsePastes</code> shows a long paste as one short piece and sends all of it. The{' '}
+          <code className={code}>hint</code> of a command says what may follow it, until somebody types that.
+        </p>
       </section>
 
       <section className="space-y-4">
