@@ -44,6 +44,7 @@ export 'src/theme/refraction_typography.dart';
 // The package's own line icons, which its components draw by default.
 export 'src/internal/line_icons.dart'
     show RefractionIcon, RefractionIconShape, RefractionIcons;
+export 'src/data/third_party_licenses.dart';
 export 'src/components/accordion.dart';
 export 'src/components/theme_toggle.dart';
 export 'src/components/command_dialog.dart';

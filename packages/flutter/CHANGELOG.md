@@ -10,6 +10,13 @@
     get all of its text.
   - `ComposerCandidate.hint`: what may follow a command shows behind it until somebody types.
 - `RefractionComposerStrings` has words for the search and for leaving a mode.
+- The file chips of `RefractionComposer` are 28 high, as on the web, instead of 30.
+- Seven more emoji move: ✅ 👀 ➕ 💡 ❓ 🚀 ⏳. In `RefractionChatBubble` that is with
+  `emojiArtwork: true`.
+- The animated emoji are under CC BY 4.0, and not under the licences that `NOTICE` named. An app
+  that shows them has to credit them: the new `registerRefractionUiLicenses()` adds the credits for
+  them and for Twemoji to Flutter's licence page.
+- New `tool/fetch_animated_emoji.dart` fetches the animations that `tool/animated_emoji.txt` lists.
 
 ## 0.57.1
 
