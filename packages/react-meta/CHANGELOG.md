@@ -1,5 +1,11 @@
 # @refraction-ui/react
 
+## 0.42.1
+
+### Patch Changes
+
+- d3e7546: `EmojiGlyph` loads its animations from the Flutter release 0.57.2, which holds the seven newest: ✅ 👀 ➕ 💡 ❓ 🚀 ⏳. They showed as still pictures until now.
+
 ## 0.42.0
 
 ### Minor Changes
