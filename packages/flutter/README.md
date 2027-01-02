@@ -500,7 +500,38 @@ dart run refraction_ui:refraction tokens primary         # a colour's values, an
 dart run refraction_ui:refraction check --since main     # imports that fail, Material widgets and fixed colours
 dart run refraction_ui:refraction update                 # what a newer version changes for the widgets you use
 dart run refraction_ui:refraction create my_app          # a new app that uses Refraction
+dart run refraction_ui:refraction theme build            # one theme file as Dart, and as CSS for the web
 ```
+
+### One theme for Flutter and the web
+
+Write the theme once, in `refraction.theme.json`, and let `theme build` write the Dart and the CSS:
+
+```json
+{
+  "output": { "dart": "lib/theme.g.dart", "css": "../web/src/theme.css" },
+  "themes": {
+    "brand": {
+      "light": { "background": "#fffdf8", "primary": "#0f766e", "radius": "0.75rem" },
+      "dark": { "background": "#10201e" },
+      "extra": { "light": { "calendar-work": "#aa3300" }, "dark": { "calendar-work": "#ff9966" } }
+    }
+  }
+}
+```
+
+```dart
+import 'theme.g.dart';
+
+RefractionTheme(data: dark ? brandDark : brandLight, child: child)
+```
+
+What you leave out is worked out once and written into both files, so the app and the site have the same
+colours. `extra` is for colours of your own: `brandLightExtra.calendarWork`. `theme import app.css` makes the
+file from the CSS of a site, and `theme build --check` fails in CI when a written file is out of date. The
+command lists what has no setting in Flutter, such as `hover-effect`, and the fonts your app has to bring.
+
+### About the command
 
 It needs Node.js 22 or newer on the machine. It follows fixed rules: it uses no AI model and sends
 nothing about your project anywhere. `doctor` and `update` ask pub.dev for the latest version;

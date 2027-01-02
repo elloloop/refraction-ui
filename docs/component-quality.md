@@ -76,6 +76,11 @@ are not current. The tests `theme-tokens.test.ts` and `theme_tokens_test.dart` h
 stylesheet and the Flutter themes against that one list. So change a value in the source, run the script,
 and leave the generated files alone.
 
+An app's own theme goes the same way: `refraction theme build` writes one theme file as CSS and as Dart. Its
+code is `packages/cli/src/theme`, and `scripts/theme-tokens.mjs` uses the same `values.ts`. A new colour needs a
+rule in `tokens.ts` for when a theme leaves it out; a test fails until it has one. After a change, run the
+command in `packages/flutter/test/fixtures/custom_theme`, where `custom_theme_test.dart` compares the two files.
+
 To add an option:
 
 1. Give it one name on both sides, with the same values and the same default. Only what a platform has a habit

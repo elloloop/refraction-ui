@@ -3117,6 +3117,9 @@ importers:
       '@babel/types':
         specifier: 7.29.7
         version: 7.29.7
+      '@refraction-ui/tailwind-config':
+        specifier: workspace:*
+        version: link:../tailwind-config
       '@types/node':
         specifier: 22.19.1
         version: 22.19.1

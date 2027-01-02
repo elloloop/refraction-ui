@@ -57,7 +57,29 @@ npx refraction search "pick a date"            # find a component by what it is 
 npx refraction show date-picker                # its import, props, types and an example
 npx refraction check --since main              # wrong imports, plain controls and fixed colours
 npx refraction init                            # set up Tailwind and the theme in this app
+npx refraction theme import app.css            # make a theme file from the CSS you have
+npx refraction theme build                     # write that theme as CSS, and as Dart for a Flutter app
 ```
+
+A theme file, `refraction.theme.json`, holds your theme once for the web and for Flutter. A few values are
+enough, and the rest is worked out from them, the same on both sides:
+
+```json
+{
+  "output": { "css": "src/theme.css", "dart": "../app/lib/theme.g.dart" },
+  "themes": {
+    "brand": {
+      "light": { "background": "#fffdf8", "primary": "#0f766e", "radius": "0.75rem" },
+      "dark": { "background": "#10201e" },
+      "extra": { "light": { "calendar-work": "#aa3300" }, "dark": { "calendar-work": "#ff9966" } }
+    }
+  }
+}
+```
+
+Every token can be set by its CSS name without the dashes. Import the CSS after `styles.css`. The first
+theme is that of the whole page, and each other one is a class, such as `theme-ocean`. `extra` is for
+colours of your own. In CI, `npx refraction theme build --check` fails when a written file is out of date.
 
 It follows fixed rules: it uses no AI model and sends nothing about your project anywhere. `doctor`
 and `update` ask npm for the latest version; `doctor --offline` does not. `npx refraction help` lists

@@ -31,7 +31,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/docs-site/src/app/layouts/**",
-        "$TURBO_ROOT$/packages/flutter/example/lib/layouts/**"
+        "$TURBO_ROOT$/packages/flutter/example/lib/layouts/**",
+        "$TURBO_ROOT$/packages/flutter/lib/src/theme/refraction_colors.dart",
+        "$TURBO_ROOT$/packages/flutter/test/fixtures/custom_theme/**",
+        "$TURBO_ROOT$/packages/react-meta/src/styles.css"
       ],
       "outputs": ["coverage/**"]
     },
@@ -40,7 +43,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/docs-site/src/app/layouts/**",
-        "$TURBO_ROOT$/packages/flutter/example/lib/layouts/**"
+        "$TURBO_ROOT$/packages/flutter/example/lib/layouts/**",
+        "$TURBO_ROOT$/packages/flutter/lib/src/theme/refraction_colors.dart",
+        "$TURBO_ROOT$/packages/flutter/test/fixtures/custom_theme/**",
+        "$TURBO_ROOT$/packages/react-meta/src/styles.css"
       ],
       "outputs": ["coverage/**"]
     },
@@ -81,6 +87,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/theme-tokens.mjs",
+        "$TURBO_ROOT$/packages/cli/src/theme/values.ts",
         "$TURBO_ROOT$/.storybook/tokens.css",
         "$TURBO_ROOT$/docs-site/src/app/globals.css",
         "$TURBO_ROOT$/packages/react-meta/src/styles.css",

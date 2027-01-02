@@ -17,6 +17,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { flutterBlur, layers, pixels } from '../packages/cli/src/theme/values.ts'
 
 export const LIST = 'packages/tailwind-config/theme-tokens.json'
 export const DART = 'packages/flutter/lib/src/theme/web_themes.g.dart'
@@ -27,26 +28,6 @@ const FROM_WEB = ['refraction', 'luxe', 'warm', 'signal', 'pulse', 'mono']
 const MODES = ['light', 'dark']
 
 const camel = (variable) => variable.replace(/^--/, '').replace(/-(\w)/g, (_, next) => next.toUpperCase())
-
-/** `0.75rem`, `12px` and `0` as pixels. */
-function pixels(length) {
-  const [, number, unit] = /^(-?[\d.]+)(rem|px)?$/.exec(length.trim()) ?? []
-  if (number === undefined || (!unit && Number(number) !== 0)) throw new Error(`Not a length in rem or px: "${length}"`)
-  return round(Number(number) * (unit === 'rem' ? 16 : 1))
-}
-const round = (number) => Number(number.toFixed(4))
-
-/** The layers of a `box-shadow`, the first one on top. */
-function layers(shadow) {
-  if (shadow === 'none') return []
-  return shadow.split(/,(?![^(]*\))/).map((layer) => {
-    const match = /^(.+?)\s+rgba?\(([^)]+)\)$/.exec(layer.trim())
-    if (!match) throw new Error(`Not a shadow: "${layer}"`)
-    const [x, y, blur = 0, spread = 0] = match[1].split(/\s+/).map(pixels)
-    const [red, green, blue, alpha = 1] = match[2].split(/[\s,/]+/).map(Number)
-    return { x, y, blur, spread, color: [red, green, blue, alpha] }
-  })
-}
 
 function category(colors, number) {
   const name = `--category-${number}`
@@ -146,13 +127,6 @@ export const listText = (list) =>
   `${JSON.stringify(list, null, 2)
     .replace(/\[\n[^[\]{}]*\]/g, (numbers) => numbers.replace(/\n\s*/g, ' ').replace('[ ', '[').replace(' ]', ']'))
     .replace(/\{\n\s*"(?:x|dot)"[^{}]*\}/g, (entry) => entry.replace(/\n\s*/g, ' '))}\n`
-
-/**
- * The `blurRadius` of Flutter that blurs as much as the blur of a `box-shadow`.
- * CSS blurs with a sigma of half its length, Flutter with one of
- * `blurRadius / √3 + 0.5`.
- */
-export const flutterBlur = (css) => round(Math.max(0, css / 2 - 0.5) * Math.sqrt(3))
 
 /** What Flutter derives when nothing is said, which is left out of the file. */
 const PILL = 9999
