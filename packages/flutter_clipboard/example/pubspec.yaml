@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  refraction_ui: ^0.53.0
+  refraction_ui: ^0.57.0
   refraction_ui_clipboard:
     path: ../
 
