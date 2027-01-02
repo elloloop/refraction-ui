@@ -22,8 +22,8 @@ That's it. The workflow runs the analyzer + tests + dry-run before doing the act
 tag and workflow (`.github/workflows/flutter-clipboard-publish.yml`):
 
 ```sh
-git tag refraction_ui_clipboard-v0.1.1
-git push origin refraction_ui_clipboard-v0.1.1
+git tag refraction_ui_clipboard-v0.2.0
+git push origin refraction_ui_clipboard-v0.2.0
 ```
 
 When it needs something new in `refraction_ui`, raise its constraint and release

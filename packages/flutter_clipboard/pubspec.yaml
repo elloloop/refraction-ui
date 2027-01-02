@@ -1,6 +1,6 @@
 name: refraction_ui_clipboard
 description: "Pastes images from the clipboard into the Refraction UI composer on iOS, Android, macOS, Windows and Linux."
-version: 0.1.0
+version: 0.2.0
 homepage: https://elloloop.github.io/refraction-ui
 repository: https://github.com/elloloop/refraction-ui
 issue_tracker: https://github.com/elloloop/refraction-ui/issues
@@ -26,9 +26,9 @@ dependencies:
   # either, so the range starts above its last version: it gives 0.10.0-dev.2
   # now, and 0.10.0 itself once that is out.
   super_clipboard: ">0.9.1 <0.11.0"
-  # The first version with RefractionRichClipboard. The path override below
+  # Hosted constraint keeps this package publishable; the path override below
   # resolves it against the in-repo core during local development.
-  refraction_ui: ^0.53.0
+  refraction_ui: ^0.57.0
 
 dev_dependencies:
   flutter_test:

@@ -19,8 +19,8 @@ Add it beside `refraction_ui`:
 
 ```yaml
 dependencies:
-  refraction_ui: ^0.53.0
-  refraction_ui_clipboard: ^0.1.0
+  refraction_ui: ^0.57.0
+  refraction_ui_clipboard: ^0.2.0
 ```
 
 Register it once, before `runApp`. Every `RefractionComposer` with `onImagesPasted` then
