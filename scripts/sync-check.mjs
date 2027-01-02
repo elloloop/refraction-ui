@@ -45,7 +45,7 @@ function options() {
 
 const { values, positionals: wanted } = options()
 for (const [file, build] of [
-  [COMPARISON, 'pnpm --filter @refraction-ui/cli build'],
+  [COMPARISON, 'pnpm --filter @refraction-ui/cli... build'],
   [values.react, 'pnpm turbo run build --filter=@refraction-ui/react'],
   [values.flutter, 'node packages/flutter/tool/embed_cli.mjs'],
 ]) {

@@ -77,7 +77,7 @@ jobs:
         # this version, which the Dart analyzer reads from lib/. Neither is kept in git.
         run: |
           make install
-          pnpm --filter @refraction-ui/cli build
+          pnpm --filter @refraction-ui/cli... build
           node packages/flutter/tool/embed_cli.mjs
 
       - name: Run the command from the package

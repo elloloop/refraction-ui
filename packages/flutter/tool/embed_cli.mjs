@@ -2,7 +2,7 @@
 /**
  * Puts the `refraction` command and this version's catalogue into `cli/`, where
  * `dart run refraction_ui:refraction` finds them. It runs before a version is published,
- * after `pnpm --filter @refraction-ui/cli build` and `flutter pub get`.
+ * after `pnpm --filter @refraction-ui/cli... build` and `flutter pub get`.
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'

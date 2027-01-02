@@ -147,7 +147,7 @@ jobs:
           dart test
       - name: Put the refraction command into the package
         run: |
-          pnpm --filter @refraction-ui/cli build
+          pnpm --filter @refraction-ui/cli... build
           node packages/flutter/tool/embed_cli.mjs
       - name: Keep the Flutter catalogue for the check against React
         uses: actions/upload-artifact@v4
