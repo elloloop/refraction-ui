@@ -38,6 +38,9 @@ is longer: use it in scripts, not to read.
   `<textarea>` or `<dialog>` only when `refraction search` has nothing that fits.
 - Colours come from tokens: `bg-card`, `text-muted-foreground`, `border-border`. `refraction tokens`
   lists them and `refraction tokens primary` shows values. A hex value or `bg-gray-100` ignores the theme and breaks dark mode.
+- When there is a `refraction.theme.json`, the theme is changed there and never in the files it writes:
+  edit it and run `refraction theme build`. `refraction theme import app.css` makes one from existing CSS, for
+  a product that also has a Flutter app.
 - `styles.css` brings Inter and JetBrains Mono. Do not load them again; for other fonts set
   `--font-sans`, `--font-heading` and `--font-mono`.
 - Do not restyle a component to imitate one of its own variants. Look for the variant first.

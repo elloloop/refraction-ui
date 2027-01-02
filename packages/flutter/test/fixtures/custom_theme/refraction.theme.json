@@ -1,0 +1,28 @@
+{
+  "output": { "css": "theme.css", "dart": "theme.g.dart" },
+  "themes": {
+    "brand": {
+      "light": {
+        "background": "#fffdf8",
+        "primary": "#0f766e",
+        "font-sans": "'Lora', Georgia, serif",
+        "font-heading": "Inter, sans-serif",
+        "radius": "1.25rem",
+        "button-radius": "0",
+        "card-shadow": "0 8px 24px -4px rgb(15 118 110 / 0.3)",
+        "transition-duration": "0.25s",
+        "hover-effect": "lift"
+      },
+      "dark": { "background": "#10201e", "overlay-opacity": "0.7" },
+      "extra": {
+        "light": { "calendar-work": "#aa3300", "calendar-home": "hsl(210 80% 40%)" },
+        "dark": { "calendar-work": "#ff9966" }
+      }
+    },
+    "high-noon": {
+      "light": { "background": "50 100% 97%", "foreground": "20 60% 12%", "primary": "rgb(255 196 0)", "input-height": "3rem" },
+      "dark": { "background": "20 30% 8%", "primary": "48 100% 60%" },
+      "extra": { "light": { "calendar-work": "#663300", "calendar-home": "#003366" } }
+    }
+  }
+}

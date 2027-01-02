@@ -1,3 +1,10 @@
+## Unreleased
+
+- New `refraction theme build`: writes one theme file, `refraction.theme.json`, as Dart for Flutter and as
+  CSS for the web, with the same value for every colour. A few values are enough. `--check` fails in CI when
+  a written file is out of date, and text that is hard to read is named.
+- New `refraction theme import`: makes that file from the CSS of a web app, with all its themes.
+
 ## 0.57.2
 
 - `RefractionComposer` can write for a coding agent, as its web version does:

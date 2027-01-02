@@ -16,6 +16,7 @@ import { map } from './commands/map.js'
 import { preview } from './commands/preview.js'
 import { review } from './commands/review.js'
 import { addSkill, listSkills, removeSkill } from './commands/skills.js'
+import { buildTheme, importTheme, THEME_FILE } from './commands/theme.js'
 import { update } from './commands/update.js'
 import { RULES as REVIEW_RULES } from './review/rules.js'
 import { join } from 'node:path'
@@ -172,6 +173,25 @@ function addSetUp(command: Define, context: Context, answer: Answer): void {
   command('init', 'set up Refraction in this app')
     .option('--no-skills', 'do not add the skill for coding agents')
     .action((options) => answer(init(context, options)))
+  const theme = command('theme', 'keep one theme for the web and for Flutter')
+  theme
+    .command('build [file]')
+    .description(`write the CSS and the Dart of a theme file, ${THEME_FILE} by default`)
+    .option('--check', 'write nothing, and exit with 1 when a file is out of date')
+    .option('--strict', 'exit with 1 for text that is hard to read too')
+    .option('--force', 'replace a file that this command did not write')
+    .option('--json', 'print JSON')
+    .action((file, options) => answer(buildTheme(context, file, options)))
+  theme
+    .command('import <css...>')
+    .description('make a theme file from the CSS you have')
+    .option('-o, --output <file>', `where to write it, ${THEME_FILE} by default`)
+    .option('--name <name>', 'what to call the theme of the whole page', 'brand')
+    .option('--css <path>', 'where a build writes the CSS, from the theme file')
+    .option('--dart <path>', 'where a build writes the Dart, from the theme file')
+    .option('--force', 'replace a theme file that is there')
+    .option('--json', 'print JSON')
+    .action((sheets, options) => answer(importTheme(context, sheets, options)))
   const skills = command('skills', 'manage the Refraction skill for coding agents')
   const withAgent = (target: Command) =>
     target.option('--agent <name>', 'claude or agents; repeat for more', collect).option('--force', 'replace or remove a file that was edited').option('--json', 'print JSON')

@@ -62,6 +62,7 @@ The React, Astro and Flutter packages each come with the `refraction` command, f
 | `refraction init` | Sets up Tailwind and the theme in an app you have, or says what a Flutter app still needs |
 | `refraction doctor` | Finds what is wrong with the setup, and says how to fix it |
 | `refraction list`, `search`, `show`, `tokens` | Look up components, props and theme tokens |
+| `refraction theme build`, `theme import` | Write one theme file as CSS for the web and as Dart for Flutter, or make that file from the CSS you have |
 | `refraction preview <component>` | Draws a component to a PNG (React) |
 | `refraction check` | Finds imports that fail, plain HTML controls or Material widgets, and fixed colours |
 | `refraction describe`, `info` | Say what a project uses, and which versions |
